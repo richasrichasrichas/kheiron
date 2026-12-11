@@ -397,7 +397,10 @@ VERSAO_CATALOGO = 3
 RETIRADOS = ("Teclado rúnico", "Grimório das teias", "Botas do corredor", "Anel do sábio", "Ampulheta do arquivista",
              "Pincel encantado", "Alaúde antigo")  # viraram equipamento
 ESPACOS = {"cabeca": "Cabeça", "amuleto": "Amuleto", "capa": "Capa", "arma": "Arma", "corpo": "Corpo",
-           "escudo": "Secundária", "luvas": "Luvas", "cinto": "Cinto", "anel": "Anel", "pes": "Botas"}
+           "escudo": "Secundária", "luvas": "Luvas", "cinto": "Cinto", "anel": "Anel", "pes": "Botas",
+           "pernas": "Pernas", "brincos": "Brincos", "bracelete": "Bracelete"}
+ORDEM_DOS_ESPACOS = ("arma", "escudo", "cabeca", "corpo", "luvas", "pernas", "pes", "capa", "cinto", "brincos",
+                     "amuleto", "bracelete", "anel")
 DUAS_MAOS = {"montante", "machadao", "martelo", "haste", "clava", "mangual2", "cutelo2", "lanca2", "estoque",
              "arco", "besta", "fogo"}
 DE_LONGE = {"arco", "besta", "funda", "arremesso", "fogo"}
@@ -571,6 +574,146 @@ _ARSENAL = (
     ("m_pressa", "🌀", "anel", "maldito", "Anel da Pressa", 35, 0, -6, "des", 3, 150, None),
     ("m_olho", "🐙", "amuleto", "maldito", "Olho do Abismo", 40, -15, 0, "int", 3, 150, None),
     ("m_coroa", "🦂", "cabeca", "maldito", "Coroa de Espinhos", 25, 20, -10, "car", 3, 150, None),)
+# armas dos jobs que repetem o efeito de uma família que já existe: tipo -> família
+HERDA = {"punhos": "mangual", "gemeas": "adaga", "bengala": "maca", "globo": "arremesso", "cinzel": "picareta",
+         "pincel": "funda", "cetro": "espada", "almofariz": "fogo", "panela": "maca", "serrote": "cutelo",
+         "foicinha": "cutelo", "fuso": "lanca", "balanca": "maca", "noulith": "arco", "chakram": "arremesso",
+         "bastao": "mangual", "arpao": "lanca"}
+
+# das famílias de arma acima, só faltavam a rosa e a azul: família -> (nome rosa, nome azul)
+_ROSA_E_AZUL = {
+    "lanca": ("Lança de caça", "Corsesca"), "mangual": ("Mangual de ferro", "Morgenstern"),
+    "cutelo": ("Facão de mato", "Falcata"), "picareta": ("Picareta de ferro", "Nadziak"),
+    "clava": ("Maça de ferro", "Maça maximiliana"), "mangual2": ("Mangual ferrado", "Flegel"),
+    "cutelo2": ("Alfanje longo", "Nimcha"), "lanca2": ("Forquilha de ferro", "Ranseur"),
+    "estoque": ("Florete de treino", "Rapieira"), "fogo": ("Pistola de mecha", "Arcabuz"),
+    "espada": ("Espada bastarda", "Schiavona"), "machado": ("Machado de ferro", "Machado barbado"),
+    "maca": ("Clava de ferro", "Shestopyor"), "adaga": ("Punhal de ferro", "Misericórdia"),
+    "montante": ("Montante de ferro", "Spadone"), "machadao": ("Machado de duas mãos", "Lochaber"),
+    "martelo": ("Marreta de ferro", "Bec de faucon"), "haste": ("Pique de soldado", "Glaive"),
+    "arco": ("Arco recurvo", "Arco longo inglês"), "besta": ("Besta de caça", "Besta de molinete"),
+    "funda": ("Funda de couro", "Fustíbalo"), "arremesso": ("Azagaia de caça", "Angon")}
+
+# armas dos outros jobs: (tipo, ícone, atributo, skill, nomes do branco ao roxo)
+_ARMAS_DE_JOB = (
+    ("punhos", "👊", "for", "esportes", ("Faixas puídas", "Soco inglês", "Cestus", "Katar", "Tigre")),
+    ("gemeas", "✂️", "des", "redes", ("Facas lascadas", "Adagas de ferro", "Sai", "Wakizashi", "Yin e Yang")),
+    ("bengala", "🦯", "sab", "meditacao", ("Galho seco", "Cajado de peregrino", "Báculo", "Crossa", "Yggdrasil")),
+    ("globo", "🌍", "int", "financas", ("Bola de gude", "Globo de latão", "Planisfério", "Esfera armilar", "Antares")),
+    ("cinzel", "📐", "int", "programacao", ("Prego torto", "Cinzel de ferro", "Buril", "Escopro", "Ansuz")),
+    ("pincel", "🖌️", "des", "criativas", ("Pincel careca", "Brocha de caiar", "Fude", "Pincel de marta", "Íris")),
+    ("cetro", "🪄", "car", "idiomas", ("Vara torta", "Bastão de arauto", "Caduceu", "Cetro de marfim", "Babel")),
+    ("almofariz", "⚗️", "int", "estudos", ("Frasco trincado", "Pilão de pedra", "Alambique", "Atanor", "Azoth")),
+    ("panela", "🥘", "con", "culinaria", ("Panela amassada", "Frigideira de ferro", "Wok", "Rondeau", "Fartura")),
+    ("serrote", "🪚", "for", "marcenaria", ("Serrote cego", "Serra de arco", "Enxó", "Traçador", "Cedro")),
+    ("foicinha", "🌾", "sab", "jardinagem", ("Tesoura enferrujada", "Foice de mão", "Podão", "Gadanha", "Primavera")),
+    ("fuso", "🧵", "des", "costura", ("Agulha torta", "Fuso de madeira", "Roca", "Lançadeira", "Ariadne")),
+    ("balanca", "⚖️", "car", "vendas", ("Saco de moedas", "Balança de feira", "Romana", "Ábaco", "Fortuna")),
+    ("noulith", "🪐", "con", "saude", ("Pires lascado", "Discos de bronze", "Noulith", "Gnômon", "Higeia")),
+    ("chakram", "💫", "des", "danca", ("Aro de barril", "Disco de ferro", "Chakram", "Chakar", "Shiva")),
+    ("bastao", "🏑", "des", "jogos", ("Taco rachado", "Bastão de madeira", "Bō", "Shakujō", "Ludus")),
+    ("arpao", "🎣", "con", "pesca", ("Vara quebrada", "Arpão de ferro", "Fisga", "Tridente", "Netuno")))
+
+# armaduras por função e acessórios, com o atributo que o Final Fantasy XIV dá a cada um
+TIPOS_NOMEADOS = {"f_defensiva": "Defensiva", "f_golpe": "Golpe", "f_batedor": "Batedor", "f_mira": "Mira",
+                  "f_conjuracao": "Conjuração", "f_cura": "Cura", "a_defesa": "Defesa", "a_matanca": "Matança",
+                  "a_mira": "Mira", "a_conjuracao": "Conjuração", "a_cura": "Cura"}
+_FUNCOES = {"f_defensiva": ("con", "organizacao"), "f_golpe": ("for", "esportes"), "f_batedor": ("des", "redes"),
+            "f_mira": ("des", "musica"), "f_conjuracao": ("int", "escrita"), "f_cura": ("sab", "meditacao"),
+            "a_defesa": ("con", "organizacao"), "a_matanca": ("for", "esportes"), "a_mira": ("des", "musica"),
+            "a_conjuracao": ("int", "escrita"), "a_cura": ("sab", "meditacao")}
+# espaço: (ícone, preço branco, preço verde, {tipo: ((golpe, defesa, cura) branco, verde, roxo, 5 nomes)})
+_PECAS_DE_FUNCAO = {
+    "corpo": ("🥋", 100, 320, {
+        "f_defensiva": ((-5, 10, 0), (-5, 22, 0), (0, 34, 0), ("Peitoral enferrujado", "Peitoral de ferro",
+                        "Lorica", "Couraça maximiliana", "Bastilha")),
+        "f_golpe": ((5, 3, 0), (12, 8, 0), (25, 14, 0), ("Colete rasgado", "Arnês de couro", "Cuirboulli",
+                    "Jazerante", "Minotauro")),
+        "f_batedor": ((3, 5, 0), (8, 12, 0), (15, 22, 0), ("Camisa escura", "Gibão de caça", "Acton",
+                      "Shozoku", "Coruja")),
+        "f_mira": ((6, 0, 0), (14, 5, 0), (26, 10, 0), ("Colete de lona", "Colete de couro", "Jaque", "Plastrão",
+                   "Sagitário")),
+        "f_conjuracao": ((6, 0, 0), (14, 0, 3), (28, 0, 5), ("Roupão puído", "Robe de lã", "Doublet", "Simarra",
+                         "Merlim")),
+        "f_cura": ((0, 0, 3), (0, 6, 7), (0, 12, 12), ("Avental manchado", "Túnica de linho", "Alva", "Dalmática",
+                   "Asclépio"))}),
+    "pernas": ("👖", 80, 300, {
+        "f_defensiva": ((-3, 8, 0), (-3, 16, 0), (0, 24, 0), ("Joelheiras tortas", "Coxotes de ferro", "Escarcela",
+                        "Cuisses", "Pilar")),
+        "f_golpe": ((3, 2, 0), (8, 5, 0), (18, 10, 0), ("Calção rasgado", "Calça de couro", "Hakama", "Tassetes",
+                    "Centauro")),
+        "f_batedor": ((2, 3, 0), (5, 8, 0), (10, 16, 0), ("Calça escura", "Calça de caça", "Chausses", "Kyahan",
+                      "Pantera")),
+        "f_mira": ((4, 0, 0), (9, 3, 0), (18, 6, 0), ("Calça de lona", "Calça de montaria", "Braies", "Jodhpur",
+                   "Quíron")),
+        "f_conjuracao": ((4, 0, 0), (9, 0, 2), (20, 0, 3), ("Saia de retalhos", "Saia de lã", "Culote", "Sirwal",
+                         "Circe")),
+        "f_cura": ((0, 0, 2), (0, 4, 5), (0, 8, 9), ("Calça de saco", "Calça de linho", "Sarongue", "Dhoti",
+                   "Epione"))}),
+    "brincos": ("👂", 70, 300, {
+        "a_defesa": ((0, 4, 0), (0, 9, 0), (0, 16, 0), ("Argola torta", "Argolas de ferro", "Arrecada",
+                     "Pendente bizantino", "Penélope")),
+        "a_matanca": ((5, 0, 0), (10, 0, 0), (22, 0, 0), ("Osso na orelha", "Brinco de presa", "Fíbula",
+                      "Cravo de obsidiana", "Mordida")),
+        "a_mira": ((3, 1, 0), (7, 3, 0), (15, 6, 0), ("Anzol velho", "Brinco de pena", "Gota de âmbar",
+                   "Pingente etrusco", "Falcão")),
+        "a_conjuracao": ((3, 0, 1), (8, 0, 2), (16, 0, 4), ("Conta de vidro", "Brinco de quartzo", "Cabochão",
+                         "Camafeu", "Sibila")),
+        "a_cura": ((0, 0, 2), (0, 0, 5), (0, 4, 10), ("Semente furada", "Brinco de concha", "Pérola barroca",
+                   "Água-marinha", "Lótus"))}),
+    "bracelete": ("⌚", 70, 300, {
+        "a_defesa": ((0, 4, 0), (0, 9, 0), (0, 16, 0), ("Aro enferrujado", "Bracelete de ferro", "Bracial",
+                     "Avambraço", "Sentinela")),
+        "a_matanca": ((5, 0, 0), (10, 0, 0), (22, 0, 0), ("Correia suja", "Munhequeira de couro", "Brassard",
+                      "Manilha", "Garra")),
+        "a_mira": ((3, 1, 0), (7, 3, 0), (15, 6, 0), ("Cordão no pulso", "Protetor de arqueiro", "Yugake",
+                   "Zihgir", "Artêmis")),
+        "a_conjuracao": ((3, 0, 1), (8, 0, 2), (16, 0, 4), ("Fio vermelho", "Pulseira de cobre", "Escrava",
+                         "Armila", "Morgana")),
+        "a_cura": ((0, 0, 2), (0, 0, 5), (0, 4, 10), ("Fita desbotada", "Pulseira de contas", "Japamala",
+                   "Berloque", "Brígida"))})}
+
+
+def _rosa(branco, verde):
+    """Meio do caminho até a verde, mais um efeito secundário (cura, ou golpe em quem já cura)."""
+    golpe, defesa, cura = [(b + v) // 2 for b, v in zip(branco, verde)]
+    return (golpe + 3, defesa, cura) if cura else (golpe, defesa, 2)
+
+
+def _azul(verde, roxo):
+    return tuple((v + r) // 2 for v, r in zip(verde, roxo))
+
+
+def _linhas_novas():
+    """As peças que seguem um padrão, no mesmo formato de _ARSENAL."""
+    modelos = {tipo: [l for l in _ARSENAL if l[3] == tipo] for tipo in _ROSA_E_AZUL}
+    for tipo, (nome_rosa, nome_azul) in _ROSA_E_AZUL.items():
+        branco, verde, roxo = modelos[tipo]
+        _, icone, espaco, _, _, *_, atributo, _, preco, (skill, _nivel) = verde
+        yield (f"arma.{tipo}.rosa", icone, espaco, tipo, nome_rosa, *_rosa(branco[5:8], verde[5:8]), "", 0,
+               (branco[10] + preco) // 2, None)
+        yield (f"arma.{tipo}.azul", icone, espaco, tipo, nome_azul, *_azul(verde[5:8], roxo[5:8]), atributo, 3,
+               preco * 2, (skill, 25))
+    familias = []
+    for tipo, icone, atributo, skill, nomes in _ARMAS_DE_JOB:
+        modelo = modelos[HERDA[tipo]]  # mesma força e preço da família imitada
+        familias.append(("arma", tipo, icone, modelo[0][5:8], modelo[1][5:8], modelo[2][5:8], atributo, skill,
+                         modelo[0][10], modelo[1][10], nomes))
+    for espaco, (icone, preco_branco, preco_verde, tipos) in _PECAS_DE_FUNCAO.items():
+        for tipo, (branco, verde, roxo, nomes) in tipos.items():
+            familias.append((espaco, tipo, icone, branco, verde, roxo, *_FUNCOES[tipo], preco_branco,
+                             preco_verde, nomes))
+    for espaco, tipo, icone, branco, verde, roxo, atributo, skill, p_branco, p_verde, nomes in familias:
+        cores = (("branco", branco, "", 0, p_branco, None),
+                 ("rosa", _rosa(branco, verde), "", 0, (p_branco + p_verde) // 2, None),
+                 ("verde", verde, atributo, 2, p_verde, (skill, 10)),
+                 ("azul", _azul(verde, roxo), atributo, 3, p_verde * 2, (skill, 25)),
+                 ("roxo", roxo, atributo, 3, 0, None))
+        for (cor, valores, attr, bonus, preco, requisito), nome in zip(cores, nomes):
+            yield (f"{espaco}.{tipo}.{cor}", icone, espaco, tipo, nome, *valores, attr, bonus, preco, requisito)
+
+
+_ARSENAL += tuple(_linhas_novas())
 # id: (espaço, nome, % golpe, % menos dano, cura, atributo, bônus, preço, requisito)
 EQUIPAMENTOS = {i: (espaco, nome, *resto) for i, _, espaco, _, nome, *resto in _ARSENAL}
 ICONES = {linha[0]: linha[1] for linha in _ARSENAL}
@@ -582,7 +725,7 @@ DEFESA_MAXIMA = 60
 # a cor diz como se consegue: só a roxa não se vende (cai de chefes)
 RARIDADES = {"branco": "Branco", "rosa": "Rosa", "verde": "Verde", "azul": "Azul", "roxo": "Roxo",
              "maldito": "Amaldiçoado"}
-VAZIOS = {"cabeca": "👤", "amuleto": "⭕", "capa": "🧣", "arma": "✊", "corpo": "👕", "escudo": "✋",
+VAZIOS = {"pernas": "🦵", "brincos": "👂", "bracelete": "⌚", "cabeca": "👤", "amuleto": "⭕", "capa": "🧣", "arma": "✊", "corpo": "👕", "escudo": "✋",
           "luvas": "🧤", "cinto": "➰", "anel": "💍", "pes": "👣"}
 # o que vai na bolsa: 2 espaços, cada um se usa uma vez por expedição. id: (ícone, nome, efeito, preço)
 SUPRIMENTOS = {
@@ -1144,12 +1287,18 @@ def raridade_de(ident):
     return "rosa" if ident.endswith(".rosa") else "branco"
 
 
+def familia_de(ident):
+    """A família cujo efeito a arma usa."""
+    tipo = TIPO_DE.get(ident)
+    return HERDA.get(tipo, tipo)
+
+
 def duas_maos(ident):
-    return TIPO_DE.get(ident) in DUAS_MAOS
+    return familia_de(ident) in DUAS_MAOS
 
 
 def arma_de(x):
-    return TIPO_DE.get(x.get("equipado", {}).get("arma"))
+    return familia_de(x.get("equipado", {}).get("arma"))
 
 
 def dos_equipados(x):
@@ -1206,8 +1355,8 @@ def posses(loja, x):
 
 
 # quantas peças de cada grupo de espaços o mercador traz por dia (mais uma surpresa)
-VITRINE = ((("arma",), 2), (("cabeca", "corpo", "luvas", "pes"), 3), (("escudo", "capa", "cinto"), 1),
-           (("amuleto", "anel"), 1))
+VITRINE = ((("arma",), 2), (("cabeca", "corpo", "luvas", "pernas", "pes"), 3), (("escudo", "capa", "cinto"), 1),
+           (("amuleto", "anel", "brincos", "bracelete"), 1))
 CHANCE_DE_MALDITO = 0.2
 
 
@@ -1282,7 +1431,7 @@ def efeitos(ident):
     partes += [f"+{bonus} {ATRIBUTOS[atributo][:3]}"] if bonus else []
     if EQUIPAMENTOS[ident][0] == "arma":
         partes += ["ocupa as 2 mãos"] if duas_maos(ident) else []
-        partes.append(FAMILIAS[TIPO_DE[ident]])
+        partes.append(FAMILIAS[familia_de(ident)])
     if ident in MALDITOS:
         partes.append("AMALDIÇOADO: não sai até você morrer")
     return " · ".join(partes)
@@ -2923,10 +3072,9 @@ class Ficha(Gtk.Window):
                 grade.add(casa)
             dentro.pack_start(grade, False, False, 0)
 
-        ordem = ("arma", "escudo", "cabeca", "corpo", "luvas", "pes", "capa", "cinto", "amuleto", "anel")
         prateleira(f"Equipamento · {len(meus)}",
                    [self.casa(ICONES[i], EQUIPAMENTOS[i][1], self.ficha_do_item(i), self.classes_do_item(i))
-                    for i in sorted(meus, key=lambda i: (ordem.index(EQUIPAMENTOS[i][0]), EQUIPAMENTOS[i][1]))],
+                    for i in sorted(meus, key=lambda i: (ORDEM_DOS_ESPACOS.index(EQUIPAMENTOS[i][0]), EQUIPAMENTOS[i][1]))],
                    "Nenhuma peça ainda.")
         prateleira(f"Bênçãos · {len(reliquias)} de {len(RELIQUIAS)}",
                    [self.casa("✦", nome, f"{nome}: {efeito}") for k, (nome, efeito) in RELIQUIAS.items() if k in reliquias],
@@ -2996,7 +3144,9 @@ class Ficha(Gtk.Window):
 
     def ficha_do_item(self, ident):
         espaco, nome = EQUIPAMENTOS[ident][:2]
-        return f"{nome} · {RARIDADES[raridade_de(ident)]} · {ESPACOS[espaco]}\n" + efeitos(ident).replace(" · ", "\n")
+        tipo = TIPOS_NOMEADOS.get(TIPO_DE[ident])
+        onde = f"{ESPACOS[espaco]} ({tipo})" if tipo else ESPACOS[espaco]
+        return f"{nome} · {RARIDADES[raridade_de(ident)]} · {onde}\n" + efeitos(ident).replace(" · ", "\n")
 
     def classes_do_item(self, ident):
         return (raridade_de(ident),)
@@ -3024,8 +3174,9 @@ class Ficha(Gtk.Window):
         # o boneco: espaços dispostos em volta do corpo, e a bolsa embaixo
         boneco = self.coluna("Equipado")
         corpo = Gtk.Grid(column_spacing=6, row_spacing=6, halign=Gtk.Align.CENTER)
-        lugares = {"amuleto": (0, 0), "cabeca": (1, 0), "capa": (2, 0), "arma": (0, 1), "corpo": (1, 1),
-                   "escudo": (2, 1), "luvas": (0, 2), "cinto": (1, 2), "anel": (2, 2), "pes": (1, 3)}
+        lugares = {"brincos": (0, 0), "cabeca": (1, 0), "amuleto": (2, 0), "capa": (3, 0), "arma": (0, 1),
+                   "corpo": (1, 1), "escudo": (2, 1), "bracelete": (3, 1), "luvas": (0, 2), "pernas": (1, 2),
+                   "anel": (2, 2), "cinto": (3, 2), "pes": (1, 3)}
         for espaco, (coluna, linha_) in lugares.items():
             ident = x["equipado"].get(espaco)
             if ident:
@@ -3058,15 +3209,14 @@ class Ficha(Gtk.Window):
         mochila_ = self.coluna(f"Mochila · {len(meus)} " + ("peça" if len(meus) == 1 else "peças"))
         if meus:
             grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=2, row_spacing=2,
-                                min_children_per_line=5, max_children_per_line=6, valign=Gtk.Align.START)
-            ordem = ("arma", "escudo", "cabeca", "corpo", "luvas", "pes", "capa", "cinto", "amuleto", "anel")
-            for ident in sorted(meus, key=lambda i: (ordem.index(EQUIPAMENTOS[i][0]), EQUIPAMENTOS[i][1])):
+                                min_children_per_line=4, max_children_per_line=6, valign=Gtk.Align.START)
+            for ident in sorted(meus, key=lambda i: (ORDEM_DOS_ESPACOS.index(EQUIPAMENTOS[i][0]), EQUIPAMENTOS[i][1])):
                 grade.add(self.peca(ident, x))
             mochila_.pack_start(self.dona.rolagem(grade), True, True, 4)
         else:
             mochila_.pack_start(rotulo("Vazia. O mercador, na aba Loja, tem peças novas todo dia.", "apagado",
                                        halign=Gtk.Align.CENTER), True, True, 4)
-        mochila_.set_size_request(600, -1)
+        mochila_.set_size_request(500, -1)
         pagina.pack_start(mochila_, True, True, 0)
         return pagina
 

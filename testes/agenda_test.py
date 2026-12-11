@@ -522,14 +522,26 @@ class Equipamento(Base):
         self.assertEqual(len({p[1] for p in a.EQUIPAMENTOS.values()}), len(ids))
         familias = {(l[2], l[3]) for l in a._ARSENAL if l[0] not in a.MALDITOS}
         for espaco, tipo in familias:
-            pecas = [a.EQUIPAMENTOS[l[0]] for l in a._ARSENAL if (l[2], l[3]) == (espaco, tipo)]
-            self.assertEqual([bool(p[7]) for p in pecas], [True, True, False], (espaco, tipo))
-            self.assertEqual([bool(p[8]) for p in pecas], [False, True, False], (espaco, tipo))
-        self.assertEqual(len(ids), 3 * len(familias) + len(a.MALDITOS))
+            cores = [a.raridade_de(l[0]) for l in a._ARSENAL if (l[2], l[3]) == (espaco, tipo)]
+            esperado = ["branco", "verde", "roxo"]
+            if espaco == "arma" or tipo in a.TIPOS_NOMEADOS:
+                esperado = ["azul", "branco", "rosa", "roxo", "verde"]
+            self.assertEqual(sorted(cores), sorted(esperado), (espaco, tipo))
+        self.assertEqual(len(ids), 143 + 239)
         self.assertEqual({p[0] for p in a.EQUIPAMENTOS.values()}, set(a.ESPACOS))
+        self.assertEqual(set(a.ORDEM_DOS_ESPACOS), set(a.ESPACOS))
+        self.assertEqual(set(a.VAZIOS), set(a.ESPACOS))
         for i, p in a.EQUIPAMENTOS.items():
             self.assertTrue((not p[5] or p[5] in a.ATRIBUTOS) and (not p[8] or p[8][0] in a.SUBEIXOS), i)
-            self.assertTrue(p[0] != "arma" or a.TIPO_DE[i] in a.FAMILIAS, i)
+            self.assertTrue(p[0] != "arma" or a.familia_de(i) in a.FAMILIAS, i)
+
+    def test_arma_de_job_usa_efeito_conhecido(self):
+        loja, x = self.loja("arma.noulith.branco", "tampa", "arma.punhos.verde"), a.nova_expedicao(HOJE)
+        a.vestir_equipamento(x, loja, "tampa")
+        a.vestir_equipamento(x, loja, "arma.noulith.branco")  # imita o arco: duas mãos
+        self.assertEqual((x["equipado"], a.arma_de(x)), ({"arma": "arma.noulith.branco"}, "arco"))
+        a.vestir_equipamento(x, loja, "arma.punhos.verde")
+        self.assertEqual(a.arma_de(x), "mangual")
 
     def test_raridade_pela_forma_de_obter(self):
         cores = [a.raridade_de(i) for i in ("faca", "estilete", "rondel", "m_lamina", "bacamarte")]
