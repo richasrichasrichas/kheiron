@@ -1,0 +1,9 @@
+[Unit]
+Description=Sincroniza com o Google a cada 30 minutos
+
+[Timer]
+OnStartupSec=2min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target
