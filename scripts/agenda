@@ -202,13 +202,18 @@ def abertas(eventos, hoje):
 
 
 def novidades(externos, hoje):
-    """Linhas da manhã: aniversários de hoje e amanhã, compromissos de hoje."""
-    linhas = [f"♥ {e['titulo']}" if e.get("origem") == "aniversario"
-              else " ".join(p for p in (ORIGEM.get(e.get("origem"), "◇"), e.get("hora"), e["titulo"]) if p)
-              for e in do_dia(externos, hoje)]
+    """Linhas da manhã: aniversários de hoje e amanhã primeiro, depois feriados e compromissos."""
+    de_hoje = do_dia(externos, hoje)
+    linhas = [f"♥ {e['titulo']}" for e in de_hoje if e.get("origem") == "aniversario"]
     linhas += [f"♥ amanhã: {e['titulo']}" for e in do_dia(externos, hoje + timedelta(days=1))
                if e.get("origem") == "aniversario"]
-    return linhas[:5]
+    resto = sorted((e for e in de_hoje if e.get("origem") != "aniversario"),
+                   key=lambda e: e.get("origem") != "feriado")
+    linhas += [" ".join(p for p in (ORIGEM.get(e.get("origem"), "◇"), e.get("hora"), e["titulo"]) if p)
+               for e in resto]
+    if len(linhas) > 5:
+        linhas = linhas[:5] + [f"… e mais {len(linhas) - 5}"]
+    return linhas
 
 
 def mensagem(eventos, hoje, externos=(), manha=False):
