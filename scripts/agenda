@@ -5180,8 +5180,40 @@ class Agenda(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="br.local.agenda", flags=Gio.ApplicationFlags.FLAGS_NONE)
 
+    def foco_fixo(self, *_):
+        """O Hyprland prende o foco na agenda (stay_focused); com Ficha, skill etc. abertas, solta."""
+        GLib.timeout_add(150, self._ajustar_foco)
+
+    def _vigiar(self):
+        # Ficha, skills e diálogos são Gtk.Window soltas (não entram em get_windows): olha todas
+        abertas = sum(1 for j in Gtk.Window.list_toplevels() if j.get_visible() and not isinstance(j, Janela))
+        if abertas != getattr(self, "_abertas", 0):
+            self._abertas = abertas
+            self.foco_fixo()
+        return True
+
+    def _ajustar_foco(self):
+        outras = [j for j in Gtk.Window.list_toplevels() if j.get_visible() and not isinstance(j, Janela)]
+        try:
+            clientes = json.loads(subprocess.run(["hyprctl", "clients", "-j"], capture_output=True,
+                                                 text=True, timeout=3).stdout)
+            nossas = [c for c in clientes if c["class"] == "br.local.agenda"]
+            filhas = [c for c in nossas if c["title"] != "Agenda"]
+            for c in nossas:
+                if c["title"] == "Agenda":
+                    subprocess.run(["hyprctl", "dispatch", 'hl.dsp.window.set_prop({window="address:%s", '
+                                    'prop="stay_focused", value="%d"})' % (c["address"], 0 if outras else 1)],
+                                   capture_output=True, timeout=3)
+                    alvo = (filhas[-1] if filhas else c)["address"]  # solto o foco, entrega à janela de cima
+                    subprocess.run(["hyprctl", "dispatch", 'hl.dsp.focus({window="address:%s"})' % alvo],
+                                   capture_output=True, timeout=3)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            pass
+        return False
+
     def do_startup(self):
         Gtk.Application.do_startup(self)
+        GLib.timeout_add(250, self._vigiar)
         estilo = Gtk.CssProvider()
         estilo.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), estilo,
