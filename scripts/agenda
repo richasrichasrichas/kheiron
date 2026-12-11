@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""Agenda sépia: calendário, compromissos do dia e os próximos. Abre no login e com Super+A.
+
+Os compromissos ficam em ~/.local/share/agenda/eventos.json (fora do repositório).
+Atalhos: digitar "14:30 dentista" + Enter adiciona; Delete apaga o selecionado;
+Alt+← → muda o dia; Ctrl+H volta a hoje; Esc fecha.
+"""
+import calendar
+import json
+import os
+import re
+import sys
+import uuid
+from datetime import date, timedelta
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gio, GLib, Gtk
+
+ARQUIVO = os.path.expanduser("~/.local/share/agenda/eventos.json")
+DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
+         "agosto", "setembro", "outubro", "novembro", "dezembro")
+REPETE = (("", "uma vez"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
+
+CSS = b"""
+window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: Inter;
+         background-image: radial-gradient(circle at top left, rgba(245,236,217,0.14), rgba(245,236,217,0) 320px),
+                           radial-gradient(circle at bottom right, rgba(230,200,138,0.10), rgba(230,200,138,0) 280px); }
+.placa { padding: 12px; border-radius: 12px; border: 1px solid rgba(245,236,217,0.05);
+         border-top-color: rgba(245,236,217,0.40); border-left-color: rgba(245,236,217,0.20);
+         background-image: linear-gradient(160deg, rgba(245,236,217,0.06), rgba(245,236,217,0.01) 55%); }
+.titulo { font-size: 20px; font-weight: 700; color: #f5ecd9; }
+.apagado { color: #a8987a; }
+.hora { color: #e6c88a; font-weight: 600; }
+calendar { background: transparent; color: #f0e4cc; border: none; padding: 4px; font-size: 15px; }
+calendar.header, calendar.button { color: #e6c88a; background: transparent; border: none; }
+calendar:selected { background-color: #b8955a; color: #1f1810; border-radius: 8px; }
+calendar:indeterminate { color: #5a4c36; }
+calendar.highlight { color: #a8987a; }
+list { background: transparent; }
+row { border-radius: 8px; padding: 6px 8px; border: 1px solid transparent; outline: none; }
+row:selected, row:focus {
+    background-image: linear-gradient(to bottom, rgba(230,200,138,0.26), rgba(230,200,138,0.08));
+    background-color: transparent; border-top-color: rgba(245,236,217,0.55);
+    border-left-color: rgba(245,236,217,0.28); color: #f5ecd9; }
+entry, combobox button, button {
+    background-image: none; background-color: rgba(0,0,0,0.25); color: #f0e4cc; box-shadow: none;
+    text-shadow: none; border-radius: 9px; border: 1px solid rgba(245,236,217,0.07);
+    border-top-color: rgba(245,236,217,0.34); border-left-color: rgba(245,236,217,0.18); }
+button:hover { background-color: rgba(230,200,138,0.22); }
+entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
+"""
+
+
+def carregar():
+    try:
+        with open(ARQUIVO, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError):
+        # arquivo estragado: guarda uma cópia em vez de sobrescrever
+        os.replace(ARQUIVO, ARQUIVO + ".estragado")
+        return []
+
+
+def salvar(eventos):
+    os.makedirs(os.path.dirname(ARQUIVO), mode=0o700, exist_ok=True)
+    with open(ARQUIVO + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(eventos, f, ensure_ascii=False, indent=1)
+    os.replace(ARQUIVO + ".tmp", ARQUIVO)
+
+
+def acontece(evento, dia):
+    inicio = date.fromisoformat(evento["data"])
+    if dia < inicio:
+        return False
+    repete = evento.get("repete", "")
+    if repete == "semana":
+        return (dia - inicio).days % 7 == 0
+    ultimo = calendar.monthrange(dia.year, dia.month)[1]
+    mesmo_dia = dia.day == min(inicio.day, ultimo)  # dia 31 cai no fim dos meses curtos
+    if repete == "mes":
+        return mesmo_dia
+    if repete == "ano":
+        return dia.month == inicio.month and mesmo_dia
+    return dia == inicio
+
+
+def do_dia(eventos, dia):
+    return sorted((e for e in eventos if acontece(e, dia)), key=lambda e: (e.get("hora", ""), e["titulo"]))
+
+
+def separar(texto):
+    """'14h30 dentista' -> ('14:30', 'dentista'); sem horário -> ('', texto)."""
+    m = re.match(r"^\s*([01]?\d|2[0-3])(?:[:h]([0-5]\d)|h)\s+(.+)$", texto)
+    if not m:
+        return "", texto.strip()
+    return f"{int(m.group(1)):02d}:{m.group(2) or '00'}", m.group(3).strip()
+
+
+def nome_do_dia(dia):
+    delta = (dia - date.today()).days
+    perto = {0: "Hoje", 1: "Amanhã", -1: "Ontem"}.get(delta)
+    escrito = f"{DIAS[dia.weekday()]}, {dia.day} de {MESES[dia.month - 1]}"
+    return f"{perto} · {escrito}" if perto else escrito.capitalize()
+
+
+def rotulo(texto, classe=None, **opcoes):
+    r = Gtk.Label(label=texto, xalign=0, **opcoes)
+    if classe:
+        r.get_style_context().add_class(classe)
+    return r
+
+
+def linha(evento, prefixo=""):
+    caixa = Gtk.Box(spacing=10)
+    quando = " ".join(p for p in (prefixo, evento.get("hora", "")) if p) or "•"
+    caixa.pack_start(rotulo(quando, "hora"), False, False, 0)
+    caixa.pack_start(rotulo(evento["titulo"], wrap=True), True, True, 0)
+    if evento.get("repete"):
+        caixa.pack_end(rotulo("↻", "apagado"), False, False, 0)
+    r = Gtk.ListBoxRow()
+    r.add(caixa)
+    r.evento = evento
+    return r
+
+
+class Janela(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Agenda")
+        self.set_default_size(820, 500)
+        self.eventos = carregar()
+
+        raiz = Gtk.Box(spacing=12, margin=14)
+        self.add(raiz)
+
+        esquerda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        raiz.pack_start(esquerda, False, False, 0)
+        placa = self.placa(esquerda)
+        self.calendario = Gtk.Calendar()
+        self.calendario.set_size_request(300, 240)
+        self.calendario.connect("day-selected", lambda *_: self.atualizar())
+        self.calendario.connect("month-changed", lambda *_: self.marcar())
+        placa.pack_start(self.calendario, False, False, 0)
+        hoje = Gtk.Button(label="Hoje")
+        hoje.connect("clicked", lambda *_: self.ir(date.today()))
+        placa.pack_start(hoje, False, False, 6)
+
+        direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        raiz.pack_start(direita, True, True, 0)
+
+        do_dia_placa = self.placa(direita, expandir=True)
+        self.titulo = rotulo("", "titulo")
+        do_dia_placa.pack_start(self.titulo, False, False, 0)
+        self.lista = Gtk.ListBox()
+        self.lista.set_placeholder(self.vazio("Nada marcado."))
+        do_dia_placa.pack_start(self.rolagem(self.lista), True, True, 6)
+        novo = Gtk.Box(spacing=6)
+        self.campo = Gtk.Entry(placeholder_text="Novo: 14:30 dentista  (Enter)")
+        self.campo.connect("activate", lambda *_: self.adicionar())
+        self.repete = Gtk.ComboBoxText()
+        for chave, nome in REPETE:
+            self.repete.append(chave or "nao", nome)
+        self.repete.set_active(0)
+        novo.pack_start(self.campo, True, True, 0)
+        novo.pack_start(self.repete, False, False, 0)
+        do_dia_placa.pack_start(novo, False, False, 0)
+        dica = rotulo("14:30 dentista + Enter  ·  Delete apaga  ·  Esc fecha", "apagado")
+        do_dia_placa.pack_start(dica, False, False, 6)
+
+        proximos = self.placa(direita, expandir=True)
+        proximos.pack_start(rotulo("Próximos 14 dias", "apagado"), False, False, 0)
+        self.futuros = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        self.futuros.set_placeholder(self.vazio("Agenda livre."))
+        self.futuros.connect("row-activated", lambda _, r: self.ir(r.dia))
+        proximos.pack_start(self.rolagem(self.futuros), True, True, 6)
+
+        self.connect("key-press-event", self.tecla)
+        self.ir(date.today())
+
+    def placa(self, pai, expandir=False):
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        caixa.get_style_context().add_class("placa")
+        pai.pack_start(caixa, expandir, expandir, 0)
+        return caixa
+
+    def rolagem(self, filho):
+        s = Gtk.ScrolledWindow()
+        s.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        s.add(filho)
+        return s
+
+    def vazio(self, texto):
+        r = rotulo(texto, "apagado")
+        r.show()
+        return r
+
+    def dia(self):
+        ano, mes, dia = self.calendario.get_date()
+        return date(ano, mes + 1, dia)
+
+    def ir(self, dia):
+        self.calendario.select_month(dia.month - 1, dia.year)
+        self.calendario.select_day(dia.day)
+        self.atualizar()
+        self.campo.grab_focus()
+
+    def marcar(self):
+        ano, mes, _ = self.calendario.get_date()
+        self.calendario.clear_marks()
+        for d in range(1, calendar.monthrange(ano, mes + 1)[1] + 1):
+            if do_dia(self.eventos, date(ano, mes + 1, d)):
+                self.calendario.mark_day(d)
+
+    def atualizar(self):
+        dia = self.dia()
+        self.titulo.set_text(nome_do_dia(dia))
+        for lista in (self.lista, self.futuros):
+            for filho in lista.get_children():
+                lista.remove(filho)
+        for e in do_dia(self.eventos, dia):
+            self.lista.add(linha(e))
+        for n in range(1, 15):
+            d = date.today() + timedelta(days=n)
+            for e in do_dia(self.eventos, d):
+                r = linha(e, f"{DIAS[d.weekday()][:3]} {d.day:02d}/{d.month:02d}")
+                r.dia = d
+                self.futuros.add(r)
+        self.lista.show_all()
+        self.futuros.show_all()
+        self.marcar()
+
+    def adicionar(self):
+        hora, titulo = separar(self.campo.get_text())
+        if not titulo:
+            return
+        repete = self.repete.get_active_id()
+        self.eventos.append({"id": uuid.uuid4().hex, "data": self.dia().isoformat(), "hora": hora,
+                             "titulo": titulo, "repete": "" if repete == "nao" else repete})
+        salvar(self.eventos)
+        self.campo.set_text("")
+        self.repete.set_active(0)
+        self.atualizar()
+
+    def apagar(self):
+        escolhido = self.lista.get_selected_row()
+        if escolhido is None:
+            return False
+        evento = escolhido.evento
+        if evento.get("repete"):
+            pergunta = Gtk.MessageDialog(transient_for=self, modal=True, buttons=Gtk.ButtonsType.OK_CANCEL,
+                                         text=f"Apagar “{evento['titulo']}” e todas as repetições?")
+            resposta = pergunta.run()
+            pergunta.destroy()
+            if resposta != Gtk.ResponseType.OK:
+                return True
+        self.eventos = [e for e in self.eventos if e["id"] != evento["id"]]
+        salvar(self.eventos)
+        self.atualizar()
+        return True
+
+    def tecla(self, _, ev):
+        ctrl = ev.state & Gdk.ModifierType.CONTROL_MASK
+        alt = ev.state & Gdk.ModifierType.MOD1_MASK
+        if ev.keyval == Gdk.KEY_Escape:
+            self.close()
+        elif ev.keyval == Gdk.KEY_Delete and not self.campo.is_focus():
+            return self.apagar()
+        elif alt and ev.keyval in (Gdk.KEY_Left, Gdk.KEY_Right):
+            self.ir(self.dia() + timedelta(days=-1 if ev.keyval == Gdk.KEY_Left else 1))
+        elif ctrl and ev.keyval == Gdk.KEY_h:
+            self.ir(date.today())
+        else:
+            return False
+        return True
+
+
+class Agenda(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="br.local.agenda", flags=Gio.ApplicationFlags.FLAGS_NONE)
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        estilo = Gtk.CssProvider()
+        estilo.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), estilo,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def do_activate(self):
+        janela = self.get_active_window() or Janela(self)
+        janela.show_all()
+        janela.present()
+
+
+if __name__ == "__main__":
+    GLib.set_prgname("br.local.agenda")
+    sys.exit(Agenda().run(sys.argv))
