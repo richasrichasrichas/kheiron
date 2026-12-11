@@ -154,7 +154,6 @@ ATRIBUTO_DO_SUBEIXO = {"programacao": "int", "redes": "int", "financas": "int", 
 TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipamento": "Equipamento",
                 "colecionavel": "Colecionável"}
 LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
-PRECO_DESCANSO = 25
 BACKUPS = os.path.expanduser("~/.local/share/agenda-backups")
 PRECO_DESCANSO, PRECO_POCAO, PRECO_SELO, DIAS_DO_SELO = 25, 60, 80, 14
 # (título, custo, tipo, atributo, bônus, único, requisito). Requisito: ("nivel", n) ou (skill, n).
@@ -185,10 +184,6 @@ CATALOGO = (
     ("Coroa de louros", 800, "colecionavel", "", 0, True, ("nivel", 10)),
     ("Dragão de estimação", 3000, "colecionavel", "", 0, True, ("nivel", 20)))
 VERSAO_CATALOGO = 2
-PRECO_DESCANSO = 25
-BACKUPS = os.path.expanduser("~/.local/share/agenda-backups")
-PREMIOS_INICIAIS = (("Café especial", 30, "consumivel", "", 0), ("Uma hora de jogo", 45, "descanso", "", 0),
-                    ("Passeio ao ar livre", 60, "colecionavel", "", 0), ("Livro novo", 90, "equipamento", "int", 1))
 REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
