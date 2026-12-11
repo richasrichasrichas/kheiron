@@ -485,90 +485,100 @@ class Conquistas(Base):
 
 
 class Equipamento(Base):
-    def test_tres_por_tipo_e_um_lendario(self):
-        self.assertEqual((len(a.EQUIPAMENTOS), len(a._ARSENAL)), (66, 66))
-        self.assertEqual(len({p[1] for p in a.EQUIPAMENTOS.values()}), 66)
-        for espaco, tipos in a.TIPOS_DE_EQUIPAMENTO.items():
-            for tipo in tipos:
-                pecas = [p for i, p in a.EQUIPAMENTOS.items() if p[0] == espaco and a.TIPO_DE[i] == tipo]
-                self.assertEqual([bool(p[7]) for p in pecas], [True, True, False], (espaco, tipo))
-                self.assertEqual([bool(p[8]) for p in pecas], [False, True, False], (espaco, tipo))
-        for p in a.EQUIPAMENTOS.values():
-            self.assertTrue((not p[5] or p[5] in a.ATRIBUTOS) and (not p[8] or p[8][0] in a.SUBEIXOS))
+    def loja(self, *ids):
+        return {"compras": [{"premio": "eq:" + i, "custo": 0} for i in ids]}
 
-    def test_duas_maos_e_distancia(self):
-        compras = [{"premio": "eq:" + i, "custo": 0} for i in ("pena", "marreta", "tampa", "estilingue", "caderno")]
-        loja, x = {"compras": compras}, a.nova_expedicao(HOJE)
-        a.vestir_equipamento(x, loja, "tampa")
-        a.vestir_equipamento(x, loja, "marreta")
-        self.assertEqual(x["equipado"], {"arma": "marreta"})
-        a.vestir_equipamento(x, loja, "tampa")
-        self.assertEqual(x["equipado"], {"escudo": "tampa"})
-        a.vestir_equipamento(x, loja, "pena")
-        self.assertEqual(x["equipado"], {"escudo": "tampa", "arma": "pena"})
-        x["chefe"] = {"skill": "redes", "andar": 5, "vida": 500, "dano": 0}
-        d = next(HOJE + timedelta(n) for n in range(60) if a.porta_do_dia(HOJE + timedelta(n)) == "corredor")
-        perto = a.contas_do_dia(x, d, [], [], set())["dano"]
-        a.vestir_equipamento(x, loja, "estilingue")  # à distância, de uma mão: o escudo fica
-        self.assertEqual(x["equipado"]["escudo"], "tampa")
-        self.assertEqual(perto - a.contas_do_dia(x, d, [], [], set())["dano"], 2)
-        a.vestir_equipamento(x, loja, "caderno")  # grimório toma o lugar do escudo
-        self.assertEqual(x["equipado"]["escudo"], "caderno")
-        a.vestir_equipamento(x, loja, "marreta")
-        self.assertNotIn("escudo", x["equipado"])
-        self.assertIn("−10% golpe", a.efeitos("papelao"))
+    def dia_comum(self):
+        return next(HOJE + timedelta(n) for n in range(60) if a.porta_do_dia(HOJE + timedelta(n)) == "corredor")
 
-    def test_compra_nao_desaloja(self):
-        x = {**a.nova_expedicao(HOJE), "equipado": {"arma": "marreta"}}
-        self.assertFalse(a.cabe_sem_tirar_nada(x, "caderno"))
-        self.assertFalse(a.cabe_sem_tirar_nada(x, "pena"))
-        self.assertTrue(a.cabe_sem_tirar_nada(x, "colete"))
-        x["equipado"] = {"escudo": "tampa"}
-        self.assertFalse(a.cabe_sem_tirar_nada(x, "arco"))
-        self.assertTrue(a.cabe_sem_tirar_nada(x, "pena"))
+    def test_arsenal_coerente(self):
+        ids = [linha[0] for linha in a._ARSENAL]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len({p[1] for p in a.EQUIPAMENTOS.values()}), len(ids))
+        colunas = [c for _, cs in a.ESTANTES.values() for c in cs]
+        self.assertEqual(len(colunas), len(set(colunas)))
+        for espaco, tipo in colunas:
+            pecas = [a.EQUIPAMENTOS[l[0]] for l in a._ARSENAL if (l[2], l[3]) == (espaco, tipo)]
+            self.assertEqual([bool(p[7]) for p in pecas], [True, True, False], (espaco, tipo))
+            self.assertEqual([bool(p[8]) for p in pecas], [False, True, False], (espaco, tipo))
+        self.assertEqual(len(ids), 3 * len(colunas) + len(a.MALDITOS))
+        self.assertEqual({p[0] for p in a.EQUIPAMENTOS.values()}, set(a.ESPACOS))
+        for i, p in a.EQUIPAMENTOS.items():
+            self.assertTrue((not p[5] or p[5] in a.ATRIBUTOS) and (not p[8] or p[8][0] in a.SUBEIXOS), i)
+            self.assertTrue(p[0] != "arma" or a.TIPO_DE[i] in a.FAMILIAS, i)
 
-    def test_pedra_de_amolar(self):
-        x = a.nova_expedicao(HOJE)
-        a.guardar_na_bolsa(x, "pedra", 999)
-        self.assertFalse(a.usar_da_bolsa(x, 0, [], HOJE))  # sem chefe
-        x["chefe"] = {"skill": "redes", "andar": 5, "vida": 500, "dano": 0}
-        base = a.forca_do_golpe(x, HOJE.isoformat())
-        self.assertTrue(a.usar_da_bolsa(x, 0, [], HOJE))
-        self.assertEqual(a.forca_do_golpe(x, HOJE.isoformat()), 2 * base)
-
-    def test_compra_veste_e_soma(self):
+    def test_compra_e_veste(self):
         eventos = [quest(f"q{n}", skill="redes") for n in range(6)]
         a.salvar(eventos)
         for e in eventos:
             a.atualizar_historico(e, HOJE)
         loja, x = a.carregar_loja(), a.nova_expedicao(HOJE)
-        self.assertFalse(a.vestir_equipamento(x, loja, "colete"))
-        self.assertFalse(a.comprar_equipamento(eventos, loja, x, "lamina", HOJE))  # só de chefe
-        self.assertFalse(a.comprar_equipamento(eventos, loja, x, "teclado", HOJE))  # requer programação
-        for ident in ("colete", "manto", "pena"):
+        self.assertFalse(a.vestir_equipamento(x, loja, "recruta"))
+        self.assertFalse(a.comprar_equipamento(eventos, loja, x, "radiante", HOJE))  # só de chefe
+        self.assertFalse(a.comprar_equipamento(eventos, loja, x, "cavaleiro", HOJE))  # requer escrita
+        for ident in ("recruta", "couraca", "faca"):
             self.assertTrue(a.comprar_equipamento(eventos, loja, x, ident, HOJE), ident)
             self.assertTrue(a.vestir_equipamento(x, loja, ident))
-        self.assertEqual(x["equipado"], {"corpo": "manto", "arma": "pena"})
+        self.assertEqual(x["equipado"], {"corpo": "couraca", "arma": "faca"})
         self.assertEqual(a.dos_equipados(x), {"golpe": 10, "defesa": 20, "cura": 0})
         self.assertEqual(a.mochila(loja), ({}, []))
         a.salvar_expedicao(x)
-        self.assertEqual(a.jogo(eventos, HOJE, loja)["atributos"]["int"], 10 + 6 + 2)
-        a.vestir_equipamento(x, loja, "pena")
+        self.assertEqual(a.jogo(eventos, HOJE, loja)["atributos"]["con"], 12)
+        a.vestir_equipamento(x, loja, "faca")
         self.assertNotIn("arma", x["equipado"])
 
-    def test_efeito_no_dia_e_sobrevive_a_morte(self):
-        d = next(HOJE + timedelta(n) for n in range(60) if a.porta_do_dia(HOJE + timedelta(n)) == "corredor")
-        feito = [{"dia": d.isoformat(), "xp": 100, "dificuldade": "facil"}]
-        chefe = {"skill": "redes", "andar": 5, "vida": 500, "dano": 0}
-        x = {**a.nova_expedicao(d), "chefe": chefe, "equipado": {"arma": "lamina", "cabeca": "capuz"}}
-        r = a.contas_do_dia(x, d, [], feito, set())
-        self.assertEqual((r["golpe"], r["cura"]), (150, 12))
-        self.assertEqual(a.chefe_ao_vivo(x, feito, d)["resta"], 350)
-        x = {**a.nova_expedicao(d), "equipado": {"corpo": "armadura", "pes": "hermes", "cabeca": "coroa"}}
-        self.assertEqual(a.contas_do_dia(x, d, [], [], set())["dano"], 4)  # 10 com o teto de 60%
-        x["hp"] = 1
+    def test_duas_maos_e_compra_que_nao_desaloja(self):
+        loja, x = self.loja("caseira", "marreta", "tampa", "estilingue", "caderno"), a.nova_expedicao(HOJE)
+        a.vestir_equipamento(x, loja, "tampa")
+        a.vestir_equipamento(x, loja, "marreta")
+        self.assertEqual(x["equipado"], {"arma": "marreta"})
+        self.assertFalse(a.cabe_sem_tirar_nada(x, "caderno"))
+        a.vestir_equipamento(x, loja, "tampa")
+        self.assertEqual(x["equipado"], {"escudo": "tampa"})
+        self.assertFalse(a.cabe_sem_tirar_nada(x, "arco"))
+        a.vestir_equipamento(x, loja, "estilingue")
+        self.assertEqual(x["equipado"], {"escudo": "tampa", "arma": "estilingue"})
+
+    def test_cada_familia_bate_do_seu_jeito(self):
+        chefe = {"skill": "redes", "andar": 5, "vida": 999, "dano": 0}
+        d = self.dia_comum().isoformat()
+        quests = [{"xp": 100, "dificuldade": "epica", "subeixo": "redes"}, {"xp": 10, "dificuldade": "facil"}]
+
+        def bate(arma):
+            return a.golpe_do_dia({"equipado": {"arma": arma} if arma else {}}, chefe, quests, d)
+
+        self.assertEqual(bate(None), 210)
+        self.assertEqual(bate("caseira"), 210 * 110 // 100 + 10)
+        self.assertEqual(bate("machadinha"), (210 + 25) * 110 // 100)
+        self.assertEqual(bate("porrete"), (210 + 50) * 110 // 100)
+        self.assertEqual(bate("faca"), (210 + 5) * 110 // 100)
+        self.assertEqual(bate("marreta"), (210 + 100) * 122 // 100)
+        self.assertEqual(bate("besta"), (210 + 200) * 115 // 100)
+        self.assertEqual(a.golpe_do_dia({"equipado": {"arma": "caseira"}}, chefe, [], d), 0)
+
+    def test_ataque_do_chefe_conforme_a_arma(self):
+        d = self.dia_comum()
+        base = {**a.nova_expedicao(d), "chefe": {"skill": "redes", "andar": 5, "vida": 999, "dano": 0}}
+        dano = {arma: a.contas_do_dia({**base, "equipado": {"arma": arma}}, d, [], [], set())["dano"]
+                for arma in ("caseira", "arco", "forcado")}
+        self.assertEqual(dano, {"caseira": 15, "arco": 12, "forcado": 10})
+
+    def test_maldito_so_sai_morrendo(self):
+        loja, x = self.loja("m_lamina", "caseira", "tampa", "marreta"), a.nova_expedicao(HOJE)
+        self.assertFalse(a.cabe_sem_tirar_nada(x, "m_lamina"))
+        self.assertTrue(a.vestir_equipamento(x, loja, "m_lamina"))
+        for ident in ("m_lamina", "caseira", "marreta"):
+            self.assertFalse(a.vestir_equipamento(x, loja, ident), ident)
+        self.assertTrue(a.vestir_equipamento(x, loja, "tampa"))
+        d = self.dia_comum()
+        self.assertEqual(a.contas_do_dia({**x, "equipado": {"arma": "m_lamina"}}, d, [], [], set())["dano"], 12)
+        x = {**x, "hp": 1, "inicio": d.isoformat(), "fechado": (d - timedelta(1)).isoformat()}
         morto, _ = a.avancar(x, [], [], {"premios": [], "compras": []}, d + timedelta(2))
-        self.assertEqual(morto["equipado"], x["equipado"])
+        self.assertEqual(morto["equipado"], {"escudo": "tampa"})
+
+    def test_resumo_com_valores_negativos(self):
+        self.assertEqual(a.resumo_do_traje({"golpe": 0, "defesa": 0, "cura": 0}), "+0% golpe · −0% dano · +0 cura")
+        self.assertEqual(a.resumo_do_traje({"golpe": -10, "defesa": -15, "cura": -8}), "−10% golpe · +15% dano · −8 cura")
 
     def test_chefes_derrubam_lendarios_sem_repetir(self):
         vitorias = [{"skill": "redes", "andar": 5 * n, "dia": dia(n).isoformat()} for n in range(1, 8)]
@@ -578,6 +588,11 @@ class Equipamento(Base):
         self.assertTrue(all(not a.EQUIPAMENTOS[i][7] for i in caidos))
         x = {**a.nova_expedicao(HOJE), "vitorias": vitorias[:1]}
         self.assertEqual(a.posses({"compras": []}, x), set(caidos[:1]))
+
+    def test_item_antigo_some_sem_quebrar(self):
+        a.salvar_expedicao({**a.nova_expedicao(HOJE), "equipado": {"arma": "pena", "corpo": "couraca"}})
+        self.assertEqual(a.carregar_expedicao(HOJE)["equipado"], {"corpo": "couraca"})
+        self.assertEqual(a.posses(self.loja("pena"), a.nova_expedicao(HOJE)), set())
 
 
 class Bolsa(Base):
