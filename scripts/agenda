@@ -152,61 +152,61 @@ def nivel_de(skill):
 # (nome, como ganhar, quanto você tem, meta, moedas de recompensa, título que libera)
 CATEGORIAS = {
     "Quests": (
-        ("Primeiro traço", "Concluir 1 quest", quanto("feitas"), 1, 10, "do Primeiro Traço"),
-        ("Dezena", "Concluir 10 quests", quanto("feitas"), 10, 20, "da Mão Firme"),
-        ("Meia centena", "Concluir 50 quests", quanto("feitas"), 50, 50, "do Passo Certo"),
-        ("Centena", "Concluir 100 quests", quanto("feitas"), 100, 100, "das Cem Batalhas"),
-        ("Quinhentas", "Concluir 500 quests", quanto("feitas"), 500, 400, "da Marcha Longa"),
-        ("Milhar", "Concluir 1000 quests", quanto("feitas"), 1000, 1000, "da Lenda Viva"),
-        ("Matador de gigantes", "Concluir uma quest épica", quanto("epicas"), 1, 30, "Mata-Gigantes"),
-        ("Titã", "Concluir 25 quests épicas", quanto("epicas"), 25, 300, "dos Titãs"),
-        ("Dia de fúria", "Concluir 5 quests num dia", quanto("melhor_dia"), 5, 40, "da Tempestade"),
-        ("Herói", "Chegar ao nível 10 de personagem", quanto("nivel"), 10, 150, "dos Heróis")),
+        ("Primeiro traço", "Concluir 1 quest", quanto("feitas"), 1, 10, "É Perigoso Ir Só"),
+        ("Dezena", "Concluir 10 quests", quanto("feitas"), 10, 20, "Pegando o Jeito"),
+        ("Meia centena", "Concluir 50 quests", quanto("feitas"), 50, 50, "Memento Vivere"),
+        ("Centena", "Concluir 100 quests", quanto("feitas"), 100, 100, "This Is Sparta"),
+        ("Quinhentas", "Concluir 500 quests", quanto("feitas"), 500, 400, "Água Mole em Pedra Dura"),
+        ("Milhar", "Concluir 1000 quests", quanto("feitas"), 1000, 1000, "Mais de 8000 (Quase)"),
+        ("Matador de gigantes", "Concluir uma quest épica", quanto("epicas"), 1, 30, "Shadow of the Colossus"),
+        ("Titã", "Concluir 25 quests épicas", quanto("epicas"), 25, 300, "Rip and Tear"),
+        ("Dia de fúria", "Concluir 5 quests num dia", quanto("melhor_dia"), 5, 40, "Café na Veia"),
+        ("Herói", "Chegar ao nível 10 de personagem", quanto("nivel"), 10, 150, "Jornada do Herói")),
     "Constância": (
-        ("Fagulha", "3 dias seguidos", quanto("recorde"), 3, 15, "da Fagulha"),
-        ("Semana viva", "7 dias seguidos", quanto("recorde"), 7, 40, "da Constância"),
-        ("Mês inteiro", "30 dias seguidos", quanto("recorde"), 30, 200, "da Vontade de Ferro"),
-        ("Cem dias", "100 dias seguidos", quanto("recorde"), 100, 600, "da Chama Eterna"),
-        ("Um ano", "365 dias seguidos", quanto("recorde"), 365, 3000, "do Ano Inteiro"),
-        ("Dia limpo", "Zerar um dia com 3+ quests", quanto("limpos"), 1, 15, "do Método"),
-        ("Casa em ordem", "Zerar 30 dias com 3+ quests", quanto("limpos"), 30, 200, "da Ordem Impecável"),
-        ("Presença", "Quests em 100 dias diferentes", quanto("dias_ativos"), 100, 250, "da Presença"),
-        ("Alvorada", "Concluir uma quest antes das 7h", quanto("madrugou"), 1, 25, "da Alvorada"),
-        ("Coruja", "Concluir uma quest depois das 23h", quanto("corujou"), 1, 25, "da Lua Alta")),
+        ("Fagulha", "3 dias seguidos", quanto("recorde"), 3, 15, "Só Mais Um Dia"),
+        ("Semana viva", "7 dias seguidos", quanto("recorde"), 7, 40, "Sextou com Mérito"),
+        ("Mês inteiro", "30 dias seguidos", quanto("recorde"), 30, 200, "Disciplina é Liberdade"),
+        ("Cem dias", "100 dias seguidos", quanto("recorde"), 100, 600, "Cem Anos de Constância"),
+        ("Um ano", "365 dias seguidos", quanto("recorde"), 365, 3000, "Amor Fati"),
+        ("Dia limpo", "Zerar um dia com 3+ quests", quanto("limpos"), 1, 15, "Zerei o Jogo"),
+        ("Casa em ordem", "Zerar 30 dias com 3+ quests", quanto("limpos"), 30, 200, "Marie Kondo Aprova"),
+        ("Presença", "Quests em 100 dias diferentes", quanto("dias_ativos"), 100, 250, "Aqui e Agora"),
+        ("Alvorada", "Concluir uma quest antes das 7h", quanto("madrugou"), 1, 25, "Acorda, Samurai"),
+        ("Coruja", "Concluir uma quest depois das 23h", quanto("corujou"), 1, 25, "Dormir é Para os Fracos")),
     "Skills": (
-        ("Adepto", "Uma skill no nível 10", maior_nivel, 10, 50, "do Ofício"),
-        ("Veterano", "Uma skill no nível 25", maior_nivel, 25, 200, "da Longa Estrada"),
-        ("Mestre", "Uma skill no nível 50", maior_nivel, 50, 800, "da Maestria"),
-        ("A capa", "Uma skill no nível 99", maior_nivel, 99, 5000, "da Capa"),
+        ("Adepto", "Uma skill no nível 10", maior_nivel, 10, 50, "Padawan"),
+        ("Veterano", "Uma skill no nível 25", maior_nivel, 25, 200, "Joelho Flechado"),
+        ("Mestre", "Uma skill no nível 50", maior_nivel, 50, 800, "Faixa Preta"),
+        ("A capa", "Uma skill no nível 99", maior_nivel, 99, 5000, "Tocar Grama Nunca Mais"),
         ("Polímata", "Cinco skills no nível 10", lambda j: sum(n >= 10 for n in j["niveis"].values()), 5, 300,
-         "das Muitas Artes"),
-        ("Quatro pilares", "Treinar os quatro pilares", quanto("pilares_treinados"), 4, 50, "do Equilíbrio"),
-        ("Compilado", "Programação no nível 10", nivel_de("programacao"), 10, 50, "do Código"),
-        ("Conectado", "Redes no nível 10", nivel_de("redes"), 10, 50, "das Teias"),
-        ("No azul", "Finanças no nível 10", nivel_de("financas"), 10, 50, "do Ouro"),
-        ("Tudo no lugar", "Organização no nível 10", nivel_de("organizacao"), 10, 50, "das Gavetas"),
-        ("Corpo desperto", "Esportes no nível 10", nivel_de("esportes"), 10, 50, "do Aço"),
-        ("Mente quieta", "Meditação no nível 10", nivel_de("meditacao"), 10, 50, "do Silêncio"),
-        ("Outra língua", "Idiomas no nível 10", nivel_de("idiomas"), 10, 50, "das Línguas"),
-        ("Tinta fresca", "Escrita no nível 10", nivel_de("escrita"), 10, 50, "da Pena"),
-        ("Mão de artista", "Artes no nível 10", nivel_de("criativas"), 10, 50, "das Cores"),
-        ("De ouvido", "Música no nível 10", nivel_de("musica"), 10, 50, "do Som")),
+         "Da Vinci de Quarto"),
+        ("Quatro pilares", "Treinar os quatro pilares", quanto("pilares_treinados"), 4, 50, "Avatar das Quatro Nações"),
+        ("Compilado", "Programação no nível 10", nivel_de("programacao"), 10, 50, "Na Minha Máquina Funciona"),
+        ("Conectado", "Redes no nível 10", nivel_de("redes"), 10, 50, "É Sempre o DNS"),
+        ("No azul", "Finanças no nível 10", nivel_de("financas"), 10, 50, "Tio Patinhas"),
+        ("Tudo no lugar", "Organização no nível 10", nivel_de("organizacao"), 10, 50, "Planilha Colorida"),
+        ("Corpo desperto", "Esportes no nível 10", nivel_de("esportes"), 10, 50, "Plus Ultra"),
+        ("Mente quieta", "Meditação no nível 10", nivel_de("meditacao"), 10, 50, "Ommm… Que Fome"),
+        ("Outra língua", "Idiomas no nível 10", nivel_de("idiomas"), 10, 50, "Poliglota de Duolingo"),
+        ("Tinta fresca", "Escrita no nível 10", nivel_de("escrita"), 10, 50, "Mais Rápido que o Martin"),
+        ("Mão de artista", "Artes no nível 10", nivel_de("criativas"), 10, 50, "Árvores Felizes"),
+        ("De ouvido", "Música no nível 10", nivel_de("musica"), 10, 50, "Toca Raul")),
     "Aventura": (
-        ("Primeira caçada", "Derrotar um chefe", quanto("vitorias"), 1, 30, "da Caçada"),
-        ("Caçador", "Derrotar 10 chefes", quanto("vitorias"), 10, 250, "do Terror dos Chefes"),
-        ("Exterminador", "Derrotar 25 chefes", quanto("vitorias"), 25, 700, "do Fim dos Monstros"),
-        ("Descida", "Chegar ao andar 10", quanto("fundo"), 10, 50, "do Caminho Escuro"),
-        ("Abismo", "Chegar ao andar 30", quanto("fundo"), 30, 300, "das Profundezas"),
-        ("Fim do mundo", "Chegar ao andar 50", quanto("fundo"), 50, 800, "do Último Degrau"),
-        ("Memento mori", "Morrer numa expedição", quanto("mortes"), 1, 20, "do Retorno"),
-        ("Teimosia", "Morrer 5 vezes e seguir", quanto("mortes"), 5, 100, "das Sete Vidas")),
+        ("Primeira caçada", "Derrotar um chefe", quanto("vitorias"), 1, 30, "Um Bom Dia para Caçar"),
+        ("Caçador", "Derrotar 10 chefes", quanto("vitorias"), 10, 250, "Bruxo de Rívia"),
+        ("Exterminador", "Derrotar 25 chefes", quanto("vitorias"), 25, 700, "Hasta la Vista"),
+        ("Descida", "Chegar ao andar 10", quanto("fundo"), 10, 50, "Mais Fundo"),
+        ("Abismo", "Chegar ao andar 30", quanto("fundo"), 30, 300, "O Abismo Olha de Volta"),
+        ("Fim do mundo", "Chegar ao andar 50", quanto("fundo"), 50, 800, "Fim da Linha, Parceiro"),
+        ("Memento mori", "Morrer numa expedição", quanto("mortes"), 1, 20, "YOU DIED"),
+        ("Teimosia", "Morrer 5 vezes e seguir", quanto("mortes"), 5, 100, "Hoje Não, Morte")),
     "Fortuna": (
-        ("Primeira compra", "Comprar algo na loja", quanto("compras"), 1, 10, "da Moeda Nova"),
-        ("Freguesia", "Fazer 25 compras", quanto("compras"), 25, 150, "do Balcão"),
-        ("Mão aberta", "Gastar 1000 moedas", quanto("gastos"), 1000, 200, "da Bolsa Solta"),
-        ("Colecionador", "Ter 3 relíquias ou troféus da loja", quanto("colecao"), 3, 100, "do Tesouro"),
-        ("Museu", "Ter 8 relíquias ou troféus da loja", quanto("colecao"), 8, 500, "do Museu"),
-        ("Fogueira", "Comprar um dia de descanso", quanto("descansos"), 1, 15, "da Fogueira"))}
+        ("Primeira compra", "Comprar algo na loja", quanto("compras"), 1, 10, "Cliente Novo"),
+        ("Freguesia", "Fazer 25 compras", quanto("compras"), 25, 150, "Põe na Conta"),
+        ("Mão aberta", "Gastar 1000 moedas", quanto("gastos"), 1000, 200, "Stonks"),
+        ("Colecionador", "Ter 3 relíquias ou troféus da loja", quanto("colecao"), 3, 100, "Temos que Pegar Todos"),
+        ("Museu", "Ter 8 relíquias ou troféus da loja", quanto("colecao"), 8, 500, "Isso Vai Pro Museu"),
+        ("Fogueira", "Comprar um dia de descanso", quanto("descansos"), 1, 15, "Praise the Sun"))}
 CONQUISTAS = tuple(c for grupo in CATEGORIAS.values() for c in grupo)
 
 # um por skill: (nome, o que ele diz). Quest da skill dele causa o dobro de dano.
@@ -1205,6 +1205,10 @@ def jogo(eventos, hoje, loja=None, historico=None):
     return j
 
 
+def com_titulo(j):
+    return f"{j['titulo']}, “{j['epiteto']}”" if j["epiteto"] else j["titulo"]
+
+
 def titulo_equipado(loja, j):
     return next((c[5] for c in CONQUISTAS if c[0] == loja.get("titulo") and c[0] in j["conquistas"]), "")
 
@@ -1762,7 +1766,7 @@ class Janela(Gtk.ApplicationWindow):
                                   else "Próximos 14 dias")
         self.trazer.set_visible(bool(atrasadas))
         j = jogo(self.eventos, date.today(), carregar_loja())
-        self.nivel.set_text(f"Nível {j['nivel']} · {j['titulo']} {j['epiteto']}".strip())
+        self.nivel.set_text(f"Nível {j['nivel']} · {com_titulo(j)}")
         self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
         self.sequencia.set_text(f"◈ {j['moedas']} · total {j['total']} · sequência {j['sequencia']}")
@@ -2184,7 +2188,7 @@ class Ficha(Gtk.Window):
 
     def personagem(self, j):
         pagina = Gtk.Box(spacing=12)
-        grafico = self.coluna(f"{j['titulo']} {j['epiteto']}".strip() + f" · nível {j['nivel']}")
+        grafico = self.coluna(f"{com_titulo(j)} · nível {j['nivel']}")
         linha_ = "" if j["classe"]["base"] == "Aventureiro" else f"Linha {j['classe']['base']} · "
         foco = rotulo(linha_ + resumo_pilares(j["pilares"]), "apagado", wrap=True, max_width_chars=48)
         foco.set_tooltip_text("\n".join(f"{' + '.join(p for p in PILARES if p in pilares)}: {nome}"

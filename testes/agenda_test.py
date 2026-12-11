@@ -477,7 +477,7 @@ class Conquistas(Base):
         self.assertGreaterEqual(j["recompensas"], 40)
         self.assertFalse(a.equipar(loja, "Centena", j))
         self.assertTrue(a.equipar(loja, "Matador de gigantes", j))
-        self.assertEqual(a.jogo([e], HOJE, loja)["epiteto"], "Mata-Gigantes")
+        self.assertEqual(a.jogo([e], HOJE, loja)["epiteto"], "Shadow of the Colossus")
         self.assertEqual(a.jogo([e], HOJE + timedelta(200), loja)["niveis"]["redes"], j["niveis"]["redes"])  # ferrugem não tira
         a.atualizar_historico({**e, "estados": {}}, HOJE)  # desfeita a quest, vai tudo junto
         self.assertEqual(a.jogo([], HOJE, loja)["epiteto"], "")
