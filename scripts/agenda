@@ -826,6 +826,9 @@ button.casa.roxo { border-color: #a97fd0; }
 button.casa.maldito { border-color: #b0473a; }
 button.casa.vestido { background-color: rgba(230,200,138,0.30); }
 button.casa:hover { background-color: rgba(230,200,138,0.22); }
+.tabela { border: 1px solid rgba(245,236,217,0.18); border-radius: 8px; padding: 2px; }
+.celula { padding: 3px 12px; }
+.celula.par { background-color: rgba(245,236,217,0.05); }
 button.casa.vazio { border-color: rgba(245,236,217,0.09); background-color: rgba(0,0,0,0.20); }
 """
 
@@ -2745,64 +2748,173 @@ def raio_relativo(valor):
     return 0.25 + 0.75 * (min(30, max(10, valor)) - 10) / 20
 
 
+def _armas_por_efeito():
+    """(armas, mãos, efeito) de cada família, com um exemplo branco de cada tipo."""
+    linhas = []
+    for familia, efeito in FAMILIAS.items():
+        tipos = [familia] + [t for t, herdada in HERDA.items() if herdada == familia]
+        exemplos = [next(l[4] for l in _ARSENAL if l[3] == t and l[2] == "arma" and raridade_de(l[0]) == "branco")
+                    for t in tipos]
+        linhas.append((", ".join(exemplos), "2" if familia in DUAS_MAOS else "1", efeito))
+    return linhas
+
+
+def _faixa_de_preco(cor):
+    precos = [p[7] for i, p in EQUIPAMENTOS.items() if raridade_de(i) == cor and p[7]]
+    if not precos:
+        return "—"
+    return f"◈ {min(precos)}" if min(precos) == max(precos) else f"◈ {min(precos)} a {max(precos)}"
+
+
 def textos_de_ajuda():
-    """A aba Ajuda: {assunto: (título do botão, [(subtítulo, texto)])}. Os números vêm das regras."""
-    xp = "/".join(str(d[2]) for d in DIFICULDADES.values())
-    premio_ = "/".join(str(d[3]) for d in DIFICULDADES.values())
+    """A aba Ajuda: {assunto: (título, [(subtítulo, texto, tabela ou nada)])}; tabela = (cabeçalho, linhas).
+    Os números e as listas vêm das próprias regras, para não ficarem velhos."""
+    media = DIFICULDADES["media"][2]
     degraus = ", ".join(map(str, DEGRAUS))
+    poderes = {chave: [formas[2] for formas, poder in JOBS.values() if poder == chave] for chave in PODERES}
     return {
         "anotar": ("Agenda", [
-            ("Tarefas são quests", f"Escreva no campo do dia. !m, !d e !e marcam média, difícil e épica (sem nada: "
-             f"fácil). Valem {xp} XP e {premio_} moedas e cristais."),
-            ("Skill", "Use #nome (#redes, #historia), o seletor ao lado do campo ou deixe em auto: a agenda adivinha "
-             "pelo título e lembra o que você usou antes. @int, @for… trocam o atributo."),
-            ("Teclas", "Espaço conclui, > migra, x cancela, * prioriza, d muda a dificuldade, F2 edita. "
-             "Só dá para concluir ou desfazer hoje e ontem."),
-            ("Atalhos", "Ctrl+F ficha · Ctrl+B hábitos · Ctrl+E expedição.")]),
+            ("Tarefas são quests", "Cada tarefa concluída paga XP (personagem), XP de skill, moedas e cristais.", (
+                ("Marca", "Dificuldade", "XP", "XP de skill", "Moedas ◈", "Cristais 💎"),
+                [(f"!{chave[0]}" if chave != "facil" else "nada", nome, xp, xp * RITMO, ouro, ouro)
+                 for chave, (nome, _, xp, ouro) in DIFICULDADES.items()])),
+            ("O que escrever", "O começo da linha decide o tipo de registro.", (
+                ("Você escreve", "Vira"),
+                [("ler capítulo 3", "tarefa fácil"), ("treinar !d #esportes", "tarefa difícil de Esportes"),
+                 ("14:30 dentista  (ou 1430)", "evento com horário"), ("- ideia para o projeto", "nota"),
+                 ("o feriado", "evento sem horário"), ("* entregar relatório", "prioridade"),
+                 ("ler @sab", "força o atributo Sabedoria")])),
+            ("Teclas na lista", "", (
+                ("Tecla", "Faz"),
+                [("Espaço", "conclui (×) ou desfaz"), (">", "migra para outro dia"), ("x", "cancela"),
+                 ("*", "liga ou desliga a prioridade"), ("d", "troca a dificuldade"), ("F2", "edita"),
+                 ("Ctrl+F · Ctrl+B · Ctrl+E", "ficha · hábitos · expedição")])),
+            ("Como a skill é escolhida", "1º o #nome no texto; 2º o seletor ao lado do campo; 3º em \"auto\", a "
+             "skill da última tarefa com o mesmo título; 4º palavras do título (\"correr\" vira Esportes). "
+             "Só dá para concluir ou desfazer hoje e ontem, e o que foi concluído fica no histórico mesmo que "
+             "você apague a tarefa.", None)]),
         "ficha": ("Ficha", [
-            ("Job", "É o da sua skill mais alta e muda de forma nos níveis " + degraus + ". Ele define o poder "
-             "semanal da expedição."),
-            ("Gráfico", "Os seis atributos. Começam em 10 e vão até 30 (a borda): sobem a cada 100 XP e com o "
-             "equipamento vestido. Os pilares, acima, dizem para onde vai o seu esforço."),
-            ("Mochila", "Recompensas compradas e ainda não usadas, e os troféus que são seus.")]),
+            ("Nível do personagem", "Sobe com o XP das quests e nunca cai. Cada nível pede 100 × o nível atual.", (
+                ("Nível", "XP total", f"Quests médias ({media} XP)"),
+                [(n, marco(n), -(-marco(n) // media)) for n in (2, 3, 5, 10, 20, 50)])),
+            ("Job e formas", f"O job é o da sua skill mais alta. A forma muda nos níveis {degraus} dela; a lista "
+             "de todos os jobs está em Skills e Estudos.", (
+                ("Nível da skill", "Exemplo: Esportes", "Patente da skill"),
+                [(n, forma, patente_) for n, forma, patente_ in zip(DEGRAUS, JOBS["esportes"][0], PATENTES)])),
+            ("Poder do job", "Um uso por semana, na Expedição. Sem job (nenhum treino), vale o Fôlego.", (
+                ("Poder", "Efeito", "Jobs"),
+                [(PODERES[k][0], PODERES[k][1], ", ".join(v) or "Aventureiro") for k, v in poderes.items()])),
+            ("Atributos (o hexágono)", "Começam em 10 e vão até 30: +1 a cada 100 XP de quests ligadas a eles, "
+             "mais o bônus das peças vestidas.", (
+                ("Atributo", "Skills que alimentam"),
+                [(nome, ", ".join(SUBEIXOS[k] for k, v in ATRIBUTO_DO_SUBEIXO.items() if v == chave))
+                 for chave, nome in ATRIBUTOS.items()])),
+            ("Pilares", "A linha acima do hexágono mostra a fração do seu XP de skill em cada um.", (
+                ("Pilar", "Skills"),
+                [(pilar, ", ".join(SUBEIXOS[k] for k in partes)) for pilar, partes in PILARES.items()]))]),
         "skills": ("Skills e Estudos", [
-            ("Níveis", "De 1 a 99, com a curva do RuneScape; cada quest dá à skill 4× o XP dela. "
-             "A aba Estudos reúne exatas, natureza e humanas."),
-            ("Ferrugem", f"Sem quest por {CARENCIA} dias, a skill perde 2% por dia, até a metade do máximo que "
-             "alcançou. Descanso e selo, na Loja, protegem."),
-            ("Detalhes", "Passe o mouse numa skill para ver a marca #, o job, o XP que falta e a ferrugem.")]),
+            ("Curva de níveis", f"De 1 a 99, igual à do RuneScape. A skill recebe {RITMO}× o XP da quest.", (
+                ("Nível", "XP de skill", "Quests médias"),
+                [(n, TABELA_XP[n - 1], -(-TABELA_XP[n - 1] // (media * RITMO))) for n in (2, 10, 25, 50, 75, 99)])),
+            ("Ferrugem", f"Depois de {CARENCIA} dias sem quest, perde {FERRUGEM:.0%} do XP por dia, sem passar da "
+             f"metade do máximo alcançado. Dia de descanso e selo (na Loja) suspendem a contagem.", (
+                ("Dias parado", "De 10.000 XP sobram"),
+                [(d, max(int(10000 * (1 - FERRUGEM) ** max(0, d - CARENCIA)), int(10000 * PISO)))
+                 for d in (CARENCIA, 14, 21, 30, 60)])),
+            ("Todas as skills", "A marca é o que você escreve depois do #.", (
+                ("Skill", "Marca", "Atributo", f"Job (nível {DEGRAUS[2]})", "Chefe fraco contra ela"),
+                [(nome, f"#{chave}", ATRIBUTOS[ATRIBUTO_DO_SUBEIXO[chave]], JOBS[chave][0][2], INIMIGOS[chave][0])
+                 for chave, nome in SUBEIXOS.items()]))]),
         "equipamento": ("Equipamento", [
-            ("Vestir", "Clique numa peça da mochila para vestir; clique de novo para tirar. Arma de duas mãos "
-             "ocupa também a secundária."),
-            ("Cores", "Branco, rosa, verde e azul se compram no mercador (verde e azul pedem nível na skill). "
-             "Roxo só cai de chefe. Amaldiçoado não sai até você morrer."),
-            ("Efeitos", "Golpe aumenta o dano no chefe, defesa reduz o que você leva, cura soma quando o dia cura. "
-             "Cada família de arma tem uma propriedade própria."),
-            ("Bolsa", "Dois suprimentos; cada um se usa uma vez por expedição. Botão direito devolve.")]),
+            ("Vestir", f"São {len(ESPACOS)} espaços. Clique numa peça da mochila para vestir e de novo para tirar. "
+             "Arma de duas mãos ocupa também a secundária. Qualquer job veste qualquer peça. Passe o mouse para "
+             "ver os efeitos.", None),
+            ("Raridade", "A cor da borda diz como a peça é obtida.", (
+                ("Cor", "Como consegue", "Exige", "Atributo", "Preço"),
+                [("Branco", "mercador", "nada", "—", _faixa_de_preco("branco")),
+                 ("Rosa", "mercador", "nada", "efeito extra", _faixa_de_preco("rosa")),
+                 ("Verde", "mercador", "skill 10 a 15", "+2", _faixa_de_preco("verde")),
+                 ("Azul", "mercador", "skill 25", "+3", _faixa_de_preco("azul")),
+                 ("Roxo", "só de chefe", "vencer", "+3", "não se vende"),
+                 ("Amaldiçoado", "surpresa do mercador", "coragem", "+3", _faixa_de_preco("maldito"))])),
+            ("Efeitos", "Golpe aumenta o dano no chefe. Defesa reduz o dano que você leva (máximo de "
+             f"{DEFESA_MAXIMA}%). Cura soma nos dias em que você já curaria. Amaldiçoado só sai quando você morre.",
+             None),
+            ("Famílias de arma", "Cada arma tem a propriedade da família dela.", (
+                ("Armas (exemplos)", "Mãos", "Propriedade"), _armas_por_efeito())),
+            ("Bolsa de suprimentos", "Dois espaços; cada item se usa uma vez por expedição. Botão direito devolve.", (
+                ("Item", "Efeito", "Preço"),
+                [(nome, efeito, f"◈ {preco}") for _, nome, efeito, preco in SUPRIMENTOS.values()]))]),
         "conquistas": ("Conquistas", [
-            ("Conquistas", f"São {len(CONQUISTAS)}. Cada uma dá moedas e um título, que você pode equipar."),
-            ("Enciclopédia", "Bestiário, eventos, objetos, salas e masmorras que você já encontrou. "
-             "Sobrevive à morte.")]),
+            ("Conquistas", f"São {len(CONQUISTAS)}. Cada uma paga moedas uma vez e libera um título que você pode "
+             "equipar ao lado do nome do job.", (
+                ("Categoria", "Quantas", "Moedas", "Exemplo"),
+                [(grupo, len(lista), f"◈ {min(c[4] for c in lista)} a {max(c[4] for c in lista)}", lista[0][1])
+                 for grupo, lista in CATEGORIAS.items()])),
+            ("Enciclopédia", "Registra o que você já encontrou e sobrevive à morte.", (
+                ("Livro", "Guarda"),
+                [("Bestiário", "chefes vistos, quantos derrotou e quais mataram você"),
+                 ("Eventos", "o que já aconteceu na expedição"), ("Objetos", "peças, bênçãos e suprimentos"),
+                 ("Salas e masmorras", "onde você já passou")]))]),
         "habitos": ("Hábitos", [
-            ("O que são", "Quests criadas com a repetição \"todo dia\". Aqui aparecem com a sequência, o recorde "
-             "e os últimos 30 dias, e dá para concluir as de hoje.")]),
+            ("Como criar", "Escreva a tarefa e escolha \"todo dia\" ao lado do campo. Cada hábito aparece com a "
+             "sequência atual, o recorde e um botão para concluir hoje.", None),
+            ("Os 30 quadradinhos", "Um por dia, do mais antigo ao de hoje. Passe o mouse para ver a data.", (
+                ("Cor", "Significa"),
+                [("Dourado", "feito"), ("Terra", "perdido"), ("Azul acinzentado", "descanso comprado"),
+                 ("Claro", "hoje, ainda por fazer"), ("Quase invisível", "antes de o hábito existir")])),
+            ("Sequência", "Dias seguidos feitos. Dia de descanso não conta nem quebra, e o dia de hoje só quebra "
+             "a sequência depois que acaba.", None)]),
         "expedicao": ("Expedição", [
-            ("Quando o dia conta", "Um dia é fechado dois dias depois, quando você já não pode mais concluir nada nele."),
-            ("Vida", f"Você começa com {VIDA}. Tarefa aberta tira {DANO_ABERTA}, migrada ou cancelada {DANO_FUGA}, "
-             f"dia sem quest {DANO_VAZIO} (no máximo {DANO_MAXIMO} por dia). Zerar o dia cura {CURA_LIMPO}."),
-            ("Andares e salas", f"Dia com quest desce um andar. Cada dia sorteia uma sala com regra própria. "
-             f"A cada {ANDARES_POR_RELIQUIA} andares, um baú com uma bênção."),
-            ("Chefes", f"Um a cada {ANDARES_POR_CHEFE} andares, bloqueando a descida. O XP das quests é o dano (em "
-             f"dobro na skill fraca). Dia sem golpe, ele ataca. Vencê-lo dá moedas, vida e uma peça roxa."),
-            ("Semana", "Um uso do poder do job e um pacto: cumprir dá um baú, falhar dá uma maldição."),
-            ("Morte", "Reinicia a expedição e leva as bênçãos. Skills, moedas, cristais e equipamento ficam "
-             "(menos o amaldiçoado).")]),
+            ("Quando o dia conta", "A expedição fecha cada dia dois dias depois, quando já não dá para concluir "
+             "nada nele. Até lá você vê a prévia.", None),
+            ("Dano e cura", f"Você começa com {VIDA} de vida. As tarefas de um dia não tiram mais que "
+             f"{DANO_MAXIMO}; a sala e a sua defesa mexem nos valores.", (
+                ("No dia", "Vida"),
+                [("Cada tarefa deixada aberta", f"−{DANO_ABERTA}"), ("Cada tarefa migrada ou cancelada", f"−{DANO_FUGA}"),
+                 ("Nenhuma quest concluída", f"−{DANO_VAZIO}"), ("Chefe vivo e nenhum golpe", f"−{ATAQUE_DO_CHEFE}"),
+                 ("Zerar o dia (algo feito, nada aberto)", f"+{CURA_LIMPO}"), ("Derrotar o chefe", f"+{CHEFE}"),
+                 ("Dia de descanso comprado", f"+{CURA_DESCANSO} e nenhum dano")])),
+            ("Andares", f"Dia com quest desce um andar. A cada {ANDARES_POR_RELIQUIA} andares há um baú; "
+             f"a cada {ANDARES_POR_CHEFE}, um chefe, que bloqueia a descida até cair.", None),
+            ("Salas", "Cada dia sorteia uma.", (("Sala", "Regra"), list(SALAS.values()))),
+            ("Chefes", "O XP das quests é o dano, em dobro na skill fraca. Depois de treinar três skills, o chefe "
+             "nasce fraco contra a que você anda deixando de lado. Além das moedas, derruba uma peça roxa.", (
+                ("Andar", "Vida", "Moedas"),
+                [(n * ANDARES_POR_CHEFE, n * VIDA_DO_CHEFE, f"◈ {n * VIDA_DO_CHEFE // 5}") for n in range(1, 5)])),
+            ("Bênçãos dos baús", "Você escolhe uma entre três. Valem até a morte.",
+             (("Bênção", "Efeito"), list(RELIQUIAS.values()))),
+            ("Pacto da semana", "Escolha no máximo um por semana. Cumprido, dá um baú; quebrado, uma maldição.", (
+                ("Pacto", "Pede", "Prazo"),
+                [("Constância", "3 dias com quest de uma skill sorteada", "4 dias"),
+                 ("Peso", "2 dias com quest difícil ou épica", "3 dias"),
+                 ("Limpeza", "3 dias zerados", "5 dias")])),
+            ("Maldições", "Saem com antídoto ou com a morte.", (("Maldição", "Efeito"), list(MALDICOES.values()))),
+            ("Morte", "Com a vida em zero, uma nova expedição começa.", (
+                ("Você perde", "Você mantém"),
+                [("o andar", "níveis, skills e atributos"), ("as bênçãos e maldições", "moedas e cristais"),
+                 ("o pacto", "equipamento (o amaldiçoado cai)"), ("o chefe em andamento", "suprimentos não usados "
+                  "e a enciclopédia")]))]),
         "loja": ("Loja", [
-            ("Duas moedas", "Moedas (◈) vêm de quests, chefes, baús e conquistas e compram coisas do jogo. "
-             "Cristais (💎) vêm só de quests e compram recompensas de verdade."),
-            ("Mercador", "8 peças por dia, trocadas à meia-noite, e os suprimentos da bolsa."),
-            ("Itens mágicos", "Dia de descanso, poção de foco (dobra o XP de skill do dia) e selo contra ferrugem."),
-            ("Recompensas", "Crie as suas com o preço que quiser; o × tira da loja.")])}
+            ("As duas moedas", "", (
+                ("", "Moedas ◈", "Cristais 💎"),
+                [("Quests", "sim", "sim, o mesmo tanto"), ("Chefes, salas e conquistas", "sim", "não"),
+                 ("Compram", "equipamento, suprimentos, itens mágicos e troféus", "recompensas de verdade")])),
+            ("Mercador", "Oito peças por dia, trocadas à meia-noite. Se o espaço estiver livre, a peça comprada já "
+             "é vestida.", (
+                ("Quantas", "De quê"),
+                [(2, "armas"), (3, "cabeça, corpo, mãos, pernas ou pés"), (1, "secundária, capa ou cinto"),
+                 (1, "amuleto, anel, brincos ou bracelete"),
+                 (1, f"surpresa ({CHANCE_DE_MALDITO:.0%} de chance de ser amaldiçoada)")])),
+            ("Itens mágicos", "O preço sobe 10% do valor base por nível: o selo segue a skill escolhida; os outros, "
+             "a sua skill mais alta.", (
+                ("Item", "Efeito", "Nível 1", "Nível 10", "Nível 50"),
+                [(nome, efeito, *(f"◈ {preco_magico(base, n)}" for n in (1, 10, 50))) for nome, efeito, base in (
+                    ("Dia de descanso", "congela ferrugem e sequência", PRECO_DESCANSO),
+                    ("Poção de foco", "dobra o XP de skill do dia", PRECO_POCAO),
+                    ("Selo de preservação", f"{DIAS_DO_SELO} dias sem ferrugem numa skill", PRECO_SELO))])),
+            ("Recompensas", "Crie as suas com o preço em cristais que quiser; o × tira da loja. O que comprar fica na "
+             "mochila da Ficha até você apertar Usar.", None)])}
 
 
 class Radar(Gtk.DrawingArea):
@@ -3705,14 +3817,32 @@ class Ficha(Gtk.Window):
         self.dona.mudar(evento, "feito", date.today())
         GLib.idle_add(self.montar)
 
+    def tabela(self, cabecalho, linhas):
+        grade = Gtk.Grid(halign=Gtk.Align.START)
+        grade.get_style_context().add_class("tabela")
+        largura = 96 // len(cabecalho) + 14  # em letras: colunas longas quebram a linha
+        for n, linha_ in enumerate([cabecalho, *linhas]):
+            for c, valor in enumerate(linha_):
+                celula = rotulo(str(valor), "hora" if n == 0 else None, wrap=True, max_width_chars=largura)
+                caixa = Gtk.Box()
+                caixa.get_style_context().add_class("celula")
+                if n and n % 2 == 0:
+                    caixa.get_style_context().add_class("par")
+                caixa.pack_start(celula, True, True, 0)
+                grade.attach(caixa, c, n, 1, 1)
+        return grade
+
     def pagina_ajuda(self):
         self.assuntos = Gtk.Stack()
         for chave, (titulo, secoes) in textos_de_ajuda().items():
             caixa = self.coluna(titulo)
             dentro = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-            for subtitulo, texto in secoes:
-                dentro.pack_start(rotulo(subtitulo, "hora"), False, False, 5)
-                dentro.pack_start(rotulo(texto, wrap=True, max_width_chars=90), False, False, 0)
+            for subtitulo, texto, tabela in secoes:
+                dentro.pack_start(rotulo(subtitulo, "titulo"), False, False, 6)
+                if texto:
+                    dentro.pack_start(rotulo(texto, wrap=True, max_width_chars=100), False, False, 2)
+                if tabela:
+                    dentro.pack_start(self.tabela(*tabela), False, False, 4)
             caixa.pack_start(self.dona.rolagem(dentro), True, True, 4)
             self.assuntos.add_titled(caixa, chave, titulo)
         pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)

@@ -687,7 +687,19 @@ class Ajuda(Base):
         textos = a.textos_de_ajuda()
         self.assertEqual(list(textos), ["anotar", "ficha", "skills", "equipamento", "conquistas", "habitos",
                                         "expedicao", "loja"])
-        self.assertTrue(all(secoes and all(t and c for t, c in secoes) for _, secoes in textos.values()))
+        celulas = set()
+        for _, secoes in textos.values():
+            self.assertTrue(secoes)
+            for subtitulo, texto, tabela in secoes:
+                self.assertTrue(subtitulo and (texto or tabela))
+                if tabela:
+                    cabecalho, linhas = tabela
+                    self.assertTrue(linhas and all(len(l) == len(cabecalho) for l in linhas), subtitulo)
+                    celulas |= {str(v) for l in linhas for v in l}
+        listas = [a.SUBEIXOS.values(), (n for n, _ in a.SALAS.values()), (n for n, _ in a.RELIQUIAS.values()),
+                  (n for n, _ in a.MALDICOES.values()), (s[1] for s in a.SUPRIMENTOS.values()), a.FAMILIAS.values()]
+        for lista in listas:
+            self.assertTrue(set(lista) <= celulas)
 
 
 class Enciclopedia(Base):
