@@ -899,12 +899,23 @@ class Pessoas(unittest.TestCase):
     def test_perfil_nao_perde_o_que_vale(self):
         p = a.nova_pessoa("Bia", "amigo", HOJE, aniversario="07/03")
         avisos = a.atualizar_perfil(p, {"nome": " ", "aniversario": "40/40", "nome_completo": "Beatriz Lima",
-                                        "desgostos": "coentro\n"})
+                                        "observacoes": "coentro\n"})
         self.assertEqual(len(avisos), 2)
-        self.assertEqual((p["nome"], p["aniversario"], p["nome_completo"], p["desgostos"]),
+        self.assertEqual((p["nome"], p["aniversario"], p["nome_completo"], p["observacoes"]),
                          ("Bia", "07/03", "Beatriz Lima", "coentro"))
         self.assertEqual(a.atualizar_perfil(p, {"aniversario": "1/2"}), [])
         self.assertEqual(p["aniversario"], "01/02")
+
+    def test_gostos_por_categoria(self):
+        p = a.nova_pessoa("Bia", "amigo", HOJE, gostos="sushi\ngirassóis")
+        self.assertEqual(a.preferencias(p, "gostos"), {"outros": "sushi, girassóis"})  # texto antigo
+        self.assertEqual(a.preferencias(p, "desgostos"), {})
+        a.atualizar_perfil(p, {"gostos.comida": " sushi ", "gostos.musica": "", "gostos.outros": "girassóis",
+                               "desgostos.bebida": "café"})
+        self.assertEqual(p["gostos"], {"comida": "sushi", "outros": "girassóis"})
+        self.assertEqual(a.preferencias(p, "desgostos"), {"bebida": "café"})
+        a.atualizar_perfil(p, {"nome": "Bia"})  # sem os campos, nada some
+        self.assertEqual(p["gostos"]["comida"], "sushi")
 
     def test_salva_e_carrega(self):
         p = a.nova_pessoa("Bia", "amigo", HOJE)

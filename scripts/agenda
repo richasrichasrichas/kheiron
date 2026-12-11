@@ -374,6 +374,12 @@ CORACOES, PONTOS_DO_CORACAO = 10, 100
 ACOES = {"mensagem": ("Mensagem", 15, "facil"), "ligacao": ("Ligação", 30, "media"),
          "ajuda": ("Ajudar", 40, "media"), "presente": ("Presente", 50, "media"),
          "junto": ("Tempo junto", 60, "dificil"), "surpresa": ("Surpresa", 80, "dificil")}
+# categorias de gostos e desgostos no perfil: (nome, exemplo)
+CATEGORIAS_DE_GOSTO = {"comida": ("Comida", "massa, doces"), "bebida": ("Bebida", "café, suco"),
+                       "musica": ("Música", "bandas, estilos"), "telas": ("Filmes e séries", "terror, animação"),
+                       "leitura": ("Livros", "autores, gêneros"), "jogos": ("Jogos", "tabuleiro, videogame"),
+                       "passeios": ("Passeios", "praia, museu"), "estilo": ("Cores e estilo", "verde, prata"),
+                       "outros": ("Outros", "o que não couber acima")}
 NOME_DO_TEMPO_JUNTO = {"namorada": "Encontro", "familia": "Visita", "amigo": "Rolê"}
 EXPEDICAO = os.path.expanduser("~/.local/share/agenda/expedicao.json")
 # o roguelike: dano e cura aplicados quando um dia fecha (dois dias depois, quando já não dá para concluir)
@@ -847,6 +853,7 @@ button.nome:hover { background: rgba(230,200,138,0.18); }
 .texto { border-radius: 9px; border: 1px solid rgba(245,236,217,0.07); border-top-color: rgba(245,236,217,0.34);
          background-color: rgba(0,0,0,0.25); padding: 4px 8px; }
 textview, textview text { background-color: transparent; color: #f0e4cc; }
+.compacto entry { min-height: 28px; }
 .assuntos button { min-width: 0; padding-left: 8px; padding-right: 8px; }
 .feito { color: #8a7a60; }
 .ferrugem { color: #d08a5c; }
@@ -1868,6 +1875,14 @@ def arrumar_link(texto):
     return None
 
 
+def preferencias(pessoa, lado):
+    """{categoria: texto} de 'gostos' ou 'desgostos'; o texto solto de antes vai para Outros."""
+    valor = pessoa.get(lado) or {}
+    if isinstance(valor, str):
+        valor = {"outros": ", ".join(valor.split("\n"))}
+    return {k: valor[k] for k in CATEGORIAS_DE_GOSTO if valor.get(k)}
+
+
 def atualizar_perfil(pessoa, campos):
     """Grava o que veio do perfil; nome vazio ou data que não existe ficam como estavam.
     Devolve os avisos."""
@@ -1882,6 +1897,11 @@ def atualizar_perfil(pessoa, campos):
         else:
             del campos["aniversario"]
             avisos.append("Aniversário: use dia/mês, como 07/03.")
+    for lado in ("gostos", "desgostos"):  # chegam como 'gostos.comida', 'gostos.musica'...
+        chaves = [k for k in campos if k.startswith(lado + ".")]
+        if chaves:
+            novos = {k.split(".", 1)[1]: campos.pop(k) for k in chaves}
+            pessoa[lado] = {k: v for k, v in novos.items() if v}
     pessoa.update(campos)
     return avisos
 
@@ -3396,7 +3416,7 @@ def textos_de_ajuda():
             ("Perfil", "Clique no nome. Tudo o que está ali é salvo no botão, ao voltar ou ao fechar a janela.", (
                 ("Parte", "Guarda"),
                 [("Dados", "como você chama, nome completo, laço, aniversário e contatos"),
-                 ("Sobre", "gostos, desgostos e observações importantes"),
+                 ("Sobre", "gostos e desgostos por categoria (comida, música, passeios...) e observações importantes"),
                  ("Ideias de presente", "cada uma com link opcional, que abre no navegador")])),
             ("No jogo", "Cada pessoa vale uma quest por dia, pela maior ação feita: dá XP, moedas, cristais e "
              "Carisma, golpeia o chefe, enche a energia e conta para a sequência. Só dá para marcar e desfazer "
@@ -3602,6 +3622,7 @@ class Ficha(Gtk.Window):
         self.balcao = "mercador"
         self.assunto = "anotar"
         self.perfil = None  # id da pessoa com o perfil aberto
+        self.lado = "gostos"  # aba aberta no perfil
         self.campos_do_perfil = {}
         self.confirmar = None
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
@@ -4198,8 +4219,9 @@ class Ficha(Gtk.Window):
         elif faltam is not None:
             partes.append(f"aniversário {p['aniversario']}" + (f" (em {faltam} dias)" if faltam <= 30 else ""))
         cartao.pack_start(rotulo(" · ".join(partes), "apagado"), False, False, 0)
-        if p.get("gostos"):
-            cartao.pack_start(rotulo("Gosta de: " + ", ".join(p["gostos"].splitlines()), wrap=True,
+        gostos = preferencias(p, "gostos")
+        if gostos:
+            cartao.pack_start(rotulo("Gosta de: " + ", ".join(gostos.values()), wrap=True,
                                     max_width_chars=70), False, False, 0)
 
         botoes, feitas = Gtk.Box(spacing=4), p["feitas"].get(hoje.isoformat(), [])
@@ -4285,8 +4307,24 @@ class Ficha(Gtk.Window):
         colunas.pack_start(dados, True, True, 0)
 
         sobre = self.coluna("Sobre")
-        bloco(sobre, "gostos", "Gostos")
-        bloco(sobre, "desgostos", "Desgostos")
+        self.lados = Gtk.Stack()
+        for lado, titulo in (("gostos", "Gostos"), ("desgostos", "Desgostos")):
+            grade, valores = Gtk.Grid(column_spacing=8, row_spacing=2), preferencias(p, lado)
+            grade.get_style_context().add_class("compacto")  # nove linhas sem passar da janela
+            for n, (chave, (nome, exemplo)) in enumerate(CATEGORIAS_DE_GOSTO.items()):
+                campo = Gtk.Entry(text=valores.get(chave, ""), placeholder_text=exemplo, width_chars=12, hexpand=True)
+                campo.connect("changed", lambda c: c.set_tooltip_text(c.get_text()))
+                campo.set_tooltip_text(campo.get_text())
+                grade.attach(rotulo(nome, "apagado"), 0, n, 1, 1)
+                grade.attach(campo, 1, n, 1, 1)
+                self.campos_do_perfil[f"{lado}.{chave}"] = campo
+            grade.show_all()
+            self.lados.add_titled(grade, lado, titulo)
+        self.lados.set_visible_child_name(self.lado)
+        self.lados.connect("notify::visible-child-name",
+                           lambda pilha, _: setattr(self, "lado", pilha.get_visible_child_name() or self.lado))
+        sobre.pack_start(Gtk.StackSwitcher(stack=self.lados, halign=Gtk.Align.CENTER), False, False, 0)
+        sobre.pack_start(self.lados, False, False, 4)
         bloco(sobre, "observacoes", "Observações importantes")
         colunas.pack_start(sobre, True, True, 0)
 
