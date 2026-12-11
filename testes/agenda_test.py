@@ -807,6 +807,29 @@ class Bolsa(Base):
         self.assertEqual(novo["bolsa"], [None, {"item": "chave", "usado": False}])
 
 
+class Gerador(unittest.TestCase):
+    def test_um_modelo_por_skill(self):
+        self.assertEqual(set(a.MODELOS), set(a.SUBEIXOS))
+        titulos = [t for lista in a.MODELOS.values() for t in lista]
+        self.assertEqual(len(titulos), len(set(titulos)))
+        self.assertTrue(all(len(lista) == 3 for lista in a.MODELOS.values()))
+
+    def test_chefe_parada_e_novidade(self):
+        historico = [{"dia": (HOJE - timedelta(9)).isoformat(), "subeixo": "redes"}]
+        s = a.sugerir_tarefas(historico, [], "culinaria", HOJE)
+        self.assertEqual([x["motivo"] for x in s], ["fraqueza do chefe", "parada há 9 dias", "nunca treinada"])
+        self.assertEqual([x["subeixo"] for x in s[:2]], ["culinaria", "redes"])
+        self.assertEqual(s, a.sugerir_tarefas(historico, [], "culinaria", HOJE))
+        self.assertNotEqual(s, a.sugerir_tarefas(historico, [], "culinaria", HOJE, 1))
+
+    def test_nao_repete_o_que_ja_esta_no_dia(self):
+        existentes = list(a.MODELOS["culinaria"])
+        for rolagem in range(20):
+            s = a.sugerir_tarefas([], existentes, "culinaria", HOJE, rolagem)
+            self.assertEqual(len(s), 3)
+            self.assertNotIn("culinaria", [x["subeixo"] for x in s])
+
+
 if __name__ == "__main__":
     try:
         unittest.main()

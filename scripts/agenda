@@ -27,6 +27,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   @int               atributo (for des con int sab car); sem isso, vem do subeixo
   d                  no item selecionado, troca a dificuldade
   F2                 edita o item selecionado (Enter salva, Esc desiste)
+  Ctrl+G             sugere tarefas prontas (também no botão 🎲)
 Sem #skill, o seletor ao lado do campo vale; em "auto", repete a da última tarefa igual ou adivinha por palavras do título (PALAVRAS).
 Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), com patentes nos
 níveis 1, 10, 25, 50 e 99. O job vem do equipamento (estilo da arma x peso da armadura, 36 combinações) e o
@@ -1255,6 +1256,75 @@ def montar_entrada(texto, escolha, anteriores):
         if "subeixo" not in novo and palpite:
             novo["subeixo"] = palpite
     return novo
+
+
+# o gerador de tarefas: por skill, uma fácil, uma média e uma difícil
+MODELOS = {
+    "programacao": ("Corrigir um bug pendente", "Fazer um exercício de lógica", "Terminar uma função de um projeto"),
+    "redes": ("Revisar a senha do roteador", "Estudar sub-redes por 30 min", "Montar um laboratório no Packet Tracer"),
+    "financas": ("Anotar os gastos do dia", "Conferir o extrato do mês", "Montar o orçamento do mês que vem"),
+    "organizacao": ("Arrumar a mesa", "Planejar a semana", "Faxinar um cômodo inteiro"),
+    "esportes": ("Alongar por 10 minutos", "Caminhar por 30 minutos", "Fazer um treino completo"),
+    "meditacao": ("Respirar fundo por 5 minutos", "Meditar por 15 minutos", "Passar uma hora sem telas"),
+    "idiomas": ("Fazer uma lição de idioma", "Ver um episódio sem legenda em português", "Conversar 30 min em outro idioma"),
+    "escrita": ("Escrever três linhas no diário", "Escrever uma página sobre qualquer coisa", "Terminar um texto começado"),
+    "criativas": ("Rabiscar um desenho rápido", "Desenhar um objeto da casa com calma", "Terminar uma obra do começo ao fim"),
+    "musica": ("Ouvir um disco inteiro com atenção", "Praticar escalas por 20 minutos", "Aprender uma música nova"),
+    "estudos": ("Revisar as anotações de ontem", "Estudar um tópico por 30 minutos", "Resolver uma lista de exercícios"),
+    "culinaria": ("Preparar um lanche saudável", "Cozinhar uma receita nova", "Deixar as marmitas da semana prontas"),
+    "marcenaria": ("Apertar o que está frouxo em casa", "Consertar uma coisa quebrada", "Construir uma peça simples"),
+    "jardinagem": ("Regar as plantas", "Podar e adubar um vaso", "Plantar algo novo"),
+    "costura": ("Pregar um botão", "Fazer um reparo numa roupa", "Costurar ou tricotar uma peça"),
+    "vendas": ("Responder um cliente", "Anunciar um item parado", "Fechar uma venda"),
+    "saude": ("Beber dois litros de água", "Dormir antes da meia-noite", "Marcar aquela consulta adiada"),
+    "danca": ("Dançar uma música inteira", "Treinar passos por 20 minutos", "Aprender uma coreografia"),
+    "animais": ("Brincar com um bicho", "Limpar o canto do bicho", "Dar banho ou levar para passear bastante"),
+    "eletronica": ("Limpar o teclado", "Organizar os cabos", "Montar um circuito"),
+    "jogos": ("Resolver um problema de xadrez", "Jogar uma partida com atenção", "Zerar uma fase difícil"),
+    "pesca": ("Conferir o material de pesca", "Treinar um nó novo", "Fazer uma pescaria"),
+    "matematica": ("Resolver três contas de cabeça", "Estudar um teorema", "Resolver uma lista de cálculo"),
+    "fisica": ("Ver um vídeo curto de física", "Estudar um capítulo de física", "Resolver cinco problemas de física"),
+    "estatistica": ("Ler um gráfico com olhar crítico", "Estudar distribuições por 30 min", "Analisar um conjunto de dados"),
+    "quimica": ("Revisar a tabela periódica", "Estudar uma reação", "Resolver exercícios de estequiometria"),
+    "biologia": ("Ler sobre um animal", "Estudar um sistema do corpo", "Fazer um resumo de genética"),
+    "historia": ("Ler sobre um fato desta data", "Ver um documentário de história", "Resumir um período inteiro"),
+    "geografia": ("Decorar cinco capitais", "Estudar o mapa de uma região", "Escrever sobre um conflito atual"),
+    "filosofia": ("Anotar uma pergunta que te incomoda", "Ler um trecho de um filósofo", "Escrever um argumento e a réplica"),
+    "linguistica": ("Pesquisar a origem de uma palavra", "Estudar um ponto de gramática", "Analisar a sintaxe de um texto"),
+    "literatura": ("Ler um poema", "Ler um capítulo", "Ler 50 páginas")}
+
+
+def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3):
+    """Tarefas prontas: a fraqueza do chefe, a skill parada há mais tempo e uma nunca treinada;
+    o que faltar sai no sorteio. A mesma rolagem no mesmo dia repete o resultado."""
+    sorte = random.Random(f"gerador:{hoje.isoformat()}:{rolagem}")
+    ultima = {}
+    for r in historico:
+        if r.get("subeixo") in MODELOS:
+            ultima[r["subeixo"]] = max(r["dia"], ultima.get(r["subeixo"], r["dia"]))
+    ocupados = {sem_acento(t) for t in existentes}
+    nunca = [k for k in MODELOS if k not in ultima]
+    candidatas = []
+    if chefe:
+        candidatas.append((chefe, "fraqueza do chefe"))
+    paradas = sorted((dia, k) for k, dia in ultima.items() if dia < hoje.isoformat())
+    if paradas:
+        dia, skill = sorte.choice(paradas[:3])
+        dias = (hoje - date.fromisoformat(dia)).days
+        candidatas.append((skill, f"parada há {dias} dia{'s' if dias > 1 else ''}"))
+    candidatas += [(k, "nunca treinada") for k in sorte.sample(nunca, len(nunca))[:1]]
+    candidatas += [(k, "sorteada") for k in sorte.sample(list(MODELOS), len(MODELOS))]
+    saida, usadas = [], set()
+    for skill, motivo in candidatas:
+        livres = [(t, d) for t, d in zip(MODELOS[skill], ("facil", "media", "dificil")) if sem_acento(t) not in ocupados]
+        if skill in usadas or not livres:
+            continue
+        titulo, dificuldade = sorte.choice(livres)
+        saida.append({"titulo": titulo, "dificuldade": dificuldade, "subeixo": skill, "motivo": motivo})
+        usadas.add(skill)
+        if len(saida) == quantas:
+            break
+    return saida
 
 
 def escrever(e):
@@ -2557,7 +2627,14 @@ class Janela(Gtk.ApplicationWindow):
 
         do_dia_placa = self.placa(direita, expandir=True)
         self.titulo = rotulo("", "titulo")
-        do_dia_placa.pack_start(self.titulo, False, False, 0)
+        cabeca = Gtk.Box(spacing=8)
+        cabeca.pack_start(self.titulo, True, True, 0)
+        self.rolagem_do_gerador = 0
+        gerar = Gtk.Button(label="🎲 Sugerir", tooltip_text="Sugerir tarefas (Ctrl+G)")
+        gerar.connect("clicked", lambda *_: self.abrir_gerador())
+        cabeca.pack_end(gerar, False, False, 0)
+        self.balao = Gtk.Popover(relative_to=gerar, position=Gtk.PositionType.BOTTOM)
+        do_dia_placa.pack_start(cabeca, False, False, 0)
         self.lista = Gtk.ListBox(activate_on_single_click=False)
         self.lista.connect("row-activated", lambda _, r: self.mudar(r.evento, "feito"))
         self.lista.set_placeholder(self.vazio("Nada marcado."))
@@ -2580,7 +2657,7 @@ class Janela(Gtk.ApplicationWindow):
         novo.pack_start(self.skill, False, False, 0)
         novo.pack_start(self.repete, False, False, 0)
         do_dia_placa.pack_start(novo, False, False, 0)
-        self.dica = dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · F2 edita · ↓", "apagado")
+        self.dica = dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · F2 edita · Ctrl+G sugere", "apagado")
         do_dia_placa.pack_start(dica, False, False, 6)
 
         abaixo = self.placa(direita)
@@ -2737,6 +2814,53 @@ class Janela(Gtk.ApplicationWindow):
         salvar(self.eventos)
         self.ir(date.today())
 
+    def dia_do_gerador(self):
+        return max(self.dia(), date.today())
+
+    def abrir_gerador(self):
+        for filho in self.balao.get_children():
+            self.balao.remove(filho)
+        dia, historico = self.dia_do_gerador(), carregar_historico()
+        chefe = jogo(self.eventos, date.today(), carregar_loja())["chefe"]
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=320)
+        quando = "hoje" if dia == date.today() else f"{dia.day:02d}/{dia.month:02d}"
+        caixa.pack_start(rotulo(f"Clique para anotar em {quando}", "apagado"), False, False, 0)
+        sugestoes = sugerir_tarefas(historico, [e["titulo"] for e in do_dia(self.eventos, dia)],
+                                    chefe["skill"] if chefe and not chefe["derrotado"] else None,
+                                    date.today(), self.rolagem_do_gerador)
+        for s in sugestoes:
+            botao = Gtk.Button()
+            texto = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            marca = DIFICULDADES[s["dificuldade"]][1]
+            texto.pack_start(rotulo(f"• {s['titulo']} {marca}".rstrip(), "hora", wrap=True, max_width_chars=36),
+                             False, False, 0)
+            texto.pack_start(rotulo(f"{SUBEIXOS[s['subeixo']]} · {s['motivo']}", "apagado"), False, False, 0)
+            botao.add(texto)
+            botao.connect("clicked", lambda _, q=s: self.aceitar_sugestao(q))
+            caixa.pack_start(botao, False, False, 0)
+        outras = Gtk.Button(label="Sortear outras")
+        outras.connect("clicked", lambda *_: self.sortear_outras())
+        caixa.pack_start(outras, False, False, 0)
+        self.balao.add(caixa)
+        caixa.show_all()
+        self.balao.popup()
+
+    def sortear_outras(self):
+        self.rolagem_do_gerador += 1
+        self.abrir_gerador()
+
+    def aceitar_sugestao(self, sugestao):
+        dia = self.dia_do_gerador()
+        self.eventos.append({"id": uuid.uuid4().hex, "data": dia.isoformat(), "hora": "", "tipo": "tarefa",
+                             "titulo": sugestao["titulo"], "prioridade": False, "repete": "",
+                             "dificuldade": sugestao["dificuldade"], "subeixo": sugestao["subeixo"]})
+        salvar(self.eventos)
+        if dia != self.dia():
+            self.ir(dia)
+        else:
+            self.atualizar()
+        self.abrir_gerador()
+
     def adicionar(self):
         escolha = self.skill.get_active_id()
         anteriores = carregar_historico_como_tarefas() + self.eventos
@@ -2806,7 +2930,9 @@ class Janela(Gtk.ApplicationWindow):
         ctrl = ev.state & Gdk.ModifierType.CONTROL_MASK
         alt = ev.state & Gdk.ModifierType.MOD1_MASK
         if ev.keyval == Gdk.KEY_Escape:
-            if self.editando:
+            if self.balao.get_visible():
+                self.balao.popdown()
+            elif self.editando:
                 self.cancelar_edicao()
             else:
                 self.close()
@@ -2836,6 +2962,8 @@ class Janela(Gtk.ApplicationWindow):
             self.abrir_ficha("expedicao")
         elif ctrl and ev.keyval == Gdk.KEY_b:
             self.abrir_ficha("habitos")
+        elif ctrl and ev.keyval == Gdk.KEY_g:
+            self.abrir_gerador()
         elif ctrl and ev.keyval == Gdk.KEY_h:
             self.ir(date.today())
         else:
@@ -2886,8 +3014,15 @@ def textos_de_ajuda():
             ("Teclas na lista", "", (
                 ("Tecla", "Faz"),
                 [("Espaço", "conclui (×) ou desfaz"), (">", "migra para outro dia"), ("x", "cancela"),
-                 ("*", "liga ou desliga a prioridade"), ("d", "troca a dificuldade"), ("F2", "edita"),
+                 ("*", "liga ou desliga a prioridade"), ("d", "troca a dificuldade"), ("F2", "edita"), ("Ctrl+G", "sugere tarefas"),
                  ("Ctrl+F · Ctrl+B · Ctrl+E", "ficha · hábitos · expedição")])),
+            ("Gerador de tarefas (🎲)", "Sugere três tarefas prontas; clique para anotar no dia aberto (em dia "
+             "passado, vai para hoje).", (
+                ("Sugestão", "De onde vem"),
+                [("fraqueza do chefe", "a skill que dá dano em dobro no chefe vivo"),
+                 ("parada há N dias", "uma das três skills que você há mais tempo não treina"),
+                 ("nunca treinada", "uma skill que ainda não está no histórico"),
+                 ("sorteada", "completa quando falta uma das outras")])),
             ("Como a skill é escolhida", "1º o #nome no texto; 2º o seletor ao lado do campo; 3º em \"auto\", a "
              "skill da última tarefa com o mesmo título; 4º palavras do título (\"correr\" vira Esportes). "
              "Só dá para concluir ou desfazer hoje e ontem, e o que foi concluído fica no histórico mesmo que "
