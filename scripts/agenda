@@ -20,16 +20,20 @@ Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e 
 
 Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   !m !d !e           média, difícil, épica (sem nada: fácil) → 10/25/50/100 XP, 5/12/25/50 moedas
-  #estudos           subeixo: trabalho estudos metas fisica mental espiritual materiais criativas lazer
+  #estudos           skill: trabalho estudos metas financas organizacao fisica mental espiritual
+                     esportes marciais materiais artes musica escrita lazer
   @int               atributo (for des con int sab car); sem isso, vem do subeixo
   d                  no item selecionado, troca a dificuldade
-Cada skill (#subeixo) tem sua classe, promovida nos níveis 1, 3, 5 e 10; a principal é a de mais XP.
-Nível sobe com 100 × nível de XP; subeixo e atributo, a cada 100 XP. Diária = repetir "todo dia".
+Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), cada uma com sua
+classe (níveis 1, 10, 25, 50 e capa no 99). A classe principal é a da skill com mais XP.
+Skill sem quest por 7 dias perde 2% do XP por dia, até a metade do máximo alcançado.
+Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
 
 Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é atualizada a cada
 gravação e lembra também o que foi apagado. Itens do Google não entram.
 """
+import bisect
 import calendar
 import json
 import os
@@ -61,17 +65,35 @@ SINAL_BARRA = 10     # "signal" do custom/agenda no waybar
 BANCO = os.path.expanduser("~/.local/share/agenda/agenda.db")
 GOOGLE = os.path.expanduser("~/.local/state/agenda/google.json")  # escrito pelo agenda-google
 ORIGEM = {"aniversario": "♥", "feriado": "⚑", "google": "◇"}
-# uma classe por skill (subeixo); promove nos níveis 1, 3, 5 e 10 daquela skill
-DEGRAUS = (1, 3, 5, 10)
-CLASSES = {"trabalho": ("Aprendiz de ofício", "Artífice", "Mestre artífice", "Grão-mestre da forja"),
-           "estudos": ("Aprendiz arcano", "Mago", "Feiticeiro", "Arquimago"),
-           "metas": ("Batedor", "Estrategista", "Comandante", "Senhor da guerra"),
-           "fisica": ("Recruta", "Guerreiro", "Campeão", "Herói lendário"),
-           "mental": ("Noviço", "Monge", "Mestre zen", "Iluminado"),
-           "espiritual": ("Acólito", "Clérigo", "Sumo sacerdote", "Santo"),
-           "materiais": ("Mascate", "Mercador", "Magnata", "Rei do ouro"),
-           "criativas": ("Menestrel", "Bardo", "Virtuose", "Lenda das canções"),
-           "lazer": ("Viajante", "Andarilho", "Explorador", "Desbravador de mundos")}
+# Skills como no RuneScape: níveis 1–99 com a mesma curva de XP. Cada uma tem sua classe,
+# promovida nos níveis 1, 10, 25 e 50, e ganha a capa no 99.
+DEGRAUS = (1, 10, 25, 50, 99)
+CLASSES = {
+    "trabalho": ("Aprendiz de ofício", "Artífice", "Mestre artífice", "Grão-mestre da forja"),
+    "estudos": ("Aprendiz arcano", "Mago", "Feiticeiro", "Arquimago"),
+    "metas": ("Batedor", "Estrategista", "Comandante", "Senhor da guerra"),
+    "financas": ("Cambista", "Contador", "Tesoureiro", "Banqueiro real"),
+    "organizacao": ("Escrevente", "Arquivista", "Intendente", "Chanceler"),
+    "fisica": ("Recruta", "Guerreiro", "Campeão", "Herói lendário"),
+    "mental": ("Noviço", "Monge", "Mestre zen", "Iluminado"),
+    "espiritual": ("Acólito", "Clérigo", "Sumo sacerdote", "Santo"),
+    "esportes": ("Corredor", "Atleta", "Gladiador", "Olimpiano"),
+    "marciais": ("Discípulo", "Espadachim", "Mestre de armas", "Sensei lendário"),
+    "materiais": ("Mascate", "Mercador", "Magnata", "Rei do ouro"),
+    "criativas": ("Aprendiz de ateliê", "Artista", "Mestre pintor", "Visionário"),
+    "musica": ("Menestrel", "Bardo", "Maestro", "Lenda das canções"),
+    "escrita": ("Copista", "Escriba", "Cronista", "Sábio das letras"),
+    "lazer": ("Viajante", "Andarilho", "Explorador", "Desbravador de mundos")}
+# XP total para cada nível (fórmula do RuneScape): nível 2 = 83, 10 = 1154, 99 = 13.034.431
+TABELA_XP = [0]
+_soma = 0
+for _n in range(1, 99):
+    _soma += int(_n + 300 * 2 ** (_n / 7))
+    TABELA_XP.append(_soma // 4)
+RITMO = 4  # a skill ganha 4× o XP da quest, para os níveis andarem no ritmo de uma agenda
+# Deterioração: sem quest na skill por CARENCIA dias, ela perde FERRUGEM do XP por dia,
+# até no mínimo PISO do maior XP já alcançado. Nível do personagem, moedas e atributos não caem.
+CARENCIA, FERRUGEM, PISO = 7, 0.02, 0.5
 CONQUISTAS = (("Primeiro traço", "concluir 1 quest", lambda j: j["feitas"] >= 1),
               ("Dia limpo", "zerar um dia com 3 ou mais quests", lambda j: j["limpos"] >= 1),
               ("Semana viva", "7 dias seguidos", lambda j: j["recorde"] >= 7),
@@ -81,15 +103,19 @@ CONQUISTAS = (("Primeiro traço", "concluir 1 quest", lambda j: j["feitas"] >= 1
 # dificuldade: (nome, marca na lista, XP, moedas)
 DIFICULDADES = {"facil": ("Fácil", "", 10, 5), "media": ("Média", "◆", 25, 12),
                 "dificil": ("Difícil", "◆◆", 50, 25), "epica": ("Épica", "◆◆◆", 100, 50)}
-EIXOS = {"Financeiro": ("trabalho", "estudos", "metas"), "Saúde": ("fisica", "mental", "espiritual"),
-         "Paixões": ("materiais", "criativas", "lazer")}
-SUBEIXOS = {"trabalho": "Trabalho", "estudos": "Estudos", "metas": "Metas", "fisica": "Física",
-            "mental": "Mental", "espiritual": "Espiritual", "materiais": "Materiais",
-            "criativas": "Criativas", "lazer": "Lazer"}
+EIXOS = {"Financeiro": ("trabalho", "estudos", "metas", "financas", "organizacao"),
+         "Saúde": ("fisica", "mental", "espiritual", "esportes", "marciais"),
+         "Paixões": ("materiais", "criativas", "musica", "escrita", "lazer")}
+SUBEIXOS = {"trabalho": "Trabalho", "estudos": "Estudos", "metas": "Metas", "financas": "Finanças",
+            "organizacao": "Organização", "fisica": "Física", "mental": "Mental", "espiritual": "Espiritual",
+            "esportes": "Esportes", "marciais": "Marciais", "materiais": "Materiais", "criativas": "Artes",
+            "musica": "Música", "escrita": "Escrita", "lazer": "Lazer"}
 ATRIBUTOS = {"for": "Força", "des": "Destreza", "con": "Constituição", "int": "Inteligência",
              "sab": "Sabedoria", "car": "Carisma"}
 ATRIBUTO_DO_SUBEIXO = {"trabalho": "con", "estudos": "int", "metas": "sab", "fisica": "for", "mental": "sab",
-                       "espiritual": "sab", "materiais": "des", "criativas": "car", "lazer": "car"}
+                       "espiritual": "sab", "materiais": "des", "criativas": "car", "lazer": "car",
+                       "financas": "int", "organizacao": "sab", "esportes": "con", "marciais": "des",
+                       "musica": "car", "escrita": "int"}
 TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipamento": "Equipamento",
                 "colecionavel": "Colecionável"}
 LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
@@ -108,6 +134,7 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 .apagado { color: #a8987a; }
 .hora { color: #e6c88a; font-weight: 600; }
 .feito { color: #8a7a60; }
+.ferrugem { color: #d08a5c; }
 progressbar trough { min-height: 8px; border-radius: 999px; background-color: rgba(0,0,0,0.35);
     border: 1px solid rgba(245,236,217,0.07); border-top-color: rgba(245,236,217,0.30); }
 progressbar progress { min-height: 8px; border-radius: 999px; border: none;
@@ -130,6 +157,7 @@ entry, combobox button, button {
     text-shadow: none; border-radius: 9px; border: 1px solid rgba(245,236,217,0.07);
     border-top-color: rgba(245,236,217,0.34); border-left-color: rgba(245,236,217,0.18); }
 button:hover { background-color: rgba(230,200,138,0.22); }
+button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
 """
 
@@ -298,8 +326,8 @@ def etiquetas(texto):
         sinal, nome = palavra[:1], sem_acento(palavra[1:])
         if sinal == "!" and atalhos.get(nome, nome) in DIFICULDADES:
             achado["dificuldade"] = atalhos.get(nome, nome)
-        elif sinal == "#" and nome in SUBEIXOS:
-            achado["subeixo"] = nome
+        elif sinal == "#" and {"artes": "criativas"}.get(nome, nome) in SUBEIXOS:
+            achado["subeixo"] = {"artes": "criativas"}.get(nome, nome)
         elif sinal == "@" and nome in ATRIBUTOS:
             achado["atributo"] = nome
         else:
@@ -371,11 +399,49 @@ def premio(e):
     return DIFICULDADES.get(e.get("dificuldade"), DIFICULDADES["facil"])[2:]
 
 
+def nivel_skill(xp):
+    return bisect.bisect_right(TABELA_XP, xp)
+
+
 def classe(subeixo, xp):
-    """(título, nível da skill, degrau 0–4). Sem XP ainda não há classe."""
-    nivel = 1 + xp // 100
+    """(título, nível da skill, degrau 0–5). Sem XP ainda não há classe."""
+    nivel = nivel_skill(xp)
     degrau = sum(nivel >= n for n in DEGRAUS) if xp else 0
+    if degrau == len(DEGRAUS):
+        return f"Capa de {SUBEIXOS[subeixo]}", nivel, degrau
     return (CLASSES[subeixo][degrau - 1] if degrau else "—"), nivel, degrau
+
+
+def treinar(ganhos, hoje):
+    """ganhos = {dia: XP}. Devolve (XP atual, XP perdido desde o último treino, dias parado)."""
+    xp = topo = 0.0
+    ultimo = None
+
+    def enferrujar(valor, ate):
+        parado = max(0, (ate - ultimo).days - CARENCIA)
+        return max(valor * (1 - FERRUGEM) ** parado, min(valor, topo * PISO))
+
+    for dia in sorted(ganhos):
+        if ultimo:
+            xp = enferrujar(xp, dia)
+        xp += ganhos[dia]
+        topo, ultimo = max(topo, xp), dia
+    if not ultimo:
+        return 0, 0, 0
+    atual = enferrujar(xp, hoje)
+    return int(atual), int(xp) - int(atual), max(0, (hoje - ultimo).days)
+
+
+def alertas(j):
+    """Skills enferrujando ou a até 2 dias de começar."""
+    linhas = []
+    for skill, (parado, perdido) in sorted(j["ferrugem"].items(), key=lambda par: -par[1][0]):
+        if parado > CARENCIA and perdido:
+            linhas.append(f"⚠ {SUBEIXOS[skill]} enferrujando: −{perdido} XP")
+        elif CARENCIA - 2 <= parado <= CARENCIA:
+            falta = CARENCIA - parado + 1
+            linhas.append(f"⚠ {SUBEIXOS[skill]} começa a enferrujar em {falta} dia(s)")
+    return linhas[:3]
 
 
 def jogo(eventos, hoje, loja=None):
@@ -387,18 +453,23 @@ def jogo(eventos, hoje, loja=None):
                 if situacao == "feito":
                     feitos.setdefault(date.fromisoformat(dia), []).append(e)
     xp = moedas = feitas = epicas = 0
-    subeixos = dict.fromkeys(SUBEIXOS, 0)
+    treinos = {k: {} for k in SUBEIXOS}  # skill -> {dia: XP}
     pontos = dict.fromkeys(ATRIBUTOS, 0)
-    for lista in feitos.values():
+    for dia, lista in feitos.items():
         for e in lista:
             ganho, ouro = premio(e)
             xp, moedas, feitas = xp + ganho, moedas + ouro, feitas + 1
             epicas += e.get("dificuldade") == "epica"
-            if e.get("subeixo") in subeixos:
-                subeixos[e["subeixo"]] += ganho
+            if e.get("subeixo") in treinos:
+                treinos[e["subeixo"]][dia] = treinos[e["subeixo"]].get(dia, 0) + ganho * RITMO
             atributo = e.get("atributo") or ATRIBUTO_DO_SUBEIXO.get(e.get("subeixo"))
             if atributo in pontos:
                 pontos[atributo] += ganho
+    subeixos, ferrugem = {}, {}
+    for skill, ganhos in treinos.items():
+        subeixos[skill], perdido, parado = treinar(ganhos, hoje)
+        if ganhos:
+            ferrugem[skill] = (parado, perdido)
     atributos = {a: min(30, 10 + pontos[a] // 100 + sum(c.get("bonus", 0) for c in compras if c.get("atributo") == a))
                  for a in ATRIBUTOS}
     limpos = sum(1 for d, v in feitos.items() if d <= hoje and len(v) >= 3
@@ -415,12 +486,13 @@ def jogo(eventos, hoje, loja=None):
     sequencia = corrida if anterior and (hoje - anterior).days <= 1 else 0
     j = {"feitas": feitas, "epicas": epicas, "limpos": limpos, "xp": xp, "nivel": nivel,
          "moedas": moedas - sum(c["custo"] for c in compras), "subeixos": subeixos, "atributos": atributos,
-         "classes": {k: classe(k, v) for k, v in subeixos.items()}, "no_nivel": xp - marco(nivel),
+         "ferrugem": ferrugem, "classes": {k: classe(k, v) for k, v in subeixos.items()}, "no_nivel": xp - marco(nivel),
          "do_nivel": marco(nivel + 1) - marco(nivel), "sequencia": sequencia, "recorde": recorde,
          "hoje": len(feitos.get(hoje, []))}
     # classe principal: a da skill com mais XP
     principal = max(subeixos, key=subeixos.get)
     j["titulo"] = j["classes"][principal][0] if subeixos[principal] else "Aventureiro"
+    j["total"] = sum(n for _, n, _ in j["classes"].values())
     j["conquistas"] = [nome for nome, _, vale in CONQUISTAS if vale(j)]
     return j
 
@@ -459,8 +531,10 @@ def subidas(antes, depois):
     if depois["nivel"] > antes["nivel"]:
         avisos.append((f"Nível {depois['nivel']}: {depois['titulo']}", f"{depois['xp']} XP no total."))
     for skill, (titulo, nivel, degrau) in depois["classes"].items():
-        if degrau > antes["classes"][skill][2]:
-            avisos.append((f"Classe: {titulo}", f"{SUBEIXOS[skill]} chegou ao nível {nivel}."))
+        _, antigo, degrau_antigo = antes["classes"][skill]
+        if nivel > antigo or degrau > degrau_antigo:
+            classe_nova = f" Nova classe: {titulo}." if degrau > degrau_antigo else ""
+            avisos.append((f"Parabéns! {SUBEIXOS[skill]} nível {nivel}", f"Você avançou de nível.{classe_nova}"))
     for nome in depois["conquistas"]:
         if nome not in antes["conquistas"]:
             avisos.append((f"Conquista: {nome}", next(d for n, d, _ in CONQUISTAS if n == nome).capitalize() + "."))
@@ -493,7 +567,7 @@ def mensagem(eventos, hoje, externos=(), manha=False):
     de_hoje, atrasadas = abertas(eventos, hoje)
     total = len(de_hoje) + len(atrasadas)
     aniversarios = [e for e in eventos if e.get("origem") == "aniversario"]  # anotados à mão
-    extras = novidades(list(externos) + aniversarios, hoje) if manha else []
+    extras = novidades(list(externos) + aniversarios, hoje) + alertas(jogo(eventos, hoje)) if manha else []
     if total:
         titulo = "1 tarefa esperando você" if total == 1 else f"{total} tarefas esperando você"
         linhas = [f"• {t}" for t in de_hoje] + [f"• {t} (atrasada)" for t in atrasadas]
@@ -788,7 +862,8 @@ class Janela(Gtk.ApplicationWindow):
         self.nivel.set_text(f"Nível {j['nivel']} · {j['titulo']}")
         self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
-        self.sequencia.set_text(f"◈ {j['moedas']} moedas · sequência {j['sequencia']}")
+        self.sequencia.set_text(f"◈ {j['moedas']} · total {j['total']} · sequência {j['sequencia']}")
+        self.sequencia.set_tooltip_text("moedas · soma dos níveis das skills · dias seguidos")
         self.lista.show_all()
         self.futuros.show_all()
         self.marcar()
@@ -895,10 +970,11 @@ class Ficha(Gtk.Window):
 
     def __init__(self, dona):
         super().__init__(title="Ficha e loja", transient_for=dona, modal=True)
-        self.set_default_size(880, 580)
+        self.set_default_size(880, 620)
         self.dona = dona
         self.loja = carregar_loja()
         self.raiz = None
+        self.aba = "skills"
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
         self.montar()
 
@@ -914,13 +990,41 @@ class Ficha(Gtk.Window):
         linha_.pack_end(rotulo(valor, "hora"), False, False, 0)
         return linha_
 
-    def montar(self):
-        if self.raiz:
-            self.raiz.destroy()
-        j = jogo(self.dona.eventos, date.today(), self.loja)
-        self.raiz = Gtk.Box(spacing=12, margin=14)
-        self.add(self.raiz)
+    def grade_de_skills(self, j):
+        caixa = self.coluna(f"Nível total {j['total']} / {99 * len(SUBEIXOS)}")
+        grade = Gtk.Grid(column_spacing=10, row_spacing=8, column_homogeneous=True)
+        for coluna, (eixo, partes) in enumerate(EIXOS.items()):
+            grade.attach(rotulo(eixo, "apagado"), coluna, 0, 1, 1)
+            for n, parte in enumerate(partes):
+                xp = j["subeixos"][parte]
+                titulo, nivel, degrau = j["classes"][parte]
+                celula = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                celula.get_style_context().add_class("placa")
+                celula.pack_start(self.par(SUBEIXOS[parte], f"{nivel}/99"), False, False, 0)
+                parado, perdido = j["ferrugem"].get(parte, (0, 0))
+                enferrujando = parado > CARENCIA and perdido
+                estado_ = rotulo(f"⚠ −{perdido} XP" if enferrujando else titulo, "ferrugem" if enferrujando else "apagado")
+                celula.pack_start(estado_, False, False, 0)
+                if nivel < 99:
+                    base, alvo = TABELA_XP[nivel - 1], TABELA_XP[nivel]
+                    fracao, dica = (xp - base) / (alvo - base), f"{xp} XP · faltam {alvo - xp} para o nível {nivel + 1}"
+                else:
+                    fracao, dica = 1.0, f"{xp} XP · nível máximo"
+                if degrau < len(DEGRAUS):
+                    nome = CLASSES[parte][degrau] if degrau < 4 else f"Capa de {SUBEIXOS[parte]}"
+                    dica += f"\nPróxima classe: {nome} no nível {DEGRAUS[degrau]}"
+                celula.pack_start(Gtk.ProgressBar(fraction=fracao), False, False, 0)
+                if parte in j["ferrugem"]:
+                    dica += f"\n{titulo} · último treino há {parado} dia(s)"
+                    if parado <= CARENCIA:
+                        dica += f" · enferruja em {CARENCIA - parado + 1}"
+                celula.set_tooltip_text(f"#{parte}\n{dica}")
+                grade.attach(celula, coluna, n + 1, 1, 1)
+        caixa.pack_start(grade, False, False, 0)
+        return caixa
 
+    def personagem(self, j):
+        pagina = Gtk.Box(spacing=12)
         atributos = self.coluna("Atributos")
         for chave, nome in ATRIBUTOS.items():
             atributos.pack_start(self.par(nome, str(j["atributos"][chave])), False, False, 0)
@@ -930,22 +1034,8 @@ class Ficha(Gtk.Window):
                           None if nome in j["conquistas"] else "apagado")
             item.set_tooltip_text(como)
             atributos.pack_start(item, False, False, 0)
-        atributos.set_size_request(190, -1)
-        self.raiz.pack_start(atributos, False, False, 0)
-
-        eixos = self.coluna("Classes por skill")
-        for eixo, partes in EIXOS.items():
-            eixos.pack_start(rotulo(eixo, "apagado"), False, False, 4)
-            for parte in partes:
-                xp = j["subeixos"][parte]
-                titulo, nivel, degrau = j["classes"][parte]
-                eixos.pack_start(self.par(f"{SUBEIXOS[parte]} {nivel}", titulo), False, False, 0)
-                proximo = f"{CLASSES[parte][degrau]} no nível {DEGRAUS[degrau]}" if degrau < len(DEGRAUS) else "classe máxima"
-                barra_ = Gtk.ProgressBar(fraction=(xp % 100) / 100,
-                                         tooltip_text=f"{xp % 100}/100 XP · próximo: {proximo}")
-                eixos.pack_start(barra_, False, False, 0)
-        eixos.set_size_request(270, -1)
-        self.raiz.pack_start(eixos, False, False, 0)
+        atributos.set_size_request(220, -1)
+        pagina.pack_start(atributos, False, False, 0)
 
         loja = self.coluna(f"Loja · ◈ {j['moedas']} moedas")
         premios = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -969,7 +1059,7 @@ class Ficha(Gtk.Window):
         for compra in self.loja["compras"]:
             mochila[compra["titulo"]] = mochila.get(compra["titulo"], 0) + 1
         guardado = ", ".join(f"{t} ×{n}" for t, n in mochila.items()) or "vazia"
-        loja.pack_start(rotulo(f"Mochila: {guardado}", "apagado", wrap=True, max_width_chars=40), False, False, 6)
+        loja.pack_start(rotulo(f"Mochila: {guardado}", "apagado", wrap=True, max_width_chars=60), False, False, 6)
 
         self.titulo = Gtk.Entry(placeholder_text="Nova recompensa")
         self.custo = Gtk.SpinButton.new_with_range(1, 100000, 5)
@@ -996,8 +1086,30 @@ class Ficha(Gtk.Window):
         dois.pack_start(criar, False, False, 0)
         loja.pack_start(um, False, False, 0)
         loja.pack_start(dois, False, False, 4)
-        self.raiz.pack_start(loja, True, True, 0)
+        pagina.pack_start(loja, True, True, 0)
+        return pagina
+
+    def lembrar_aba(self, pilha, _):
+        # ao destruir a pilha o GTK também avisa; aí o nome vem vazio ou volta à primeira
+        if pilha.get_visible_child_name() and not pilha.in_destruction():
+            self.aba = pilha.get_visible_child_name()
+
+    def montar(self):
+        aberta = self.aba
+        if self.raiz:
+            self.raiz.destroy()
+        j = jogo(self.dona.eventos, date.today(), self.loja)
+        self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
+        self.add(self.raiz)
+        self.abas = Gtk.Stack()
+        self.abas.add_titled(self.grade_de_skills(j), "skills", "Skills")
+        self.abas.add_titled(self.personagem(j), "loja", "Personagem e loja")
+        seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
+        self.raiz.pack_start(seletor, False, False, 0)
+        self.raiz.pack_start(self.abas, True, True, 0)
         self.raiz.show_all()
+        self.abas.set_visible_child_name(aberta)
+        self.abas.connect("notify::visible-child-name", self.lembrar_aba)
 
     def gravar(self):
         salvar_loja(self.loja)
