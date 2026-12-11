@@ -39,6 +39,7 @@ Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e s
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
+Na aba Conquistas (50, em cinco categorias), cada uma dá moedas e um título que você pode equipar.
 Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
 Ctrl+I abre o chefe: há um a cada 5 andares da expedição, cada vez mais forte, e ele bloqueia a
 descida. Quest concluída causa dano igual ao XP (em dobro na skill fraca); derrotado, rende moedas.
@@ -135,14 +136,79 @@ RITMO = 4  # a skill ganha 4× o XP da quest, para os níveis andarem no ritmo d
 # Deterioração: sem quest na skill por CARENCIA dias, ela perde FERRUGEM do XP por dia,
 # até no mínimo PISO do maior XP já alcançado. Nível do personagem, moedas e atributos não caem.
 CARENCIA, FERRUGEM, PISO = 7, 0.02, 0.5
-CONQUISTAS = (("Primeiro traço", "concluir 1 quest", lambda j: j["feitas"] >= 1),
-              ("Dia limpo", "zerar um dia com 3 ou mais quests", lambda j: j["limpos"] >= 1),
-              ("Semana viva", "7 dias seguidos", lambda j: j["recorde"] >= 7),
-              ("Mês inteiro", "30 dias seguidos", lambda j: j["recorde"] >= 30),
-              ("Matador de gigantes", "concluir uma quest épica", lambda j: j["epicas"] >= 1),
-              ("Centena", "concluir 100 quests", lambda j: j["feitas"] >= 100),
-              ("Primeira caçada", "derrotar um chefe", lambda j: j["vitorias"] >= 1),
-              ("Caçador", "derrotar 10 chefes", lambda j: j["vitorias"] >= 10))
+
+def quanto(chave):
+    return lambda j: j[chave]
+
+
+def maior_nivel(j):
+    return max(j["niveis"].values())
+
+
+def nivel_de(skill):
+    return lambda j: j["niveis"][skill]
+
+
+# (nome, como ganhar, quanto você tem, meta, moedas de recompensa, título que libera)
+CATEGORIAS = {
+    "Quests": (
+        ("Primeiro traço", "Concluir 1 quest", quanto("feitas"), 1, 10, "do Primeiro Traço"),
+        ("Dezena", "Concluir 10 quests", quanto("feitas"), 10, 20, "da Mão Firme"),
+        ("Meia centena", "Concluir 50 quests", quanto("feitas"), 50, 50, "do Passo Certo"),
+        ("Centena", "Concluir 100 quests", quanto("feitas"), 100, 100, "das Cem Batalhas"),
+        ("Quinhentas", "Concluir 500 quests", quanto("feitas"), 500, 400, "da Marcha Longa"),
+        ("Milhar", "Concluir 1000 quests", quanto("feitas"), 1000, 1000, "da Lenda Viva"),
+        ("Matador de gigantes", "Concluir uma quest épica", quanto("epicas"), 1, 30, "Mata-Gigantes"),
+        ("Titã", "Concluir 25 quests épicas", quanto("epicas"), 25, 300, "dos Titãs"),
+        ("Dia de fúria", "Concluir 5 quests num dia", quanto("melhor_dia"), 5, 40, "da Tempestade"),
+        ("Herói", "Chegar ao nível 10 de personagem", quanto("nivel"), 10, 150, "dos Heróis")),
+    "Constância": (
+        ("Fagulha", "3 dias seguidos", quanto("recorde"), 3, 15, "da Fagulha"),
+        ("Semana viva", "7 dias seguidos", quanto("recorde"), 7, 40, "da Constância"),
+        ("Mês inteiro", "30 dias seguidos", quanto("recorde"), 30, 200, "da Vontade de Ferro"),
+        ("Cem dias", "100 dias seguidos", quanto("recorde"), 100, 600, "da Chama Eterna"),
+        ("Um ano", "365 dias seguidos", quanto("recorde"), 365, 3000, "do Ano Inteiro"),
+        ("Dia limpo", "Zerar um dia com 3+ quests", quanto("limpos"), 1, 15, "do Método"),
+        ("Casa em ordem", "Zerar 30 dias com 3+ quests", quanto("limpos"), 30, 200, "da Ordem Impecável"),
+        ("Presença", "Quests em 100 dias diferentes", quanto("dias_ativos"), 100, 250, "da Presença"),
+        ("Alvorada", "Concluir uma quest antes das 7h", quanto("madrugou"), 1, 25, "da Alvorada"),
+        ("Coruja", "Concluir uma quest depois das 23h", quanto("corujou"), 1, 25, "da Lua Alta")),
+    "Skills": (
+        ("Adepto", "Uma skill no nível 10", maior_nivel, 10, 50, "do Ofício"),
+        ("Veterano", "Uma skill no nível 25", maior_nivel, 25, 200, "da Longa Estrada"),
+        ("Mestre", "Uma skill no nível 50", maior_nivel, 50, 800, "da Maestria"),
+        ("A capa", "Uma skill no nível 99", maior_nivel, 99, 5000, "da Capa"),
+        ("Polímata", "Cinco skills no nível 10", lambda j: sum(n >= 10 for n in j["niveis"].values()), 5, 300,
+         "das Muitas Artes"),
+        ("Quatro pilares", "Treinar os quatro pilares", quanto("pilares_treinados"), 4, 50, "do Equilíbrio"),
+        ("Compilado", "Programação no nível 10", nivel_de("programacao"), 10, 50, "do Código"),
+        ("Conectado", "Redes no nível 10", nivel_de("redes"), 10, 50, "das Teias"),
+        ("No azul", "Finanças no nível 10", nivel_de("financas"), 10, 50, "do Ouro"),
+        ("Tudo no lugar", "Organização no nível 10", nivel_de("organizacao"), 10, 50, "das Gavetas"),
+        ("Corpo desperto", "Esportes no nível 10", nivel_de("esportes"), 10, 50, "do Aço"),
+        ("Mente quieta", "Meditação no nível 10", nivel_de("meditacao"), 10, 50, "do Silêncio"),
+        ("Outra língua", "Idiomas no nível 10", nivel_de("idiomas"), 10, 50, "das Línguas"),
+        ("Tinta fresca", "Escrita no nível 10", nivel_de("escrita"), 10, 50, "da Pena"),
+        ("Mão de artista", "Artes no nível 10", nivel_de("criativas"), 10, 50, "das Cores"),
+        ("De ouvido", "Música no nível 10", nivel_de("musica"), 10, 50, "do Som")),
+    "Aventura": (
+        ("Primeira caçada", "Derrotar um chefe", quanto("vitorias"), 1, 30, "da Caçada"),
+        ("Caçador", "Derrotar 10 chefes", quanto("vitorias"), 10, 250, "do Terror dos Chefes"),
+        ("Exterminador", "Derrotar 25 chefes", quanto("vitorias"), 25, 700, "do Fim dos Monstros"),
+        ("Descida", "Chegar ao andar 10", quanto("fundo"), 10, 50, "do Caminho Escuro"),
+        ("Abismo", "Chegar ao andar 30", quanto("fundo"), 30, 300, "das Profundezas"),
+        ("Fim do mundo", "Chegar ao andar 50", quanto("fundo"), 50, 800, "do Último Degrau"),
+        ("Memento mori", "Morrer numa expedição", quanto("mortes"), 1, 20, "do Retorno"),
+        ("Teimosia", "Morrer 5 vezes e seguir", quanto("mortes"), 5, 100, "das Sete Vidas")),
+    "Fortuna": (
+        ("Primeira compra", "Comprar algo na loja", quanto("compras"), 1, 10, "da Moeda Nova"),
+        ("Freguesia", "Fazer 25 compras", quanto("compras"), 25, 150, "do Balcão"),
+        ("Mão aberta", "Gastar 1000 moedas", quanto("gastos"), 1000, 200, "da Bolsa Solta"),
+        ("Colecionador", "Ter 3 relíquias ou troféus da loja", quanto("colecao"), 3, 100, "do Tesouro"),
+        ("Museu", "Ter 8 relíquias ou troféus da loja", quanto("colecao"), 8, 500, "do Museu"),
+        ("Fogueira", "Comprar um dia de descanso", quanto("descansos"), 1, 15, "da Fogueira"))}
+CONQUISTAS = tuple(c for grupo in CATEGORIAS.values() for c in grupo)
+
 # um por skill: (nome, o que ele diz). Quest da skill dele causa o dobro de dano.
 INIMIGOS = {
     "programacao": ("Bug Ancião", "Funciona na minha máquina."),
@@ -1120,8 +1186,35 @@ def jogo(eventos, hoje, loja=None, historico=None):
     j["classe"] = forma_da_classe(subeixos)
     j["titulo"], j["pilares"] = j["classe"]["nome"], j["classe"]["pilares"]
     j["total"] = sum(n for _, n, _ in j["skills"].values())
-    j["conquistas"] = [nome for nome, _, vale in CONQUISTAS if vale(j)]
+    j["niveis"] = {k: nivel_skill(sum(v.values())) for k, v in treinos.items()}  # o que você já alcançou, sem ferrugem
+    j["pilares_treinados"] = sum(any(treinos[k] for k in partes) for partes in PILARES.values())
+    j["fundo"] = max([x["andar"]] + [t["andar"] for t in x["cemiterio"]])
+    j["mortes"] = len(x["cemiterio"])
+    j["colecao"] = len({c.get("premio") for c in compras if c.get("unico")})
+    j["compras"], j["gastos"] = len(compras), sum(c["custo"] for c in compras)
+    j["descansos"] = len(loja.get("descansos", []))
+    j["dias_ativos"] = len(feitos)
+    j["melhor_dia"] = max(map(len, feitos.values()), default=0)
+    horas = [int(r["registrado_em"][11:13]) for r in historico  # só o que foi marcado no próprio dia
+             if r.get("registrado_em", "")[:10] == r["dia"]]
+    j["madrugou"], j["corujou"] = sum(h < 7 for h in horas), sum(h >= 23 for h in horas)
+    j["conquistas"] = [nome for nome, _, medida, meta, _, _ in CONQUISTAS if medida(j) >= meta]
+    j["recompensas"] = sum(c[4] for c in CONQUISTAS if c[0] in j["conquistas"])
+    j["moedas"] += j["recompensas"]
+    j["epiteto"] = titulo_equipado(loja, j)
     return j
+
+
+def titulo_equipado(loja, j):
+    return next((c[5] for c in CONQUISTAS if c[0] == loja.get("titulo") and c[0] in j["conquistas"]), "")
+
+
+def equipar(loja, nome, j):
+    """Equipa o título de uma conquista sua; equipar de novo tira."""
+    if nome not in j["conquistas"]:
+        return False
+    loja["titulo"] = "" if loja.get("titulo") == nome else nome
+    return True
 
 
 def completar_catalogo(loja):
@@ -1318,7 +1411,8 @@ def subidas(antes, depois):
         avisos.append((f"Chefe derrotado: {depois['chefe']['nome']}", f"Saque: ◈ {depois['chefe']['saque']}."))
     for nome in depois["conquistas"]:
         if nome not in antes["conquistas"]:
-            avisos.append((f"Conquista: {nome}", next(d for n, d, _ in CONQUISTAS if n == nome).capitalize() + "."))
+            _, como, _, _, moedas, titulo = next(c for c in CONQUISTAS if c[0] == nome)
+            avisos.append((f"Conquista: {nome}", f"{como}. ◈ {moedas} e o título “{titulo}”."))
     return avisos
 
 
@@ -1668,7 +1762,7 @@ class Janela(Gtk.ApplicationWindow):
                                   else "Próximos 14 dias")
         self.trazer.set_visible(bool(atrasadas))
         j = jogo(self.eventos, date.today(), carregar_loja())
-        self.nivel.set_text(f"Nível {j['nivel']} · {j['titulo']}")
+        self.nivel.set_text(f"Nível {j['nivel']} · {j['titulo']} {j['epiteto']}".strip())
         self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
         self.sequencia.set_text(f"◈ {j['moedas']} · total {j['total']} · sequência {j['sequencia']}")
@@ -2041,6 +2135,7 @@ class Ficha(Gtk.Window):
         self.aba = aba
         self.categoria = "todos"
         self.selada = None
+        self.grupo = "Quests"
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
         self.montar()
 
@@ -2089,7 +2184,7 @@ class Ficha(Gtk.Window):
 
     def personagem(self, j):
         pagina = Gtk.Box(spacing=12)
-        grafico = self.coluna(f"{j['titulo']} · nível {j['nivel']}")
+        grafico = self.coluna(f"{j['titulo']} {j['epiteto']}".strip() + f" · nível {j['nivel']}")
         linha_ = "" if j["classe"]["base"] == "Aventureiro" else f"Linha {j['classe']['base']} · "
         foco = rotulo(linha_ + resumo_pilares(j["pilares"]), "apagado", wrap=True, max_width_chars=48)
         foco.set_tooltip_text("\n".join(f"{' + '.join(p for p in PILARES if p in pilares)}: {nome}"
@@ -2108,16 +2203,6 @@ class Ficha(Gtk.Window):
         pagina.pack_start(self.grade_de_skills(j), False, False, 0)
 
         direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        conquistas = self.coluna("Conquistas")
-        grade = Gtk.Grid(column_spacing=12, row_spacing=2)
-        for n, (nome, como, _) in enumerate(CONQUISTAS):
-            item = rotulo(f"{'★' if nome in j['conquistas'] else '☆'} {nome}",
-                          None if nome in j["conquistas"] else "apagado")
-            item.set_tooltip_text(como)
-            grade.attach(item, n % 2, n // 2, 1, 1)
-        conquistas.pack_start(grade, False, False, 0)
-        direita.pack_start(conquistas, False, False, 0)
-
         bolsa = self.coluna("Mochila")
         guardados, permanentes = mochila(self.loja)
         itens = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -2142,6 +2227,44 @@ class Ficha(Gtk.Window):
         direita.set_size_request(320, -1)
         pagina.pack_start(direita, False, False, 0)
         return pagina
+
+    def pagina_conquistas(self, j):
+        total = len(CONQUISTAS)
+        caixa = self.coluna(f"{len(j['conquistas'])} de {total} conquistas · ◈ {j['recompensas']} ganhas em recompensas")
+        self.grupos = Gtk.Stack()
+        for categoria, grupo in CATEGORIAS.items():
+            grade = Gtk.Grid(column_spacing=14, row_spacing=14, column_homogeneous=True, valign=Gtk.Align.START)
+            for n, (nome, como, medida, meta, moedas, titulo) in enumerate(grupo):
+                tem = nome in j["conquistas"]
+                carta = Gtk.Box(spacing=6)
+                textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                textos.pack_start(rotulo(f"{'★' if tem else '☆'} {nome}", "hora" if tem else None), False, False, 0)
+                progresso = "" if tem else f" · {min(medida(j), meta)}/{meta}"
+                for texto in (como + progresso, f"◈ {moedas} · {titulo}"):
+                    textos.pack_start(rotulo(texto, "apagado", ellipsize=Pango.EllipsizeMode.END,
+                                             max_width_chars=30), False, False, 0)
+                carta.pack_start(textos, True, True, 0)
+                if tem:
+                    usando = self.loja.get("titulo") == nome
+                    botao = Gtk.Button(label="✓" if usando else "Usar", valign=Gtk.Align.CENTER,
+                                       tooltip_text="Tirar o título" if usando else f"Equipar “{titulo}”")
+                    botao.connect("clicked", lambda _, c=nome: self.vestir(c))
+                    carta.pack_end(botao, False, False, 0)
+                carta.set_tooltip_text(f"{como}\nRecompensa: ◈ {moedas} e o título “{titulo}”")
+                grade.attach(carta, n % 3, n // 3, 1, 1)
+            ganhas = sum(c[0] in j["conquistas"] for c in grupo)
+            self.grupos.add_titled(grade, categoria, f"{categoria} {ganhas}/{len(grupo)}")
+        caixa.pack_start(Gtk.StackSwitcher(stack=self.grupos, halign=Gtk.Align.CENTER), False, False, 4)
+        caixa.pack_start(self.grupos, True, True, 8)
+        return caixa
+
+    def lembrar_grupo(self, pilha, _):
+        if not pilha.in_destruction() and pilha.get_visible_child_name():
+            self.grupo = pilha.get_visible_child_name()
+
+    def vestir(self, nome):
+        if equipar(self.loja, nome, jogo(self.dona.eventos, date.today(), self.loja)):
+            self.gravar()
 
     def linha_da_loja(self, nome, detalhe, preco, pode, ao_comprar, extra=None):
         linha_ = Gtk.Box(spacing=6)
@@ -2452,6 +2575,7 @@ class Ficha(Gtk.Window):
         self.add(self.raiz)
         self.abas = Gtk.Stack()
         self.abas.add_titled(self.personagem(j), "personagem", "Personagem")
+        self.abas.add_titled(self.pagina_conquistas(j), "conquistas", "Conquistas")
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
         self.abas.add_titled(self.pagina_expedicao(j), "expedicao", "Expedição")
         self.abas.add_titled(self.pagina_inimigos(j), "inimigos", "Chefe")
@@ -2461,6 +2585,8 @@ class Ficha(Gtk.Window):
         self.raiz.pack_start(self.abas, True, True, 0)
         self.raiz.show_all()
         self.abas.set_visible_child_name(aberta)
+        self.grupos.set_visible_child_name(self.grupo)
+        self.grupos.connect("notify::visible-child-name", self.lembrar_grupo)
         self.abas.connect("notify::visible-child-name", self.lembrar_aba)
 
     def gravar(self):

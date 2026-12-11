@@ -51,7 +51,7 @@ class Historico(Base):
         self.concluir(e, dia(1))
         self.concluir(e)
         antes = a.jogo([e], HOJE)
-        self.assertEqual((antes["xp"], antes["moedas"]), (200, 100 + antes["saque"]))
+        self.assertEqual((antes["xp"], antes["moedas"]), (200, 100 + antes["saque"] + antes["recompensas"]))
         e["dificuldade"], e["subeixo"] = "facil", "musica"
         a.salvar([])
         depois = a.jogo([], HOJE)
@@ -165,8 +165,8 @@ class Descanso(Base):
         self.assertEqual(a.comprar_descanso(rico, loja, HOJE), HOJE)
         self.assertEqual(a.comprar_descanso(rico, loja, HOJE), HOJE + timedelta(1))
         j = a.jogo(rico, HOJE, loja)
-        self.assertEqual(j["moedas"], 100 + j["saque"] - sum(c["custo"] for c in loja["compras"]))
-        self.assertIsNone(a.comprar_descanso([], {"compras": [{"custo": 110}], "premios": []}, HOJE))
+        self.assertEqual(j["moedas"], 100 + j["saque"] + j["recompensas"] - sum(c["custo"] for c in loja["compras"]))
+        self.assertIsNone(a.comprar_descanso([], {"compras": [{"custo": 100000}], "premios": []}, HOJE))
 
     def test_sem_cobranca_no_descanso(self):
         eventos = [quest("estudar", feita=False)]
@@ -231,7 +231,7 @@ class Loja(Base):
         self.assertTrue(a.comprar(eventos, loja, grimorio, HOJE))
         self.assertFalse(a.comprar(eventos, loja, grimorio, HOJE))
         j = a.jogo(eventos, HOJE, loja)
-        self.assertEqual((j["moedas"], j["atributos"]["int"]), (300 + j["saque"], 10 + 12 + 2))
+        self.assertEqual((j["moedas"], j["atributos"]["int"]), (300 + j["saque"] + j["recompensas"], 10 + 12 + 2))
 
     def test_mochila(self):
         eventos, loja = self.rico(), a.carregar_loja()
@@ -322,7 +322,7 @@ class Chefes(Base):
         a.salvar([e])
         a.atualizar_historico(e, HOJE)
         j = a.jogo([e], HOJE)
-        self.assertEqual((j["moedas"], j["vitorias"]), (50 + 20, 1))
+        self.assertEqual((j["moedas"], j["vitorias"]), (50 + 20 + j["recompensas"], 1))
         self.assertIn("Primeira caçada", j["conquistas"])
         self.assertTrue(any(t.startswith("Chefe derrotado") for t, _ in a.subidas(antes, j)))
 
@@ -442,6 +442,45 @@ class Expedicao(Base):
         self.assertEqual(a.carregar_expedicao(HOJE + timedelta(9))["inicio"], HOJE.isoformat())
         a.fazer_backup(HOJE)
         self.assertTrue(os.path.exists(os.path.join(a.BACKUPS, HOJE.isoformat(), "expedicao.json")))
+
+
+class Conquistas(Base):
+    def test_sao_50_com_nome_e_titulo_unicos(self):
+        self.assertEqual(len(a.CONQUISTAS), 50)
+        self.assertEqual(len({c[0] for c in a.CONQUISTAS}), 50)
+        self.assertEqual(len({c[5] for c in a.CONQUISTAS}), 50)
+        self.assertLessEqual(max(map(len, a.CATEGORIAS.values())), 18)  # cabe sem rolar
+        vazio = a.jogo([], HOJE)
+        self.assertEqual((vazio["conquistas"], vazio["recompensas"], vazio["moedas"]), ([], 0, 0))
+        for c in a.CONQUISTAS:
+            self.assertEqual(c[2](vazio) >= c[3], False, c[0])
+
+    def test_horario_e_compras(self):
+        base = {"dia": HOJE.isoformat(), "id": "x", "xp": 10, "moedas": 5, "dificuldade": "facil", "subeixo": None,
+                "atributo": None, "titulo": "x"}
+        cedo = {**base, "registrado_em": HOJE.isoformat() + "T05:10:00"}
+        tarde = {**base, "registrado_em": (HOJE + timedelta(1)).isoformat() + "T05:10:00"}
+        self.assertIn("Alvorada", a.jogo([], HOJE, historico=[cedo])["conquistas"])
+        self.assertNotIn("Alvorada", a.jogo([], HOJE, historico=[tarde])["conquistas"])
+        loja = {"premios": [], "compras": [{"custo": 1000}], "descansos": [HOJE.isoformat()]}
+        ganhas = a.jogo([], HOJE, loja, [])["conquistas"]
+        self.assertEqual(ganhas, ["Primeira compra", "Mão aberta", "Fogueira"])
+
+    def test_recompensa_e_titulo(self):
+        e = quest("x", skill="redes")
+        a.salvar([e])
+        a.atualizar_historico(e, HOJE)
+        loja = a.carregar_loja()
+        j = a.jogo([e], HOJE, loja)
+        self.assertTrue({"Primeiro traço", "Matador de gigantes"} <= set(j["conquistas"]))
+        self.assertEqual(j["moedas"], 50 + j["recompensas"])
+        self.assertGreaterEqual(j["recompensas"], 40)
+        self.assertFalse(a.equipar(loja, "Centena", j))
+        self.assertTrue(a.equipar(loja, "Matador de gigantes", j))
+        self.assertEqual(a.jogo([e], HOJE, loja)["epiteto"], "Mata-Gigantes")
+        self.assertEqual(a.jogo([e], HOJE + timedelta(200), loja)["niveis"]["redes"], j["niveis"]["redes"])  # ferrugem não tira
+        a.atualizar_historico({**e, "estados": {}}, HOJE)  # desfeita a quest, vai tudo junto
+        self.assertEqual(a.jogo([], HOJE, loja)["epiteto"], "")
 
 
 if __name__ == "__main__":
