@@ -28,7 +28,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   d                  no item selecionado, troca a dificuldade
   F2                 edita o item selecionado (Enter salva, Esc desiste)
   Ctrl+G             sugere tarefas prontas (também no botão 🎲)
-  Ctrl+R             relacionamentos (aba Pessoas)
+  Ctrl+R             relacionamentos (janela Pessoas)
 Sem #skill, o seletor ao lado do campo vale; em "auto", repete a da última tarefa igual ou adivinha por palavras do título (PALAVRAS).
 Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), com patentes nos
 níveis 1, 10, 25, 50 e 99. O job vem do equipamento (estilo da arma x peso da armadura, 36 combinações) e o
@@ -41,7 +41,7 @@ Os preços mágicos sobem 10% do base por nível da skill (a escolhida no selo; 
 Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e só vale hoje ou ontem.
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
-Ctrl+F abre a ficha e a loja. Moedas (◈) compram coisas do jogo: equipamento, suprimentos, itens mágicos e
+Ctrl+F abre a ficha e a loja; Expedição e Pessoas têm janelas próprias. Moedas (◈) compram coisas do jogo: equipamento, suprimentos, itens mágicos e
 troféus. Cristais (💎), que só vêm de quests, compram as recompensas de verdade.
 Em Personagem → Equipamento você veste 13 peças e vê a mochila. Compra-se em Loja → Mercador, que troca
 as peças todo dia. A cor é a raridade (branco, rosa, verde, azul, roxo); as roxas caem de chefes e os amaldiçoados só saem com a morte. Cada família de arma tem uma propriedade (passe o mouse no item).
@@ -50,13 +50,13 @@ Em Personagem → Conquistas (100, em seis categorias), cada uma dá moedas e um
 Ali também ficam o bestiário e a enciclopédia de eventos, objetos, salas e masmorras.
 A aba Ajuda explica cada tela.
 Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
-O chefe fica na Expedição (Ctrl+I também abre): há um a cada 5 andares da expedição, cada vez mais forte, e ele bloqueia a
+O chefe fica na janela Expedição (Ctrl+I também abre): há um a cada 5 andares da expedição, cada vez mais forte, e ele bloqueia a
 descida. Quest concluída causa dano igual ao XP (em dobro na skill fraca); derrotado, rende moedas.
 Ctrl+E abre a expedição (roguelike): tarefa deixada para trás tira vida, dia zerado cura, cada dia
 com quest é um andar, a cada 3 andares há um baú com bênçãos. Morrer reinicia só a expedição.
 Cada dia sorteia uma porta; a arma e o peito dão habilidades (Q W E R), pagas com a energia das quests;
 um pacto por semana vale um baú
-ou uma maldição. A aba Expedição mostra também o mapa e o diário.
+ou uma maldição. A janela Expedição mostra também o mapa e o diário.
 
 Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é atualizada a cada
 gravação e lembra também o que foi apagado. Itens do Google não entram.
@@ -2756,9 +2756,14 @@ class Janela(Gtk.ApplicationWindow):
         self.barra_xp = Gtk.ProgressBar()
         self.sequencia = rotulo("", "apagado")
         self.rival = rotulo("", "hora", wrap=True, max_width_chars=30)
-        ficha = Gtk.Button(label="Ficha e loja  (Ctrl+F)", tooltip_text="Ctrl+R abre Pessoas")
-        ficha.connect("clicked", lambda *_: self.abrir_ficha())
-        for peca in (self.nivel, self.barra_xp, self.sequencia, self.rival, ficha):
+        janelas = Gtk.Box(spacing=4)
+        janelas.get_style_context().add_class("assuntos")
+        for nome, aba, dica in (("Ficha", "personagem", "Ficha, hábitos, loja e ajuda (Ctrl+F)"),
+                                ("Expedição", "expedicao", "Ctrl+E"), ("Pessoas", "pessoas", "Ctrl+R")):
+            botao = Gtk.Button(label=nome, tooltip_text=dica)
+            botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
+            janelas.pack_start(botao, True, True, 0)
+        for peca in (self.nivel, self.barra_xp, self.sequencia, self.rival, janelas):
             placar.pack_start(peca, False, False, 3)
 
         legenda = self.placa(esquerda, expandir=True)
@@ -3077,7 +3082,8 @@ class Janela(Gtk.ApplicationWindow):
         return True
 
     def abrir_ficha(self, aba="personagem"):
-        Ficha(self, aba).show_all()
+        janela = JanelaAvulsa if aba in JanelaAvulsa.TITULOS else Ficha
+        janela(self, aba).show_all()
 
     def tecla(self, _, ev):
         ctrl = ev.state & Gdk.ModifierType.CONTROL_MASK
@@ -4454,9 +4460,7 @@ class Ficha(Gtk.Window):
         personagem.pack_start(self.secoes, True, True, 0)
         self.abas.add_titled(personagem, "personagem", "Personagem")
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
-        self.abas.add_titled(self.pagina_expedicao(j), "expedicao", "Expedição")
         self.abas.add_titled(self.pagina_loja(j), "loja", "Loja")
-        self.abas.add_titled(self.pagina_pessoas(), "pessoas", "Pessoas")
         self.abas.add_titled(self.pagina_ajuda(), "ajuda", "Ajuda")
         seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
         self.raiz.pack_start(seletor, False, False, 0)
@@ -4495,6 +4499,25 @@ class Ficha(Gtk.Window):
         self.loja["premios"].append({"id": uuid.uuid4().hex, "titulo": titulo, "custo": self.custo.get_value_as_int(),
                                      "tipo": tipo, "atributo": atributo if com_bonus else "", "bonus": int(com_bonus)})
         self.gravar()
+
+
+class JanelaAvulsa(Ficha):
+    """Expedição e Pessoas, cada uma na sua janela, fora da ficha."""
+    TITULOS = {"expedicao": "Expedição", "pessoas": "Pessoas"}
+
+    def __init__(self, dona, qual):
+        super().__init__(dona, qual)
+        self.set_title(self.TITULOS[qual])
+
+    def montar(self):
+        if self.raiz:
+            self.raiz.destroy()
+        self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=14)
+        self.add(self.raiz)
+        pagina = (self.pagina_pessoas() if self.aba == "pessoas"
+                  else self.pagina_expedicao(jogo(self.dona.eventos, date.today(), self.loja)))
+        self.raiz.pack_start(pagina, True, True, 0)
+        self.raiz.show_all()
 
 
 class Agenda(Gtk.Application):
