@@ -4997,6 +4997,14 @@ class JanelaDaSkill(Gtk.Window):
         if nome:
             ficha = self.ficha.coluna("Talento")
             escrever_(ficha, nome, "titulo")
+            mais = self.roadmaps.get(self.skill, {}).get("detalhes", {}).get(nome, {})
+            if "fase" in mais:
+                escrever_(ficha, mais["fase"], "apagado")
+            if mais.get("texto", nome) != nome:
+                escrever_(ficha, mais["texto"])
+            if "marco" in mais:
+                escrever_(ficha, "Marco: " + mais["marco"])
+                escrever_(ficha, "Leitura: " + mais["leitura"], "apagado")
             situacao = estado_do_talento(self.nos, self.feitos, nome)
             if situacao == "aprendido":
                 dia = self.feitos[nome]
@@ -5018,11 +5026,6 @@ class JanelaDaSkill(Gtk.Window):
                 botao(ficha, "Esquecer", lambda: self.mudar(False), not presos)
                 if presos:
                     escrever_(ficha, "Antes, esqueça: " + "; ".join(presos), "apagado")
-            curso = self.roadmaps.get(self.skill, {}).get("links", {}).get(nome)
-            if curso:
-                abrir = Gtk.Button(label="Abrir o curso", tooltip_text=curso)
-                abrir.connect("clicked", lambda _, u=curso: Gtk.show_uri_on_window(self, u, Gdk.CURRENT_TIME))
-                ficha.pack_start(abrir, False, False, 2)
             if nome in meus:
                 botao(ficha, "Apagar este talento", lambda: self.tirar(nome))
             self.painel.pack_start(ficha, False, False, 0)

@@ -939,15 +939,23 @@ class Roadmaps(unittest.TestCase):
         self.assertEqual(len(r["matematica"]["talentos"]), 52)
         self.assertEqual(r["matematica"]["talentos"]["Cálculo"], ["Pré-cálculo"])
 
-    def test_programacao_e_redes_seguem_o_ossu(self):
+    def test_trilhas_do_documento_tem_dez_niveis_em_linha(self):
         r = a.carregar_roadmaps()
-        for skill in ("programacao", "redes"):
-            self.assertEqual(r[skill]["fonte"], "https://cs.ossu.dev/#curriculum")
-            self.assertTrue(set(r[skill]["links"]) <= set(r[skill]["talentos"]))
-            self.assertTrue(all(a.arrumar_link(u) == u for u in r[skill]["links"].values()))
-        nos = r["programacao"]["talentos"]
-        self.assertEqual(nos["Sistemas operacionais"], ["Nand to Tetris II: software de base"])
-        self.assertIn("Matemática para computação", nos["Algoritmos I"])
+        com_trilha = [k for k, v in r.items() if "detalhes" in v]
+        self.assertEqual(len(com_trilha), 29)
+        for skill in com_trilha:
+            nos, mais = r[skill]["talentos"], r[skill]["detalhes"]
+            espinha = [n for n in mais if "marco" in mais[n]]
+            self.assertEqual([mais[n]["fase"].split()[1] for n in espinha], [str(i) for i in range(10)], skill)
+            lugar = a.posicoes(nos)
+            topo = lugar[espinha[0]][1] if skill == "idiomas" else 0  # em idiomas o mandarim fica embaixo do geral
+            self.assertEqual([lugar[n][0] for n in espinha], list(range(10)), skill)
+            if skill != "idiomas":
+                self.assertEqual({lugar[n][1] for n in espinha}, {topo}, skill)
+            for n, d in mais.items():
+                self.assertTrue(all(d.values()), (skill, n))
+                self.assertEqual(len(nos[n]), 0 if n == espinha[0] else 1, (skill, n))
+        self.assertIn("500 palavras", r["idiomas"]["talentos"])
 
     def test_aprender_pede_a_base(self):
         r, p = a.carregar_roadmaps(), {}
@@ -961,14 +969,14 @@ class Roadmaps(unittest.TestCase):
         self.assertTrue(a.esquecer(p, nos, "matematica", "Cálculo"))
 
     def test_talento_proprio(self):
-        r, p = a.carregar_roadmaps(), {"redes": {"feitos": {}, "meus": ["Item antigo"], "link": ""}}
-        self.assertEqual(a.arvore(r, p, "redes")["Item antigo"], [])
-        self.assertTrue(a.adicionar_talento(r, p, "redes", " Meu  laboratório ", "VLANs"))
-        self.assertFalse(a.adicionar_talento(r, p, "redes", "VLANs"))
-        self.assertEqual(a.arvore(r, p, "redes")["Meu laboratório"], ["VLANs"])
-        self.assertTrue(a.adicionar_talento(r, p, "redes", "Depois", "Meu laboratório"))
-        a.remover_talento(p, "redes", "Meu laboratório")
-        self.assertEqual(a.arvore(r, p, "redes")["Depois"], [])
+        r, p = a.carregar_roadmaps(), {"idiomas": {"feitos": {}, "meus": ["Item antigo"], "link": ""}}
+        self.assertEqual(a.arvore(r, p, "idiomas")["Item antigo"], [])
+        self.assertTrue(a.adicionar_talento(r, p, "idiomas", " Meu  laboratório ", "500 palavras"))
+        self.assertFalse(a.adicionar_talento(r, p, "idiomas", "500 palavras"))
+        self.assertEqual(a.arvore(r, p, "idiomas")["Meu laboratório"], ["500 palavras"])
+        self.assertTrue(a.adicionar_talento(r, p, "idiomas", "Depois", "Meu laboratório"))
+        a.remover_talento(p, "idiomas", "Meu laboratório")
+        self.assertEqual(a.arvore(r, p, "idiomas")["Depois"], [])
         a.salvar_progresso(p)
         self.assertEqual(a.carregar_progresso(), p)
         os.remove(a.PROGRESSO)
