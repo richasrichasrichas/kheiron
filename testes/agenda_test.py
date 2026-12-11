@@ -939,6 +939,16 @@ class Roadmaps(unittest.TestCase):
         self.assertEqual(len(r["matematica"]["talentos"]), 52)
         self.assertEqual(r["matematica"]["talentos"]["Cálculo"], ["Pré-cálculo"])
 
+    def test_programacao_e_redes_seguem_o_ossu(self):
+        r = a.carregar_roadmaps()
+        for skill in ("programacao", "redes"):
+            self.assertEqual(r[skill]["fonte"], "https://cs.ossu.dev/#curriculum")
+            self.assertTrue(set(r[skill]["links"]) <= set(r[skill]["talentos"]))
+            self.assertTrue(all(a.arrumar_link(u) == u for u in r[skill]["links"].values()))
+        nos = r["programacao"]["talentos"]
+        self.assertEqual(nos["Sistemas operacionais"], ["Nand to Tetris II: software de base"])
+        self.assertIn("Matemática para computação", nos["Algoritmos I"])
+
     def test_aprender_pede_a_base(self):
         r, p = a.carregar_roadmaps(), {}
         nos = a.arvore(r, p, "matematica")

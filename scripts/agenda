@@ -5018,6 +5018,11 @@ class JanelaDaSkill(Gtk.Window):
                 botao(ficha, "Esquecer", lambda: self.mudar(False), not presos)
                 if presos:
                     escrever_(ficha, "Antes, esqueça: " + "; ".join(presos), "apagado")
+            curso = self.roadmaps.get(self.skill, {}).get("links", {}).get(nome)
+            if curso:
+                abrir = Gtk.Button(label="Abrir o curso", tooltip_text=curso)
+                abrir.connect("clicked", lambda _, u=curso: Gtk.show_uri_on_window(self, u, Gdk.CURRENT_TIME))
+                ficha.pack_start(abrir, False, False, 2)
             if nome in meus:
                 botao(ficha, "Apagar este talento", lambda: self.tirar(nome))
             self.painel.pack_start(ficha, False, False, 0)

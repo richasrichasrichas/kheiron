@@ -169,117 +169,269 @@
   }
  },
  "programacao": {
-  "fonte": "",
+  "fonte": "https://cs.ossu.dev/#curriculum",
   "talentos": {
-   "Variáveis, condições e laços": [],
-   "Funções": [
-    "Variáveis, condições e laços"
+   "Introdução à computação (Python)": [],
+   "Design sistemático de programas": [
+    "Introdução à computação (Python)"
    ],
-   "Listas e dicionários": [
-    "Variáveis, condições e laços"
+   "Design de programas com classes": [
+    "Design sistemático de programas"
    ],
-   "Ler e escrever arquivos": [
-    "Funções",
-    "Listas e dicionários"
+   "Linguagens de programação": [
+    "Design sistemático de programas"
    ],
-   "Git e commits": [
-    "Variáveis, condições e laços"
+   "Design orientado a objetos": [
+    "Design de programas com classes"
    ],
-   "Estruturas de dados": [
-    "Listas e dicionários"
+   "Arquitetura de software": [
+    "Design orientado a objetos"
    ],
-   "Algoritmos de busca e ordenação": [
-    "Estruturas de dados",
-    "Funções"
+   "Terminal, Vim e Git": [
+    "Introdução à computação (Python)"
    ],
-   "Orientação a objetos": [
-    "Funções",
-    "Listas e dicionários"
+   "Cálculo 1A: derivadas": [],
+   "Cálculo 1B: integrais": [
+    "Cálculo 1A: derivadas"
    ],
-   "Testes automatizados": [
-    "Funções",
-    "Git e commits"
+   "Cálculo 1C: coordenadas e séries": [
+    "Cálculo 1B: integrais"
    ],
-   "Consumir uma API": [
-    "Ler e escrever arquivos"
+   "Matemática para computação": [
+    "Cálculo 1C: coordenadas e séries"
    ],
-   "Banco de dados SQL": [
-    "Ler e escrever arquivos"
+   "Nand to Tetris I: hardware": [
+    "Introdução à computação (Python)"
    ],
-   "Criar uma API": [
-    "Consumir uma API",
-    "Banco de dados SQL"
+   "Nand to Tetris II: software de base": [
+    "Nand to Tetris I: hardware"
    ],
-   "Concorrência": [
-    "Algoritmos de busca e ordenação",
-    "Orientação a objetos"
+   "Sistemas operacionais": [
+    "Nand to Tetris II: software de base"
    ],
-   "Padrões de projeto": [
-    "Orientação a objetos"
+   "Algoritmos I": [
+    "Introdução à computação (Python)",
+    "Matemática para computação"
    ],
-   "Publicar um projeto": [
-    "Testes automatizados",
-    "Criar uma API"
+   "Algoritmos II": [
+    "Algoritmos I"
    ],
-   "Contribuir com código aberto": [
-    "Git e commits",
-    "Publicar um projeto"
+   "Programação segura": [
+    "Introdução à computação (Python)"
+   ],
+   "Identificar vulnerabilidades": [
+    "Programação segura"
+   ],
+   "Vulnerabilidades em C/C++ (opcional)": [
+    "Identificar vulnerabilidades"
+   ],
+   "Vulnerabilidades em Java (opcional)": [
+    "Identificar vulnerabilidades"
+   ],
+   "Bancos de dados: modelagem": [
+    "Design de programas com classes"
+   ],
+   "Bancos de dados: SQL": [
+    "Bancos de dados: modelagem"
+   ],
+   "Dados semiestruturados": [
+    "Bancos de dados: SQL"
+   ],
+   "Aprendizado de máquina": [
+    "Introdução à computação (Python)"
+   ],
+   "Álgebra linear básica": [],
+   "Computação gráfica": [
+    "Design de programas com classes",
+    "Álgebra linear básica"
+   ],
+   "Engenharia de software": [
+    "Design orientado a objetos",
+    "Arquitetura de software"
+   ],
+   "Ética em tecnologia": [],
+   "Propriedade intelectual": [],
+   "Privacidade de dados": [],
+   "Programação paralela": [
+    "Linguagens de programação"
+   ],
+   "Compiladores": [
+    "Linguagens de programação"
+   ],
+   "Haskell": [
+    "Linguagens de programação"
+   ],
+   "Prolog": [
+    "Linguagens de programação"
+   ],
+   "Depuração de software": [
+    "Design orientado a objetos"
+   ],
+   "Testes de software": [
+    "Design de programas com classes"
+   ],
+   "Circuitos digitais": [
+    "Nand to Tetris II: software de base"
+   ],
+   "Arquitetura de computadores": [
+    "Circuitos digitais"
+   ],
+   "Organização de computadores": [
+    "Arquitetura de computadores"
+   ],
+   "Teoria da computação": [
+    "Matemática para computação",
+    "Algoritmos I"
+   ],
+   "Geometria computacional": [
+    "Algoritmos II"
+   ],
+   "Teoria algorítmica dos jogos": [
+    "Algoritmos II"
+   ],
+   "Desenvolvimento seguro: requisitos": [
+    "Programação segura",
+    "Design de programas com classes"
+   ],
+   "Desenvolvimento seguro: implementação": [
+    "Desenvolvimento seguro: requisitos"
+   ],
+   "Desenvolvimento seguro: verificação": [
+    "Desenvolvimento seguro: implementação"
+   ],
+   "Projeto final": [
+    "Engenharia de software",
+    "Algoritmos II",
+    "Sistemas operacionais"
    ]
+  },
+  "links": {
+   "Introdução à computação (Python)": "https://github.com/ossu/computer-science/blob/master/coursepages/intro-cs/README.md",
+   "Design sistemático de programas": "https://github.com/ossu/computer-science/blob/master/coursepages/spd/README.md",
+   "Design de programas com classes": "https://github.com/ossu/computer-science/blob/master/coursepages/class-based/README.md",
+   "Linguagens de programação": "https://courses.cs.washington.edu/courses/cse341/19sp/#lectures",
+   "Design orientado a objetos": "https://course.ccs.neu.edu/cs3500f19/",
+   "Arquitetura de software": "https://www.coursera.org/learn/software-architecture",
+   "Terminal, Vim e Git": "https://missing.csail.mit.edu/",
+   "Cálculo 1A: derivadas": "https://openlearninglibrary.mit.edu/courses/course-v1:MITx+18.01.1x+2T2019/about",
+   "Cálculo 1B: integrais": "https://openlearninglibrary.mit.edu/courses/course-v1:MITx+18.01.2x+3T2019/about",
+   "Cálculo 1C: coordenadas e séries": "https://openlearninglibrary.mit.edu/courses/course-v1:MITx+18.01.3x+1T2020/about",
+   "Matemática para computação": "https://openlearninglibrary.mit.edu/courses/course-v1:OCW+6.042J+2T2019/about",
+   "Nand to Tetris I: hardware": "https://www.coursera.org/learn/build-a-computer",
+   "Nand to Tetris II: software de base": "https://www.coursera.org/learn/nand2tetris2",
+   "Sistemas operacionais": "https://github.com/ossu/computer-science/blob/master/coursepages/ostep/README.md",
+   "Algoritmos I": "https://www.edx.org/learn/algorithms/stanford-university-algorithms-design-and-analysis-part-1",
+   "Algoritmos II": "https://www.edx.org/learn/algorithms/stanford-university-algorithms-design-and-analysis-part-2",
+   "Programação segura": "https://www.coursera.org/learn/secure-coding-principles",
+   "Identificar vulnerabilidades": "https://www.coursera.org/learn/identifying-security-vulnerabilities",
+   "Vulnerabilidades em C/C++ (opcional)": "https://www.coursera.org/learn/identifying-security-vulnerabilities-c-programming",
+   "Vulnerabilidades em Java (opcional)": "https://www.coursera.org/learn/exploiting-securing-vulnerabilities-java-applications",
+   "Bancos de dados: modelagem": "https://www.edx.org/learn/databases/stanford-university-databases-modeling-and-theory",
+   "Bancos de dados: SQL": "https://www.edx.org/learn/relational-databases/stanford-university-databases-relational-databases-and-sql",
+   "Dados semiestruturados": "https://www.edx.org/learn/relational-databases/stanford-university-databases-semistructured-data",
+   "Aprendizado de máquina": "https://www.deeplearning.ai/courses/machine-learning-specialization/",
+   "Computação gráfica": "https://www.edx.org/learn/computer-graphics/the-university-of-california-san-diego-computer-graphics",
+   "Engenharia de software": "https://www.edx.org/learn/software-engineering/university-of-british-columbia-software-engineering-introduction",
+   "Ética em tecnologia": "https://www.coursera.org/learn/ethics-technology-engineering",
+   "Propriedade intelectual": "https://www.coursera.org/learn/introduction-intellectual-property",
+   "Privacidade de dados": "https://www.coursera.org/learn/northeastern-data-privacy",
+   "Programação paralela": "https://www.coursera.org/learn/scala-parallel-programming",
+   "Compiladores": "https://www.edx.org/learn/computer-science/stanford-university-compilers",
+   "Haskell": "https://www.seas.upenn.edu/~cis194/fall16/",
+   "Prolog": "https://www.let.rug.nl/bos/lpn//lpnpage.php?pageid=online",
+   "Depuração de software": "https://www.youtube.com/playlist?list=PLAwxTw4SYaPkxK63TiT88oEe-AIBhr96A",
+   "Testes de software": "https://www.youtube.com/playlist?list=PLAwxTw4SYaPkWVHeC_8aSIbSxE_NXI76g",
+   "Circuitos digitais": "https://learning.edx.org/course/course-v1:MITx+6.004.1x_3+3T2016",
+   "Arquitetura de computadores": "https://learning.edx.org/course/course-v1:MITx+6.004.2x+3T2015",
+   "Organização de computadores": "https://learning.edx.org/course/course-v1:MITx+6.004.3x_2+1T2017",
+   "Teoria da computação": "https://ocw.mit.edu/courses/18-404j-theory-of-computation-fall-2020/",
+   "Geometria computacional": "https://www.edx.org/learn/geometry/tsinghua-university-ji-suan-ji-he-computational-geometry",
+   "Teoria algorítmica dos jogos": "https://timroughgarden.org/f13/f13.html",
+   "Desenvolvimento seguro: requisitos": "https://www.edx.org/learn/software-development/the-linux-foundation-secure-software-development-requirements-design-and-reuse",
+   "Desenvolvimento seguro: implementação": "https://www.edx.org/learn/software-development/the-linux-foundation-secure-software-development-implementation",
+   "Desenvolvimento seguro: verificação": "https://www.edx.org/learn/software-engineering/the-linux-foundation-secure-software-development-verification-and-more-specialized-topics",
+   "Projeto final": "https://fullstackopen.com/en/"
   }
  },
  "redes": {
-  "fonte": "",
+  "fonte": "https://cs.ossu.dev/#curriculum",
   "talentos": {
-   "Modelos OSI e TCP/IP": [],
+   "Computação básica": [],
+   "Internet e camadas": [
+    "Computação básica"
+   ],
+   "Aplicação: HTTP, DNS e e-mail": [
+    "Internet e camadas"
+   ],
+   "Transporte: UDP e TCP": [
+    "Aplicação: HTTP, DNS e e-mail"
+   ],
+   "Camada de rede: IP": [
+    "Transporte: UDP e TCP"
+   ],
+   "Roteamento: plano de controle": [
+    "Camada de rede: IP"
+   ],
+   "Enlace e redes locais": [
+    "Camada de rede: IP"
+   ],
+   "Redes sem fio e móveis": [
+    "Enlace e redes locais"
+   ],
+   "Segurança em redes": [
+    "Transporte: UDP e TCP",
+    "Enlace e redes locais"
+   ],
+   "Capturar e ler pacotes": [
+    "Internet e camadas"
+   ],
    "Endereçamento IPv4": [
-    "Modelos OSI e TCP/IP"
+    "Camada de rede: IP"
    ],
    "Sub-redes": [
     "Endereçamento IPv4"
    ],
+   "IPv6": [
+    "Sub-redes"
+   ],
    "DNS e DHCP": [
+    "Aplicação: HTTP, DNS e e-mail",
+    "Endereçamento IPv4"
+   ],
+   "NAT": [
     "Endereçamento IPv4"
    ],
    "Configurar um roteador doméstico": [
-    "Endereçamento IPv4",
-    "DNS e DHCP"
+    "DNS e DHCP",
+    "NAT"
    ],
    "VLANs": [
-    "Sub-redes"
+    "Enlace e redes locais"
+   ],
+   "Spanning Tree": [
+    "VLANs"
    ],
    "Roteamento estático": [
     "Sub-redes"
    ],
    "OSPF": [
-    "Roteamento estático"
-   ],
-   "NAT": [
-    "Configurar um roteador doméstico",
+    "Roteamento: plano de controle",
     "Roteamento estático"
    ],
    "Listas de acesso": [
     "Roteamento estático"
    ],
-   "IPv6": [
-    "Sub-redes"
-   ],
-   "Spanning Tree": [
-    "VLANs"
+   "Firewall": [
+    "Listas de acesso",
+    "Segurança em redes"
    ],
    "VPN": [
-    "NAT",
-    "Firewall"
-   ],
-   "Firewall": [
-    "Listas de acesso"
-   ],
-   "Capturar e ler pacotes": [
-    "Modelos OSI e TCP/IP",
-    "DNS e DHCP"
+    "Segurança em redes",
+    "NAT"
    ],
    "Automação de rede": [
     "OSPF",
-    "Spanning Tree"
+    "VLANs"
    ],
    "Certificação CCNA": [
     "OSPF",
@@ -287,7 +439,36 @@
     "Listas de acesso",
     "NAT",
     "IPv6"
+   ],
+   "Fundamentos de cibersegurança": [
+    "Computação básica"
+   ],
+   "Segurança web": [
+    "Fundamentos de cibersegurança",
+    "Aplicação: HTTP, DNS e e-mail"
+   ],
+   "Governança e conformidade": [
+    "Fundamentos de cibersegurança"
+   ],
+   "Perícia digital": [
+    "Fundamentos de cibersegurança"
    ]
+  },
+  "links": {
+   "Computação básica": "https://github.com/ossu/computer-science/blob/master/coursepages/intro-cs/README.md",
+   "Internet e camadas": "https://gaia.cs.umass.edu/kurose_ross/online_lectures.htm",
+   "Aplicação: HTTP, DNS e e-mail": "https://gaia.cs.umass.edu/kurose_ross/online_lectures.htm",
+   "Transporte: UDP e TCP": "https://gaia.cs.umass.edu/kurose_ross/online_lectures.htm",
+   "Camada de rede: IP": "https://gaia.cs.umass.edu/kurose_ross/online_lectures.htm",
+   "Roteamento: plano de controle": "https://gaia.cs.umass.edu/kurose_ross/online_lectures.htm",
+   "Enlace e redes locais": "https://gaia.cs.umass.edu/kurose_ross/online_lectures.htm",
+   "Redes sem fio e móveis": "https://gaia.cs.umass.edu/kurose_ross/online_lectures.htm",
+   "Segurança em redes": "https://gaia.cs.umass.edu/kurose_ross/online_lectures.htm",
+   "Fundamentos de cibersegurança": "https://www.edx.org/learn/cybersecurity/rochester-institute-of-technology-cybersecurity-fundamentals",
+   "Segurança web": "https://www.edx.org/learn/computer-security/ku-leuven-web-security-fundamentals",
+   "Governança e conformidade": "https://www.coursera.org/learn/security-governance-compliance",
+   "Perícia digital": "https://www.coursera.org/learn/digital-forensics-concepts",
+   "Capturar e ler pacotes": "https://gaia.cs.umass.edu/kurose_ross/wireshark.php"
   }
  },
  "financas": {
