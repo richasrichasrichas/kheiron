@@ -1799,7 +1799,7 @@ class Janela(Gtk.ApplicationWindow):
         self.atualizar()
         return True
 
-    def abrir_ficha(self, aba="skills"):
+    def abrir_ficha(self, aba="personagem"):
         Ficha(self, aba).show_all()
 
     def tecla(self, _, ev):
@@ -2032,12 +2032,13 @@ class Mapa(Gtk.DrawingArea):
 class Ficha(Gtk.Window):
     """Atributos, eixos de vida, conquistas, loja e mochila."""
 
-    def __init__(self, dona, aba="skills"):
+    def __init__(self, dona, aba="personagem"):
         super().__init__(title="Ficha e loja", transient_for=dona, modal=True)
         self.set_default_size(1000, 660)
         self.dona = dona
         self.loja = carregar_loja()
         self.raiz = None
+        self.altura = 0
         self.aba = aba
         self.categoria = "todos"
         self.selada = None
@@ -2093,14 +2094,15 @@ class Ficha(Gtk.Window):
         atributos = self.coluna("Atributos")
         for chave, nome in ATRIBUTOS.items():
             atributos.pack_start(self.par(nome, str(j["atributos"][chave])), False, False, 0)
-        atributos.pack_start(rotulo("Conquistas", "hora"), False, False, 8)
+        conquistas = self.coluna("Conquistas")
         for nome, como, _ in CONQUISTAS:
             item = rotulo(f"{'★' if nome in j['conquistas'] else '☆'} {nome}",
                           None if nome in j["conquistas"] else "apagado")
             item.set_tooltip_text(como)
-            atributos.pack_start(item, False, False, 0)
-        atributos.set_size_request(220, -1)
-        pagina.pack_start(atributos, False, False, 0)
+            conquistas.pack_start(item, False, False, 0)
+        for caixa in (atributos, conquistas):
+            caixa.set_size_request(220, -1)
+            pagina.pack_start(caixa, False, False, 0)
 
         bolsa = self.coluna("Mochila")
         guardados, permanentes = mochila(self.loja)
@@ -2120,7 +2122,7 @@ class Ficha(Gtk.Window):
             itens.pack_start(rotulo(f"★ {c['titulo']}{bonus}"), False, False, 0)
         if not permanentes:
             itens.pack_start(rotulo("Nenhum ainda: veja os requisitos na loja.", "apagado"), False, False, 0)
-        bolsa.pack_start(self.dona.rolagem(itens), True, True, 0)
+        bolsa.pack_start(itens, False, False, 0)
         pagina.pack_start(bolsa, True, True, 0)
         return pagina
 
@@ -2427,6 +2429,7 @@ class Ficha(Gtk.Window):
     def montar(self):
         aberta = self.aba
         if self.raiz:
+            self.altura = self.ficha_rolada.get_vadjustment().get_value()  # volta ao mesmo ponto depois
             self.raiz.destroy()
         j = jogo(self.dona.eventos, date.today(), self.loja)
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
@@ -2446,11 +2449,14 @@ class Ficha(Gtk.Window):
         skills = Gtk.Box(spacing=12)
         skills.pack_start(grafico, True, True, 0)
         skills.pack_start(self.grade_de_skills(j), False, False, 0)
-        self.abas.add_titled(skills, "skills", "Skills")
+        ficha = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        ficha.pack_start(skills, False, False, 0)
+        ficha.pack_start(self.personagem(j), False, False, 0)
+        self.ficha_rolada = self.dona.rolagem(ficha)
+        self.abas.add_titled(self.ficha_rolada, "personagem", "Personagem")
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
         self.abas.add_titled(self.pagina_expedicao(j), "expedicao", "Expedição")
         self.abas.add_titled(self.pagina_inimigos(j), "inimigos", "Chefe")
-        self.abas.add_titled(self.personagem(j), "personagem", "Personagem")
         self.abas.add_titled(self.pagina_loja(j), "loja", "Loja")
         seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
         self.raiz.pack_start(seletor, False, False, 0)
@@ -2458,6 +2464,8 @@ class Ficha(Gtk.Window):
         self.raiz.show_all()
         self.abas.set_visible_child_name(aberta)
         self.abas.connect("notify::visible-child-name", self.lembrar_aba)
+        ajuste = self.ficha_rolada.get_vadjustment()
+        GLib.idle_add(lambda: ajuste.set_value(self.altura))
 
     def gravar(self):
         salvar_loja(self.loja)
