@@ -41,7 +41,7 @@ Os preços mágicos sobem 10% do base por nível da skill (a escolhida no selo; 
 Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e só vale hoje ou ontem.
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
-Ctrl+F abre a ficha e a loja; Expedição e Pessoas têm janelas próprias. Moedas (◈) compram coisas do jogo: equipamento, suprimentos, itens mágicos e
+Ctrl+F abre a ficha e a loja; Expedição, Hábitos e Pessoas têm janelas próprias. Moedas (◈) compram coisas do jogo: equipamento, suprimentos, itens mágicos e
 troféus. Cristais (💎), que só vêm de quests, compram as recompensas de verdade.
 Em Personagem → Equipamento você veste 13 peças e vê a mochila. Compra-se em Loja → Mercador, que troca
 as peças todo dia. A cor é a raridade (branco, rosa, verde, azul, roxo); as roxas caem de chefes e os amaldiçoados só saem com a morte. Cada família de arma tem uma propriedade (passe o mouse no item).
@@ -2758,8 +2758,9 @@ class Janela(Gtk.ApplicationWindow):
         self.rival = rotulo("", "hora", wrap=True, max_width_chars=30)
         janelas = Gtk.Box(spacing=4)
         janelas.get_style_context().add_class("assuntos")
-        for nome, aba, dica in (("Ficha", "personagem", "Ficha, hábitos, loja e ajuda (Ctrl+F)"),
-                                ("Expedição", "expedicao", "Ctrl+E"), ("Pessoas", "pessoas", "Ctrl+R")):
+        for nome, aba, dica in (("Ficha", "personagem", "Ficha, loja e ajuda (Ctrl+F)"),
+                                ("Expedição", "expedicao", "Ctrl+E"),
+                                ("Hábitos", "habitos", "Ctrl+B"), ("Pessoas", "pessoas", "Ctrl+R")):
             botao = Gtk.Button(label=nome, tooltip_text=dica)
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             janelas.pack_start(botao, True, True, 0)
@@ -4459,7 +4460,6 @@ class Ficha(Gtk.Window):
         personagem.pack_start(Gtk.StackSwitcher(stack=self.secoes, halign=Gtk.Align.CENTER), False, False, 0)
         personagem.pack_start(self.secoes, True, True, 0)
         self.abas.add_titled(personagem, "personagem", "Personagem")
-        self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
         self.abas.add_titled(self.pagina_loja(j), "loja", "Loja")
         self.abas.add_titled(self.pagina_ajuda(), "ajuda", "Ajuda")
         seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
@@ -4502,8 +4502,8 @@ class Ficha(Gtk.Window):
 
 
 class JanelaAvulsa(Ficha):
-    """Expedição e Pessoas, cada uma na sua janela, fora da ficha."""
-    TITULOS = {"expedicao": "Expedição", "pessoas": "Pessoas"}
+    """Expedição, Hábitos e Pessoas, cada uma na sua janela, fora da ficha."""
+    TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas"}
 
     def __init__(self, dona, qual):
         super().__init__(dona, qual)
@@ -4514,8 +4514,10 @@ class JanelaAvulsa(Ficha):
             self.raiz.destroy()
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=14)
         self.add(self.raiz)
-        pagina = (self.pagina_pessoas() if self.aba == "pessoas"
-                  else self.pagina_expedicao(jogo(self.dona.eventos, date.today(), self.loja)))
+        if self.aba == "expedicao":
+            pagina = self.pagina_expedicao(jogo(self.dona.eventos, date.today(), self.loja))
+        else:
+            pagina = self.pagina_habitos() if self.aba == "habitos" else self.pagina_pessoas()
         self.raiz.pack_start(pagina, True, True, 0)
         self.raiz.show_all()
 
