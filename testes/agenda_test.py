@@ -160,9 +160,7 @@ class Atrito(Base):
         self.assertEqual(a.adivinhar("revisar gramática"), "linguistica")
         self.assertEqual(a.interpretar("revisar #física")["subeixo"], "fisica")
         self.assertEqual(a.adivinhar("regar as plantas"), "jardinagem")
-        grafico = a.skills_do_grafico({"pesca": 900, "vendas": 100})
-        self.assertEqual(len(grafico), 8)
-        self.assertTrue({"pesca", "vendas"} <= set(grafico))
+        self.assertEqual([a.raio_relativo(v) for v in (10, 20, 30, 40)], [0.25, 0.625, 1.0, 1.0])
 
     def test_memoria_pula_a_sem_skill_e_vence_o_palpite(self):
         antigas = [{"titulo": "correr", "subeixo": "meditacao", "dificuldade": "media"}, {"titulo": "Correr"}]

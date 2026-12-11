@@ -30,7 +30,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
 Sem #skill, o seletor ao lado do campo vale; em "auto", repete a da última tarefa igual ou adivinha por palavras do título (PALAVRAS).
 Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), com patentes nos
 níveis 1, 10, 25, 50 e 99. Cada skill tem um job (nomes do Final Fantasy XIV) com 5 formas nesses
-níveis; vale o job da skill mais alta, e a Ficha mostra as 8 mais altas (todas em Personagem → Skills e → Estudos).
+níveis; vale o job da skill mais alta, e a Ficha desenha os seis atributos num hexágono (as skills ficam em Personagem → Skills e → Estudos).
 Skill sem quest por 7 dias perde 2% do XP por dia, até a metade do máximo alcançado.
 "Dia de descanso" na loja (25 moedas) congela isso e a sequência, e cala a cobrança do dia.
 A loja também vende Poção de foco (dobra o XP de skill do dia), Selo de preservação (14 dias sem
@@ -59,6 +59,7 @@ Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é
 gravação e lembra também o que foi apagado. Itens do Google não entram.
 """
 import bisect
+import cairo
 import calendar
 import json
 import math
@@ -2739,13 +2740,9 @@ class Janela(Gtk.ApplicationWindow):
         return True
 
 
-def teto_do_grafico(niveis):
-    """Borda do gráfico: o primeiro degrau de classe que comporta a maior skill."""
-    return next(t for t in (10, 25, 50, 99) if max(niveis) <= t)
-
-
-def raio_relativo(nivel, teto):
-    return 0.14 + 0.86 * (nivel - 1) / (teto - 1)  # um miolo mínimo, para o polígono existir no nível 1
+def raio_relativo(valor):
+    """Fração do raio para um atributo (10 a 30): o 10 inicial já desenha um miolo."""
+    return 0.25 + 0.75 * (min(30, max(10, valor)) - 10) / 20
 
 
 def textos_de_ajuda():
@@ -2765,8 +2762,8 @@ def textos_de_ajuda():
         "ficha": ("Ficha", [
             ("Job", "É o da sua skill mais alta e muda de forma nos níveis " + degraus + ". Ele define o poder "
              "semanal da expedição."),
-            ("Gráfico", "Mostra as 8 skills mais altas. Os pilares dizem para onde vai o seu esforço."),
-            ("Atributos", "Sobem a cada 100 XP e com o equipamento vestido."),
+            ("Gráfico", "Os seis atributos. Começam em 10 e vão até 30 (a borda): sobem a cada 100 XP e com o "
+             "equipamento vestido. Os pilares, acima, dizem para onde vai o seu esforço."),
             ("Mochila", "Recompensas compradas e ainda não usadas, e os troféus que são seus.")]),
         "skills": ("Skills e Estudos", [
             ("Níveis", "De 1 a 99, com a curva do RuneScape; cada quest dá à skill 4× o XP dela. "
@@ -2808,21 +2805,13 @@ def textos_de_ajuda():
             ("Recompensas", "Crie as suas com o preço que quiser; o × tira da loja.")])}
 
 
-def skills_do_grafico(xp_por_skill, quantas=8):
-    """As mais treinadas (22 pontas não cabem no desenho), com as do mesmo pilar juntas."""
-    maiores = set(sorted(SUBEIXOS, key=lambda k: -xp_por_skill.get(k, 0))[:quantas])
-    return [k for partes in PILARES.values() for k in partes if k in maiores]
-
-
 class Radar(Gtk.DrawingArea):
-    """Gráfico poligonal das skills, no jeito do Persona."""
+    """Hexágono dos atributos, no jeito do Persona."""
 
     def __init__(self, j):
         super().__init__()
-        ordem = skills_do_grafico(j["subeixos"])
-        self.dados = [(SUBEIXOS[k], j["skills"][k][1], j["skills"][k][0]) for k in ordem]
-        self.teto = teto_do_grafico([n for _, n, _ in self.dados])
-        self.set_size_request(440, 340)
+        self.dados = [(nome, j["atributos"][chave]) for chave, nome in ATRIBUTOS.items()]
+        self.set_size_request(440, 380)
         self.connect("draw", self.desenhar)
 
     def ponto(self, centro, raio, n):
@@ -2846,51 +2835,56 @@ class Radar(Gtk.DrawingArea):
     def desenhar(self, _, cr):
         largura, altura = self.get_allocated_width(), self.get_allocated_height()
         centro, total = (largura / 2, altura / 2), len(self.dados)
-        maximo = min(altura / 2 - 50, largura / 2 - 112)
+        maximo = min(altura / 2 - 68, largura / 2 - 120)
 
-        for anel in range(4, 0, -1):  # teia, de fora para dentro
-            self.poligono(cr, centro, [maximo * anel / 4] * total)
-            cr.set_source_rgba(0.96, 0.93, 0.85, 0.035)
+        for valor in (30, 25, 20, 15, 10):  # teia, de fora para dentro, um anel a cada 5 pontos
+            self.poligono(cr, centro, [maximo * raio_relativo(valor)] * total)
+            cr.set_source_rgba(0.96, 0.93, 0.85, 0.03)
             cr.fill_preserve()
-            cr.set_source_rgba(0.96, 0.93, 0.85, 0.30 if anel == 4 else 0.12)
-            cr.set_line_width(1)
+            cr.set_source_rgba(0.90, 0.78, 0.54, 0.55 if valor == 30 else 0.14)
+            cr.set_line_width(2 if valor == 30 else 1)
             cr.stroke()
         for n in range(total):
             cr.move_to(*centro)
             cr.line_to(*self.ponto(centro, maximo, n))
         cr.set_source_rgba(0.96, 0.93, 0.85, 0.12)
+        cr.set_line_width(1)
         cr.stroke()
 
-        raios = [maximo * raio_relativo(nivel, self.teto) for _, nivel, _ in self.dados]
+        raios = [maximo * raio_relativo(valor) for _, valor in self.dados]
         cr.save()  # sombra deslocada, marca do estilo
         cr.translate(5, 6)
         self.poligono(cr, centro, raios)
         cr.set_source_rgba(0, 0, 0, 0.45)
         cr.fill()
         cr.restore()
+        brilho = cairo.RadialGradient(*centro, 0, *centro, maximo)
+        brilho.add_color_stop_rgba(0, 0.99, 0.90, 0.62, 0.85)
+        brilho.add_color_stop_rgba(1, 0.72, 0.50, 0.22, 0.62)
         self.poligono(cr, centro, raios)
-        cr.set_source_rgba(0.90, 0.72, 0.40, 0.62)
+        cr.set_source(brilho)
         cr.fill_preserve()
         cr.set_source_rgb(0.98, 0.95, 0.88)
-        cr.set_line_width(3)
-        cr.set_line_join(1)  # cantos arredondados
+        cr.set_line_width(2.5)
+        cr.set_line_join(cairo.LineJoin.ROUND)
         cr.stroke()
         for n, raio in enumerate(raios):
-            cr.arc(*self.ponto(centro, raio, n), 3.5, 0, 2 * math.pi)
-            cr.fill()
+            cr.arc(*self.ponto(centro, raio, n), 5, 0, 2 * math.pi)
+            cr.set_source_rgb(0.98, 0.95, 0.88)
+            cr.fill_preserve()
+            cr.set_source_rgb(0.56, 0.44, 0.26)
+            cr.set_line_width(2)
+            cr.stroke()
 
-        for n, (nome, nivel, titulo) in enumerate(self.dados):
+        for n, (nome, valor) in enumerate(self.dados):
             x, y = self.ponto(centro, maximo + 14, n)
-            lado = math.cos(-math.pi / 2 + 2 * math.pi * n / total)
-            vertical = math.sin(-math.pi / 2 + 2 * math.pi * n / total)
+            angulo = -math.pi / 2 + 2 * math.pi * n / total
+            lado, vertical = math.cos(angulo), math.sin(angulo)
             ancora_x = 0 if lado > 0.2 else 1 if lado < -0.2 else 0.5
             ancora_y = 1 if vertical < -0.9 else 0 if vertical > 0.9 else 0.5
-            classe_ = "" if titulo == "—" else f"\n<span size='small' foreground='#a8987a'>{GLib.markup_escape_text(titulo)}</span>"
             cr.set_source_rgb(0.96, 0.93, 0.85)
-            self.texto(cr, x, y, f"<b>{nome}</b> <span foreground='#e6c88a' size='large'><b>{nivel}</b></span>{classe_}",
-                       ancora_x, ancora_y)
-        cr.set_source_rgba(0.96, 0.93, 0.85, 0.45)
-        self.texto(cr, 6, altura - 4, f"<span size='small'>borda = nível {self.teto}</span>", 0, 1)
+            self.texto(cr, x, y, f"<span foreground='#e6c88a' size='xx-large'><b>{valor}</b></span>\n"
+                                 f"<span size='small' foreground='#cbbd9f'>{nome}</span>", ancora_x, ancora_y)
         return False
 
 
@@ -3081,10 +3075,6 @@ class Ficha(Gtk.Window):
             adiante.set_tooltip_text(" → ".join(JOBS[skill][0]))
             grafico.pack_start(adiante, False, False, 0)
         grafico.pack_start(Radar(j), True, True, 0)
-        atributos = Gtk.Grid(column_spacing=18, row_spacing=2, column_homogeneous=True)
-        for n, (chave, nome) in enumerate(ATRIBUTOS.items()):
-            atributos.attach(self.par(nome, str(j["atributos"][chave])), n % 2, n // 2, 1, 1)
-        grafico.pack_start(atributos, False, False, 4)
         pagina.pack_start(grafico, True, True, 0)
 
         direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
