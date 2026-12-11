@@ -39,6 +39,7 @@ Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e s
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
+Em Personagem → Equipamento você veste 5 itens (golpe, defesa, cura); os lendários caem de chefes.
 Em Personagem → Conquistas (100, em seis categorias), cada uma dá moedas e um título que você pode equipar.
 Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
 Ctrl+I abre o chefe: há um a cada 5 andares da expedição, cada vez mais forte, e ele bloqueia a
@@ -345,18 +346,33 @@ CATALOGO = (
     ("Cinema", 150, "colecionavel", "", 0, False, None),
     ("Presente para mim", 500, "colecionavel", "", 0, False, None),
     ("Livro novo", 90, "equipamento", "int", 1, False, None),
-    ("Teclado rúnico", 300, "equipamento", "int", 2, True, ("programacao", 10)),
-    ("Grimório das teias", 300, "equipamento", "int", 2, True, ("redes", 10)),
-    ("Botas do corredor", 300, "equipamento", "for", 2, True, ("esportes", 10)),
-    ("Anel do sábio", 300, "equipamento", "sab", 2, True, ("meditacao", 10)),
-    ("Ampulheta do arquivista", 300, "equipamento", "con", 2, True, ("organizacao", 10)),
-    ("Pincel encantado", 300, "equipamento", "des", 2, True, ("criativas", 10)),
-    ("Alaúde antigo", 300, "equipamento", "car", 2, True, ("musica", 10)),
     ("Estandarte do aventureiro", 150, "colecionavel", "", 0, True, ("nivel", 3)),
     ("Gato do grimório", 300, "colecionavel", "", 0, True, ("nivel", 5)),
     ("Coroa de louros", 800, "colecionavel", "", 0, True, ("nivel", 10)),
     ("Dragão de estimação", 3000, "colecionavel", "", 0, True, ("nivel", 20)))
-VERSAO_CATALOGO = 2
+VERSAO_CATALOGO = 3
+RETIRADOS = ("Teclado rúnico", "Grimório das teias", "Botas do corredor", "Anel do sábio", "Ampulheta do arquivista",
+             "Pincel encantado", "Alaúde antigo")  # viraram equipamento
+ESPACOS = {"arma": "Arma", "cabeca": "Cabeça", "corpo": "Corpo", "pes": "Pés", "amuleto": "Amuleto"}
+# id: (espaço, nome, % golpe no chefe, % menos dano, cura extra, atributo, bônus, preço, requisito)
+# preço 0 = só cai de chefe
+EQUIPAMENTOS = {
+    "pena": ("arma", "Pena afiada", 10, 0, 0, "", 0, 80, None),
+    "teclado": ("arma", "Teclado rúnico", 25, 0, 0, "int", 2, 300, ("programacao", 10)),
+    "lamina": ("arma", "Lâmina do Prazo Final", 50, 0, 0, "for", 3, 0, None),
+    "capuz": ("cabeca", "Capuz de estudo", 0, 0, 2, "", 0, 80, None),
+    "tiara": ("cabeca", "Tiara do sábio", 0, 0, 5, "sab", 2, 300, ("meditacao", 10)),
+    "coroa": ("cabeca", "Coroa do Foco", 15, 15, 0, "int", 3, 0, None),
+    "colete": ("corpo", "Colete de couro", 0, 10, 0, "", 0, 100, None),
+    "manto": ("corpo", "Manto das teias", 0, 20, 0, "int", 2, 300, ("redes", 10)),
+    "armadura": ("corpo", "Armadura do Hábito", 0, 35, 0, "con", 3, 0, None),
+    "tenis": ("pes", "Tênis surrado", 0, 5, 0, "", 0, 60, None),
+    "botas": ("pes", "Botas do corredor", 0, 15, 0, "for", 2, 300, ("esportes", 10)),
+    "hermes": ("pes", "Sandálias de Hermes", 0, 20, 5, "des", 3, 0, None),
+    "fita": ("amuleto", "Fita do Bonfim", 0, 0, 3, "", 0, 90, None),
+    "medalhao": ("amuleto", "Medalhão do bardo", 10, 0, 3, "car", 2, 300, ("musica", 10)),
+    "relogio": ("amuleto", "Vira-Tempo", 20, 10, 5, "con", 3, 0, None)}
+DEFESA_MAXIMA = 60
 REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
@@ -877,6 +893,60 @@ def alertas(j):
     return linhas[:3]
 
 
+def dos_equipados(x):
+    """Soma dos efeitos do que está vestido."""
+    pecas = [EQUIPAMENTOS[i] for i in x.get("equipado", {}).values() if i in EQUIPAMENTOS]
+    return {"golpe": sum(p[2] for p in pecas), "defesa": min(DEFESA_MAXIMA, sum(p[3] for p in pecas)),
+            "cura": sum(p[4] for p in pecas)}
+
+
+def saques_de_chefe(vitorias):
+    """Cada vitória derruba um item lendário que você ainda não tem (sorteio fixo pela vitória)."""
+    caidos = []
+    for v in vitorias:
+        livres = [i for i, p in EQUIPAMENTOS.items() if not p[7] and i not in caidos]
+        if livres:
+            caidos.append(random.Random(f"saque:{v.get('dia')}:{v['skill']}:{v.get('andar')}").choice(livres))
+    return caidos
+
+
+def posses(loja, x):
+    compradas = [c["premio"][3:] for c in loja["compras"] if str(c.get("premio", "")).startswith("eq:")]
+    return set(compradas) | set(saques_de_chefe(x["vitorias"]))
+
+
+def comprar_equipamento(eventos, loja, x, ident, hoje):
+    _, nome, _, _, _, _, _, preco, requisito = EQUIPAMENTOS[ident]
+    j = jogo(eventos, hoje, loja)
+    if not preco or ident in posses(loja, x) or j["moedas"] < preco or falta_para({"requisito": requisito}, j):
+        return False
+    gastar(loja, nome, preco, "eq:" + ident, tipo="equipamento", unico=True)
+    return True
+
+
+def vestir_equipamento(x, loja, ident):
+    """Veste um item seu; vestir de novo tira."""
+    if ident not in posses(loja, x):
+        return False
+    espaco = EQUIPAMENTOS[ident][0]
+    equipado = dict(x["equipado"])
+    if equipado.get(espaco) == ident:
+        del equipado[espaco]
+    else:
+        equipado[espaco] = ident
+    x["equipado"] = equipado
+    return True
+
+
+def efeitos(ident):
+    _, _, golpe, defesa, cura, atributo, bonus, _, _ = EQUIPAMENTOS[ident]
+    partes = [f"+{golpe}% golpe"] if golpe else []
+    partes += [f"−{defesa}% dano"] if defesa else []
+    partes += [f"+{cura} cura"] if cura else []
+    partes += [f"+{bonus} {ATRIBUTOS[atributo][:3]}"] if bonus else []
+    return " · ".join(partes)
+
+
 def golpe_em(chefe, registros):
     """Dano que as quests causam: o XP delas, em dobro na skill fraca do chefe."""
     return sum(r["xp"] * (2 if r.get("subeixo") == chefe["skill"] else 1) for r in registros)
@@ -902,7 +972,11 @@ def chefe_ao_vivo(x, historico, hoje):
     if not c:
         return None
     abertos = [r for r in historico if x["fechado"] < r["dia"] <= hoje.isoformat()]
-    resta = max(0, c["vida"] - c["dano"] - sum(golpe_em(c, [r]) * forca_do_golpe(x, r["dia"]) for r in abertos))
+    por_dia = {}
+    for r in abertos:
+        por_dia[r["dia"]] = por_dia.get(r["dia"], 0) + golpe_em(c, [r]) * forca_do_golpe(x, r["dia"])
+    bonus = 100 + dos_equipados(x)["golpe"]
+    resta = max(0, c["vida"] - c["dano"] - sum(v * bonus // 100 for v in por_dia.values()))
     return {**c, "nome": INIMIGOS[c["skill"]][0], "resta": resta, "derrotado": not resta, "saque": c["vida"] // 5}
 
 
@@ -993,11 +1067,11 @@ def aceitar_pacto(x, p, hoje):
     return True
 
 
-def nova_expedicao(hoje, cemiterio=(), vitorias=(), ouro=0):
+def nova_expedicao(hoje, cemiterio=(), vitorias=(), ouro=0, equipado=()):
     return {"inicio": hoje.isoformat(), "fechado": (hoje - timedelta(days=1)).isoformat(), "hp": VIDA, "andar": 0,
             "chefes": 0, "chefe": None, "reliquias": [], "escolhas": 0, "baus": 0, "diario": [], "mercador": "",
             "poder": None, "pacto": None, "pacto_semana": "", "maldicoes": [],
-            "cemiterio": list(cemiterio), "vitorias": list(vitorias), "ouro": ouro}
+            "cemiterio": list(cemiterio), "vitorias": list(vitorias), "ouro": ouro, "equipado": dict(equipado)}
 
 
 def vida_maxima(x):
@@ -1041,15 +1115,18 @@ def contas_do_dia(x, dia, eventos, historico, descanso):
             baus += 1
         elif not parado:
             dano += 10
+    vestido = dos_equipados(x)
     chefe, golpe, vencido = x.get("chefe"), 0, False
     if chefe:
-        golpe = golpe_em(chefe, feitas) * forca_do_golpe(x, iso)
+        golpe = golpe_em(chefe, feitas) * forca_do_golpe(x, iso) * (100 + vestido["golpe"]) // 100
         vencido = chefe["dano"] + golpe >= chefe["vida"]
         if vencido:
             cura += CHEFE
         elif not golpe and not parado:
             dano += int(ATAQUE_DO_CHEFE * (0.5 if "pergaminho" in tem else 1) * (2 if "azar" in mal else 1))
+    dano = dano * (100 - vestido["defesa"]) // 100
     if cura:
+        cura += vestido["cura"]
         cura += 5 if "cantil" in tem else 0
         cura -= 5 if "ferida" in mal else 0
     if poder == "barreira":
@@ -1098,6 +1175,10 @@ def avancar(x, eventos, historico, loja, hoje):
                                                   "saque": chefe["vida"] // 5, "dia": dia.isoformat()}]
                 x["chefes"] += 1
                 x["chefe"] = None
+                novos = saques_de_chefe(x["vitorias"])[len(saques_de_chefe(x["vitorias"][:-1])):]
+                if novos:
+                    r["fatos"].append(f"Caiu um item: {EQUIPAMENTOS[novos[0]][1]}.")
+                    avisos.append(("Item lendário", f"{EQUIPAMENTOS[novos[0]][1]}: {efeitos(novos[0])}"))
         if not x["chefe"]:  # chefe vivo bloqueia a descida
             porta = (x["andar"] // ANDARES_POR_CHEFE + 1) * ANDARES_POR_CHEFE
             x["andar"] = min(porta, x["andar"] + r["andares"])
@@ -1132,7 +1213,7 @@ def avancar(x, eventos, historico, loja, hoje):
             tumba = {"inicio": x["inicio"], "fim": dia.isoformat(), "andar": x["andar"], "chefes": x["chefes"],
                      "reliquias": x["reliquias"], "morto_por": (x["chefe"] or {}).get("skill")}
             avisos.append(("Você morreu", f"Andar {x['andar']}. Uma nova expedição começa hoje."))
-            nova = nova_expedicao(hoje, x["cemiterio"] + [tumba], x["vitorias"], x["ouro"])
+            nova = nova_expedicao(hoje, x["cemiterio"] + [tumba], x["vitorias"], x["ouro"], x["equipado"])
             return {**nova, "pacto_semana": x["pacto_semana"]}, avisos
         if x["andar"] // ANDARES_POR_RELIQUIA + x["baus"] > antes:
             avisos.append(("Você achou um baú", "Escolha uma relíquia na Expedição (Ctrl+E)."))
@@ -1225,6 +1306,10 @@ def jogo(eventos, hoje, loja=None, historico=None):
         nivel += 1
     sequencia, recorde = sequencias(feitos, folgas(loja), hoje)
     x = carregar_expedicao(hoje)
+    for ident in x["equipado"].values():
+        _, _, _, _, _, atributo, bonus, _, _ = EQUIPAMENTOS[ident]
+        if atributo:
+            atributos[atributo] = min(30, atributos[atributo] + bonus)
     chefe = chefe_ao_vivo(x, historico, hoje)
     caido = [chefe] if chefe and chefe["derrotado"] else []
     saque = sum(v["saque"] for v in x.get("vitorias", []) + caido)
@@ -1284,6 +1369,7 @@ def completar_catalogo(loja):
     """Acrescenta os itens do catálogo uma vez; o que você tirar depois não volta."""
     if loja.get("catalogo", 0) >= VERSAO_CATALOGO:
         return loja
+    loja["premios"] = [p for p in loja["premios"] if p["id"] not in {"cat:" + t for t in RETIRADOS}]
     tem = {p["titulo"]: p for p in loja["premios"]}
     for titulo, custo, tipo, atributo, bonus, unico, requisito in CATALOGO:
         if titulo not in tem:
@@ -1417,7 +1503,8 @@ def mochila(loja):
     guardados, permanentes = {}, []
     for c in loja["compras"]:
         if c.get("unico"):
-            permanentes.append(c)
+            if not str(c.get("premio", "")).startswith("eq:"):  # equipamento tem tela própria
+                permanentes.append(c)
         elif c.get("premio") not in ("descanso", "pocao", "selo") and not c.get("usado_em"):
             _, quantos = guardados.get(c["titulo"], (None, 0))
             guardados[c["titulo"]] = (c.get("premio"), quantos + 1)
@@ -2326,6 +2413,51 @@ class Ficha(Gtk.Window):
         if equipar(self.loja, nome, jogo(self.dona.eventos, date.today(), self.loja)):
             self.gravar()
 
+    def pagina_equipamento(self, j):
+        x = carregar_expedicao(date.today())
+        meus, soma = posses(self.loja, x), dos_equipados(x)
+        caixa = self.coluna(f"Equipamento · +{soma['golpe']}% golpe · −{soma['defesa']}% dano · "
+                            f"+{soma['cura']} cura · ◈ {j['moedas']}")
+        grade = Gtk.Grid(column_spacing=14, row_spacing=10, valign=Gtk.Align.START)
+        for linha_, (espaco, nome_do_espaco) in enumerate(ESPACOS.items()):
+            grade.attach(rotulo(nome_do_espaco, "hora", width_chars=8), 0, linha_, 1, 1)
+            itens = [i for i, p in EQUIPAMENTOS.items() if p[0] == espaco]
+            for coluna, ident in enumerate(itens, 1):
+                _, nome, _, _, _, _, _, preco, requisito = EQUIPAMENTOS[ident]
+                vestido, tem = x["equipado"].get(espaco) == ident, ident in meus
+                falta = falta_para({"requisito": requisito}, j)
+                if vestido:
+                    acao, pode, ao_clicar = "✓", True, self.trajar
+                elif tem:
+                    acao, pode, ao_clicar = "Vestir", True, self.trajar
+                else:
+                    acao, pode, ao_clicar = (f"◈ {preco}" if preco else "chefe"), bool(preco) and not falta \
+                        and j["moedas"] >= preco, self.adquirir
+                nota = "só cai de chefe" if not preco and not tem else "" if tem else falta or ""
+                carta = Gtk.Box(spacing=6, hexpand=True)
+                textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+                textos.pack_start(rotulo(("★ " if vestido else "") + nome, "hora" if vestido else None,
+                                         ellipsize=Pango.EllipsizeMode.END, max_width_chars=22), False, False, 0)
+                for texto in (efeitos(ident), nota):
+                    textos.pack_start(rotulo(texto, "apagado", wrap=True, max_width_chars=26), False, False, 0)
+                carta.pack_start(textos, True, True, 0)
+                botao = Gtk.Button(label=acao, sensitive=pode, valign=Gtk.Align.CENTER)
+                botao.connect("clicked", lambda _, i=ident, f=ao_clicar: f(i))
+                carta.pack_end(botao, False, False, 0)
+                grade.attach(carta, coluna, linha_, 1, 1)
+        caixa.pack_start(grade, False, False, 6)
+        caixa.pack_start(rotulo("Só o que está vestido vale. Chefes derrubam os itens lendários.", "apagado"),
+                         False, False, 0)
+        return caixa
+
+    def adquirir(self, ident):
+        x = carregar_expedicao(date.today())
+        if comprar_equipamento(self.dona.eventos, self.loja, x, ident, date.today()):
+            self.gravar()
+
+    def trajar(self, ident):
+        self.mexer(lambda x: vestir_equipamento(x, self.loja, ident))
+
     def linha_da_loja(self, nome, detalhe, preco, pode, ao_comprar, extra=None):
         linha_ = Gtk.Box(spacing=6)
         textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -2633,6 +2765,7 @@ class Ficha(Gtk.Window):
         self.abas = Gtk.Stack()
         self.secoes = Gtk.Stack()
         self.secoes.add_titled(self.personagem(j), "ficha", "Ficha")
+        self.secoes.add_titled(self.pagina_equipamento(j), "equipamento", "Equipamento")
         self.secoes.add_titled(self.pagina_conquistas(j), "conquistas", "Conquistas")
         personagem = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         personagem.pack_start(Gtk.StackSwitcher(stack=self.secoes, halign=Gtk.Align.CENTER), False, False, 0)

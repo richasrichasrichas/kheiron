@@ -226,12 +226,12 @@ class Loja(Base):
 
     def test_requisito_e_item_unico(self):
         eventos, loja = self.rico(), a.carregar_loja()
-        self.assertFalse(a.comprar(eventos, loja, self.item(loja, "Botas do corredor"), HOJE))
-        grimorio = self.item(loja, "Grimório das teias")
-        self.assertTrue(a.comprar(eventos, loja, grimorio, HOJE))
-        self.assertFalse(a.comprar(eventos, loja, grimorio, HOJE))
+        self.assertFalse(a.comprar(eventos, loja, self.item(loja, "Dragão de estimação"), HOJE))
+        estandarte = self.item(loja, "Estandarte do aventureiro")
+        self.assertTrue(a.comprar(eventos, loja, estandarte, HOJE))
+        self.assertFalse(a.comprar(eventos, loja, estandarte, HOJE))
         j = a.jogo(eventos, HOJE, loja)
-        self.assertEqual((j["moedas"], j["atributos"]["int"]), (300 + j["saque"] + j["recompensas"], 10 + 12 + 2))
+        self.assertEqual(j["moedas"], 600 - 150 + j["saque"] + j["recompensas"])
 
     def test_mochila(self):
         eventos, loja = self.rico(), a.carregar_loja()
@@ -482,6 +482,56 @@ class Conquistas(Base):
         self.assertEqual(a.jogo([e], HOJE + timedelta(200), loja)["niveis"]["redes"], j["niveis"]["redes"])  # ferrugem não tira
         a.atualizar_historico({**e, "estados": {}}, HOJE)  # desfeita a quest, vai tudo junto
         self.assertEqual(a.jogo([], HOJE, loja)["epiteto"], "")
+
+
+class Equipamento(Base):
+    def test_tres_por_espaco_e_um_lendario(self):
+        for espaco in a.ESPACOS:
+            pecas = [p for p in a.EQUIPAMENTOS.values() if p[0] == espaco]
+            self.assertEqual((len(pecas), sum(not p[7] for p in pecas)), (3, 1))
+
+    def test_compra_veste_e_soma(self):
+        eventos = [quest(f"q{n}", skill="redes") for n in range(6)]
+        a.salvar(eventos)
+        for e in eventos:
+            a.atualizar_historico(e, HOJE)
+        loja, x = a.carregar_loja(), a.nova_expedicao(HOJE)
+        self.assertFalse(a.vestir_equipamento(x, loja, "colete"))
+        self.assertFalse(a.comprar_equipamento(eventos, loja, x, "lamina", HOJE))  # só de chefe
+        self.assertFalse(a.comprar_equipamento(eventos, loja, x, "teclado", HOJE))  # requer programação
+        for ident in ("colete", "manto", "pena"):
+            self.assertTrue(a.comprar_equipamento(eventos, loja, x, ident, HOJE), ident)
+            self.assertTrue(a.vestir_equipamento(x, loja, ident))
+        self.assertEqual(x["equipado"], {"corpo": "manto", "arma": "pena"})
+        self.assertEqual(a.dos_equipados(x), {"golpe": 10, "defesa": 20, "cura": 0})
+        self.assertEqual(a.mochila(loja), ({}, []))
+        a.salvar_expedicao(x)
+        self.assertEqual(a.jogo(eventos, HOJE, loja)["atributos"]["int"], 10 + 6 + 2)
+        a.vestir_equipamento(x, loja, "pena")
+        self.assertNotIn("arma", x["equipado"])
+
+    def test_efeito_no_dia_e_sobrevive_a_morte(self):
+        d = next(HOJE + timedelta(n) for n in range(60) if a.porta_do_dia(HOJE + timedelta(n)) == "corredor")
+        feito = [{"dia": d.isoformat(), "xp": 100, "dificuldade": "facil"}]
+        chefe = {"skill": "redes", "andar": 5, "vida": 500, "dano": 0}
+        x = {**a.nova_expedicao(d), "chefe": chefe, "equipado": {"arma": "lamina", "cabeca": "capuz"}}
+        r = a.contas_do_dia(x, d, [], feito, set())
+        self.assertEqual((r["golpe"], r["cura"]), (150, 12))
+        self.assertEqual(a.chefe_ao_vivo(x, feito, d)["resta"], 350)
+        x = {**a.nova_expedicao(d), "equipado": {"corpo": "armadura", "pes": "hermes", "cabeca": "coroa"}}
+        self.assertEqual(a.contas_do_dia(x, d, [], [], set())["dano"], 4)  # 10 com o teto de 60%
+        x["hp"] = 1
+        morto, _ = a.avancar(x, [], [], {"premios": [], "compras": []}, d + timedelta(2))
+        self.assertEqual(morto["equipado"], x["equipado"])
+
+    def test_chefes_derrubam_lendarios_sem_repetir(self):
+        vitorias = [{"skill": "redes", "andar": 5 * n, "dia": dia(n).isoformat()} for n in range(1, 8)]
+        caidos = a.saques_de_chefe(vitorias)
+        self.assertEqual((len(caidos), len(set(caidos))), (5, 5))
+        self.assertEqual(a.saques_de_chefe(vitorias[:3]), caidos[:3])
+        self.assertTrue(all(not a.EQUIPAMENTOS[i][7] for i in caidos))
+        x = {**a.nova_expedicao(HOJE), "vitorias": vitorias[:1]}
+        self.assertEqual(a.posses({"compras": []}, x), set(caidos[:1]))
 
 
 if __name__ == "__main__":
