@@ -36,6 +36,7 @@ Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e s
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
+Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
 
 Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é atualizada a cada
 gravação e lembra também o que foi apagado. Itens do Google não entram.
@@ -708,6 +709,24 @@ def salvar_loja(loja):
     os.replace(LOJA + ".tmp", LOJA)
 
 
+def habitos(eventos, historico, descanso, hoje):
+    """Cada quest "todo dia": sequência, recorde e os últimos 30 dias."""
+    lista = []
+    for e in eventos:
+        if e.get("repete") != "dia" or tipo_de(e) != "tarefa":
+            continue
+        feitos = {date.fromisoformat(r["dia"]) for r in historico if r["id"] == e["id"]}
+        inicio = min({date.fromisoformat(e["data"])} | feitos)
+        dias = []
+        for n in range(29, -1, -1):
+            d = hoje - timedelta(days=n)
+            dias.append((d, "feito" if d in feitos else "antes" if d < inicio else
+                         "descanso" if d in descanso else "hoje" if d == hoje else "perdido"))
+        atual, recorde = sequencias(feitos, descanso, hoje)
+        lista.append({"evento": e, "sequencia": atual, "recorde": recorde, "dias": dias, "hoje": hoje in feitos})
+    return lista
+
+
 def comprar_descanso(eventos, loja, hoje):
     """Cobre o próximo dia ainda descoberto, de hoje em diante. Devolve o dia, ou None."""
     if jogo(eventos, hoje, loja)["moedas"] < PRECO_DESCANSO:
@@ -1127,11 +1146,11 @@ class Janela(Gtk.ApplicationWindow):
                 r.grab_focus()
                 return
 
-    def mudar(self, evento, novo):
-        """Conclui, cancela, prioriza ou migra o item do dia aberto."""
+    def mudar(self, evento, novo, quando=None):
+        """Conclui, cancela, prioriza ou migra o item do dia aberto (ou de `quando`)."""
         if evento.get("externo"):
             return
-        dia = self.dia()
+        dia = quando or self.dia()
         motivo = recusa(evento, dia, novo, date.today())
         if motivo:
             self.recado(motivo)
@@ -1232,8 +1251,8 @@ class Janela(Gtk.ApplicationWindow):
         self.atualizar()
         return True
 
-    def abrir_ficha(self):
-        Ficha(self).show_all()
+    def abrir_ficha(self, aba="grafico"):
+        Ficha(self, aba).show_all()
 
     def tecla(self, _, ev):
         ctrl = ev.state & Gdk.ModifierType.CONTROL_MASK
@@ -1263,6 +1282,8 @@ class Janela(Gtk.ApplicationWindow):
             self.ir(self.dia() + timedelta(days=-1 if ev.keyval == Gdk.KEY_Left else 1))
         elif ctrl and ev.keyval == Gdk.KEY_f:
             self.abrir_ficha()
+        elif ctrl and ev.keyval == Gdk.KEY_b:
+            self.abrir_ficha("habitos")
         elif ctrl and ev.keyval == Gdk.KEY_h:
             self.ir(date.today())
         else:
@@ -1359,16 +1380,46 @@ class Radar(Gtk.DrawingArea):
         return False
 
 
+class Quadrinhos(Gtk.DrawingArea):
+    """Os últimos 30 dias de um hábito."""
+    LADO, VAO = 15, 4
+    CORES = {"feito": (0.90, 0.72, 0.40, 1.0), "perdido": (0.55, 0.30, 0.20, 0.75),
+             "descanso": (0.55, 0.60, 0.65, 0.65), "hoje": (0.96, 0.93, 0.85, 0.20),
+             "antes": (0.96, 0.93, 0.85, 0.05)}
+
+    def __init__(self, dias):
+        super().__init__(has_tooltip=True)
+        self.dias = dias
+        self.set_size_request(len(dias) * (self.LADO + self.VAO), self.LADO + 2)
+        self.connect("draw", self.desenhar)
+        self.connect("query-tooltip", self.dica)
+
+    def desenhar(self, _, cr):
+        for n, (_d, situacao) in enumerate(self.dias):
+            cr.set_source_rgba(*self.CORES[situacao])
+            cr.rectangle(n * (self.LADO + self.VAO), 1, self.LADO, self.LADO)
+            cr.fill()
+        return False
+
+    def dica(self, _w, x, _y, _teclado, balao):
+        n = x // (self.LADO + self.VAO)
+        if not 0 <= n < len(self.dias):
+            return False
+        d, situacao = self.dias[n]
+        balao.set_text(f"{d.day:02d}/{d.month:02d}: {situacao}")
+        return True
+
+
 class Ficha(Gtk.Window):
     """Atributos, eixos de vida, conquistas, loja e mochila."""
 
-    def __init__(self, dona):
+    def __init__(self, dona, aba="grafico"):
         super().__init__(title="Ficha e loja", transient_for=dona, modal=True)
         self.set_default_size(880, 620)
         self.dona = dona
         self.loja = carregar_loja()
         self.raiz = None
-        self.aba = "grafico"
+        self.aba = aba
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
         self.montar()
 
@@ -1493,6 +1544,31 @@ class Ficha(Gtk.Window):
         pagina.pack_start(loja, True, True, 0)
         return pagina
 
+    def pagina_habitos(self):
+        caixa = self.coluna("Hábitos · últimos 30 dias")
+        lista = habitos(self.dona.eventos, carregar_historico(), folgas(self.loja), date.today())
+        if not lista:
+            caixa.pack_start(rotulo("Nenhum ainda. Crie uma tarefa e escolha \"todo dia\".", "apagado"), False, False, 0)
+        itens = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        for h in lista:
+            e = h["evento"]
+            item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+            topo = Gtk.Box(spacing=8)
+            topo.pack_start(rotulo(e["titulo"], wrap=True), True, True, 0)
+            botao = Gtk.Button(label="× feito hoje" if h["hoje"] else "Concluir hoje")
+            botao.connect("clicked", lambda _, ev=e: self.concluir_habito(ev))
+            topo.pack_end(botao, False, False, 0)
+            topo.pack_end(rotulo(f"sequência {h['sequencia']} · recorde {h['recorde']}", "hora"), False, False, 0)
+            item.pack_start(topo, False, False, 0)
+            item.pack_start(Quadrinhos(h["dias"]), False, False, 0)
+            itens.pack_start(item, False, False, 0)
+        caixa.pack_start(self.dona.rolagem(itens), True, True, 6)
+        return caixa
+
+    def concluir_habito(self, evento):
+        self.dona.mudar(evento, "feito", date.today())
+        GLib.idle_add(self.montar)
+
     def lembrar_aba(self, pilha, _):
         # ao destruir a pilha o GTK também avisa; aí o nome vem vazio ou volta à primeira
         if pilha.get_visible_child_name() and not pilha.in_destruction():
@@ -1519,6 +1595,7 @@ class Ficha(Gtk.Window):
         grafico.pack_start(Radar(j), True, True, 0)
         self.abas.add_titled(grafico, "grafico", "Gráfico")
         self.abas.add_titled(self.grade_de_skills(j), "skills", "Skills")
+        self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
         self.abas.add_titled(self.personagem(j), "loja", "Personagem e loja")
         seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
         self.raiz.pack_start(seletor, False, False, 0)

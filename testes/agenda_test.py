@@ -160,6 +160,17 @@ class Descanso(Base):
         self.assertIn("Ana", a.mensagem(eventos, HOJE, aniversario, True)[1])
 
 
+class Habitos(Base):
+    def test_quadro_de_30_dias(self):
+        e = quest("meditar", feita=False, repete="dia", data=dia(5).isoformat())
+        historico = [{"id": "meditar", "dia": dia(n).isoformat()} for n in (4, 3, 1)]
+        h = a.habitos([e, quest("avulsa")], historico, {dia(2)}, HOJE)
+        self.assertEqual(len(h), 1)
+        self.assertEqual((h[0]["sequencia"], h[0]["recorde"], h[0]["hoje"], len(h[0]["dias"])), (3, 3, False, 30))
+        self.assertEqual([s for _, s in h[0]["dias"][-7:]],
+                         ["antes", "perdido", "feito", "feito", "descanso", "feito", "hoje"])
+
+
 if __name__ == "__main__":
     try:
         unittest.main()
