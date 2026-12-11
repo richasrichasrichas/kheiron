@@ -924,6 +924,36 @@ class Pessoas(unittest.TestCase):
         os.remove(a.PESSOAS)
 
 
+class Roadmaps(unittest.TestCase):
+    def test_um_para_cada_skill(self):
+        r = a.carregar_roadmaps()
+        self.assertEqual(set(r), set(a.SUBEIXOS))
+        for skill, mapa in r.items():
+            itens = [i for lista in mapa["etapas"].values() for i in lista]
+            self.assertEqual(len(itens), len(set(itens)), skill)
+            self.assertTrue(len(itens) >= 12, skill)
+        self.assertEqual(len([i for l in r["matematica"]["etapas"].values() for i in l]), 45)
+        self.assertEqual(a.arrumar_link(r["matematica"]["fonte"]), r["matematica"]["fonte"])
+
+    def test_marcar_juntar_e_tirar(self):
+        r, p = a.carregar_roadmaps(), {}
+        total = a.contar_roadmap(r, p, "matematica")[1]
+        a.marcar_item(p, "matematica", "Cálculo", True, HOJE)
+        self.assertEqual(a.contar_roadmap(r, p, "matematica"), (1, total))
+        self.assertTrue(a.adicionar_item(r, p, "matematica", "  Prova  de cálculo "))
+        self.assertFalse(a.adicionar_item(r, p, "matematica", "Cálculo"))
+        self.assertFalse(a.adicionar_item(r, p, "matematica", "  "))
+        self.assertEqual(a.etapas_do_roadmap(r, p, "matematica")[0], ("Meus itens", ["Prova de cálculo"]))
+        a.marcar_item(p, "matematica", "Prova de cálculo", True, HOJE)
+        a.remover_item(p, "matematica", "Prova de cálculo")
+        self.assertEqual(a.contar_roadmap(r, p, "matematica"), (1, total))
+        a.marcar_item(p, "matematica", "Cálculo", False, HOJE)
+        self.assertEqual(p["matematica"]["feitos"], {})
+        a.salvar_progresso(p)
+        self.assertEqual(a.carregar_progresso(), p)
+        os.remove(a.PROGRESSO)
+
+
 if __name__ == "__main__":
     try:
         unittest.main()

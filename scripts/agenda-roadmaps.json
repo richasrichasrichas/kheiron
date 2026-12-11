@@ -1,0 +1,819 @@
+{
+ "matematica": {
+  "fonte": "https://github.com/talalalrawajfeh/mathematics-roadmap",
+  "etapas": {
+   "Fundamentos": [
+    "Filosofia (opcional)",
+    "Lógica (opcional)",
+    "Pré-cálculo",
+    "Cálculo",
+    "Resolução de problemas (opcional)",
+    "Física (opcional)"
+   ],
+   "Base universitária": [
+    "Álgebra linear",
+    "Equações diferenciais",
+    "Equações diferenciais parciais",
+    "Conjuntos, raciocínio e demonstrações",
+    "Matemática discreta"
+   ],
+   "Lógica e estruturas": [
+    "Teoria axiomática dos conjuntos",
+    "Lógica matemática e teoria dos modelos",
+    "Teoria da computação",
+    "Teoria dos reticulados",
+    "Álgebra universal"
+   ],
+   "Probabilidade e combinatória": [
+    "Combinatória",
+    "Teoria da probabilidade",
+    "Teoria dos jogos",
+    "Estatística matemática",
+    "Probabilidade avançada",
+    "Estatística matemática avançada"
+   ],
+   "Análise": [
+    "Análise real",
+    "Análise numérica",
+    "Topologia geral",
+    "Análise matemática",
+    "Otimização",
+    "Otimização convexa",
+    "Análise funcional",
+    "Análise matemática avançada",
+    "Análise complexa"
+   ],
+   "Geometria e topologia": [
+    "Geometria euclidiana e não euclidiana",
+    "Geometria diferencial",
+    "Geometria diferencial avançada",
+    "Topologia algébrica: motivação",
+    "Topologia algébrica",
+    "Geometria algébrica: motivação",
+    "Geometria algébrica"
+   ],
+   "Álgebra e números": [
+    "Teoria dos números",
+    "Álgebra abstrata",
+    "Álgebra linear avançada",
+    "Álgebra abstrata avançada",
+    "Teoria algébrica dos números",
+    "Teoria das categorias: motivação",
+    "Teoria das categorias"
+   ]
+  }
+ },
+ "programacao": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Variáveis, condições e laços",
+    "Funções",
+    "Listas e dicionários",
+    "Ler e escrever arquivos",
+    "Git e commits"
+   ],
+   "Intermediário": [
+    "Estruturas de dados",
+    "Algoritmos de busca e ordenação",
+    "Orientação a objetos",
+    "Testes automatizados",
+    "Consumir uma API",
+    "Banco de dados SQL"
+   ],
+   "Avançado": [
+    "Criar uma API",
+    "Concorrência",
+    "Padrões de projeto",
+    "Publicar um projeto",
+    "Contribuir com código aberto"
+   ]
+  }
+ },
+ "redes": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Modelos OSI e TCP/IP",
+    "Endereçamento IPv4",
+    "Sub-redes",
+    "DNS e DHCP",
+    "Configurar um roteador doméstico"
+   ],
+   "Intermediário": [
+    "VLANs",
+    "Roteamento estático",
+    "OSPF",
+    "NAT",
+    "Listas de acesso",
+    "IPv6"
+   ],
+   "Avançado": [
+    "Spanning Tree",
+    "VPN",
+    "Firewall",
+    "Capturar e ler pacotes",
+    "Automação de rede",
+    "Certificação CCNA"
+   ]
+  }
+ },
+ "financas": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Anotar todos os gastos",
+    "Fazer um orçamento",
+    "Quitar dívidas caras",
+    "Juros compostos"
+   ],
+   "Intermediário": [
+    "Reserva de emergência",
+    "Renda fixa",
+    "Declarar o imposto de renda",
+    "Metas de médio prazo"
+   ],
+   "Avançado": [
+    "Renda variável",
+    "Montar uma carteira",
+    "Rebalancear a carteira",
+    "Plano de aposentadoria"
+   ]
+  }
+ },
+ "organizacao": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Lista de tarefas diária",
+    "Calendário em dia",
+    "Mesa e quarto arrumados",
+    "Arquivos com nomes claros"
+   ],
+   "Intermediário": [
+    "Revisão semanal",
+    "Priorizar o que importa",
+    "Rotina de manhã e de noite",
+    "Backup dos dados"
+   ],
+   "Avançado": [
+    "Planejar um trimestre",
+    "Destralhar a casa",
+    "Documentar processos repetidos",
+    "Planejar uma viagem ou evento"
+   ]
+  }
+ },
+ "vendas": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Descrever bem um produto",
+    "Fotografar para anúncio",
+    "Vender um item usado",
+    "Atender uma dúvida"
+   ],
+   "Intermediário": [
+    "Calcular preço e margem",
+    "Negociar",
+    "Contornar objeções",
+    "Fazer pós-venda"
+   ],
+   "Avançado": [
+    "Montar uma loja",
+    "Fidelizar clientes",
+    "Anúncios pagos",
+    "Controlar estoque"
+   ]
+  }
+ },
+ "eletronica": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Lei de Ohm",
+    "Usar o multímetro",
+    "Montar na protoboard",
+    "Ler um esquema",
+    "Soldar"
+   ],
+   "Intermediário": [
+    "Arduino: entradas e saídas",
+    "Sensores e motores",
+    "Transistores",
+    "Fontes de alimentação"
+   ],
+   "Avançado": [
+    "Projetar uma placa",
+    "Comunicação serial, I2C e SPI",
+    "Consertar um aparelho",
+    "Projeto completo em caixa"
+   ]
+  }
+ },
+ "marcenaria": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Medir e marcar",
+    "Usar furadeira",
+    "Serrar reto",
+    "Lixar",
+    "Instalar uma prateleira"
+   ],
+   "Intermediário": [
+    "Parafusar e colar uma caixa",
+    "Acabamento com verniz ou tinta",
+    "Trocar uma torneira",
+    "Trocar uma tomada com a energia desligada"
+   ],
+   "Avançado": [
+    "Encaixes de madeira",
+    "Construir um banco",
+    "Construir uma estante",
+    "Restaurar um móvel"
+   ]
+  }
+ },
+ "esportes": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Treinar três vezes na semana",
+    "Alongamento",
+    "Caminhar 30 minutos",
+    "Aprender a técnica dos básicos"
+   ],
+   "Intermediário": [
+    "Correr 5 km",
+    "Agachamento, supino e terra",
+    "20 flexões seguidas",
+    "Manter três meses de treino"
+   ],
+   "Avançado": [
+    "Correr 10 km",
+    "Barra fixa",
+    "Participar de uma prova ou campeonato",
+    "Montar o próprio treino"
+   ]
+  }
+ },
+ "meditacao": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "5 minutos por dia",
+    "Observar a respiração",
+    "Varredura corporal",
+    "Uma semana seguida"
+   ],
+   "Intermediário": [
+    "15 minutos por dia",
+    "Meditação caminhando",
+    "Atenção plena numa refeição",
+    "Um mês seguido"
+   ],
+   "Avançado": [
+    "30 minutos por dia",
+    "Meditação de bondade amorosa",
+    "Um dia sem telas",
+    "Participar de um retiro"
+   ]
+  }
+ },
+ "saude": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Beber água ao longo do dia",
+    "Dormir em horário fixo",
+    "Escovar e usar fio dental",
+    "Fazer um check-up"
+   ],
+   "Intermediário": [
+    "Telas longe antes de dormir",
+    "Vacinas em dia",
+    "Dentista no ano",
+    "Cuidar da postura"
+   ],
+   "Avançado": [
+    "Um mês de sono regular",
+    "Exames de rotina anuais",
+    "Primeiros socorros",
+    "Cuidar da saúde mental com apoio"
+   ]
+  }
+ },
+ "culinaria": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Arroz soltinho",
+    "Feijão",
+    "Ovos de várias formas",
+    "Cortes com a faca",
+    "Higiene na cozinha"
+   ],
+   "Intermediário": [
+    "Molho de tomate caseiro",
+    "Assar uma carne ou legumes",
+    "Massa fresca",
+    "Um bolo que cresce",
+    "Marmitas da semana"
+   ],
+   "Avançado": [
+    "Pão de fermentação natural",
+    "Caldos e fundos",
+    "Uma sobremesa elaborada",
+    "Cozinhar para um jantar",
+    "Criar uma receita"
+   ]
+  }
+ },
+ "jardinagem": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Cuidar de um vaso",
+    "Saber quando regar",
+    "Luz de cada planta",
+    "Trocar de vaso"
+   ],
+   "Intermediário": [
+    "Plantar temperos",
+    "Fazer mudas por estaca",
+    "Adubar",
+    "Podar",
+    "Controlar pragas"
+   ],
+   "Avançado": [
+    "Horta com colheita",
+    "Composteira",
+    "Germinar sementes",
+    "Planejar um jardim"
+   ]
+  }
+ },
+ "animais": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Água e comida certas",
+    "Vacinas e vermífugo",
+    "Higiene do espaço",
+    "Passear ou brincar todo dia"
+   ],
+   "Intermediário": [
+    "Ensinar um comando",
+    "Dar banho e cortar unhas",
+    "Reconhecer sinais de doença",
+    "Enriquecimento do ambiente"
+   ],
+   "Avançado": [
+    "Treinar com reforço positivo",
+    "Socializar um animal",
+    "Primeiros socorros veterinários",
+    "Ajudar um resgate ou abrigo"
+   ]
+  }
+ },
+ "pesca": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Montar a vara",
+    "Nós essenciais",
+    "Escolher a isca",
+    "Regras e licença da região"
+   ],
+   "Intermediário": [
+    "Arremesso com precisão",
+    "Ler a água",
+    "Soltar o peixe com cuidado",
+    "Pescar três espécies"
+   ],
+   "Avançado": [
+    "Iscas artificiais",
+    "Pesca embarcada",
+    "Limpar e preparar o peixe",
+    "Planejar uma pescaria"
+   ]
+  }
+ },
+ "idiomas": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Alfabeto e pronúncia",
+    "500 palavras",
+    "Apresentar-se",
+    "Presente e passado simples"
+   ],
+   "Intermediário": [
+    "2000 palavras",
+    "Ver série com legenda no idioma",
+    "Ler um artigo",
+    "Conversar por 15 minutos",
+    "Escrever um texto curto"
+   ],
+   "Avançado": [
+    "Ler um livro inteiro",
+    "Ver filme sem legenda",
+    "Conversar por uma hora",
+    "Prova de proficiência"
+   ]
+  }
+ },
+ "escrita": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Diário por uma semana",
+    "Parágrafos claros",
+    "Revisar o próprio texto",
+    "Pontuação"
+   ],
+   "Intermediário": [
+    "Um conto",
+    "Um artigo de opinião",
+    "Receber críticas",
+    "Reescrever um texto do zero"
+   ],
+   "Avançado": [
+    "Publicar um texto",
+    "Um projeto longo",
+    "Encontrar a própria voz",
+    "Editar o texto de outra pessoa"
+   ]
+  }
+ },
+ "criativas": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Traço e formas básicas",
+    "Luz e sombra",
+    "Desenho de observação",
+    "Teoria das cores"
+   ],
+   "Intermediário": [
+    "Perspectiva",
+    "Proporção do corpo",
+    "Experimentar aquarela ou tinta",
+    "Composição",
+    "30 dias de desenho"
+   ],
+   "Avançado": [
+    "Uma série de obras",
+    "Estilo próprio",
+    "Expor ou publicar",
+    "Fazer uma encomenda"
+   ]
+  }
+ },
+ "musica": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Cuidar e afinar o instrumento",
+    "Ritmo com metrônomo",
+    "Acordes básicos",
+    "Tocar uma música"
+   ],
+   "Intermediário": [
+    "Escalas",
+    "Ler cifra ou partitura",
+    "Tirar uma música de ouvido",
+    "Repertório de dez músicas"
+   ],
+   "Avançado": [
+    "Harmonia",
+    "Improvisar",
+    "Compor uma música",
+    "Gravar",
+    "Tocar para um público"
+   ]
+  }
+ },
+ "danca": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Marcar o tempo da música",
+    "Postura e equilíbrio",
+    "Passos básicos de um ritmo",
+    "Alongamento"
+   ],
+   "Intermediário": [
+    "Uma coreografia completa",
+    "Dançar em par",
+    "Um segundo ritmo",
+    "Fazer aulas por três meses"
+   ],
+   "Avançado": [
+    "Improvisar na pista",
+    "Conduzir ou ser conduzido com fluidez",
+    "Criar uma coreografia",
+    "Apresentar-se"
+   ]
+  }
+ },
+ "costura": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Enfiar a agulha e dar nó",
+    "Pregar botão",
+    "Ponto à mão",
+    "Fazer uma barra"
+   ],
+   "Intermediário": [
+    "Usar a máquina",
+    "Costurar uma bolsa",
+    "Trocar um zíper",
+    "Ler um molde",
+    "Pontos de crochê ou tricô"
+   ],
+   "Avançado": [
+    "Fazer uma peça de roupa",
+    "Ajustar o caimento",
+    "Criar um molde",
+    "Bordado elaborado"
+   ]
+  }
+ },
+ "jogos": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Aprender as regras de um jogo novo",
+    "Terminar um jogo",
+    "Regras do xadrez",
+    "Jogar com outras pessoas"
+   ],
+   "Intermediário": [
+    "Táticas de xadrez",
+    "Rever as próprias partidas",
+    "Jogar um RPG de mesa",
+    "Terminar um jogo difícil"
+   ],
+   "Avançado": [
+    "Participar de um torneio",
+    "Mestrar uma campanha",
+    "Zerar com 100%",
+    "Criar um jogo simples"
+   ]
+  }
+ },
+ "estudos": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Montar um horário de estudo",
+    "Estudar sem celular",
+    "Anotar com as próprias palavras",
+    "Pomodoro"
+   ],
+   "Intermediário": [
+    "Revisão espaçada",
+    "Autoteste sem consultar",
+    "Explicar para alguém",
+    "Mapas mentais"
+   ],
+   "Avançado": [
+    "Plano de estudo de um semestre",
+    "Ler um artigo científico",
+    "Fazer um curso até o fim",
+    "Passar numa prova importante"
+   ]
+  }
+ },
+ "fisica": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Cinemática",
+    "Leis de Newton",
+    "Energia e trabalho",
+    "Quantidade de movimento",
+    "Gravitação"
+   ],
+   "Intermediário": [
+    "Fluidos",
+    "Ondas",
+    "Termodinâmica",
+    "Eletrostática",
+    "Circuitos",
+    "Magnetismo",
+    "Óptica"
+   ],
+   "Avançado": [
+    "Mecânica clássica analítica",
+    "Eletromagnetismo de Maxwell",
+    "Relatividade restrita",
+    "Mecânica quântica",
+    "Física estatística",
+    "Relatividade geral"
+   ]
+  }
+ },
+ "estatistica": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Média, mediana e moda",
+    "Variância e desvio",
+    "Gráficos",
+    "Probabilidade básica",
+    "Amostragem"
+   ],
+   "Intermediário": [
+    "Distribuições",
+    "Teorema do limite central",
+    "Intervalo de confiança",
+    "Teste de hipótese",
+    "Correlação"
+   ],
+   "Avançado": [
+    "Regressão linear e logística",
+    "ANOVA",
+    "Inferência bayesiana",
+    "Séries temporais",
+    "Uma análise completa em R ou Python"
+   ]
+  }
+ },
+ "quimica": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Átomo e tabela periódica",
+    "Ligações químicas",
+    "Funções inorgânicas",
+    "Balancear reações"
+   ],
+   "Intermediário": [
+    "Estequiometria",
+    "Soluções",
+    "Termoquímica",
+    "Cinética",
+    "Equilíbrio",
+    "Eletroquímica"
+   ],
+   "Avançado": [
+    "Química orgânica",
+    "Reações orgânicas",
+    "Físico-química",
+    "Química analítica",
+    "Bioquímica"
+   ]
+  }
+ },
+ "biologia": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Célula",
+    "Biomoléculas",
+    "Divisão celular",
+    "Classificação dos seres vivos"
+   ],
+   "Intermediário": [
+    "Genética mendeliana",
+    "DNA e síntese de proteínas",
+    "Evolução",
+    "Fisiologia humana",
+    "Botânica",
+    "Zoologia"
+   ],
+   "Avançado": [
+    "Ecologia",
+    "Microbiologia",
+    "Imunologia",
+    "Biologia molecular",
+    "Neurociência"
+   ]
+  }
+ },
+ "historia": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Como ler uma fonte",
+    "Pré-história",
+    "Egito e Mesopotâmia",
+    "Grécia e Roma"
+   ],
+   "Intermediário": [
+    "Idade Média",
+    "Renascimento e navegações",
+    "Brasil colônia e império",
+    "Revoluções francesa e industrial"
+   ],
+   "Avançado": [
+    "Guerras mundiais",
+    "Guerra Fria",
+    "Brasil república",
+    "África e Ásia contemporâneas",
+    "Historiografia"
+   ]
+  }
+ },
+ "geografia": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Ler mapas e escalas",
+    "Continentes e capitais",
+    "Relevo",
+    "Clima"
+   ],
+   "Intermediário": [
+    "Biomas",
+    "Hidrografia",
+    "População",
+    "Urbanização",
+    "Economia e indústria"
+   ],
+   "Avançado": [
+    "Geopolítica",
+    "Globalização",
+    "Questões ambientais",
+    "Cartografia digital"
+   ]
+  }
+ },
+ "filosofia": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Argumentos e falácias",
+    "Pré-socráticos",
+    "Sócrates e Platão",
+    "Aristóteles"
+   ],
+   "Intermediário": [
+    "Estoicismo e epicurismo",
+    "Filosofia medieval",
+    "Descartes",
+    "Empirismo",
+    "Kant"
+   ],
+   "Avançado": [
+    "Hegel e Marx",
+    "Nietzsche",
+    "Fenomenologia e existencialismo",
+    "Filosofia analítica",
+    "Ética contemporânea"
+   ]
+  }
+ },
+ "linguistica": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "O que é língua",
+    "Fonética",
+    "Fonologia",
+    "Classes de palavras"
+   ],
+   "Intermediário": [
+    "Morfologia",
+    "Sintaxe",
+    "Semântica",
+    "Pragmática"
+   ],
+   "Avançado": [
+    "Sociolinguística",
+    "Linguística histórica",
+    "Aquisição da linguagem",
+    "Análise do discurso"
+   ]
+  }
+ },
+ "literatura": {
+  "fonte": "",
+  "etapas": {
+   "Base": [
+    "Ler um conto",
+    "Ler um romance",
+    "Gêneros literários",
+    "Figuras de linguagem"
+   ],
+   "Intermediário": [
+    "Um Machado de Assis",
+    "Um clássico português",
+    "Uma epopeia",
+    "Um livro de poesia",
+    "Uma peça de teatro"
+   ],
+   "Avançado": [
+    "Um romance russo",
+    "Dom Quixote",
+    "Um modernista brasileiro",
+    "Literatura africana ou latino-americana",
+    "Escrever uma resenha crítica"
+   ]
+  }
+ }
+}
