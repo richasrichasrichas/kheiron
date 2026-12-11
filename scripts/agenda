@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
-"""Agenda sépia: calendário, compromissos do dia e os próximos. Abre no login e com Super+A.
+"""Agenda sépia com bullet journal: calendário, registro do dia, pendências e próximos.
+Abre no login e com Super+A. Os registros ficam em ~/.local/share/agenda/eventos.json.
 
-Os compromissos ficam em ~/.local/share/agenda/eventos.json (fora do repositório).
-Atalhos: digitar "14:30 dentista" + Enter adiciona; Delete apaga o selecionado;
-Alt+← → muda o dia; Ctrl+H volta a hoje; Esc fecha.
+Escrever (Enter adiciona):
+  comprar pão        • tarefa
+  14:30 dentista     ○ evento (tem horário)
+  o festa            ○ evento
+  - senha trocada    – nota
+  * entregar lab     prioridade (vale com qualquer um)
+
+No item selecionado (↓ sai do campo):
+  Espaço conclui ×   > migra para amanhã (ou hoje, se atrasado)   x cancela
+  * prioridade       Delete apaga
+Alt+← → muda o dia · Ctrl+H hoje · Esc fecha.
 """
 import calendar
 import json
@@ -22,6 +31,8 @@ ARQUIVO = os.path.expanduser("~/.local/share/agenda/eventos.json")
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
          "agosto", "setembro", "outubro", "novembro", "dezembro")
+MARCA = {"tarefa": "•", "evento": "○", "nota": "–"}
+ESTADO = {"feito": "×", "migrado": ">", "cancelado": "•"}
 REPETE = (("", "uma vez"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
@@ -34,13 +45,16 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 .titulo { font-size: 20px; font-weight: 700; color: #f5ecd9; }
 .apagado { color: #a8987a; }
 .hora { color: #e6c88a; font-weight: 600; }
+.feito { color: #8a7a60; }
+button.marca { background: transparent; border-color: transparent; padding: 0; min-width: 24px; min-height: 0;
+               color: #e6c88a; font-size: 18px; font-weight: 700; }
 calendar { background: transparent; color: #f0e4cc; border: none; padding: 4px; font-size: 15px; }
 calendar.header, calendar.button { color: #e6c88a; background: transparent; border: none; }
 calendar:selected { background-color: #b8955a; color: #1f1810; border-radius: 8px; }
 calendar:indeterminate { color: #5a4c36; }
 calendar.highlight { color: #a8987a; }
 list { background: transparent; }
-row { border-radius: 8px; padding: 6px 8px; border: 1px solid transparent; outline: none; }
+row { border-radius: 8px; padding: 1px 6px; border: 1px solid transparent; outline: none; }
 row:selected, row:focus {
     background-image: linear-gradient(to bottom, rgba(230,200,138,0.26), rgba(230,200,138,0.08));
     background-color: transparent; border-top-color: rgba(245,236,217,0.55);
@@ -90,7 +104,7 @@ def acontece(evento, dia):
 
 
 def do_dia(eventos, dia):
-    return sorted((e for e in eventos if acontece(e, dia)), key=lambda e: (e.get("hora", ""), e["titulo"]))
+    return sorted((e for e in eventos if acontece(e, dia)), key=lambda e: (not e.get("prioridade"), e.get("hora", ""), e["titulo"]))
 
 
 def separar(texto):
@@ -99,6 +113,58 @@ def separar(texto):
     if not m:
         return "", texto.strip()
     return f"{int(m.group(1)):02d}:{m.group(2) or '00'}", m.group(3).strip()
+
+
+def interpretar(texto):
+    """'* - ligar' -> prioridade e tipo; com horário e sem prefixo vira evento."""
+    texto, prioridade, tipo = texto.strip(), False, None
+    while True:
+        m = re.match(r"^([*.\-–o○•])\s+(.*)$", texto)
+        if not m:
+            break
+        sinal, texto = m.group(1), m.group(2)
+        if sinal == "*":
+            prioridade = True
+        else:
+            tipo = {"-": "nota", "–": "nota", "o": "evento", "○": "evento"}.get(sinal, "tarefa")
+    hora, titulo = separar(texto)
+    return {"tipo": tipo or ("evento" if hora else "tarefa"), "prioridade": prioridade,
+            "hora": hora, "titulo": titulo}
+
+
+def tipo_de(e):
+    return e.get("tipo") or ("evento" if e.get("hora") else "tarefa")
+
+
+def estado(e, dia):
+    return e.get("estados", {}).get(dia.isoformat(), "")
+
+
+def marcar_estado(e, dia, novo):
+    """Liga o estado; se já era esse, volta ao normal."""
+    estados = e.setdefault("estados", {})
+    if estados.get(dia.isoformat()) == novo:
+        del estados[dia.isoformat()]
+    else:
+        estados[dia.isoformat()] = novo
+
+
+def migrar(eventos, e, dia, destino):
+    """Marca o original com > e copia (sem repetição) para o destino."""
+    if estado(e, dia):
+        return False
+    e.setdefault("estados", {})[dia.isoformat()] = "migrado"
+    eventos.append({"id": uuid.uuid4().hex, "data": destino.isoformat(), "hora": e.get("hora", ""),
+                    "titulo": e["titulo"], "tipo": tipo_de(e), "prioridade": e.get("prioridade", False),
+                    "repete": ""})
+    return True
+
+
+def pendentes(eventos, hoje):
+    """Tarefas avulsas de dias passados que ficaram sem solução."""
+    atrasadas = [(date.fromisoformat(e["data"]), e) for e in eventos
+                 if tipo_de(e) == "tarefa" and not e.get("repete") and date.fromisoformat(e["data"]) < hoje]
+    return sorted(((d, e) for d, e in atrasadas if not estado(e, d)), key=lambda par: par[0])
 
 
 def nome_do_dia(dia):
@@ -115,23 +181,37 @@ def rotulo(texto, classe=None, **opcoes):
     return r
 
 
-def linha(evento, prefixo=""):
-    caixa = Gtk.Box(spacing=10)
-    quando = " ".join(p for p in (prefixo, evento.get("hora", "")) if p) or "•"
-    caixa.pack_start(rotulo(quando, "hora"), False, False, 0)
-    caixa.pack_start(rotulo(evento["titulo"], wrap=True), True, True, 0)
+def linha(evento, dia, prefixo="", ao_clicar=None):
+    situacao = estado(evento, dia)
+    caixa = Gtk.Box(spacing=8)
+    caixa.pack_start(rotulo("★" if evento.get("prioridade") else " ", "hora", width_chars=2), False, False, 0)
+    sinal = ESTADO.get(situacao) or MARCA[tipo_de(evento)]
+    if ao_clicar:
+        marca = Gtk.Button(label=sinal, can_focus=False, tooltip_text="Concluir")
+        marca.get_style_context().add_class("marca")
+        marca.connect("clicked", lambda *_: ao_clicar(evento))
+    else:
+        marca = rotulo(sinal, "hora")
+    caixa.pack_start(marca, False, False, 0)
+    quando = " ".join(p for p in (prefixo, evento.get("hora", "")) if p)
+    if quando:
+        caixa.pack_start(rotulo(quando, "hora"), False, False, 0)
+    titulo = rotulo(evento["titulo"], "feito" if situacao else None, wrap=True)
+    if situacao == "cancelado":
+        titulo.set_markup(f"<s>{GLib.markup_escape_text(evento['titulo'])}</s>")
+    caixa.pack_start(titulo, True, True, 0)
     if evento.get("repete"):
         caixa.pack_end(rotulo("↻", "apagado"), False, False, 0)
     r = Gtk.ListBoxRow()
     r.add(caixa)
-    r.evento = evento
+    r.evento, r.dia = evento, dia
     return r
 
 
 class Janela(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Agenda")
-        self.set_default_size(820, 500)
+        self.set_default_size(880, 600)
         self.eventos = carregar()
 
         raiz = Gtk.Box(spacing=12, margin=14)
@@ -149,17 +229,28 @@ class Janela(Gtk.ApplicationWindow):
         hoje.connect("clicked", lambda *_: self.ir(date.today()))
         placa.pack_start(hoje, False, False, 6)
 
+        legenda = self.placa(esquerda, expandir=True)
+        for sinal, nome in (("•", "tarefa"), ("×", "feita  (Espaço)"), (">", "migrada  (>)"),
+                            ("<s> • </s>", "cancelada  (x)"), ("○", "evento"), ("–", "nota"), ("★", "prioridade  (*)")):
+            par = Gtk.Box(spacing=10)
+            marca = rotulo("", "hora", width_chars=2)
+            marca.set_markup(sinal)
+            par.pack_start(marca, False, False, 0)
+            par.pack_start(rotulo(nome, "apagado"), False, False, 0)
+            legenda.pack_start(par, False, False, 1)
+
         direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         raiz.pack_start(direita, True, True, 0)
 
         do_dia_placa = self.placa(direita, expandir=True)
         self.titulo = rotulo("", "titulo")
         do_dia_placa.pack_start(self.titulo, False, False, 0)
-        self.lista = Gtk.ListBox()
+        self.lista = Gtk.ListBox(activate_on_single_click=False)
+        self.lista.connect("row-activated", lambda _, r: self.mudar(r.evento, "feito"))
         self.lista.set_placeholder(self.vazio("Nada marcado."))
         do_dia_placa.pack_start(self.rolagem(self.lista), True, True, 6)
         novo = Gtk.Box(spacing=6)
-        self.campo = Gtk.Entry(placeholder_text="Novo: 14:30 dentista  (Enter)")
+        self.campo = Gtk.Entry(placeholder_text="tarefa · 14:30 evento · - nota")
         self.campo.connect("activate", lambda *_: self.adicionar())
         self.repete = Gtk.ComboBoxText()
         for chave, nome in REPETE:
@@ -168,15 +259,23 @@ class Janela(Gtk.ApplicationWindow):
         novo.pack_start(self.campo, True, True, 0)
         novo.pack_start(self.repete, False, False, 0)
         do_dia_placa.pack_start(novo, False, False, 0)
-        dica = rotulo("14:30 dentista + Enter  ·  Delete apaga  ·  Esc fecha", "apagado")
+        dica = rotulo("tarefa  ·  14:30 evento  ·  - nota  ·  * urgente  ·  ↓ itens", "apagado")
         do_dia_placa.pack_start(dica, False, False, 6)
 
-        proximos = self.placa(direita, expandir=True)
-        proximos.pack_start(rotulo("Próximos 14 dias", "apagado"), False, False, 0)
+        abaixo = self.placa(direita)
+        topo = Gtk.Box(spacing=8)
+        self.nome_abaixo = rotulo("", "apagado")
+        topo.pack_start(self.nome_abaixo, True, True, 0)
+        self.trazer = Gtk.Button(label="Trazer para hoje", no_show_all=True)
+        self.trazer.connect("clicked", lambda *_: self.migrar_pendentes())
+        topo.pack_end(self.trazer, False, False, 0)
+        abaixo.pack_start(topo, False, False, 0)
         self.futuros = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.futuros.set_placeholder(self.vazio("Agenda livre."))
         self.futuros.connect("row-activated", lambda _, r: self.ir(r.dia))
-        proximos.pack_start(self.rolagem(self.futuros), True, True, 6)
+        rola = self.rolagem(self.futuros)
+        rola.set_size_request(-1, 130)
+        abaixo.pack_start(rola, False, False, 6)
 
         self.connect("key-press-event", self.tecla)
         self.ir(date.today())
@@ -222,24 +321,61 @@ class Janela(Gtk.ApplicationWindow):
             for filho in lista.get_children():
                 lista.remove(filho)
         for e in do_dia(self.eventos, dia):
-            self.lista.add(linha(e))
+            self.lista.add(linha(e, dia, ao_clicar=lambda ev: self.mudar(ev, "feito")))
+
+        def curta(d):
+            return f"{DIAS[d.weekday()][:3]} {d.day:02d}/{d.month:02d}"
+
+        atrasadas = pendentes(self.eventos, date.today())
+        for d, e in atrasadas:
+            self.futuros.add(linha(e, d, curta(d)))
         for n in range(1, 15):
             d = date.today() + timedelta(days=n)
             for e in do_dia(self.eventos, d):
-                r = linha(e, f"{DIAS[d.weekday()][:3]} {d.day:02d}/{d.month:02d}")
-                r.dia = d
-                self.futuros.add(r)
+                if not estado(e, d):
+                    self.futuros.add(linha(e, d, curta(d)))
+        self.nome_abaixo.set_text(f"{len(atrasadas)} pendente(s) e próximos 14 dias" if atrasadas
+                                  else "Próximos 14 dias")
+        self.trazer.set_visible(bool(atrasadas))
         self.lista.show_all()
         self.futuros.show_all()
         self.marcar()
 
+    def selecionar(self, ident):
+        for r in self.lista.get_children():
+            if r.evento["id"] == ident:
+                self.lista.select_row(r)
+                r.grab_focus()
+                return
+
+    def mudar(self, evento, novo):
+        """Conclui, cancela, prioriza ou migra o item do dia aberto."""
+        dia = self.dia()
+        if novo == "prioridade":
+            evento["prioridade"] = not evento.get("prioridade")
+        elif novo == "migrado":
+            destino = date.today() if dia < date.today() else dia + timedelta(days=1)
+            if not migrar(self.eventos, evento, dia, destino):
+                return
+        else:
+            marcar_estado(evento, dia, novo)
+        salvar(self.eventos)
+        self.atualizar()
+        self.selecionar(evento["id"])
+
+    def migrar_pendentes(self):
+        for d, e in pendentes(self.eventos, date.today()):
+            migrar(self.eventos, e, d, date.today())
+        salvar(self.eventos)
+        self.ir(date.today())
+
     def adicionar(self):
-        hora, titulo = separar(self.campo.get_text())
-        if not titulo:
+        novo = interpretar(self.campo.get_text())
+        if not novo["titulo"]:
             return
         repete = self.repete.get_active_id()
-        self.eventos.append({"id": uuid.uuid4().hex, "data": self.dia().isoformat(), "hora": hora,
-                             "titulo": titulo, "repete": "" if repete == "nao" else repete})
+        self.eventos.append({"id": uuid.uuid4().hex, "data": self.dia().isoformat(), **novo,
+                             "repete": "" if repete == "nao" else repete})
         salvar(self.eventos)
         self.campo.set_text("")
         self.repete.set_active(0)
@@ -267,8 +403,17 @@ class Janela(Gtk.ApplicationWindow):
         alt = ev.state & Gdk.ModifierType.MOD1_MASK
         if ev.keyval == Gdk.KEY_Escape:
             self.close()
+        elif self.campo.is_focus() and ev.keyval == Gdk.KEY_Down and self.lista.get_children():
+            self.selecionar(self.lista.get_children()[0].evento["id"])
         elif ev.keyval == Gdk.KEY_Delete and not self.campo.is_focus():
             return self.apagar()
+        elif not (ctrl or alt) and isinstance(self.get_focus(), Gtk.ListBoxRow) \
+                and self.get_focus().get_parent() is self.lista:
+            acao = {Gdk.KEY_space: "feito", Gdk.KEY_greater: "migrado", Gdk.KEY_x: "cancelado",
+                    Gdk.KEY_asterisk: "prioridade"}.get(ev.keyval)
+            if not acao:
+                return False
+            self.mudar(self.get_focus().evento, acao)
         elif alt and ev.keyval in (Gdk.KEY_Left, Gdk.KEY_Right):
             self.ir(self.dia() + timedelta(days=-1 if ev.keyval == Gdk.KEY_Left else 1))
         elif ctrl and ev.keyval == Gdk.KEY_h:
