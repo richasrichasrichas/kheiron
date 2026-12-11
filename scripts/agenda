@@ -841,6 +841,12 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 .apagado { color: #a8987a; }
 .hora { color: #e6c88a; font-weight: 600; }
 .coracoes { color: #e0707e; font-size: 17px; }
+button.nome { background: transparent; border-color: transparent; padding: 0 4px; min-height: 0; }
+button.nome label { font-size: 20px; font-weight: 700; color: #f5ecd9; }
+button.nome:hover { background: rgba(230,200,138,0.18); }
+.texto { border-radius: 9px; border: 1px solid rgba(245,236,217,0.07); border-top-color: rgba(245,236,217,0.34);
+         background-color: rgba(0,0,0,0.25); padding: 4px 8px; }
+textview, textview text { background-color: transparent; color: #f0e4cc; }
 .assuntos button { min-width: 0; padding-left: 8px; padding-right: 8px; }
 .feito { color: #8a7a60; }
 .ferrugem { color: #d08a5c; }
@@ -1848,6 +1854,51 @@ def aviso_de_pessoas(pessoas, eventos, hoje):
     if frios:
         linhas.append("♡ Sem contato: " + ", ".join(frios[:3]) + ("…" if len(frios) > 3 else "") + ".")
     return linhas
+
+
+def arrumar_link(texto):
+    """'loja.com/x' -> 'https://loja.com/x'; vazio -> ''; o que não for endereço da web -> None."""
+    texto = texto.strip()
+    if not texto:
+        return ""
+    if re.fullmatch(r"https?://\S+", texto, re.IGNORECASE):
+        return texto
+    if re.fullmatch(r"[\w-]+(\.[\w-]+)*\.[a-z]{2,}([/?#]\S*)?", texto, re.IGNORECASE):
+        return "https://" + texto
+    return None
+
+
+def atualizar_perfil(pessoa, campos):
+    """Grava o que veio do perfil; nome vazio ou data que não existe ficam como estavam.
+    Devolve os avisos."""
+    avisos, campos = [], {k: v.strip() for k, v in campos.items()}
+    if not campos.get("nome", pessoa["nome"]):
+        del campos["nome"]
+        avisos.append("O nome não pode ficar vazio.")
+    if campos.get("aniversario"):
+        data = ler_aniversario(campos["aniversario"])
+        if data:
+            campos["aniversario"] = data
+        else:
+            del campos["aniversario"]
+            avisos.append("Aniversário: use dia/mês, como 07/03.")
+    pessoa.update(campos)
+    return avisos
+
+
+def adicionar_presente(pessoa, ideia, link=""):
+    """Só o link também vale. Devolve False sem nada para anotar ou com link inválido."""
+    ideia, link = ideia.strip(), arrumar_link(link)
+    if link is None or not (ideia or link):
+        return False
+    ideia = ideia or link.split("//", 1)[1].split("/")[0]
+    pessoa["presentes"] = pessoa.get("presentes", []) + [{"ideia": ideia, "link": link}]
+    return True
+
+
+def remover_presente(pessoa, indice):
+    pessoa["presentes"] = [p for n, p in enumerate(pessoa.get("presentes", [])) if n != indice]
+    return True
 
 
 def porta_do_dia(dia):
@@ -3342,6 +3393,11 @@ def textos_de_ajuda():
             ("Sem contato", "Passado o prazo, os corações caem a cada dia.", (
                 ("Laço", "Prazo", "Perde por dia", "Fases"),
                 [(nome, f"{prazo} dias", perda, " → ".join(fases)) for nome, prazo, perda, fases in LACOS.values()])),
+            ("Perfil", "Clique no nome. Tudo o que está ali é salvo no botão, ao voltar ou ao fechar a janela.", (
+                ("Parte", "Guarda"),
+                [("Dados", "como você chama, nome completo, laço, aniversário e contatos"),
+                 ("Sobre", "gostos, desgostos e observações importantes"),
+                 ("Ideias de presente", "cada uma com link opcional, que abre no navegador")])),
             ("No jogo", "Cada pessoa vale uma quest por dia, pela maior ação feita: dá XP, moedas, cristais e "
              "Carisma, golpeia o chefe, enche a energia e conta para a sequência. Só dá para marcar e desfazer "
              "no próprio dia. O aviso da manhã lembra aniversários e quem está sem contato. Tudo fica só no seu "
@@ -3545,7 +3601,8 @@ class Ficha(Gtk.Window):
         self.secao = "ficha"
         self.balcao = "mercador"
         self.assunto = "anotar"
-        self.editando = None  # id da pessoa no formulário
+        self.perfil = None  # id da pessoa com o perfil aberto
+        self.campos_do_perfil = {}
         self.confirmar = None
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
         self.montar()
@@ -4099,6 +4156,10 @@ class Ficha(Gtk.Window):
 
     def pagina_pessoas(self):
         hoje, pessoas = date.today(), carregar_pessoas()
+        aberta = next((p for p in pessoas if p["id"] == self.perfil), None)
+        if aberta:
+            return self.pagina_do_perfil(aberta, hoje)
+        self.perfil, self.campos_do_perfil = None, {}
         pagina = Gtk.Box(spacing=12)
         lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         ordem = list(LACOS)
@@ -4108,14 +4169,17 @@ class Ficha(Gtk.Window):
             lista.pack_start(rotulo("Ninguém aqui ainda. Cadastre ao lado quem você quer cuidar.", "apagado"),
                              False, False, 12)
         pagina.pack_start(self.dona.rolagem(lista), True, True, 0)
-        pagina.pack_start(self.formulario_da_pessoa(pessoas), False, False, 0)
+        pagina.pack_start(self.formulario_da_pessoa(), False, False, 0)
         return pagina
 
     def cartao_da_pessoa(self, p, hoje):
         cartao = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         cartao.get_style_context().add_class("placa")
         topo = Gtk.Box(spacing=8)
-        topo.pack_start(rotulo(p["nome"], "titulo"), False, False, 0)
+        nome_ = Gtk.Button(label=p["nome"], tooltip_text="Abrir o perfil")
+        nome_.get_style_context().add_class("nome")
+        nome_.connect("clicked", lambda _, i=p["id"]: self.abrir_perfil(i))
+        topo.pack_start(nome_, False, False, 0)
         topo.pack_start(rotulo(f"{LACOS[p['laco']][0]} · {fase(p, hoje)}", "apagado"), False, False, 0)
         cheios = coracoes(p, hoje)
         barra_ = rotulo("♥" * cheios + "♡" * (CORACOES - cheios), "coracoes")
@@ -4135,7 +4199,8 @@ class Ficha(Gtk.Window):
             partes.append(f"aniversário {p['aniversario']}" + (f" (em {faltam} dias)" if faltam <= 30 else ""))
         cartao.pack_start(rotulo(" · ".join(partes), "apagado"), False, False, 0)
         if p.get("gostos"):
-            cartao.pack_start(rotulo(p["gostos"], wrap=True, max_width_chars=70), False, False, 0)
+            cartao.pack_start(rotulo("Gosta de: " + ", ".join(p["gostos"].splitlines()), wrap=True,
+                                    max_width_chars=70), False, False, 0)
 
         botoes, feitas = Gtk.Box(spacing=4), p["feitas"].get(hoje.isoformat(), [])
         for chave, nome in acoes_de(p):
@@ -4144,9 +4209,6 @@ class Ficha(Gtk.Window):
             botao.connect("clicked", lambda _, i=p["id"], a=chave: self.mexer_pessoa(
                 i, lambda q: registrar_contato(q, a, date.today())))
             botoes.pack_start(botao, False, False, 0)
-        editar = Gtk.Button(label="✎", tooltip_text="Editar")
-        editar.connect("clicked", lambda _, i=p["id"]: self.editar_pessoa(i))
-        botoes.pack_end(editar, False, False, 0)
         if feitas:
             desfazer = Gtk.Button(label="↶", tooltip_text="Desfazer o que foi marcado hoje")
             desfazer.connect("clicked", lambda _, i=p["id"]: self.mexer_pessoa(
@@ -4155,40 +4217,168 @@ class Ficha(Gtk.Window):
         cartao.pack_start(botoes, False, False, 2)
         return cartao
 
-    def formulario_da_pessoa(self, pessoas):
-        p = next((q for q in pessoas if q["id"] == self.editando), None)
-        caixa = self.coluna(f"Editar {p['nome']}" if p else "Nova pessoa")
+    def formulario_da_pessoa(self):
+        caixa = self.coluna("Nova pessoa")
         caixa.set_size_request(250, -1)
-        self.nome_pessoa = Gtk.Entry(placeholder_text="nome", text=p["nome"] if p else "", width_chars=18)
+        self.nome_pessoa = Gtk.Entry(placeholder_text="nome", width_chars=18)
         self.laco = Gtk.ComboBoxText()
         for chave, dados in LACOS.items():
             self.laco.append(chave, dados[0])
-        self.laco.set_active_id(p["laco"] if p else "amigo")
-        self.aniversario = Gtk.Entry(placeholder_text="aniversário (dia/mês)", width_chars=18,
-                                     text=p.get("aniversario", "") if p else "",
-                                     tooltip_text="Em branco, procuro um aniversário com esse nome na agenda")
-        self.gostos = Gtk.Entry(placeholder_text="gostos, ideias, presentes", width_chars=18,
-                                text=p.get("gostos", "") if p else "")
-        for peca in (self.nome_pessoa, self.laco, self.aniversario, self.gostos):
+        self.laco.set_active_id("amigo")
+        for peca in (self.nome_pessoa, self.laco):
             caixa.pack_start(peca, False, False, 2)
-        self.coracoes_iniciais = None
-        if not p:
-            caixa.pack_start(rotulo("Corações para começar", "apagado"), False, False, 0)
-            self.coracoes_iniciais = Gtk.SpinButton.new_with_range(0, CORACOES, 1)
-            self.coracoes_iniciais.set_value(5)
-            caixa.pack_start(self.coracoes_iniciais, False, False, 2)
-        salvar_ = Gtk.Button(label="Salvar" if p else "Adicionar")
+        caixa.pack_start(rotulo("Corações para começar", "apagado"), False, False, 0)
+        self.coracoes_iniciais = Gtk.SpinButton.new_with_range(0, CORACOES, 1)
+        self.coracoes_iniciais.set_value(5)
+        caixa.pack_start(self.coracoes_iniciais, False, False, 2)
+        salvar_ = Gtk.Button(label="Adicionar")
         salvar_.connect("clicked", lambda *_: self.gravar_pessoa())
         self.nome_pessoa.connect("activate", lambda *_: self.gravar_pessoa())
         caixa.pack_start(salvar_, False, False, 4)
-        if p:
-            voltar = Gtk.Button(label="Cancelar")
-            voltar.connect("clicked", lambda *_: self.editar_pessoa(None))
-            remover = Gtk.Button(label="Remover pessoa")
-            remover.connect("clicked", lambda *_: self.remover_pessoa(p))
-            caixa.pack_start(voltar, False, False, 0)
-            caixa.pack_end(remover, False, False, 4)
+        caixa.pack_start(rotulo("Clique no nome de alguém para abrir o perfil.", "apagado", wrap=True,
+                                max_width_chars=24), False, False, 8)
         return caixa
+
+    def pagina_do_perfil(self, p, hoje):
+        pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        topo = Gtk.Box(spacing=10)
+        voltar = Gtk.Button(label="← Voltar")
+        voltar.connect("clicked", lambda *_: self.abrir_perfil(None))
+        topo.pack_start(voltar, False, False, 0)
+        topo.pack_start(rotulo(p["nome"], "titulo"), False, False, 0)
+        topo.pack_start(rotulo(f"{LACOS[p['laco']][0]} · {fase(p, hoje)}", "apagado"), False, False, 0)
+        cheios = coracoes(p, hoje)
+        topo.pack_end(rotulo("♥" * cheios + "♡" * (CORACOES - cheios), "coracoes"), False, False, 0)
+        pagina.pack_start(topo, False, False, 0)
+
+        colunas = Gtk.Box(spacing=12, homogeneous=True)
+        self.campos_do_perfil = {}
+
+        def linha_(caixa, chave, titulo, dica=""):
+            caixa.pack_start(rotulo(titulo, "apagado"), False, False, 0)
+            campo = Gtk.Entry(text=p.get(chave, ""), placeholder_text=dica, width_chars=18)
+            caixa.pack_start(campo, False, False, 0)
+            self.campos_do_perfil[chave] = campo
+
+        def bloco(caixa, chave, titulo):
+            caixa.pack_start(rotulo(titulo, "apagado"), False, False, 0)
+            texto = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False)
+            texto.get_buffer().set_text(p.get(chave, ""))
+            rola = self.dona.rolagem(texto)
+            rola.get_style_context().add_class("texto")
+            rola.set_size_request(-1, 90)
+            caixa.pack_start(rola, True, True, 0)
+            self.campos_do_perfil[chave] = texto
+
+        dados = self.coluna("Dados")
+        linha_(dados, "nome", "Como você chama")
+        linha_(dados, "nome_completo", "Nome completo")
+        laco = Gtk.ComboBoxText()
+        for chave, d in LACOS.items():
+            laco.append(chave, d[0])
+        laco.set_active_id(p["laco"])
+        dados.pack_start(rotulo("Laço", "apagado"), False, False, 0)
+        dados.pack_start(laco, False, False, 0)
+        self.campos_do_perfil["laco"] = laco
+        linha_(dados, "aniversario", "Aniversário", "dia/mês")
+        bloco(dados, "contatos", "Contatos (um por linha)")
+        colunas.pack_start(dados, True, True, 0)
+
+        sobre = self.coluna("Sobre")
+        bloco(sobre, "gostos", "Gostos")
+        bloco(sobre, "desgostos", "Desgostos")
+        bloco(sobre, "observacoes", "Observações importantes")
+        colunas.pack_start(sobre, True, True, 0)
+
+        colunas.pack_start(self.coluna_de_presentes(p), True, True, 0)
+        pagina.pack_start(colunas, True, True, 0)
+
+        baixo = Gtk.Box(spacing=8)
+        salvar_ = Gtk.Button(label="Salvar")
+        salvar_.connect("clicked", lambda *_: self.salvar_e_redesenhar())
+        baixo.pack_start(salvar_, False, False, 0)
+        self.aviso_do_perfil = rotulo("Também salva ao voltar ou fechar a janela.", "apagado")
+        baixo.pack_start(self.aviso_do_perfil, False, False, 0)
+        remover = Gtk.Button(label="Remover pessoa")
+        remover.connect("clicked", lambda *_: self.remover_pessoa(p))
+        baixo.pack_end(remover, False, False, 0)
+        pagina.pack_start(baixo, False, False, 0)
+        return pagina
+
+    def coluna_de_presentes(self, p):
+        caixa = self.coluna("Ideias de presente")
+        lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        for n, presente in enumerate(p.get("presentes", [])):
+            item = Gtk.Box(spacing=4)
+            item.pack_start(rotulo(f"• {presente['ideia']}", wrap=True, max_width_chars=20), True, True, 0)
+            tirar_ = Gtk.Button(label="×", tooltip_text="Apagar a ideia")
+            tirar_.connect("clicked", lambda _, i=n: self.mudar_presentes(lambda q: remover_presente(q, i)))
+            item.pack_end(tirar_, False, False, 0)
+            if presente["link"]:
+                abrir = Gtk.Button(label="Abrir", tooltip_text=presente["link"])
+                abrir.connect("clicked", lambda _, u=presente["link"]: Gtk.show_uri_on_window(self, u, Gdk.CURRENT_TIME))
+                item.pack_end(abrir, False, False, 0)
+            lista.pack_start(item, False, False, 0)
+        if not p.get("presentes"):
+            lista.pack_start(rotulo("Nenhuma ainda.", "apagado"), False, False, 0)
+        caixa.pack_start(self.dona.rolagem(lista), True, True, 0)
+        ideia = Gtk.Entry(placeholder_text="ideia", width_chars=18)
+        link = Gtk.Entry(placeholder_text="link (opcional)", width_chars=18)
+        anotar_ = Gtk.Button(label="Anotar ideia")
+
+        def juntar(*_):
+            if arrumar_link(link.get_text()) is None:
+                self.aviso_do_perfil.set_text("Esse link não parece um endereço da web.")
+            else:
+                self.mudar_presentes(lambda q: adicionar_presente(q, ideia.get_text(), link.get_text()))
+
+        for campo in (ideia, link):
+            campo.connect("activate", juntar)
+            caixa.pack_start(campo, False, False, 0)
+        anotar_.connect("clicked", juntar)
+        caixa.pack_start(anotar_, False, False, 0)
+        return caixa
+
+    def ler_campos_do_perfil(self):
+        valores = {}
+        for chave, campo in self.campos_do_perfil.items():
+            if isinstance(campo, Gtk.TextView):
+                b = campo.get_buffer()
+                valores[chave] = b.get_text(b.get_start_iter(), b.get_end_iter(), False)
+            elif isinstance(campo, Gtk.ComboBoxText):
+                valores[chave] = campo.get_active_id()
+            else:
+                valores[chave] = campo.get_text()
+        return valores
+
+    def salvar_perfil(self, mudanca=None):
+        """Grava o que está na tela do perfil (e uma mudança extra). Devolve os avisos."""
+        pessoas = carregar_pessoas()
+        p = next((q for q in pessoas if q["id"] == self.perfil), None)
+        if not p or not self.campos_do_perfil:
+            return []
+        avisos = atualizar_perfil(p, self.ler_campos_do_perfil())
+        if mudanca:
+            mudanca(p)
+        salvar_pessoas(pessoas)
+        return avisos
+
+    def salvar_e_redesenhar(self):
+        avisos = self.salvar_perfil()
+        if avisos:
+            self.aviso_do_perfil.set_text(" ".join(avisos))
+        else:
+            self.redesenhar_pessoas()
+
+    def mudar_presentes(self, mudanca):
+        self.salvar_perfil(mudanca)
+        self.redesenhar_pessoas()
+
+    def abrir_perfil(self, ident):
+        self.salvar_perfil()
+        self.perfil, self.campos_do_perfil = ident, {}
+        self.dona.atualizar()
+        GLib.idle_add(self.montar)
 
     def redesenhar_pessoas(self):
         self.dona.atualizar()
@@ -4204,31 +4394,14 @@ class Ficha(Gtk.Window):
                 subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo])
             self.redesenhar_pessoas()
 
-    def editar_pessoa(self, ident):
-        self.editando = ident
-        GLib.idle_add(self.montar)
-
     def gravar_pessoa(self):
         nome = self.nome_pessoa.get_text().strip()
         if not nome:
             return
-        escrito = self.aniversario.get_text().strip()
-        aniversario = ler_aniversario(escrito)
-        if escrito and not aniversario:
-            self.aniversario.set_text("")
-            self.aniversario.set_placeholder_text("use dia/mês, ex.: 07/03")
-            return
-        aniversario = aniversario or aniversario_na_agenda(self.dona.eventos, nome)
-        dados = {"nome": nome, "laco": self.laco.get_active_id(), "aniversario": aniversario,
-                 "gostos": self.gostos.get_text().strip()}
-        pessoas = carregar_pessoas()
-        p = next((q for q in pessoas if q["id"] == self.editando), None)
-        if p:
-            p.update(dados)
-        else:
-            pessoas.append(nova_pessoa(hoje=date.today(), coracoes=self.coracoes_iniciais.get_value_as_int(), **dados))
-        salvar_pessoas(pessoas)
-        self.editando = None
+        p = nova_pessoa(nome, self.laco.get_active_id(), date.today(), self.coracoes_iniciais.get_value_as_int(),
+                        aniversario_na_agenda(self.dona.eventos, nome))
+        salvar_pessoas(carregar_pessoas() + [p])
+        self.perfil = p["id"]
         self.redesenhar_pessoas()
 
     def remover_pessoa(self, p):
@@ -4238,7 +4411,7 @@ class Ficha(Gtk.Window):
         pergunta.destroy()
         if resposta == Gtk.ResponseType.OK:
             salvar_pessoas([q for q in carregar_pessoas() if q["id"] != p["id"]])
-            self.editando = None
+            self.perfil, self.campos_do_perfil = None, {}
             self.redesenhar_pessoas()
 
     def pagina_expedicao(self, j):
@@ -4508,6 +4681,7 @@ class JanelaAvulsa(Ficha):
     def __init__(self, dona, qual):
         super().__init__(dona, qual)
         self.set_title(self.TITULOS[qual])
+        self.connect("delete-event", lambda *_: self.salvar_perfil() and False)
 
     def montar(self):
         if self.raiz:

@@ -880,6 +880,32 @@ class Pessoas(unittest.TestCase):
         self.assertEqual(a.aviso_de_pessoas([p], [], HOJE),
                          ["♥ Aniversário de Lia amanhã.", "♡ Sem contato: Lia (30 dias)."])
 
+    def test_links_e_presentes(self):
+        self.assertEqual(a.arrumar_link(" loja.com.br/item?x=1 "), "https://loja.com.br/item?x=1")
+        self.assertEqual(a.arrumar_link("http://a.com/b"), "http://a.com/b")
+        self.assertEqual(a.arrumar_link(""), "")
+        for ruim in ("file:///etc/passwd", "javascript:alert(1)", "um livro", "abc"):
+            self.assertIsNone(a.arrumar_link(ruim), ruim)
+        p = a.nova_pessoa("Bia", "amigo", HOJE)
+        self.assertTrue(a.adicionar_presente(p, "caneca"))
+        self.assertTrue(a.adicionar_presente(p, "", "loja.com/x"))
+        self.assertFalse(a.adicionar_presente(p, "", ""))
+        self.assertFalse(a.adicionar_presente(p, "meia", "não é link"))
+        self.assertEqual([(x["ideia"], x["link"]) for x in p["presentes"]],
+                         [("caneca", ""), ("loja.com", "https://loja.com/x")])
+        a.remover_presente(p, 0)
+        self.assertEqual([x["ideia"] for x in p["presentes"]], ["loja.com"])
+
+    def test_perfil_nao_perde_o_que_vale(self):
+        p = a.nova_pessoa("Bia", "amigo", HOJE, aniversario="07/03")
+        avisos = a.atualizar_perfil(p, {"nome": " ", "aniversario": "40/40", "nome_completo": "Beatriz Lima",
+                                        "desgostos": "coentro\n"})
+        self.assertEqual(len(avisos), 2)
+        self.assertEqual((p["nome"], p["aniversario"], p["nome_completo"], p["desgostos"]),
+                         ("Bia", "07/03", "Beatriz Lima", "coentro"))
+        self.assertEqual(a.atualizar_perfil(p, {"aniversario": "1/2"}), [])
+        self.assertEqual(p["aniversario"], "01/02")
+
     def test_salva_e_carrega(self):
         p = a.nova_pessoa("Bia", "amigo", HOJE)
         a.salvar_pessoas([p])
