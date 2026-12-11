@@ -28,6 +28,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   d                  no item selecionado, troca a dificuldade
   F2                 edita o item selecionado (Enter salva, Esc desiste)
   Ctrl+G             sugere tarefas prontas (também no botão 🎲)
+  Ctrl+R             relacionamentos (aba Pessoas)
 Sem #skill, o seletor ao lado do campo vale; em "auto", repete a da última tarefa igual ou adivinha por palavras do título (PALAVRAS).
 Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), com patentes nos
 níveis 1, 10, 25, 50 e 99. O job vem do equipamento (estilo da arma x peso da armadura, 36 combinações) e o
@@ -362,6 +363,18 @@ TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipament
                 "colecionavel": "Colecionável"}
 LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
 BACKUPS = os.path.expanduser("~/.local/share/agenda-backups")
+PESSOAS = os.path.expanduser("~/.local/share/agenda/pessoas.json")
+# relacionamentos, ao jeito de um dating sim. laço: (nome, dias sem contato que não custam nada,
+# pontos perdidos por dia depois disso, fases a cada dois corações)
+LACOS = {"namorada": ("Namorada", 2, 12, ("Esfriando", "Distantes", "Juntos", "Apaixonados", "Alma gêmea")),
+         "familia": ("Família", 7, 6, ("Afastados", "Distantes", "Próximos", "Unidos", "Porto seguro")),
+         "amigo": ("Amizade", 14, 6, ("Conhecidos", "Colegas", "Amigos", "Grandes amigos", "Irmandade"))}
+CORACOES, PONTOS_DO_CORACAO = 10, 100
+# ação: (nome, pontos de afeto, dificuldade da quest que ela vale)
+ACOES = {"mensagem": ("Mensagem", 15, "facil"), "ligacao": ("Ligação", 30, "media"),
+         "ajuda": ("Ajudar", 40, "media"), "presente": ("Presente", 50, "media"),
+         "junto": ("Tempo junto", 60, "dificil"), "surpresa": ("Surpresa", 80, "dificil")}
+NOME_DO_TEMPO_JUNTO = {"namorada": "Encontro", "familia": "Visita", "amigo": "Rolê"}
 EXPEDICAO = os.path.expanduser("~/.local/share/agenda/expedicao.json")
 # o roguelike: dano e cura aplicados quando um dia fecha (dois dias depois, quando já não dá para concluir)
 VIDA, DANO_ABERTA, DANO_FUGA, DANO_VAZIO, DANO_MAXIMO = 100, 8, 2, 10, 30
@@ -827,6 +840,8 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 .titulo { font-size: 20px; font-weight: 700; color: #f5ecd9; }
 .apagado { color: #a8987a; }
 .hora { color: #e6c88a; font-weight: 600; }
+.coracoes { color: #e0707e; font-size: 17px; }
+.assuntos button { min-width: 0; padding-left: 8px; padding-right: 8px; }
 .feito { color: #8a7a60; }
 .ferrugem { color: #d08a5c; }
 progressbar trough { min-height: 8px; border-radius: 999px; background-color: rgba(0,0,0,0.35);
@@ -970,7 +985,7 @@ def fazer_backup(hoje):
     provisorio = destino + ".tmp"
     shutil.rmtree(provisorio, ignore_errors=True)
     os.makedirs(provisorio, mode=0o700)
-    for caminho in (ARQUIVO, LOJA, EXPEDICAO):
+    for caminho in (ARQUIVO, LOJA, EXPEDICAO, PESSOAS):
         if os.path.exists(caminho):
             shutil.copy2(caminho, provisorio)
     origem, copia = abrir_banco(), sqlite3.connect(os.path.join(provisorio, "agenda.db"))
@@ -1696,6 +1711,143 @@ def aviso_de_inimigo(chefe):
     if not chefe or chefe["derrotado"]:
         return []
     return [f"⚔ {chefe['nome']}: {chefe['resta']} de vida, fraco contra {SUBEIXOS[chefe['skill']]}."]
+
+
+def carregar_pessoas():
+    try:
+        with open(PESSOAS, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError):
+        os.replace(PESSOAS, PESSOAS + ".estragado")
+    return []
+
+
+def salvar_pessoas(pessoas):
+    os.makedirs(os.path.dirname(PESSOAS), mode=0o700, exist_ok=True)
+    with open(PESSOAS + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(pessoas, f, ensure_ascii=False, indent=1)
+    os.replace(PESSOAS + ".tmp", PESSOAS)
+
+
+def nova_pessoa(nome, laco, hoje, coracoes=5, aniversario="", gostos=""):
+    return {"id": uuid.uuid4().hex, "nome": nome, "laco": laco, "aniversario": aniversario, "gostos": gostos,
+            "inicio": hoje.isoformat(), "base": coracoes * PONTOS_DO_CORACAO, "feitas": {}}
+
+
+def ler_aniversario(texto):
+    """'7/3' -> '07/03'; vazio ou data que não existe -> ''."""
+    m = re.fullmatch(r"\s*(\d{1,2})[/.-](\d{1,2})\s*", texto)
+    try:
+        dia = date(2024, int(m.group(2)), int(m.group(1)))  # bissexto, para aceitar 29/02
+    except (AttributeError, ValueError):
+        return ""
+    return f"{dia.day:02d}/{dia.month:02d}"
+
+
+def dias_para_o_aniversario(pessoa, hoje):
+    if not pessoa.get("aniversario"):
+        return None
+    dia, mes = map(int, pessoa["aniversario"].split("/"))
+    for ano in (hoje.year, hoje.year + 1):
+        quando = date(ano, mes, min(dia, calendar.monthrange(ano, mes)[1]))
+        if quando >= hoje:
+            return (quando - hoje).days
+
+
+def aniversario_na_agenda(eventos, nome):
+    """A data de um aniversário já anotado que cite esse nome, ou ''."""
+    alvo = re.compile(rf"\b{re.escape(sem_acento(nome.strip()))}\b")
+    for e in eventos:
+        if e.get("origem") == "aniversario" and nome.strip() and alvo.search(sem_acento(e["titulo"])):
+            return f"{e['data'][8:10]}/{e['data'][5:7]}"
+    return ""
+
+
+def afeto(pessoa, hoje):
+    """Pontos de afeto hoje: o que você fez soma; o tempo sem contato, passado o prazo, desconta."""
+    _, prazo, perda, _ = LACOS[pessoa["laco"]]
+    total, ultimo = pessoa["base"], date.fromisoformat(pessoa["inicio"])
+    for iso in sorted(d for d in pessoa["feitas"] if d <= hoje.isoformat()):
+        dia = date.fromisoformat(iso)
+        total = max(0, total - max(0, (dia - ultimo).days - prazo) * perda)
+        ganho = sum(ACOES[a][1] for a in pessoa["feitas"][iso] if a in ACOES)
+        festa = dias_para_o_aniversario(pessoa, dia) == 0
+        total = min(CORACOES * PONTOS_DO_CORACAO, total + ganho * (2 if festa else 1))
+        ultimo = dia
+    return max(0, total - max(0, (hoje - ultimo).days - prazo) * perda)
+
+
+def coracoes(pessoa, hoje):
+    return afeto(pessoa, hoje) // PONTOS_DO_CORACAO
+
+
+def fase(pessoa, hoje):
+    return LACOS[pessoa["laco"]][3][max(0, coracoes(pessoa, hoje) - 1) // 2]
+
+
+def dias_sem_contato(pessoa, hoje):
+    """Dias desde o último contato (ou desde o cadastro)."""
+    ultimo = max((d for d in pessoa["feitas"] if d <= hoje.isoformat()), default=pessoa["inicio"])
+    return (hoje - date.fromisoformat(ultimo)).days
+
+
+def esfriando(pessoa, hoje):
+    return dias_sem_contato(pessoa, hoje) > LACOS[pessoa["laco"]][1]
+
+
+def acoes_de(pessoa):
+    """[(chave, nome)] das ações que cabem nesse laço."""
+    return [(k, NOME_DO_TEMPO_JUNTO[pessoa["laco"]] if k == "junto" else v[0]) for k, v in ACOES.items()
+            if k != "surpresa" or pessoa["laco"] == "namorada"]
+
+
+def _quest_do_contato(pessoa, dia):
+    """Uma quest por pessoa por dia, valendo a maior ação feita nele."""
+    iso, ident = dia.isoformat(), f"pessoa:{pessoa['id']}"
+    banco = abrir_banco()
+    with banco:
+        banco.execute("DELETE FROM historico WHERE id = ? AND dia = ?", (ident, iso))
+        feitas = pessoa["feitas"].get(iso)
+        if feitas:
+            maior = max(feitas, key=lambda a: ACOES[a][1])
+            nome = dict(acoes_de(pessoa))[maior]
+            inserir_no_historico(banco, {"id": ident, "titulo": f"{nome}: {pessoa['nome']}",
+                                         "dificuldade": ACOES[maior][2], "atributo": "car"}, iso)
+    banco.close()
+
+
+def registrar_contato(pessoa, acao, hoje):
+    """Cada ação vale uma vez por dia."""
+    iso = hoje.isoformat()
+    if acao not in dict(acoes_de(pessoa)) or acao in pessoa["feitas"].get(iso, []):
+        return False
+    pessoa["feitas"][iso] = pessoa["feitas"].get(iso, []) + [acao]
+    _quest_do_contato(pessoa, hoje)
+    return True
+
+
+def desfazer_contatos(pessoa, hoje):
+    if not pessoa["feitas"].pop(hoje.isoformat(), None):
+        return False
+    _quest_do_contato(pessoa, hoje)
+    return True
+
+
+def aviso_de_pessoas(pessoas, eventos, hoje):
+    """Linhas do aviso da manhã: aniversários chegando e quem está esfriando."""
+    linhas = []
+    for p in pessoas:
+        faltam = dias_para_o_aniversario(p, hoje)
+        if faltam == 0 and not aniversario_na_agenda(eventos, p["nome"]):
+            linhas.append(f"♥ Hoje é aniversário de {p['nome']}.")
+        elif faltam in (1, 7):
+            linhas.append(f"♥ Aniversário de {p['nome']} {'amanhã' if faltam == 1 else 'em 7 dias'}.")
+    frios = [f"{p['nome']} ({dias_sem_contato(p, hoje)} dias)" for p in pessoas if esfriando(p, hoje)]
+    if frios:
+        linhas.append("♡ Sem contato: " + ", ".join(frios[:3]) + ("…" if len(frios) > 3 else "") + ".")
+    return linhas
 
 
 def porta_do_dia(dia):
@@ -2426,6 +2578,7 @@ def mensagem(eventos, hoje, externos=(), manha=False):
     if manha:
         foto = jogo(eventos, hoje)
         extras = novidades(list(externos) + aniversarios, hoje) + aviso_de_inimigo(foto["chefe"]) + alertas(foto)
+        extras += aviso_de_pessoas(carregar_pessoas(), eventos, hoje)
         extras.append("Porta de hoje: {}. {}".format(*SALAS[porta_do_dia(hoje)]))
     if total:
         titulo = "1 tarefa esperando você" if total == 1 else f"{total} tarefas esperando você"
@@ -2603,7 +2756,7 @@ class Janela(Gtk.ApplicationWindow):
         self.barra_xp = Gtk.ProgressBar()
         self.sequencia = rotulo("", "apagado")
         self.rival = rotulo("", "hora", wrap=True, max_width_chars=30)
-        ficha = Gtk.Button(label="Ficha e loja  (Ctrl+F)")
+        ficha = Gtk.Button(label="Ficha e loja  (Ctrl+F)", tooltip_text="Ctrl+R abre Pessoas")
         ficha.connect("clicked", lambda *_: self.abrir_ficha())
         for peca in (self.nivel, self.barra_xp, self.sequencia, self.rival, ficha):
             placar.pack_start(peca, False, False, 3)
@@ -2962,6 +3115,8 @@ class Janela(Gtk.ApplicationWindow):
             self.abrir_ficha("expedicao")
         elif ctrl and ev.keyval == Gdk.KEY_b:
             self.abrir_ficha("habitos")
+        elif ctrl and ev.keyval == Gdk.KEY_r:
+            self.abrir_ficha("pessoas")
         elif ctrl and ev.keyval == Gdk.KEY_g:
             self.abrir_gerador()
         elif ctrl and ev.keyval == Gdk.KEY_h:
@@ -3015,7 +3170,7 @@ def textos_de_ajuda():
                 ("Tecla", "Faz"),
                 [("Espaço", "conclui (×) ou desfaz"), (">", "migra para outro dia"), ("x", "cancela"),
                  ("*", "liga ou desliga a prioridade"), ("d", "troca a dificuldade"), ("F2", "edita"), ("Ctrl+G", "sugere tarefas"),
-                 ("Ctrl+F · Ctrl+B · Ctrl+E", "ficha · hábitos · expedição")])),
+                 ("Ctrl+F · Ctrl+B · Ctrl+E · Ctrl+R", "ficha · hábitos · expedição · pessoas")])),
             ("Gerador de tarefas (🎲)", "Sugere três tarefas prontas; clique para anotar no dia aberto (em dia "
              "passado, vai para hoje).", (
                 ("Sugestão", "De onde vem"),
@@ -3052,7 +3207,7 @@ def textos_de_ajuda():
             ("Pilares", "A linha acima do hexágono mostra a fração do seu XP de skill em cada um.", (
                 ("Pilar", "Skills"),
                 [(pilar, ", ".join(SUBEIXOS[k] for k in partes)) for pilar, partes in PILARES.items()]))]),
-        "skills": ("Skills e Estudos", [
+        "skills": ("Skills", [
             ("Curva de níveis", f"De 1 a 99, igual à do RuneScape. A skill recebe {RITMO}× o XP da quest.", (
                 ("Nível", "XP de skill", "Quests médias"),
                 [(n, TABELA_XP[n - 1], -(-TABELA_XP[n - 1] // (media * RITMO))) for n in (2, 10, 25, 50, 75, 99)])),
@@ -3169,7 +3324,21 @@ def textos_de_ajuda():
                     ("Poção de foco", "dobra o XP de skill do dia", PRECO_POCAO),
                     ("Selo de preservação", f"{DIAS_DO_SELO} dias sem ferrugem numa skill", PRECO_SELO))])),
             ("Recompensas", "Crie as suas com o preço em cristais que quiser; o × tira da loja. O que comprar fica na "
-             "mochila da Ficha até você apertar Usar.", None)])}
+             "mochila da Ficha até você apertar Usar.", None)]),
+        "pessoas": ("Pessoas", [
+            ("Corações", f"Cada pessoa vai de 0 a {CORACOES} corações ({PONTOS_DO_CORACAO} pontos cada). "
+             "O que você registra soma; no aniversário dela, vale o dobro.", (
+                ("Ação", "Afeto", "Quest"),
+                [("Tempo junto (encontro, visita, rolê)" if k == "junto" else nome + (" (só namorada)" if k == "surpresa" else ""),
+                  f"+{pontos}", DIFICULDADES[dificuldade][0])
+                 for k, (nome, pontos, dificuldade) in ACOES.items()])),
+            ("Sem contato", "Passado o prazo, os corações caem a cada dia.", (
+                ("Laço", "Prazo", "Perde por dia", "Fases"),
+                [(nome, f"{prazo} dias", perda, " → ".join(fases)) for nome, prazo, perda, fases in LACOS.values()])),
+            ("No jogo", "Cada pessoa vale uma quest por dia, pela maior ação feita: dá XP, moedas, cristais e "
+             "Carisma, golpeia o chefe, enche a energia e conta para a sequência. Só dá para marcar e desfazer "
+             "no próprio dia. O aviso da manhã lembra aniversários e quem está sem contato. Tudo fica só no seu "
+             "computador.", None)])}
 
 
 class Radar(Gtk.DrawingArea):
@@ -3369,6 +3538,7 @@ class Ficha(Gtk.Window):
         self.secao = "ficha"
         self.balcao = "mercador"
         self.assunto = "anotar"
+        self.editando = None  # id da pessoa no formulário
         self.confirmar = None
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
         self.montar()
@@ -3920,6 +4090,150 @@ class Ficha(Gtk.Window):
         botao.connect("clicked", lambda *_: ao_clicar())
         return botao
 
+    def pagina_pessoas(self):
+        hoje, pessoas = date.today(), carregar_pessoas()
+        pagina = Gtk.Box(spacing=12)
+        lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        ordem = list(LACOS)
+        for p in sorted(pessoas, key=lambda p: (ordem.index(p["laco"]), not esfriando(p, hoje), p["nome"].lower())):
+            lista.pack_start(self.cartao_da_pessoa(p, hoje), False, False, 0)
+        if not pessoas:
+            lista.pack_start(rotulo("Ninguém aqui ainda. Cadastre ao lado quem você quer cuidar.", "apagado"),
+                             False, False, 12)
+        pagina.pack_start(self.dona.rolagem(lista), True, True, 0)
+        pagina.pack_start(self.formulario_da_pessoa(pessoas), False, False, 0)
+        return pagina
+
+    def cartao_da_pessoa(self, p, hoje):
+        cartao = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        cartao.get_style_context().add_class("placa")
+        topo = Gtk.Box(spacing=8)
+        topo.pack_start(rotulo(p["nome"], "titulo"), False, False, 0)
+        topo.pack_start(rotulo(f"{LACOS[p['laco']][0]} · {fase(p, hoje)}", "apagado"), False, False, 0)
+        cheios = coracoes(p, hoje)
+        barra_ = rotulo("♥" * cheios + "♡" * (CORACOES - cheios), "coracoes")
+        barra_.set_tooltip_text(f"{afeto(p, hoje)} de {CORACOES * PONTOS_DO_CORACAO} pontos de afeto")
+        topo.pack_end(barra_, False, False, 0)
+        cartao.pack_start(topo, False, False, 0)
+
+        dias = dias_sem_contato(p, hoje)
+        if hoje.isoformat() in p["feitas"]:
+            partes = ["Vocês já se falaram hoje"]
+        else:
+            partes = [f"{'⚠ ' if esfriando(p, hoje) else ''}Sem contato há {dias} dia(s)" if dias else "Cadastro de hoje"]
+        faltam = dias_para_o_aniversario(p, hoje)
+        if faltam == 0:
+            partes.append("♥ aniversário hoje: afeto em dobro")
+        elif faltam is not None:
+            partes.append(f"aniversário {p['aniversario']}" + (f" (em {faltam} dias)" if faltam <= 30 else ""))
+        cartao.pack_start(rotulo(" · ".join(partes), "apagado"), False, False, 0)
+        if p.get("gostos"):
+            cartao.pack_start(rotulo(p["gostos"], wrap=True, max_width_chars=70), False, False, 0)
+
+        botoes, feitas = Gtk.Box(spacing=4), p["feitas"].get(hoje.isoformat(), [])
+        for chave, nome in acoes_de(p):
+            botao = Gtk.Button(label=f"✓ {nome}" if chave in feitas else nome, sensitive=chave not in feitas,
+                               tooltip_text=f"+{ACOES[chave][1]} de afeto · quest {DIFICULDADES[ACOES[chave][2]][0].lower()}")
+            botao.connect("clicked", lambda _, i=p["id"], a=chave: self.mexer_pessoa(
+                i, lambda q: registrar_contato(q, a, date.today())))
+            botoes.pack_start(botao, False, False, 0)
+        editar = Gtk.Button(label="✎", tooltip_text="Editar")
+        editar.connect("clicked", lambda _, i=p["id"]: self.editar_pessoa(i))
+        botoes.pack_end(editar, False, False, 0)
+        if feitas:
+            desfazer = Gtk.Button(label="↶", tooltip_text="Desfazer o que foi marcado hoje")
+            desfazer.connect("clicked", lambda _, i=p["id"]: self.mexer_pessoa(
+                i, lambda q: desfazer_contatos(q, date.today())))
+            botoes.pack_end(desfazer, False, False, 0)
+        cartao.pack_start(botoes, False, False, 2)
+        return cartao
+
+    def formulario_da_pessoa(self, pessoas):
+        p = next((q for q in pessoas if q["id"] == self.editando), None)
+        caixa = self.coluna(f"Editar {p['nome']}" if p else "Nova pessoa")
+        caixa.set_size_request(250, -1)
+        self.nome_pessoa = Gtk.Entry(placeholder_text="nome", text=p["nome"] if p else "", width_chars=18)
+        self.laco = Gtk.ComboBoxText()
+        for chave, dados in LACOS.items():
+            self.laco.append(chave, dados[0])
+        self.laco.set_active_id(p["laco"] if p else "amigo")
+        self.aniversario = Gtk.Entry(placeholder_text="aniversário (dia/mês)", width_chars=18,
+                                     text=p.get("aniversario", "") if p else "",
+                                     tooltip_text="Em branco, procuro um aniversário com esse nome na agenda")
+        self.gostos = Gtk.Entry(placeholder_text="gostos, ideias, presentes", width_chars=18,
+                                text=p.get("gostos", "") if p else "")
+        for peca in (self.nome_pessoa, self.laco, self.aniversario, self.gostos):
+            caixa.pack_start(peca, False, False, 2)
+        self.coracoes_iniciais = None
+        if not p:
+            caixa.pack_start(rotulo("Corações para começar", "apagado"), False, False, 0)
+            self.coracoes_iniciais = Gtk.SpinButton.new_with_range(0, CORACOES, 1)
+            self.coracoes_iniciais.set_value(5)
+            caixa.pack_start(self.coracoes_iniciais, False, False, 2)
+        salvar_ = Gtk.Button(label="Salvar" if p else "Adicionar")
+        salvar_.connect("clicked", lambda *_: self.gravar_pessoa())
+        self.nome_pessoa.connect("activate", lambda *_: self.gravar_pessoa())
+        caixa.pack_start(salvar_, False, False, 4)
+        if p:
+            voltar = Gtk.Button(label="Cancelar")
+            voltar.connect("clicked", lambda *_: self.editar_pessoa(None))
+            remover = Gtk.Button(label="Remover pessoa")
+            remover.connect("clicked", lambda *_: self.remover_pessoa(p))
+            caixa.pack_start(voltar, False, False, 0)
+            caixa.pack_end(remover, False, False, 4)
+        return caixa
+
+    def redesenhar_pessoas(self):
+        self.dona.atualizar()
+        GLib.idle_add(self.montar)
+
+    def mexer_pessoa(self, ident, acao):
+        antes = jogo(self.dona.eventos, date.today(), self.loja)
+        pessoas = carregar_pessoas()
+        p = next((q for q in pessoas if q["id"] == ident), None)
+        if p and acao(p):
+            salvar_pessoas(pessoas)
+            for titulo, corpo in subidas(antes, jogo(self.dona.eventos, date.today(), self.loja)):
+                subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo])
+            self.redesenhar_pessoas()
+
+    def editar_pessoa(self, ident):
+        self.editando = ident
+        GLib.idle_add(self.montar)
+
+    def gravar_pessoa(self):
+        nome = self.nome_pessoa.get_text().strip()
+        if not nome:
+            return
+        escrito = self.aniversario.get_text().strip()
+        aniversario = ler_aniversario(escrito)
+        if escrito and not aniversario:
+            self.aniversario.set_text("")
+            self.aniversario.set_placeholder_text("use dia/mês, ex.: 07/03")
+            return
+        aniversario = aniversario or aniversario_na_agenda(self.dona.eventos, nome)
+        dados = {"nome": nome, "laco": self.laco.get_active_id(), "aniversario": aniversario,
+                 "gostos": self.gostos.get_text().strip()}
+        pessoas = carregar_pessoas()
+        p = next((q for q in pessoas if q["id"] == self.editando), None)
+        if p:
+            p.update(dados)
+        else:
+            pessoas.append(nova_pessoa(hoje=date.today(), coracoes=self.coracoes_iniciais.get_value_as_int(), **dados))
+        salvar_pessoas(pessoas)
+        self.editando = None
+        self.redesenhar_pessoas()
+
+    def remover_pessoa(self, p):
+        pergunta = Gtk.MessageDialog(transient_for=self, modal=True, buttons=Gtk.ButtonsType.OK_CANCEL,
+                                     text=f"Remover {p['nome']}? Os corações se perdem; o XP já ganho fica.")
+        resposta = pergunta.run()
+        pergunta.destroy()
+        if resposta == Gtk.ResponseType.OK:
+            salvar_pessoas([q for q in carregar_pessoas() if q["id"] != p["id"]])
+            self.editando = None
+            self.redesenhar_pessoas()
+
     def pagina_expedicao(self, j):
         pagina, baixo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10), Gtk.Box(spacing=12)
         hoje, x, historico = date.today(), carregar_expedicao(date.today()), carregar_historico()
@@ -4109,7 +4423,10 @@ class Ficha(Gtk.Window):
             caixa.pack_start(self.dona.rolagem(dentro), True, True, 4)
             self.assuntos.add_titled(caixa, chave, titulo)
         pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        pagina.pack_start(Gtk.StackSwitcher(stack=self.assuntos, halign=Gtk.Align.CENTER), False, False, 0)
+        seletor = Gtk.StackSwitcher(stack=self.assuntos, halign=Gtk.Align.CENTER)
+        seletor.set_homogeneous(False)
+        seletor.get_style_context().add_class("assuntos")  # nove assuntos: botões justos
+        pagina.pack_start(seletor, False, False, 0)
         pagina.pack_start(self.assuntos, True, True, 0)
         return pagina
 
@@ -4139,6 +4456,7 @@ class Ficha(Gtk.Window):
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
         self.abas.add_titled(self.pagina_expedicao(j), "expedicao", "Expedição")
         self.abas.add_titled(self.pagina_loja(j), "loja", "Loja")
+        self.abas.add_titled(self.pagina_pessoas(), "pessoas", "Pessoas")
         self.abas.add_titled(self.pagina_ajuda(), "ajuda", "Ajuda")
         seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
         self.raiz.pack_start(seletor, False, False, 0)

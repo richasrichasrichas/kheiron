@@ -720,7 +720,7 @@ class Ajuda(Base):
     def test_cada_aba_tem_explicacao(self):
         textos = a.textos_de_ajuda()
         self.assertEqual(list(textos), ["anotar", "ficha", "skills", "equipamento", "conquistas", "habitos",
-                                        "expedicao", "loja"])
+                                        "expedicao", "loja", "pessoas"])
         celulas = set()
         for _, secoes in textos.values():
             self.assertTrue(secoes)
@@ -828,6 +828,63 @@ class Gerador(unittest.TestCase):
             s = a.sugerir_tarefas([], existentes, "culinaria", HOJE, rolagem)
             self.assertEqual(len(s), 3)
             self.assertNotIn("culinaria", [x["subeixo"] for x in s])
+
+
+class Pessoas(unittest.TestCase):
+    def setUp(self):
+        banco = a.abrir_banco()
+        with banco:
+            banco.execute("DELETE FROM historico")
+        banco.close()
+
+    def test_afeto_sobe_com_acao_e_cai_sem_contato(self):
+        p = a.nova_pessoa("Bia", "amigo", HOJE)
+        self.assertEqual((a.coracoes(p, HOJE), a.fase(p, HOJE)), (5, "Amigos"))
+        self.assertEqual(a.afeto(p, HOJE + timedelta(14)), 500)  # dentro do prazo
+        self.assertEqual(a.afeto(p, HOJE + timedelta(24)), 440)
+        self.assertTrue(a.esfriando(p, HOJE + timedelta(15)))
+        self.assertTrue(a.registrar_contato(p, "junto", HOJE + timedelta(24)))
+        self.assertEqual(a.afeto(p, HOJE + timedelta(24)), 500)
+        self.assertFalse(a.registrar_contato(p, "junto", HOJE + timedelta(24)))
+        self.assertFalse(a.registrar_contato(p, "surpresa", HOJE))  # só namorada
+
+    def test_limites_e_aniversario_em_dobro(self):
+        p = a.nova_pessoa("Ana", "namorada", HOJE, coracoes=10, aniversario=HOJE.strftime("%d/%m"))
+        a.registrar_contato(p, "surpresa", HOJE)
+        self.assertEqual(a.afeto(p, HOJE), 1000)
+        self.assertEqual(a.afeto(p, HOJE + timedelta(200)), 0)
+        q = a.nova_pessoa("Ana", "namorada", HOJE, aniversario=HOJE.strftime("%d/%m"))
+        a.registrar_contato(q, "mensagem", HOJE)
+        self.assertEqual(a.afeto(q, HOJE), 530)
+
+    def test_uma_quest_por_pessoa_por_dia_pela_maior_acao(self):
+        p = a.nova_pessoa("Rui", "familia", HOJE)
+        a.registrar_contato(p, "mensagem", HOJE)
+        a.registrar_contato(p, "junto", HOJE)
+        a.registrar_contato(p, "ligacao", HOJE)
+        historico = a.carregar_historico()
+        self.assertEqual([(r["titulo"], r["dificuldade"], r["atributo"]) for r in historico],
+                         [("Visita: Rui", "dificil", "car")])
+        self.assertTrue(a.desfazer_contatos(p, HOJE))
+        self.assertEqual(a.carregar_historico(), [])
+        self.assertEqual(a.afeto(p, HOJE), 500)
+
+    def test_aniversarios_e_aviso(self):
+        self.assertEqual((a.ler_aniversario("7/3"), a.ler_aniversario("31/2"), a.ler_aniversario("x")),
+                         ("07/03", "", ""))
+        eventos = [{"origem": "aniversario", "data": "2026-03-07", "titulo": "Aniversário de João Souza"}]
+        self.assertEqual(a.aniversario_na_agenda(eventos, "joao"), "07/03")
+        self.assertEqual(a.aniversario_na_agenda(eventos, "Jo"), "")
+        amanha = (HOJE + timedelta(1)).strftime("%d/%m")
+        p = a.nova_pessoa("Lia", "amigo", HOJE - timedelta(30), aniversario=amanha)
+        self.assertEqual(a.aviso_de_pessoas([p], [], HOJE),
+                         ["♥ Aniversário de Lia amanhã.", "♡ Sem contato: Lia (30 dias)."])
+
+    def test_salva_e_carrega(self):
+        p = a.nova_pessoa("Bia", "amigo", HOJE)
+        a.salvar_pessoas([p])
+        self.assertEqual(a.carregar_pessoas(), [p])
+        os.remove(a.PESSOAS)
 
 
 if __name__ == "__main__":
