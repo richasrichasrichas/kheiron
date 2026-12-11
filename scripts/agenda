@@ -17,11 +17,15 @@ Alt+← → muda o dia · Ctrl+H hoje · Esc fecha.
 
 Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e a cada 2h de uso;
 às 22h, se sobrar tarefa, a janela abre sozinha. Opções: --cobrar, --avisar, --barra.
+
+Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é atualizada a cada
+gravação e lembra também o que foi apagado. Itens do Google não entram.
 """
 import calendar
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import uuid
@@ -44,6 +48,7 @@ PASSO = 5            # minutos entre execuções do timer
 USO = 120            # minutos de uso entre cobranças
 FOLGA = 15           # minutos mínimos entre dois avisos
 SINAL_BARRA = 10     # "signal" do custom/agenda no waybar
+BANCO = os.path.expanduser("~/.local/share/agenda/agenda.db")
 GOOGLE = os.path.expanduser("~/.local/state/agenda/google.json")  # escrito pelo agenda-google
 ORIGEM = {"aniversario": "♥", "feriado": "⚑", "google": "◇"}
 REPETE = (("", "uma vez"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
@@ -93,6 +98,77 @@ def carregar():
         return []
 
 
+def abrir_banco():
+    os.makedirs(os.path.dirname(BANCO), mode=0o700, exist_ok=True)
+    banco = sqlite3.connect(BANCO, timeout=5)
+    banco.executescript("""
+        CREATE TABLE IF NOT EXISTS entradas (
+            id TEXT PRIMARY KEY, data TEXT, hora TEXT, titulo TEXT, tipo TEXT, prioridade INTEGER,
+            repete TEXT, migrada_de TEXT, criada_em TEXT, apagada_em TEXT);
+        CREATE TABLE IF NOT EXISTS estados (
+            id TEXT, dia TEXT, estado TEXT, PRIMARY KEY (id, dia));
+    """)
+    return banco
+
+
+def registrar(eventos):
+    """Espelha os registros na base. O que sumiu fica marcado como apagado, não é removido."""
+    agora = datetime.now().isoformat(timespec="seconds")
+    banco = abrir_banco()
+    with banco:
+        for e in eventos:
+            tipo = "aniversario" if e.get("origem") == "aniversario" else tipo_de(e)
+            banco.execute("""
+                INSERT INTO entradas VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+                ON CONFLICT (id) DO UPDATE SET data = excluded.data, hora = excluded.hora,
+                    titulo = excluded.titulo, tipo = excluded.tipo, prioridade = excluded.prioridade,
+                    repete = excluded.repete, apagada_em = NULL""",
+                          (e["id"], e["data"], e.get("hora", ""), e["titulo"], tipo,
+                           int(bool(e.get("prioridade"))), e.get("repete", ""), e.get("migrada_de"), agora))
+            banco.execute("DELETE FROM estados WHERE id = ?", (e["id"],))
+            banco.executemany("INSERT INTO estados VALUES (?, ?, ?)",
+                              [(e["id"], dia, estado) for dia, estado in e.get("estados", {}).items()])
+        vivos = {e["id"] for e in eventos}
+        sumidos = [(agora, i) for (i,) in banco.execute("SELECT id FROM entradas WHERE apagada_em IS NULL")
+                   if i not in vivos]
+        banco.executemany("UPDATE entradas SET apagada_em = ? WHERE id = ?", sumidos)
+    banco.close()
+
+
+def numeros(hoje):
+    """Resumo da base, em texto."""
+    banco = abrir_banco()
+    um = lambda sql, *p: banco.execute(sql, p).fetchone()[0]
+    linhas = []
+    # cópias criadas por migração não contam como coisa nova escrita
+    novas = "FROM entradas WHERE migrada_de IS NULL"
+    linhas.append(f"Registros escritos: {um('SELECT COUNT(*) ' + novas)}  "
+                  f"(apagados depois: {um('SELECT COUNT(*) ' + novas + ' AND apagada_em IS NOT NULL')})")
+    for tipo, total in banco.execute(f"SELECT tipo, COUNT(*) {novas} GROUP BY tipo ORDER BY 2 DESC"):
+        linhas.append(f"  {tipo:12} {total}")
+
+    base = ("FROM estados s JOIN entradas e USING (id) "
+            "WHERE e.tipo = 'tarefa' AND e.apagada_em IS NULL AND s.estado = ?")
+    abertas_sql = ("SELECT COUNT(*) FROM entradas e WHERE tipo = 'tarefa' AND apagada_em IS NULL AND repete = '' "
+                   "AND NOT EXISTS (SELECT 1 FROM estados s WHERE s.id = e.id)")
+    for nome, desde in (("Últimos 7 dias", 6), ("Últimos 30 dias", 29), ("Desde o começo", None)):
+        inicio = (hoje - timedelta(days=desde)).isoformat() if desde is not None else ""
+        feitas, canceladas, migradas = (um("SELECT COUNT(*) " + base + " AND s.dia BETWEEN ? AND ?",
+                                           estado, inicio, hoje.isoformat())
+                                        for estado in ("feito", "cancelado", "migrado"))
+        abertas_n = um(abertas_sql + " AND data BETWEEN ? AND ?", inicio, hoje.isoformat())
+        total = feitas + canceladas + abertas_n
+        taxa = f"{round(100 * feitas / total)}%" if total else "—"
+        linhas.append(f"\nTarefas · {nome.lower()}: {feitas} feitas, {abertas_n} abertas, "
+                      f"{canceladas} canceladas, {migradas} migrações · conclusão {taxa}")
+
+    meses = banco.execute(f"SELECT substr(criada_em, 1, 7), COUNT(*) {novas} GROUP BY 1 ORDER BY 1 DESC LIMIT 6")
+    linhas.append("\nEscritos por mês:")
+    linhas += [f"  {mes}  {total}" for mes, total in meses]
+    banco.close()
+    return "\n".join(linhas)
+
+
 def carregar_google():
     """Itens do Google: só leitura, e nunca entram no eventos.json."""
     try:
@@ -107,6 +183,10 @@ def salvar(eventos):
     with open(ARQUIVO + ".tmp", "w", encoding="utf-8") as f:
         json.dump(eventos, f, ensure_ascii=False, indent=1)
     os.replace(ARQUIVO + ".tmp", ARQUIVO)
+    try:
+        registrar(eventos)
+    except sqlite3.Error as erro:  # a contagem nunca pode impedir a gravação
+        print(f"agenda: base não atualizada: {erro}", file=sys.stderr)
     subprocess.run(["pkill", f"-RTMIN+{SINAL_BARRA}", "-x", "waybar"], check=False)
 
 
@@ -184,7 +264,7 @@ def migrar(eventos, e, dia, destino):
     e.setdefault("estados", {})[dia.isoformat()] = "migrado"
     eventos.append({"id": uuid.uuid4().hex, "data": destino.isoformat(), "hora": e.get("hora", ""),
                     "titulo": e["titulo"], "tipo": tipo_de(e), "prioridade": e.get("prioridade", False),
-                    "repete": ""})
+                    "repete": "", "migrada_de": e["id"]})
     return True
 
 
@@ -607,6 +687,10 @@ if __name__ == "__main__":
         sys.exit(cobrar())
     if "--avisar" in sys.argv:
         sys.exit(avisar("--manha" in sys.argv))
+    if "--numeros" in sys.argv:
+        registrar(carregar())
+        print(numeros(date.today()))
+        sys.exit()
     if "--barra" in sys.argv:
         print(json.dumps(barra(carregar(), date.today()), ensure_ascii=False))
         sys.exit()
