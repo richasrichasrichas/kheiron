@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Traz do Google Agenda aniversários, feriados e compromissos para a agenda. Só leitura.
+A rotina (o que se repete toda semana ou mais) fica de fora.
 
   agenda-google --entrar client_secret.json   autoriza no navegador (uma vez) e sincroniza
   agenda-google                               sincroniza (é o que o timer faz)
@@ -83,6 +84,23 @@ def converter(item, feriado=False):
              "tipo": "evento", "origem": origem, "externo": True, "repete": ""} for n in range(dias)]
 
 
+def sem_rotina(itens):
+    """Tira as séries que se repetem toda semana ou mais. Mensais, anuais e aniversários ficam."""
+    series = {}
+    for item in itens:
+        inicio = item.get("start", {})
+        dia = inicio.get("date") or inicio.get("dateTime", "")[:10]
+        if item.get("recurringEventId") and item.get("eventType") != "birthday" and dia:
+            series.setdefault(item["recurringEventId"], set()).add(date.fromisoformat(dia))
+    rotina = set()
+    for serie, dias in series.items():
+        ordem = sorted(dias)
+        saltos = sorted((b - a).days for a, b in zip(ordem, ordem[1:]))
+        if len(saltos) >= 2 and saltos[len(saltos) // 2] <= 14:  # intervalo típico (mediana)
+            rotina.add(serie)
+    return [i for i in itens if i.get("recurringEventId") not in rotina]
+
+
 def listar(calendario, token, desde, ate, buscar=pedir):
     parametros = {"singleEvents": "true", "maxResults": "2500", "timeMin": desde, "timeMax": ate}
     while True:
@@ -106,7 +124,7 @@ def sincronizar():
         agora = datetime.now(timezone.utc)
         desde = (agora - timedelta(days=30)).strftime("%Y-%m-%dT00:00:00Z")
         ate = (agora + timedelta(days=400)).strftime("%Y-%m-%dT00:00:00Z")
-        eventos = [e for item in listar("primary", acesso, desde, ate) for e in converter(item)]
+        eventos = [e for item in sem_rotina(list(listar("primary", acesso, desde, ate))) for e in converter(item)]
         try:
             eventos += [e for item in listar(FERIADOS, acesso, desde, ate) for e in converter(item, True)]
         except urllib.error.HTTPError as erro:
