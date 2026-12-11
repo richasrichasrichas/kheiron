@@ -285,6 +285,471 @@
    ],
    "Programabilidade de Kernel via eBPF, Platform…": [
     "9 · Fronteira SRE, Observabilidade e eBPF"
+   ],
+   "Instalar uma distribuição Linux": [
+    "Sistemas Operacionais: Linux, Unix e Windows"
+   ],
+   "Permissões, usuários e grupos": [
+    "Instalar uma distribuição Linux"
+   ],
+   "systemd e serviços": [
+    "Permissões, usuários e grupos"
+   ],
+   "Gerenciadores de pacotes": [
+    "Sistemas Operacionais: Linux, Unix e Windows"
+   ],
+   "Experimentar FreeBSD ou OpenBSD": [
+    "Sistemas Operacionais: Linux, Unix e Windows"
+   ],
+   "Windows Server e WSL": [
+    "Sistemas Operacionais: Linux, Unix e Windows"
+   ],
+   "Navegar e manipular arquivos": [
+    "Conhecimento de Terminal, Editores, Bash, PowerShell"
+   ],
+   "Pipes e redirecionamento": [
+    "Navegar e manipular arquivos"
+   ],
+   "grep, sed e awk": [
+    "Pipes e redirecionamento"
+   ],
+   "Scripts Bash robustos": [
+    "grep, sed e awk"
+   ],
+   "Processos e sinais: ps, top, kill": [
+    "Conhecimento de Terminal, Editores, Bash, PowerShell"
+   ],
+   "Editar com Vim": [
+    "Conhecimento de Terminal, Editores, Bash, PowerShell"
+   ],
+   "Ferramentas de rede: curl, ss, ip": [
+    "Conhecimento de Terminal, Editores, Bash, PowerShell"
+   ],
+   "Commits e histórico": [
+    "Controle de Versão: Git e Hospedagem"
+   ],
+   "Branches e merge": [
+    "Commits e histórico"
+   ],
+   "Rebase interativo": [
+    "Branches e merge"
+   ],
+   "Resolver conflitos": [
+    "Rebase interativo"
+   ],
+   "Pull requests e revisão de código": [
+    "Controle de Versão: Git e Hospedagem"
+   ],
+   "git bisect e reflog": [
+    "Controle de Versão: Git e Hospedagem"
+   ],
+   "Sintaxe de Python": [
+    "Linguagens: Python, Go, JavaScript/Node.js, Rust…"
+   ],
+   "Ambientes virtuais e pacotes": [
+    "Sintaxe de Python"
+   ],
+   "Scripts de automação": [
+    "Ambientes virtuais e pacotes"
+   ],
+   "Go: goroutines e canais": [
+    "Linguagens: Python, Go, JavaScript/Node.js, Rust…"
+   ],
+   "JavaScript assíncrono no Node.js": [
+    "Linguagens: Python, Go, JavaScript/Node.js, Rust…"
+   ],
+   "Rust: ownership e borrowing": [
+    "Linguagens: Python, Go, JavaScript/Node.js, Rust…"
+   ],
+   "Arrays, listas, pilhas e filas": [
+    "Estruturas de Dados, Algoritmos, Concorrência…"
+   ],
+   "Árvores e tabelas hash": [
+    "Arrays, listas, pilhas e filas"
+   ],
+   "Grafos: BFS e DFS": [
+    "Árvores e tabelas hash"
+   ],
+   "Complexidade Big O": [
+    "Estruturas de Dados, Algoritmos, Concorrência…"
+   ],
+   "Ordenação e busca": [
+    "Complexidade Big O"
+   ],
+   "Threads, locks e async": [
+    "Estruturas de Dados, Algoritmos, Concorrência…"
+   ],
+   "Consenso e replicação": [
+    "Estruturas de Dados, Algoritmos, Concorrência…"
+   ],
+   "Camadas OSI e TCP/IP": [
+    "Redes e Protocolos: DNS, HTTP/HTTPS, SSL/TLS, SSH…"
+   ],
+   "DNS: registros e resolução": [
+    "Camadas OSI e TCP/IP"
+   ],
+   "HTTP: métodos, status e cabeçalhos": [
+    "DNS: registros e resolução"
+   ],
+   "TLS e certificados": [
+    "HTTP: métodos, status e cabeçalhos"
+   ],
+   "Chaves SSH e túneis": [
+    "Redes e Protocolos: DNS, HTTP/HTTPS, SSL/TLS, SSH…"
+   ],
+   "E-mail: SPF, DKIM e DMARC": [
+    "Redes e Protocolos: DNS, HTTP/HTTPS, SSL/TLS, SSH…"
+   ],
+   "SELECT, JOIN e agregações": [
+    "Relacionais: PostgreSQL, MySQL, MariaDB, Oracle, MS SQL…"
+   ],
+   "Window functions e CTEs": [
+    "SELECT, JOIN e agregações"
+   ],
+   "Planos de execução": [
+    "Window functions e CTEs"
+   ],
+   "Índices B-tree": [
+    "Planos de execução"
+   ],
+   "Transações e ACID": [
+    "Relacionais: PostgreSQL, MySQL, MariaDB, Oracle, MS SQL…"
+   ],
+   "Níveis de isolamento": [
+    "Transações e ACID"
+   ],
+   "Backup e replicação no PostgreSQL": [
+    "Relacionais: PostgreSQL, MySQL, MariaDB, Oracle, MS SQL…"
+   ],
+   "Documentos no MongoDB": [
+    "NoSQL: Document, Colunar, Key-Value, Grafo"
+   ],
+   "Chave-valor e cache no Redis": [
+    "NoSQL: Document, Colunar, Key-Value, Grafo"
+   ],
+   "Colunar: partições no Cassandra": [
+    "NoSQL: Document, Colunar, Key-Value, Grafo"
+   ],
+   "Grafos com Cypher no Neo4j": [
+    "NoSQL: Document, Colunar, Key-Value, Grafo"
+   ],
+   "Formas normais 1FN a 3FN": [
+    "Modelagem: Normalização, OLTP vs. OLAP, Star…"
+   ],
+   "Star e snowflake schema": [
+    "Formas normais 1FN a 3FN"
+   ],
+   "Dimensões que mudam devagar": [
+    "Star e snowflake schema"
+   ],
+   "OLTP vs. OLAP": [
+    "Modelagem: Normalização, OLTP vs. OLAP, Star…"
+   ],
+   "Teorema CAP": [
+    "Modelagem: Normalização, OLTP vs. OLAP, Star…"
+   ],
+   "Consistência eventual": [
+    "Teorema CAP"
+   ],
+   "Servir arquivos com Nginx": [
+    "Web Servers: Nginx, Caddy, Apache, Tomcat, IIS"
+   ],
+   "Virtual hosts": [
+    "Servir arquivos com Nginx"
+   ],
+   "HTTPS automático": [
+    "Virtual hosts"
+   ],
+   "Servir com Caddy": [
+    "Web Servers: Nginx, Caddy, Apache, Tomcat, IIS"
+   ],
+   "Servidores de aplicação": [
+    "Web Servers: Nginx, Caddy, Apache, Tomcat, IIS"
+   ],
+   "Proxy reverso": [
+    "Infraestrutura Web: Forward Proxy, Reverse Proxy, Load…"
+   ],
+   "Balanceamento de carga": [
+    "Proxy reverso"
+   ],
+   "Health checks": [
+    "Balanceamento de carga"
+   ],
+   "Cache HTTP": [
+    "Infraestrutura Web: Forward Proxy, Reverse Proxy, Load…"
+   ],
+   "Regras de firewall": [
+    "Infraestrutura Web: Forward Proxy, Reverse Proxy, Load…"
+   ],
+   "Escrever um Dockerfile": [
+    "Containerização: Docker e LXC"
+   ],
+   "Multi-stage builds": [
+    "Escrever um Dockerfile"
+   ],
+   "Volumes persistentes": [
+    "Containerização: Docker e LXC"
+   ],
+   "Redes entre contêineres": [
+    "Containerização: Docker e LXC"
+   ],
+   "Docker Compose": [
+    "Redes entre contêineres"
+   ],
+   "Contêineres de sistema com LXC": [
+    "Containerização: Docker e LXC"
+   ],
+   "Contas, IAM e billing": [
+    "Cloud Providers: AWS, Azure, Google Cloud, DigitalOcean…"
+   ],
+   "Máquinas virtuais e redes VPC": [
+    "Contas, IAM e billing"
+   ],
+   "Alta disponibilidade": [
+    "Máquinas virtuais e redes VPC"
+   ],
+   "Armazenamento de objetos": [
+    "Cloud Providers: AWS, Azure, Google Cloud, DigitalOcean…"
+   ],
+   "Funções serverless": [
+    "Cloud Providers: AWS, Azure, Google Cloud, DigitalOcean…"
+   ],
+   "Deploy na borda": [
+    "Cloud Providers: AWS, Azure, Google Cloud, DigitalOcean…"
+   ],
+   "Declarativo, imperativo e idempotência": [
+    "Provisionamento IaC: Terraform, OpenTofu, Pulumi, AWS…"
+   ],
+   "Primeiro recurso no Terraform": [
+    "Declarativo, imperativo e idempotência"
+   ],
+   "Módulos": [
+    "Primeiro recurso no Terraform"
+   ],
+   "Estado remoto e locking": [
+    "Módulos"
+   ],
+   "Pulumi ou CDK em código": [
+    "Provisionamento IaC: Terraform, OpenTofu, Pulumi, AWS…"
+   ],
+   "Inventário do Ansible": [
+    "Gerência de Configuração: Ansible, Puppet, Chef, Salt"
+   ],
+   "Playbooks": [
+    "Inventário do Ansible"
+   ],
+   "Roles e templates": [
+    "Playbooks"
+   ],
+   "Ansible Vault": [
+    "Roles e templates"
+   ],
+   "Agentes: Puppet, Chef e Salt": [
+    "Gerência de Configuração: Ansible, Puppet, Chef, Salt"
+   ],
+   "Primeiro pipeline": [
+    "Ferramentas CI/CD: GitHub Actions, GitLab CI, Jenkins…"
+   ],
+   "Build, teste e deploy": [
+    "Primeiro pipeline"
+   ],
+   "Cache e matriz de jobs": [
+    "Build, teste e deploy"
+   ],
+   "Rollback automatizado": [
+    "Cache e matriz de jobs"
+   ],
+   "Runners próprios": [
+    "Ferramentas CI/CD: GitHub Actions, GitLab CI, Jenkins…"
+   ],
+   "Testes unitários": [
+    "Pirâmide de Testes: Unit, Integration, End-to-End…"
+   ],
+   "Testes de integração": [
+    "Testes unitários"
+   ],
+   "Testes ponta a ponta": [
+    "Testes de integração"
+   ],
+   "Testes de carga": [
+    "Pirâmide de Testes: Unit, Integration, End-to-End…"
+   ],
+   "Smoke tests": [
+    "Pirâmide de Testes: Unit, Integration, End-to-End…"
+   ],
+   "Experimentos A/B": [
+    "Pirâmide de Testes: Unit, Integration, End-to-End…"
+   ],
+   "Repositório de artefatos": [
+    "Artefatos e Secret Management"
+   ],
+   "Versionamento semântico": [
+    "Repositório de artefatos"
+   ],
+   "Segredos fora do código": [
+    "Artefatos e Secret Management"
+   ],
+   "HashiCorp Vault": [
+    "Segredos fora do código"
+   ],
+   "Cifrar com SOPS": [
+    "Artefatos e Secret Management"
+   ],
+   "Pods, Deployments e Services": [
+    "Orquestração: Kubernetes, AWS ECS/Fargate, OpenShift…"
+   ],
+   "Ingress e ConfigMaps": [
+    "Pods, Deployments e Services"
+   ],
+   "Limites e autoescala": [
+    "Ingress e ConfigMaps"
+   ],
+   "Helm charts": [
+    "Limites e autoescala"
+   ],
+   "Operators": [
+    "Helm charts"
+   ],
+   "Cluster gerenciado": [
+    "Orquestração: Kubernetes, AWS ECS/Fargate, OpenShift…"
+   ],
+   "Git como fonte da verdade": [
+    "GitOps: ArgoCD e FluxCD"
+   ],
+   "Sincronizar com ArgoCD": [
+    "Git como fonte da verdade"
+   ],
+   "Promover entre ambientes": [
+    "Sincronizar com ArgoCD"
+   ],
+   "FluxCD": [
+    "GitOps: ArgoCD e FluxCD"
+   ],
+   "Proxy sidecar com Envoy": [
+    "Service Mesh: Istio, Consul, Linkerd, Envoy"
+   ],
+   "mTLS entre serviços": [
+    "Proxy sidecar com Envoy"
+   ],
+   "Roteamento e canary": [
+    "mTLS entre serviços"
+   ],
+   "Descoberta de serviços": [
+    "Service Mesh: Istio, Consul, Linkerd, Envoy"
+   ],
+   "Batch vs. tempo real": [
+    "Ingestão e Mensageria: Apache Kafka, RabbitMQ, AWS…"
+   ],
+   "Tópicos e partições no Kafka": [
+    "Batch vs. tempo real"
+   ],
+   "Consumer groups": [
+    "Tópicos e partições no Kafka"
+   ],
+   "Entrega exatamente uma vez": [
+    "Consumer groups"
+   ],
+   "Filas com RabbitMQ": [
+    "Ingestão e Mensageria: Apache Kafka, RabbitMQ, AWS…"
+   ],
+   "DAGs no Airflow": [
+    "Orquestração e Transformação: Apache Airflow, dbt…"
+   ],
+   "Reprocessamento e backfill": [
+    "DAGs no Airflow"
+   ],
+   "Modelos e testes no dbt": [
+    "Orquestração e Transformação: Apache Airflow, dbt…"
+   ],
+   "Spark: DataFrames": [
+    "Orquestração e Transformação: Apache Airflow, dbt…"
+   ],
+   "Particionamento e shuffle": [
+    "Spark: DataFrames"
+   ],
+   "Data warehouse colunar": [
+    "Warehouses & Lakehouses: BigQuery, Snowflake, Redshift…"
+   ],
+   "Lakehouse e Delta Lake": [
+    "Data warehouse colunar"
+   ],
+   "Data mesh": [
+    "Lakehouse e Delta Lake"
+   ],
+   "Particionar e controlar custo": [
+    "Warehouses & Lakehouses: BigQuery, Snowflake, Redshift…"
+   ],
+   "Reverse ETL": [
+    "Warehouses & Lakehouses: BigQuery, Snowflake, Redshift…"
+   ],
+   "Testes de qualidade de dados": [
+    "Data Quality, Data Lineage, Autenticação/Autorização…"
+   ],
+   "Contratos de dados": [
+    "Testes de qualidade de dados"
+   ],
+   "Linhagem": [
+    "Data Quality, Data Lineage, Autenticação/Autorização…"
+   ],
+   "Controle de acesso": [
+    "Data Quality, Data Lineage, Autenticação/Autorização…"
+   ],
+   "Criptografia e tokenização": [
+    "Data Quality, Data Lineage, Autenticação/Autorização…"
+   ],
+   "Modelo semântico": [
+    "Analytics & BI: Power BI, Looker, Tableau e Streamlit"
+   ],
+   "Dashboards que respondem perguntas": [
+    "Modelo semântico"
+   ],
+   "App de dados com Streamlit": [
+    "Analytics & BI: Power BI, Looker, Tableau e Streamlit"
+   ],
+   "Métricas com Prometheus": [
+    "Observabilidade Unificada: OpenTelemetry, Prometheus…"
+   ],
+   "Dashboards no Grafana": [
+    "Métricas com Prometheus"
+   ],
+   "Alertas acionáveis": [
+    "Dashboards no Grafana"
+   ],
+   "Logs centralizados": [
+    "Observabilidade Unificada: OpenTelemetry, Prometheus…"
+   ],
+   "Traces com OpenTelemetry": [
+    "Observabilidade Unificada: OpenTelemetry, Prometheus…"
+   ],
+   "SLIs e SLOs": [
+    "Site Reliability Engineering: SLIs, SLOs, Error…"
+   ],
+   "Error budgets": [
+    "SLIs e SLOs"
+   ],
+   "Reduzir trabalho repetitivo": [
+    "Site Reliability Engineering: SLIs, SLOs, Error…"
+   ],
+   "Postmortem sem culpa": [
+    "Site Reliability Engineering: SLIs, SLOs, Error…"
+   ],
+   "Chaos engineering": [
+    "Postmortem sem culpa"
+   ],
+   "Programas eBPF": [
+    "Programabilidade de Kernel via eBPF, Platform…"
+   ],
+   "Observar syscalls": [
+    "Programas eBPF"
+   ],
+   "Rede com Cilium": [
+    "Observar syscalls"
+   ],
+   "Plataforma interna para desenvolvedores": [
+    "Programabilidade de Kernel via eBPF, Platform…"
+   ],
+   "Padrões de nuvem: retry e circuit breaker": [
+    "Programabilidade de Kernel via eBPF, Platform…"
    ]
   },
   "detalhes": {
@@ -541,6 +1006,402 @@
    ],
    "Segurança Adversarial de Modelos de IA": [
     "9 · Fronteira Zero Trust, SDN e PQC"
+   ],
+   "Cliente, servidor, porta e socket": [
+    "Terminologia: Cliente, Servidor, Pacote, Quadro…"
+   ],
+   "Pacote, quadro e segmento": [
+    "Terminologia: Cliente, Servidor, Pacote, Quadro…"
+   ],
+   "Largura de banda, latência e throughput": [
+    "Terminologia: Cliente, Servidor, Pacote, Quadro…"
+   ],
+   "LAN, WAN e WLAN": [
+    "Topologias e Tipos: LAN, WAN, MAN, WLAN, SAN, Estrela…"
+   ],
+   "Estrela, malha e ponto a ponto": [
+    "Topologias e Tipos: LAN, WAN, MAN, WLAN, SAN, Estrela…"
+   ],
+   "Desenhar um diagrama de rede": [
+    "Topologias e Tipos: LAN, WAN, MAN, WLAN, SAN, Estrela…"
+   ],
+   "Sete camadas do OSI": [
+    "Modelos de Referência: OSI vs. TCP/IP, Encapsulamento…"
+   ],
+   "Encapsulamento e PDUs": [
+    "Sete camadas do OSI"
+   ],
+   "Comparar com TCP/IP": [
+    "Encapsulamento e PDUs"
+   ],
+   "Switch, roteador e access point": [
+    "Modelos de Referência: OSI vs. TCP/IP, Encapsulamento…"
+   ],
+   "Endereço e máscara": [
+    "IPv4, Subnetting VLSM, Notação CIDR, NAT/PAT, DHCP…"
+   ],
+   "Notação CIDR": [
+    "Endereço e máscara"
+   ],
+   "Subnetting VLSM": [
+    "Notação CIDR"
+   ],
+   "NAT e PAT": [
+    "IPv4, Subnetting VLSM, Notação CIDR, NAT/PAT, DHCP…"
+   ],
+   "DHCP": [
+    "IPv4, Subnetting VLSM, Notação CIDR, NAT/PAT, DHCP…"
+   ],
+   "ARP e ICMP": [
+    "IPv4, Subnetting VLSM, Notação CIDR, NAT/PAT, DHCP…"
+   ],
+   "IPv6 e SLAAC": [
+    "IPv4, Subnetting VLSM, Notação CIDR, NAT/PAT, DHCP…"
+   ],
+   "Tabela MAC do switch": [
+    "Comutação Camada 2: Endereços MAC, VLANs, Trunking, STP…"
+   ],
+   "Criar VLANs": [
+    "Tabela MAC do switch"
+   ],
+   "Trunk 802.1Q": [
+    "Criar VLANs"
+   ],
+   "Spanning Tree": [
+    "Trunk 802.1Q"
+   ],
+   "EtherChannel com LACP": [
+    "Spanning Tree"
+   ],
+   "Handshake de três vias": [
+    "TCP vs. UDP e QUIC"
+   ],
+   "Janela deslizante": [
+    "Handshake de três vias"
+   ],
+   "Controle de congestionamento": [
+    "Janela deslizante"
+   ],
+   "UDP": [
+    "TCP vs. UDP e QUIC"
+   ],
+   "QUIC": [
+    "TCP vs. UDP e QUIC"
+   ],
+   "Hierarquia do DNS": [
+    "Serviços Críticos: DNS, HTTP/3, SMTP/IMAP/POP3, SSH…"
+   ],
+   "Registros A, AAAA, MX e TXT": [
+    "Hierarquia do DNS"
+   ],
+   "DNSSEC": [
+    "Registros A, AAAA, MX e TXT"
+   ],
+   "HTTP/3": [
+    "Serviços Críticos: DNS, HTTP/3, SMTP/IMAP/POP3, SSH…"
+   ],
+   "Protocolos de e-mail": [
+    "Serviços Críticos: DNS, HTTP/3, SMTP/IMAP/POP3, SSH…"
+   ],
+   "SSH, NTP e SNMP": [
+    "Serviços Críticos: DNS, HTTP/3, SMTP/IMAP/POP3, SSH…"
+   ],
+   "ping e traceroute": [
+    "Diagnóstico de Rede: Ping, Traceroute, Dig/Nslookup…"
+   ],
+   "dig e nslookup": [
+    "Diagnóstico de Rede: Ping, Traceroute, Dig/Nslookup…"
+   ],
+   "ss e netstat": [
+    "Diagnóstico de Rede: Ping, Traceroute, Dig/Nslookup…"
+   ],
+   "tcpdump": [
+    "Diagnóstico de Rede: Ping, Traceroute, Dig/Nslookup…"
+   ],
+   "Filtros e fluxos no Wireshark": [
+    "tcpdump"
+   ],
+   "Rotas estáticas": [
+    "Roteamento Estático vs. Dinâmico, Distância…"
+   ],
+   "Distância administrativa e métricas": [
+    "Rotas estáticas"
+   ],
+   "Roteamento dinâmico": [
+    "Distância administrativa e métricas"
+   ],
+   "ACL padrão e estendida": [
+    "Roteamento Estático vs. Dinâmico, Distância…"
+   ],
+   "OSPF de área única": [
+    "Protocolos IGP e EGP: OSPF, EIGRP, IS-IS e BGP"
+   ],
+   "Múltiplas áreas e LSAs": [
+    "OSPF de área única"
+   ],
+   "EIGRP e IS-IS": [
+    "Protocolos IGP e EGP: OSPF, EIGRP, IS-IS e BGP"
+   ],
+   "Sessão BGP": [
+    "Protocolos IGP e EGP: OSPF, EIGRP, IS-IS e BGP"
+   ],
+   "Atributos de caminho e peering": [
+    "Sessão BGP"
+   ],
+   "VPN com WireGuard": [
+    "Conectividade WAN: VPNs, MPLS e QoS"
+   ],
+   "IPsec site a site": [
+    "VPN com WireGuard"
+   ],
+   "OpenVPN": [
+    "Conectividade WAN: VPNs, MPLS e QoS"
+   ],
+   "MPLS": [
+    "Conectividade WAN: VPNs, MPLS e QoS"
+   ],
+   "QoS: classificar, marcar e enfileirar": [
+    "Conectividade WAN: VPNs, MPLS e QoS"
+   ],
+   "Confidencialidade, integridade e disponibilidade": [
+    "Tríade CIA, Non-Repudiation e Gestão de Riscos"
+   ],
+   "Análise de risco": [
+    "Confidencialidade, integridade e disponibilidade"
+   ],
+   "Não repúdio": [
+    "Tríade CIA, Non-Repudiation e Gestão de Riscos"
+   ],
+   "AES-GCM e ChaCha20": [
+    "Criptografia Simétrica, Assimétrica, Hashing"
+   ],
+   "RSA": [
+    "Criptografia Simétrica, Assimétrica, Hashing"
+   ],
+   "Curvas elípticas": [
+    "RSA"
+   ],
+   "Assinaturas digitais": [
+    "Curvas elípticas"
+   ],
+   "Hash SHA-2 e SHA-3": [
+    "Criptografia Simétrica, Assimétrica, Hashing"
+   ],
+   "Senhas com Argon2": [
+    "Hash SHA-2 e SHA-3"
+   ],
+   "Autoridade certificadora e X.509": [
+    "PKI, Certificados X.509, TLS 1.3, IAM e Active Directory"
+   ],
+   "TLS 1.3": [
+    "Autoridade certificadora e X.509"
+   ],
+   "RBAC e ABAC": [
+    "PKI, Certificados X.509, TLS 1.3, IAM e Active Directory"
+   ],
+   "MFA e SSO": [
+    "RBAC e ABAC"
+   ],
+   "OAuth, OIDC e SAML": [
+    "MFA e SSO"
+   ],
+   "Active Directory": [
+    "PKI, Certificados X.509, TLS 1.3, IAM e Active Directory"
+   ],
+   "Firewall stateful": [
+    "Firewalls Stateful/NGFW, IDS/IPS, WAF, NAC, Proxy…"
+   ],
+   "NGFW e WAF": [
+    "Firewall stateful"
+   ],
+   "IDS e IPS com Suricata": [
+    "Firewalls Stateful/NGFW, IDS/IPS, WAF, NAC, Proxy…"
+   ],
+   "NAC com 802.1X": [
+    "Firewalls Stateful/NGFW, IDS/IPS, WAF, NAC, Proxy…"
+   ],
+   "DMZ e segmentação": [
+    "Firewalls Stateful/NGFW, IDS/IPS, WAF, NAC, Proxy…"
+   ],
+   "Benchmarks CIS": [
+    "Hardening de Sistemas Operacionais, Endpoint Security…"
+   ],
+   "Hardening de SSH e serviços": [
+    "Benchmarks CIS"
+   ],
+   "EDR e XDR": [
+    "Hardening de Sistemas Operacionais, Endpoint Security…"
+   ],
+   "VPC, security groups e KMS": [
+    "Hardening de Sistemas Operacionais, Endpoint Security…"
+   ],
+   "Coletar logs": [
+    "Monitoramento SOC, SIEM e SOAR"
+   ],
+   "Regras no SIEM": [
+    "Coletar logs"
+   ],
+   "Triagem de alertas": [
+    "Regras no SIEM"
+   ],
+   "Automação com SOAR": [
+    "Triagem de alertas"
+   ],
+   "Cyber Kill Chain": [
+    "Threat Hunting, Cyber Kill Chain, Framework MITRE…"
+   ],
+   "MITRE ATT&CK": [
+    "Cyber Kill Chain"
+   ],
+   "Hipóteses de caça": [
+    "MITRE ATT&CK"
+   ],
+   "IoCs, STIX e TAXII": [
+    "Threat Hunting, Cyber Kill Chain, Framework MITRE…"
+   ],
+   "Plano de resposta": [
+    "Incident Response e Forense Digital"
+   ],
+   "Contenção e erradicação": [
+    "Plano de resposta"
+   ],
+   "Lições aprendidas": [
+    "Contenção e erradicação"
+   ],
+   "Cadeia de custódia": [
+    "Incident Response e Forense Digital"
+   ],
+   "Forense de disco": [
+    "Cadeia de custódia"
+   ],
+   "Forense de memória": [
+    "Incident Response e Forense Digital"
+   ],
+   "Escopo e autorização": [
+    "Penetration Testing Ético: Reconhecimento, Enumeração…"
+   ],
+   "Reconhecimento": [
+    "Escopo e autorização"
+   ],
+   "Enumeração com Nmap": [
+    "Reconhecimento"
+   ],
+   "Exploração em laboratório": [
+    "Enumeração com Nmap"
+   ],
+   "Pós-exploração": [
+    "Exploração em laboratório"
+   ],
+   "Relatório": [
+    "Pós-exploração"
+   ],
+   "Proxy com Burp Suite": [
+    "Segurança de Aplicações: OWASP Top 10 e Burp Suite"
+   ],
+   "Injeção de SQL": [
+    "Proxy com Burp Suite"
+   ],
+   "XSS": [
+    "Segurança de Aplicações: OWASP Top 10 e Burp Suite"
+   ],
+   "SSRF e IDOR": [
+    "Segurança de Aplicações: OWASP Top 10 e Burp Suite"
+   ],
+   "Desserialização insegura": [
+    "Segurança de Aplicações: OWASP Top 10 e Burp Suite"
+   ],
+   "Análise estática em sandbox": [
+    "Análise de Malware e Engenharia Reversa"
+   ],
+   "Assembly x86 e ARM": [
+    "Análise estática em sandbox"
+   ],
+   "Engenharia reversa no Ghidra": [
+    "Assembly x86 e ARM"
+   ],
+   "Fuzzing": [
+    "Análise de Malware e Engenharia Reversa"
+   ],
+   "ISO 27001": [
+    "Frameworks e Normas: ISO/IEC 27001, NIST CSF, SOC 2…"
+   ],
+   "NIST CSF": [
+    "Frameworks e Normas: ISO/IEC 27001, NIST CSF, SOC 2…"
+   ],
+   "LGPD e GDPR": [
+    "Frameworks e Normas: ISO/IEC 27001, NIST CSF, SOC 2…"
+   ],
+   "PCI-DSS e SOC 2": [
+    "Frameworks e Normas: ISO/IEC 27001, NIST CSF, SOC 2…"
+   ],
+   "Pontuar com CVSS": [
+    "Frameworks e Normas: ISO/IEC 27001, NIST CSF, SOC 2…"
+   ],
+   "Priorizar correções": [
+    "Pontuar com CVSS"
+   ],
+   "Threat modeling com STRIDE": [
+    "DevSecOps: SAST, DAST, SCA, SBOM, Threat Modeling…"
+   ],
+   "SAST no pipeline": [
+    "Threat modeling com STRIDE"
+   ],
+   "DAST": [
+    "SAST no pipeline"
+   ],
+   "Análise de dependências": [
+    "DevSecOps: SAST, DAST, SCA, SBOM, Threat Modeling…"
+   ],
+   "SBOM e assinatura de artefatos": [
+    "Análise de dependências"
+   ],
+   "Princípios de zero trust": [
+    "Arquitetura Zero Trust, Microssegmentação e SASE…"
+   ],
+   "Acesso por identidade": [
+    "Princípios de zero trust"
+   ],
+   "Microssegmentação": [
+    "Acesso por identidade"
+   ],
+   "SASE e SD-WAN": [
+    "Arquitetura Zero Trust, Microssegmentação e SASE…"
+   ],
+   "Separar plano de controle e de dados": [
+    "Software-Defined Networking, Automação de Redes e BGP…"
+   ],
+   "OpenFlow e P4": [
+    "Separar plano de controle e de dados"
+   ],
+   "Netmiko e NAPALM": [
+    "Software-Defined Networking, Automação de Redes e BGP…"
+   ],
+   "Ansible para redes": [
+    "Netmiko e NAPALM"
+   ],
+   "BGP RPKI": [
+    "Software-Defined Networking, Automação de Redes e BGP…"
+   ],
+   "Ameaça quântica a RSA e ECC": [
+    "Criptografia Pós-Quântica e Confidential Computing"
+   ],
+   "ML-KEM e ML-DSA": [
+    "Ameaça quântica a RSA e ECC"
+   ],
+   "Migração híbrida": [
+    "ML-KEM e ML-DSA"
+   ],
+   "Enclaves confiáveis": [
+    "Criptografia Pós-Quântica e Confidential Computing"
+   ],
+   "Prompt injection": [
+    "Segurança Adversarial de Modelos de IA"
+   ],
+   "Extração de modelo": [
+    "Segurança Adversarial de Modelos de IA"
+   ],
+   "Envenenamento de dados": [
+    "Segurança Adversarial de Modelos de IA"
    ]
   },
   "detalhes": {
@@ -794,6 +1655,342 @@
    ],
    "Finanças Descentralizadas e Precificação de Risco…": [
     "9 · Fronteira Quantitativa e DeFi"
+   ],
+   "Juros simples e compostos": [
+    "Valor do Dinheiro no Tempo: Juros Simples/Compostos…"
+   ],
+   "Valor presente e futuro": [
+    "Juros simples e compostos"
+   ],
+   "VPL": [
+    "Valor presente e futuro"
+   ],
+   "TIR": [
+    "VPL"
+   ],
+   "Taxas equivalentes": [
+    "Sistemas de Amortização, Perpetuidades e Taxas…"
+   ],
+   "SAC e Price": [
+    "Taxas equivalentes"
+   ],
+   "Perpetuidades": [
+    "SAC e Price"
+   ],
+   "Índices de inflação": [
+    "Inflação, Juro Nominal vs. Real"
+   ],
+   "Juro real e Fisher": [
+    "Índices de inflação"
+   ],
+   "Registrar os gastos": [
+    "Orçamento Base Zero, Fluxo de Caixa Pessoal e Reserva…"
+   ],
+   "Orçamento base zero": [
+    "Registrar os gastos"
+   ],
+   "Fluxo de caixa pessoal": [
+    "Orçamento base zero"
+   ],
+   "Reserva de emergência": [
+    "Fluxo de caixa pessoal"
+   ],
+   "Calcular o CET": [
+    "Custo Efetivo Total, Gestão de Dívidas, Seguros…"
+   ],
+   "Quitar dívidas": [
+    "Calcular o CET"
+   ],
+   "Seguros": [
+    "Quitar dívidas"
+   ],
+   "Previdência": [
+    "Seguros"
+   ],
+   "Débito e crédito": [
+    "Partidas Dobradas, Regime de Competência vs. Caixa"
+   ],
+   "Lançamentos": [
+    "Débito e crédito"
+   ],
+   "Competência vs. caixa": [
+    "Lançamentos"
+   ],
+   "Balanço patrimonial": [
+    "Balanço Patrimonial, DRE e Demonstração de Fluxo…"
+   ],
+   "DRE": [
+    "Balanço patrimonial"
+   ],
+   "Fluxo de caixa": [
+    "DRE"
+   ],
+   "Ligar as três demonstrações": [
+    "Fluxo de caixa"
+   ],
+   "EBITDA": [
+    "EBITDA, Free Cash Flow, Capital de Giro, ROE, ROA e ROIC"
+   ],
+   "Capital de giro": [
+    "EBITDA"
+   ],
+   "Fluxo de caixa livre": [
+    "Capital de giro"
+   ],
+   "ROE e ROA": [
+    "EBITDA, Free Cash Flow, Capital de Giro, ROE, ROA e ROIC"
+   ],
+   "ROIC": [
+    "ROE e ROA"
+   ],
+   "Curva de juros": [
+    "Estrutura a Termo da Taxa de Juros, Duration…"
+   ],
+   "Marcação a mercado": [
+    "Curva de juros"
+   ],
+   "Duration": [
+    "Marcação a mercado"
+   ],
+   "Convexidade": [
+    "Duration"
+   ],
+   "Tesouro Selic": [
+    "Títulos Públicos, Crédito Privado"
+   ],
+   "Prefixado e IPCA+": [
+    "Tesouro Selic"
+   ],
+   "Debêntures e CRI/CRA": [
+    "Prefixado e IPCA+"
+   ],
+   "Ler um rating": [
+    "Debêntures e CRI/CRA"
+   ],
+   "Ler um balanço de empresa": [
+    "Ações, Dividendos, Recompra, FIIs, REITs e ETFs"
+   ],
+   "Dividendos e recompra": [
+    "Ler um balanço de empresa"
+   ],
+   "ETFs": [
+    "Ações, Dividendos, Recompra, FIIs, REITs e ETFs"
+   ],
+   "FIIs e REITs": [
+    "Ações, Dividendos, Recompra, FIIs, REITs e ETFs"
+   ],
+   "Modigliani-Miller": [
+    "Estrutura de Capital, Beta Alavancado e Custo de Capital"
+   ],
+   "Beta alavancado": [
+    "Modigliani-Miller"
+   ],
+   "Custo de capital próprio": [
+    "Beta alavancado"
+   ],
+   "WACC": [
+    "Custo de capital próprio"
+   ],
+   "Projetar fluxos": [
+    "Fluxo de Caixa Descontado e Modelo de Crescimento…"
+   ],
+   "FCFF e FCFE": [
+    "Projetar fluxos"
+   ],
+   "Valor terminal de Gordon": [
+    "FCFF e FCFE"
+   ],
+   "Análise de sensibilidade": [
+    "Valor terminal de Gordon"
+   ],
+   "Escolher comparáveis": [
+    "Avaliação Relativa por Múltiplos e Fusões & Aquisições"
+   ],
+   "Múltiplos": [
+    "Escolher comparáveis"
+   ],
+   "Sinergias": [
+    "Avaliação Relativa por Múltiplos e Fusões & Aquisições"
+   ],
+   "Fusões e aquisições": [
+    "Sinergias"
+   ],
+   "Risco e retorno": [
+    "Fronteira Eficiente de Markowitz, Índice de Sharpe…"
+   ],
+   "Fronteira eficiente": [
+    "Risco e retorno"
+   ],
+   "Sharpe": [
+    "Fronteira eficiente"
+   ],
+   "CAPM": [
+    "Sharpe"
+   ],
+   "Fama-French": [
+    "CAPM"
+   ],
+   "Termo e futuros": [
+    "Termo, Futuros, Swaps e Opções"
+   ],
+   "Swaps": [
+    "Termo e futuros"
+   ],
+   "Payoff de opções": [
+    "Termo, Futuros, Swaps e Opções"
+   ],
+   "Paridade put-call": [
+    "Payoff de opções"
+   ],
+   "Árvore binomial": [
+    "Paridade put-call"
+   ],
+   "Black-Scholes": [
+    "Árvore binomial"
+   ],
+   "Gregas": [
+    "Black-Scholes"
+   ],
+   "VaR": [
+    "Gestão de Risco: Value at Risk, Expected Shortfall…"
+   ],
+   "CVaR": [
+    "VaR"
+   ],
+   "Testes de estresse": [
+    "CVaR"
+   ],
+   "Critério de Kelly": [
+    "Gestão de Risco: Value at Risk, Expected Shortfall…"
+   ],
+   "Cap table": [
+    "Venture Capital: Cap Table, Diluição, SAFE, Term…"
+   ],
+   "Diluição": [
+    "Cap table"
+   ],
+   "SAFE": [
+    "Diluição"
+   ],
+   "Term sheet": [
+    "SAFE"
+   ],
+   "Preferência de liquidação": [
+    "Term sheet"
+   ],
+   "Lei de potência": [
+    "Venture Capital: Cap Table, Diluição, SAFE, Term…"
+   ],
+   "Modelar um LBO": [
+    "Private Equity: Leveraged Buyouts, Turnaround…"
+   ],
+   "Criação de valor": [
+    "Modelar um LBO"
+   ],
+   "Saída": [
+    "Criação de valor"
+   ],
+   "Turnaround": [
+    "Private Equity: Leveraged Buyouts, Turnaround…"
+   ],
+   "Lastro e cessão": [
+    "Securitização, FIDCs e Subordinação de Cotas"
+   ],
+   "Tranches": [
+    "Lastro e cessão"
+   ],
+   "FIDCs": [
+    "Tranches"
+   ],
+   "Câmbio e paridade de juros": [
+    "Paridade Coberta/Descoberta de Juros, Câmbio, Carry…"
+   ],
+   "Carry trade": [
+    "Câmbio e paridade de juros"
+   ],
+   "Ciclos de crédito": [
+    "Paridade Coberta/Descoberta de Juros, Câmbio, Carry…"
+   ],
+   "Teoria da perspectiva": [
+    "Finanças Comportamentais: Teoria da Perspectiva…"
+   ],
+   "Vieses do investidor": [
+    "Teoria da perspectiva"
+   ],
+   "Limites à arbitragem": [
+    "Vieses do investidor"
+   ],
+   "Perfil e objetivos": [
+    "Alocação Estratégica vs. Tática de Ativos…"
+   ],
+   "Alocação estratégica": [
+    "Perfil e objetivos"
+   ],
+   "Rebalanceamento": [
+    "Alocação estratégica"
+   ],
+   "Alocação tática": [
+    "Alocação Estratégica vs. Tática de Ativos…"
+   ],
+   "Regime tributário": [
+    "Holdings Familiares, Planejamento Sucessório…"
+   ],
+   "Holding familiar": [
+    "Regime tributário"
+   ],
+   "Sucessão": [
+    "Holding familiar"
+   ],
+   "Tributação internacional": [
+    "Holdings Familiares, Planejamento Sucessório…"
+   ],
+   "Livro de ofertas": [
+    "Microestrutura de Mercado, Impacto de Mercado e HFT"
+   ],
+   "Impacto de mercado": [
+    "Livro de ofertas"
+   ],
+   "Almgren-Chriss": [
+    "Impacto de mercado"
+   ],
+   "Alta frequência": [
+    "Almgren-Chriss"
+   ],
+   "Volatilidade local": [
+    "Cálculo de Malliavin e Modelos de Volatilidade…"
+   ],
+   "Heston": [
+    "Volatilidade local"
+   ],
+   "SABR": [
+    "Heston"
+   ],
+   "Rough volatility": [
+    "SABR"
+   ],
+   "Cálculo de Malliavin": [
+    "Cálculo de Malliavin e Modelos de Volatilidade…"
+   ],
+   "Processo de decisão de Markov": [
+    "Aprendizado por Reforço Profundo para Execução Ótima…"
+   ],
+   "Deep RL para execução": [
+    "Processo de decisão de Markov"
+   ],
+   "Market making": [
+    "Deep RL para execução"
+   ],
+   "AMMs": [
+    "Finanças Descentralizadas e Precificação de Risco…"
+   ],
+   "MEV": [
+    "AMMs"
+   ],
+   "ZK-rollups": [
+    "MEV"
+   ],
+   "Risco climático": [
+    "Finanças Descentralizadas e Precificação de Risco…"
    ]
   },
   "detalhes": {
@@ -1032,6 +2229,243 @@
    ],
    "Slow Productivity e Gestão Consciente da Finitude…": [
     "9 · Fronteira Cognitiva e Agentes"
+   ],
+   "Registrar o tempo por 14 dias": [
+    "Time Tracking"
+   ],
+   "Categorizar": [
+    "Registrar o tempo por 14 dias"
+   ],
+   "Achar os ralos de tempo": [
+    "Categorizar"
+   ],
+   "Mapear deixa e recompensa": [
+    "Loop do Hábito, Intenções de Implementação e Design…"
+   ],
+   "Intenções se-então": [
+    "Mapear deixa e recompensa"
+   ],
+   "Redesenhar o ambiente": [
+    "Intenções se-então"
+   ],
+   "Observar os picos de energia": [
+    "Ritmos Ultradianos e Gestão de Energia Física…"
+   ],
+   "Blocos de 90 minutos": [
+    "Observar os picos de energia"
+   ],
+   "Pausas de recuperação": [
+    "Ritmos Ultradianos e Gestão de Energia Física…"
+   ],
+   "Capturar tudo": [
+    "GTD e Regra dos 2 Minutos"
+   ],
+   "Esclarecer a próxima ação": [
+    "Capturar tudo"
+   ],
+   "Organizar listas": [
+    "Esclarecer a próxima ação"
+   ],
+   "Revisar": [
+    "Organizar listas"
+   ],
+   "Executar": [
+    "Revisar"
+   ],
+   "Regra dos 2 minutos": [
+    "GTD e Regra dos 2 Minutos"
+   ],
+   "Listas por contexto": [
+    "Time Blocking, Revisão Semanal Obrigatória, Listas…"
+   ],
+   "Revisão semanal": [
+    "Listas por contexto"
+   ],
+   "Blocos no calendário": [
+    "Revisão semanal"
+   ],
+   "Inbox zero": [
+    "Time Blocking, Revisão Semanal Obrigatória, Listas…"
+   ],
+   "Matriz de Eisenhower": [
+    "Matriz de Eisenhower, Princípio de Pareto…"
+   ],
+   "Pareto 80/20": [
+    "Matriz de Eisenhower"
+   ],
+   "Dizer não": [
+    "Pareto 80/20"
+   ],
+   "Eliminar interrupções": [
+    "Deep Work vs. Shallow Work e Mitigação do Custo…"
+   ],
+   "Sessões de deep work": [
+    "Eliminar interrupções"
+   ],
+   "Ritual de encerramento": [
+    "Sessões de deep work"
+   ],
+   "Montar o PARA": [
+    "Arquitetura PARA e Fluxo CODE"
+   ],
+   "Capturar": [
+    "Montar o PARA"
+   ],
+   "Organizar": [
+    "Capturar"
+   ],
+   "Destilar": [
+    "Organizar"
+   ],
+   "Expressar": [
+    "Destilar"
+   ],
+   "Notas atômicas": [
+    "Zettelkasten e Repetição Espaçada"
+   ],
+   "Ligar notas": [
+    "Notas atômicas"
+   ],
+   "Notas permanentes": [
+    "Ligar notas"
+   ],
+   "Criar cartões no Anki": [
+    "Zettelkasten e Repetição Espaçada"
+   ],
+   "FSRS": [
+    "Criar cartões no Anki"
+   ],
+   "Quadro kanban": [
+    "Fluxo Puxado Kanban, Limite de Work-in-Progress e Lei…"
+   ],
+   "Limite de WIP": [
+    "Quadro kanban"
+   ],
+   "Lei de Little": [
+    "Limite de WIP"
+   ],
+   "Achar o gargalo": [
+    "Teoria das Restrições e Alinhamento Estratégico por OKRs"
+   ],
+   "Explorar e elevar": [
+    "Achar o gargalo"
+   ],
+   "Escrever OKRs": [
+    "Teoria das Restrições e Alinhamento Estratégico por OKRs"
+   ],
+   "Acompanhar resultados": [
+    "Escrever OKRs"
+   ],
+   "Estrutura analítica": [
+    "Estrutura Analítica de Projetos e Método do Caminho…"
+   ],
+   "Dependências": [
+    "Estrutura analítica"
+   ],
+   "Caminho crítico": [
+    "Dependências"
+   ],
+   "Corrente crítica": [
+    "Caminho crítico"
+   ],
+   "Classe de referência": [
+    "Falácia do Planejamento, Pre-Mortem e Buffers de Projeto"
+   ],
+   "Pre-mortem": [
+    "Classe de referência"
+   ],
+   "Dimensionar buffers": [
+    "Pre-mortem"
+   ],
+   "Estoques e fluxos": [
+    "Estoques, Fluxos, Loops de Reforço/Equilíbrio, Delays…"
+   ],
+   "Loops e atrasos": [
+    "Estoques e fluxos"
+   ],
+   "Pontos de alavancagem": [
+    "Loops e atrasos"
+   ],
+   "Escrever um SOP": [
+    "Procedimentos Operacionais Padrão, Checklists de Alta…"
+   ],
+   "Checklist": [
+    "Escrever um SOP"
+   ],
+   "Automatizar": [
+    "Checklist"
+   ],
+   "Decisão reversível ou não": [
+    "Decisões Irreversíveis vs. Reversíveis e Cálculo…"
+   ],
+   "Valor esperado": [
+    "Decisão reversível ou não"
+   ],
+   "Diário de decisões": [
+    "Valor esperado"
+   ],
+   "Explorar vs. aproveitar": [
+    "Dilema Explore-Exploit, Regra da Parada Ótima…"
+   ],
+   "Regra dos 37%": [
+    "Explorar vs. aproveitar"
+   ],
+   "Revisão trimestral": [
+    "Dilema Explore-Exploit, Regra da Parada Ótima…"
+   ],
+   "Revisão anual": [
+    "Revisão trimestral"
+   ],
+   "Memo estruturado": [
+    "Comunicação Escrita Assíncrona"
+   ],
+   "RFC": [
+    "Memo estruturado"
+   ],
+   "Registrar decisões em ADR": [
+    "RFC"
+   ],
+   "Pauta e dono da reunião": [
+    "Engenharia de Reuniões, Delegação por Contexto…"
+   ],
+   "Substituir por texto": [
+    "Pauta e dono da reunião"
+   ],
+   "Delegar com contexto": [
+    "Engenharia de Reuniões, Delegação por Contexto…"
+   ],
+   "Fusos diferentes": [
+    "Engenharia de Reuniões, Delegação por Contexto…"
+   ],
+   "Descobrir o cronotipo": [
+    "Cronobiologia Individual e Alinhamento de Tarefas…"
+   ],
+   "Alocar tarefas aos picos": [
+    "Descobrir o cronotipo"
+   ],
+   "Carga intrínseca e extrínseca": [
+    "Teoria da Carga Cognitiva e Proteção Contra Atenção…"
+   ],
+   "Reduzir fragmentação": [
+    "Carga intrínseca e extrínseca"
+   ],
+   "Delegar uma tarefa a um agente": [
+    "Orquestração de Agentes de IA Assíncronos em Fluxos…"
+   ],
+   "Encadear fluxos": [
+    "Delegar uma tarefa a um agente"
+   ],
+   "Revisar e auditar": [
+    "Encadear fluxos"
+   ],
+   "Fazer menos coisas": [
+    "Slow Productivity e Gestão Consciente da Finitude…"
+   ],
+   "Ritmo natural": [
+    "Fazer menos coisas"
+   ],
+   "Obsessão pela qualidade": [
+    "Ritmo natural"
    ]
   },
   "detalhes": {
@@ -1282,6 +2716,354 @@
    ],
    "Conversation Intelligence e Modelagem Econométrica…": [
     "9 · Fronteira da Engenharia de Receita"
+   ],
+   "Mapear o valor para o cliente": [
+    "Valor Percebido vs. Custo vs. Preço"
+   ],
+   "Diferenciar preço, custo e valor": [
+    "Mapear o valor para o cliente"
+   ],
+   "Precificar por valor": [
+    "Valor Percebido vs. Custo vs. Preço"
+   ],
+   "B2C": [
+    "Modelos B2C, B2B, B2G e Marketplace"
+   ],
+   "B2B": [
+    "Modelos B2C, B2B, B2G e Marketplace"
+   ],
+   "Ciclos e comitês": [
+    "B2B"
+   ],
+   "B2G e licitações": [
+    "Modelos B2C, B2B, B2G e Marketplace"
+   ],
+   "Marketplace": [
+    "Modelos B2C, B2B, B2G e Marketplace"
+   ],
+   "Venda transacional": [
+    "Venda Transacional, Consultiva e Complexa"
+   ],
+   "Venda consultiva": [
+    "Venda transacional"
+   ],
+   "Venda enterprise": [
+    "Venda consultiva"
+   ],
+   "Aversão à perda": [
+    "Heurísticas, Status Quo Bias, Aversão à Perda…"
+   ],
+   "Viés do status quo": [
+    "Heurísticas, Status Quo Bias, Aversão à Perda…"
+   ],
+   "Prova social e reciprocidade": [
+    "Heurísticas, Status Quo Bias, Aversão à Perda…"
+   ],
+   "Persuadir sem manipular": [
+    "Prova social e reciprocidade"
+   ],
+   "Estimar TAM": [
+    "Dimensionamento de Mercado"
+   ],
+   "Recortar SAM": [
+    "Estimar TAM"
+   ],
+   "Meta de SOM": [
+    "Recortar SAM"
+   ],
+   "Analisar melhores clientes": [
+    "Ideal Customer Profile, Critérios de Desqualificação…"
+   ],
+   "Escrever o ICP": [
+    "Analisar melhores clientes"
+   ],
+   "Critérios de desqualificação": [
+    "Escrever o ICP"
+   ],
+   "Priorizar contas": [
+    "Critérios de desqualificação"
+   ],
+   "Entrevistar compradores": [
+    "Buyer Personas, User Personas e Jobs-to-be-Done"
+   ],
+   "Personas": [
+    "Entrevistar compradores"
+   ],
+   "Jobs-to-be-done": [
+    "Personas"
+   ],
+   "Proposta de valor numa frase": [
+    "Proposta Única de Valor e Battlecards Competitivos"
+   ],
+   "Testar com clientes": [
+    "Proposta de valor numa frase"
+   ],
+   "Battlecards": [
+    "Testar com clientes"
+   ],
+   "Lista de contas": [
+    "Outbound"
+   ],
+   "Cold email": [
+    "Lista de contas"
+   ],
+   "Cold call": [
+    "Cold email"
+   ],
+   "Cadência multicanal": [
+    "Cold call"
+   ],
+   "Social selling": [
+    "Outbound"
+   ],
+   "MQL e SQL": [
+    "Inbound e Account-Based Marketing"
+   ],
+   "Responder rápido": [
+    "MQL e SQL"
+   ],
+   "Selecionar contas-alvo": [
+    "Inbound e Account-Based Marketing"
+   ],
+   "Campanha ABM": [
+    "Selecionar contas-alvo"
+   ],
+   "BANT": [
+    "Frameworks de Qualificação: BANT, GPCTBA/C&I…"
+   ],
+   "MEDDIC": [
+    "BANT"
+   ],
+   "MEDDPICC": [
+    "MEDDIC"
+   ],
+   "GPCT": [
+    "Frameworks de Qualificação: BANT, GPCTBA/C&I…"
+   ],
+   "Perguntas de situação": [
+    "SPIN Selling"
+   ],
+   "Problema": [
+    "Perguntas de situação"
+   ],
+   "Implicação": [
+    "Problema"
+   ],
+   "Necessidade de solução": [
+    "Implicação"
+   ],
+   "Ensinar um insight": [
+    "Challenger Sale e GAP Selling"
+   ],
+   "Adequar à pessoa": [
+    "Ensinar um insight"
+   ],
+   "Assumir o controle": [
+    "Adequar à pessoa"
+   ],
+   "Estado atual e desejado no GAP": [
+    "Challenger Sale e GAP Selling"
+   ],
+   "Mapear os papéis": [
+    "Mapeamento de Comitê de Compras"
+   ],
+   "Desenvolver um champion": [
+    "Mapear os papéis"
+   ],
+   "Acessar o decisor": [
+    "Desenvolver um champion"
+   ],
+   "Neutralizar bloqueadores": [
+    "Mapeamento de Comitê de Compras"
+   ],
+   "Roteiro a partir da dor": [
+    "Demo Orientada a Dor vs. Tour de Funcionalidades"
+   ],
+   "Tell-show-tell": [
+    "Roteiro a partir da dor"
+   ],
+   "Tratar perguntas": [
+    "Tell-show-tell"
+   ],
+   "Definir critérios de sucesso": [
+    "Provas de Conceito e Pilotos com Critérios Objetivos…"
+   ],
+   "Conduzir a PoC": [
+    "Definir critérios de sucesso"
+   ],
+   "Converter em contrato": [
+    "Conduzir a PoC"
+   ],
+   "Quantificar a dor": [
+    "Construção de Business Case Financeiro, ROI, Payback…"
+   ],
+   "ROI e payback": [
+    "Quantificar a dor"
+   ],
+   "Custo da inação": [
+    "ROI e payback"
+   ],
+   "Apresentar ao financeiro": [
+    "Custo da inação"
+   ],
+   "Separar pessoas do problema": [
+    "Método Harvard"
+   ],
+   "Interesses por trás das posições": [
+    "Separar pessoas do problema"
+   ],
+   "Gerar opções": [
+    "Interesses por trás das posições"
+   ],
+   "Critérios objetivos": [
+    "Gerar opções"
+   ],
+   "Calcular BATNA": [
+    "BATNA, ZOPA, Ancoragem, Concessões Condicionais…"
+   ],
+   "Achar a ZOPA": [
+    "Calcular BATNA"
+   ],
+   "Ancorar": [
+    "Achar a ZOPA"
+   ],
+   "Conceder com contrapartida": [
+    "Ancorar"
+   ],
+   "Negociar com compras": [
+    "BATNA, ZOPA, Ancoragem, Concessões Condicionais…"
+   ],
+   "Ouvir e esclarecer a objeção": [
+    "Contorno de Objeções e Mutual Action Plan"
+   ],
+   "Responder preço e timing": [
+    "Ouvir e esclarecer a objeção"
+   ],
+   "Plano de ação mútuo": [
+    "Contorno de Objeções e Mutual Action Plan"
+   ],
+   "Fechar": [
+    "Plano de ação mútuo"
+   ],
+   "Passagem de bastão": [
+    "Handoff Comercial Estruturado e Onboarding"
+   ],
+   "Plano de onboarding": [
+    "Passagem de bastão"
+   ],
+   "Medir tempo até o valor": [
+    "Plano de onboarding"
+   ],
+   "Montar health score": [
+    "Health Score, Executive Business Reviews e Prevenção…"
+   ],
+   "Revisões executivas": [
+    "Montar health score"
+   ],
+   "Prevenir churn": [
+    "Revisões executivas"
+   ],
+   "Cross-sell": [
+    "Upsell, Cross-sell, Net Revenue Retention e Key Account…"
+   ],
+   "Upsell": [
+    "Upsell, Cross-sell, Net Revenue Retention e Key Account…"
+   ],
+   "Medir NRR": [
+    "Upsell"
+   ],
+   "Planos de contas-chave": [
+    "Medir NRR"
+   ],
+   "Desenhar o funil no CRM": [
+    "Arquitetura de CRM, Automação e Higiene de Dados"
+   ],
+   "Automatizar tarefas": [
+    "Desenhar o funil no CRM"
+   ],
+   "Higiene de dados": [
+    "Automatizar tarefas"
+   ],
+   "CAC": [
+    "Unit Economics"
+   ],
+   "LTV e payback": [
+    "CAC"
+   ],
+   "Win rate": [
+    "Unit Economics"
+   ],
+   "Velocidade do pipeline": [
+    "Win rate"
+   ],
+   "Revisão de pipeline": [
+    "Gestão de Pipeline, Forecast Preditivo, Territórios…"
+   ],
+   "Forecast": [
+    "Revisão de pipeline"
+   ],
+   "Territórios": [
+    "Forecast"
+   ],
+   "Plano de comissão": [
+    "Gestão de Pipeline, Forecast Preditivo, Territórios…"
+   ],
+   "Escrever o playbook": [
+    "Playbooks Replicáveis, Contratação Estruturada, Ramp-up…"
+   ],
+   "Processo de contratação": [
+    "Escrever o playbook"
+   ],
+   "Ramp-up": [
+    "Processo de contratação"
+   ],
+   "Enablement contínuo": [
+    "Ramp-up"
+   ],
+   "Programa de canais": [
+    "Canais Indiretos, Parcerias Estratégicas, OEM…"
+   ],
+   "Parcerias e OEM": [
+    "Canais Indiretos, Parcerias Estratégicas, OEM…"
+   ],
+   "Entrar em outro país": [
+    "Parcerias e OEM"
+   ],
+   "Funil bowtie": [
+    "RevOps Unificado"
+   ],
+   "Métricas unificadas": [
+    "Funil bowtie"
+   ],
+   "Modelo de crescimento": [
+    "Métricas unificadas"
+   ],
+   "Instrumentar o produto": [
+    "Product-Led Sales"
+   ],
+   "Definir PQLs": [
+    "Instrumentar o produto"
+   ],
+   "Abordagem guiada por uso": [
+    "Definir PQLs"
+   ],
+   "Enriquecer dados de contas": [
+    "Agentes Autônomos de Pesquisa de Contas, Enriquecimento…"
+   ],
+   "Agentes de pesquisa": [
+    "Enriquecer dados de contas"
+   ],
+   "Personalização em escala": [
+    "Agentes de pesquisa"
+   ],
+   "Transcrever e analisar chamadas": [
+    "Conversation Intelligence e Modelagem Econométrica…"
+   ],
+   "Coaching com dados": [
+    "Transcrever e analisar chamadas"
+   ],
+   "Modelos de atribuição": [
+    "Conversation Intelligence e Modelagem Econométrica…"
    ]
   },
   "detalhes": {
@@ -1547,6 +3329,399 @@
    ],
    "Spintrônica e Eletrônica Criogênica para Controle…": [
     "9 · Fronteira da Microeletrônica"
+   ],
+   "Tensão, corrente e resistência": [
+    "Tensão, Corrente, Resistência, Potência, Leis de Ohm…"
+   ],
+   "Lei de Ohm": [
+    "Tensão, corrente e resistência"
+   ],
+   "Leis de Kirchhoff": [
+    "Lei de Ohm"
+   ],
+   "Potência e dissipação": [
+    "Tensão, Corrente, Resistência, Potência, Leis de Ohm…"
+   ],
+   "Código de cores": [
+    "Tensão, Corrente, Resistência, Potência, Leis de Ohm…"
+   ],
+   "Análise nodal": [
+    "Análise Nodal/Malhas e Teoremas de Thévenin, Norton…"
+   ],
+   "Análise de malhas": [
+    "Análise Nodal/Malhas e Teoremas de Thévenin, Norton…"
+   ],
+   "Thévenin e Norton": [
+    "Análise Nodal/Malhas e Teoremas de Thévenin, Norton…"
+   ],
+   "Máxima transferência de potência": [
+    "Thévenin e Norton"
+   ],
+   "Medir com multímetro": [
+    "Uso de Multímetro, Fonte de Bancada com Limite…"
+   ],
+   "Montar na protoboard": [
+    "Medir com multímetro"
+   ],
+   "Soldar PTH": [
+    "Montar na protoboard"
+   ],
+   "Soldar SMD": [
+    "Soldar PTH"
+   ],
+   "Fonte com limite de corrente": [
+    "Uso de Multímetro, Fonte de Bancada com Limite…"
+   ],
+   "Capacitor e indutor": [
+    "Capacitores, Indutores, Transitórios RC/RL/RLC…"
+   ],
+   "Transitório RC e RL": [
+    "Capacitor e indutor"
+   ],
+   "Resposta RLC": [
+    "Transitório RC e RL"
+   ],
+   "Fasores": [
+    "Capacitores, Indutores, Transitórios RC/RL/RLC…"
+   ],
+   "Impedância": [
+    "Impedância, Ressonância, Fator Q, Diagramas de Bode"
+   ],
+   "Ressonância e fator Q": [
+    "Impedância"
+   ],
+   "Filtros passivos": [
+    "Ressonância e fator Q"
+   ],
+   "Diagrama de Bode": [
+    "Filtros passivos"
+   ],
+   "Disparo do osciloscópio": [
+    "Operação de Osciloscópio Digital, Sondas, Gerador…"
+   ],
+   "Sondas 1x e 10x": [
+    "Disparo do osciloscópio"
+   ],
+   "Gerador de funções": [
+    "Operação de Osciloscópio Digital, Sondas, Gerador…"
+   ],
+   "Transformadores": [
+    "Operação de Osciloscópio Digital, Sondas, Gerador…"
+   ],
+   "Junção PN": [
+    "Junção PN, Diodos, Transistores BJT e MOSFET"
+   ],
+   "Retificadores": [
+    "Junção PN"
+   ],
+   "Zener e Schottky": [
+    "Retificadores"
+   ],
+   "BJT como chave": [
+    "Junção PN, Diodos, Transistores BJT e MOSFET"
+   ],
+   "Polarização e amplificação": [
+    "BJT como chave"
+   ],
+   "MOSFET: corte, triodo e saturação": [
+    "Junção PN, Diodos, Transistores BJT e MOSFET"
+   ],
+   "Amp-op ideal": [
+    "Amplificadores Operacionais, Realimentação Negativa…"
+   ],
+   "Inversor e não inversor": [
+    "Amp-op ideal"
+   ],
+   "Somador e integrador": [
+    "Inversor e não inversor"
+   ],
+   "Schmitt trigger": [
+    "Amplificadores Operacionais, Realimentação Negativa…"
+   ],
+   "Osciladores": [
+    "Schmitt trigger"
+   ],
+   "Offset e slew rate": [
+    "Amplificadores Operacionais, Realimentação Negativa…"
+   ],
+   "Regulador linear LDO": [
+    "Reguladores Lineares e Fontes Chaveadas"
+   ],
+   "Conversor buck": [
+    "Regulador linear LDO"
+   ],
+   "Boost e buck-boost": [
+    "Conversor buck"
+   ],
+   "Flyback isolado": [
+    "Boost e buck-boost"
+   ],
+   "Projeto térmico": [
+    "Reguladores Lineares e Fontes Chaveadas"
+   ],
+   "Binário e hexadecimal": [
+    "Sistemas Numéricos, Álgebra Booleana, Mapas de Karnaugh…"
+   ],
+   "Álgebra booleana": [
+    "Binário e hexadecimal"
+   ],
+   "Mapas de Karnaugh": [
+    "Álgebra booleana"
+   ],
+   "Portas lógicas": [
+    "Sistemas Numéricos, Álgebra Booleana, Mapas de Karnaugh…"
+   ],
+   "Multiplexadores e somadores": [
+    "Circuitos Combinacionais, Flip-Flops, Registradores…"
+   ],
+   "ULA": [
+    "Multiplexadores e somadores"
+   ],
+   "Flip-flops": [
+    "Circuitos Combinacionais, Flip-Flops, Registradores…"
+   ],
+   "Registradores e contadores": [
+    "Flip-flops"
+   ],
+   "Máquinas de estados": [
+    "Registradores e contadores"
+   ],
+   "Lógica CMOS": [
+    "Família Lógica CMOS, Memórias e Síntese em FPGA…"
+   ],
+   "SRAM, DRAM e Flash": [
+    "Família Lógica CMOS, Memórias e Síntese em FPGA…"
+   ],
+   "Verilog ou VHDL": [
+    "Família Lógica CMOS, Memórias e Síntese em FPGA…"
+   ],
+   "Testbench": [
+    "Verilog ou VHDL"
+   ],
+   "Sintetizar em FPGA": [
+    "Testbench"
+   ],
+   "GPIO em Cortex-M": [
+    "Arquitetura ARM Cortex-M, ESP32, C/C++ Embarcado, Rust…"
+   ],
+   "Registradores e datasheet": [
+    "GPIO em Cortex-M"
+   ],
+   "ESP32 com Wi-Fi": [
+    "Arquitetura ARM Cortex-M, ESP32, C/C++ Embarcado, Rust…"
+   ],
+   "RTOS: tarefas": [
+    "Arquitetura ARM Cortex-M, ESP32, C/C++ Embarcado, Rust…"
+   ],
+   "Mutexes e semáforos": [
+    "RTOS: tarefas"
+   ],
+   "Rust embarcado": [
+    "Arquitetura ARM Cortex-M, ESP32, C/C++ Embarcado, Rust…"
+   ],
+   "Interrupções": [
+    "Interrupções, DMA, ADC/DAC, PWM e Barramentos"
+   ],
+   "DMA": [
+    "Interrupções"
+   ],
+   "ADC e DAC": [
+    "Interrupções, DMA, ADC/DAC, PWM e Barramentos"
+   ],
+   "PWM": [
+    "Interrupções, DMA, ADC/DAC, PWM e Barramentos"
+   ],
+   "UART": [
+    "Interrupções, DMA, ADC/DAC, PWM e Barramentos"
+   ],
+   "SPI e I2C": [
+    "UART"
+   ],
+   "CAN e USB": [
+    "SPI e I2C"
+   ],
+   "Esquemático no KiCad": [
+    "Design de PCB Multicamadas, Planos de Terra…"
+   ],
+   "Layout de 2 camadas": [
+    "Esquemático no KiCad"
+   ],
+   "Planos de terra e multicamadas": [
+    "Layout de 2 camadas"
+   ],
+   "Integridade de sinal": [
+    "Planos de terra e multicamadas"
+   ],
+   "Ensaios de EMC": [
+    "Integridade de sinal"
+   ],
+   "Linhas de transmissão": [
+    "Linhas de Transmissão, Casamento de Impedância…"
+   ],
+   "Carta de Smith": [
+    "Linhas de transmissão"
+   ],
+   "Casamento de impedância": [
+    "Carta de Smith"
+   ],
+   "Parâmetros S": [
+    "Linhas de Transmissão, Casamento de Impedância…"
+   ],
+   "Medir com VNA": [
+    "Parâmetros S"
+   ],
+   "Antenas": [
+    "Linhas de Transmissão, Casamento de Impedância…"
+   ],
+   "Amostragem e Nyquist": [
+    "Processamento Digital de Sinais: Teorema de Nyquist…"
+   ],
+   "FFT": [
+    "Amostragem e Nyquist"
+   ],
+   "Filtros FIR": [
+    "FFT"
+   ],
+   "Filtros IIR": [
+    "Filtros FIR"
+   ],
+   "Perdas de chaveamento": [
+    "Semicondutores de Banda Larga para Conversores de Alta…"
+   ],
+   "SiC e GaN": [
+    "Perdas de chaveamento"
+   ],
+   "Gate drivers": [
+    "SiC e GaN"
+   ],
+   "Inversores": [
+    "Semicondutores de Banda Larga para Conversores de Alta…"
+   ],
+   "Malha aberta e fechada": [
+    "Controladores PID, Lugar das Raízes, Critério…"
+   ],
+   "Ajustar um PID": [
+    "Malha aberta e fechada"
+   ],
+   "Lugar das raízes": [
+    "Ajustar um PID"
+   ],
+   "Critério de Nyquist": [
+    "Lugar das raízes"
+   ],
+   "Espaço de estados": [
+    "Critério de Nyquist"
+   ],
+   "Filtro de Kalman": [
+    "Espaço de estados"
+   ],
+   "Ponte de Wheatstone": [
+    "Condicionamento de Sensores, Pontes de Wheatstone…"
+   ],
+   "Amplificador de instrumentação": [
+    "Ponte de Wheatstone"
+   ],
+   "Ruído térmico e shot": [
+    "Condicionamento de Sensores, Pontes de Wheatstone…"
+   ],
+   "Blindagem e aterramento": [
+    "Ruído térmico e shot"
+   ],
+   "Descrição RTL": [
+    "Fluxo RTL-to-GDSII, Síntese Lógica, Análise Estática…"
+   ],
+   "Síntese lógica": [
+    "Descrição RTL"
+   ],
+   "Place and route": [
+    "Síntese lógica"
+   ],
+   "Análise de tempo STA": [
+    "Place and route"
+   ],
+   "Verificação DRC e LVS": [
+    "Verificação Física, CMOS Analógico"
+   ],
+   "Simulação SPICE": [
+    "Verificação Física, CMOS Analógico"
+   ],
+   "Espelhos de corrente": [
+    "Simulação SPICE"
+   ],
+   "Par diferencial": [
+    "Espelhos de corrente"
+   ],
+   "PLL": [
+    "Par diferencial"
+   ],
+   "Pipeline RISC-V": [
+    "Microarquitetura RISC-V, Pipelines Superescalares…"
+   ],
+   "Hazards e predição de desvio": [
+    "Pipeline RISC-V"
+   ],
+   "Superescalar": [
+    "Hazards e predição de desvio"
+   ],
+   "Cache": [
+    "Microarquitetura RISC-V, Pipelines Superescalares…"
+   ],
+   "Coerência MESI": [
+    "Cache"
+   ],
+   "Barramento AXI": [
+    "Microarquitetura RISC-V, Pipelines Superescalares…"
+   ],
+   "Testbench em SystemVerilog": [
+    "Verificação Funcional e Formal"
+   ],
+   "Ambiente UVM": [
+    "Testbench em SystemVerilog"
+   ],
+   "Cobertura funcional": [
+    "Ambiente UVM"
+   ],
+   "Verificação formal": [
+    "Verificação Funcional e Formal"
+   ],
+   "Transistores GAAFET e CFET": [
+    "Transistores GAAFET/CFET, Litografia EUV…"
+   ],
+   "Litografia EUV": [
+    "Transistores GAAFET/CFET, Litografia EUV…"
+   ],
+   "Chiplets e UCIe": [
+    "Transistores GAAFET/CFET, Litografia EUV…"
+   ],
+   "Guias de onda": [
+    "Fotônica Integrada em Silício"
+   ],
+   "Moduladores ópticos": [
+    "Guias de onda"
+   ],
+   "Circuito fotônico integrado": [
+    "Moduladores ópticos"
+   ],
+   "Redes neurais de pulsos": [
+    "Hardware Neuromórfico, Computação In-Memory…"
+   ],
+   "Hardware neuromórfico": [
+    "Redes neurais de pulsos"
+   ],
+   "Memristores": [
+    "Hardware Neuromórfico, Computação In-Memory…"
+   ],
+   "Computação em memória": [
+    "Memristores"
+   ],
+   "Spintrônica": [
+    "Spintrônica e Eletrônica Criogênica para Controle…"
+   ],
+   "Cryo-CMOS a 4 K": [
+    "Spintrônica e Eletrônica Criogênica para Controle…"
+   ],
+   "Controle de qubits": [
+    "Cryo-CMOS a 4 K"
    ]
   },
   "detalhes": {
@@ -1779,6 +3954,258 @@
    ],
    "Madeira Transparente, Superwood Densificada…": [
     "9 · Fronteira Digital e Biomateriais"
+   ],
+   "Cerne e alburno": [
+    "Anatomia da Madeira: Cerne, Alburno, Vasos, Fibras, Grã…"
+   ],
+   "Grã e fibras": [
+    "Cerne e alburno"
+   ],
+   "Movimento com a umidade": [
+    "Grã e fibras"
+   ],
+   "EPIs e prevenção de kickback": [
+    "Painéis Industrializados, EPIs, Prevenção de Kickback…"
+   ],
+   "Compensado, MDF e OSB": [
+    "Painéis Industrializados, EPIs, Prevenção de Kickback…"
+   ],
+   "Medir e marcar com precisão": [
+    "Painéis Industrializados, EPIs, Prevenção de Kickback…"
+   ],
+   "Ângulo de bisel": [
+    "Geometria de Corte, Ângulo de Bisel, Microbisel, Pedras…"
+   ],
+   "Planar o verso": [
+    "Ângulo de bisel"
+   ],
+   "Afiar em pedras": [
+    "Planar o verso"
+   ],
+   "Microbisel": [
+    "Afiar em pedras"
+   ],
+   "Strop": [
+    "Microbisel"
+   ],
+   "Regular a plaina": [
+    "Plainas Manuais, Formões, Graminho, Serrotes e os 4…"
+   ],
+   "Face e borda de referência": [
+    "Regular a plaina"
+   ],
+   "Esquadrejar nos quatro passos": [
+    "Face e borda de referência"
+   ],
+   "Formões": [
+    "Plainas Manuais, Formões, Graminho, Serrotes e os 4…"
+   ],
+   "Serrotes e graminho": [
+    "Plainas Manuais, Formões, Graminho, Serrotes e os 4…"
+   ],
+   "Serra de bancada": [
+    "Desempenadeira, Desengrossadeira e Serra de Bancada"
+   ],
+   "Faca separadora": [
+    "Serra de bancada"
+   ],
+   "Sled de corte": [
+    "Faca separadora"
+   ],
+   "Featherboards": [
+    "Sled de corte"
+   ],
+   "Desempeno": [
+    "Desempenadeira, Desengrossadeira e Serra de Bancada"
+   ],
+   "Desengrosso": [
+    "Desempeno"
+   ],
+   "Serra de fita": [
+    "Serra de Fita, Tupia de Coluna/Bancada e Coleta…"
+   ],
+   "Refendar lâminas": [
+    "Serra de fita"
+   ],
+   "Tupia": [
+    "Serra de Fita, Tupia de Coluna/Bancada e Coleta…"
+   ],
+   "Gabaritos": [
+    "Tupia"
+   ],
+   "Coletor ciclônico": [
+    "Serra de Fita, Tupia de Coluna/Bancada e Coleta…"
+   ],
+   "Meia-madeira": [
+    "Espiga e Fura, Meia-Madeira, Malhete e Rabo de Andorinha"
+   ],
+   "Espiga e fura": [
+    "Meia-madeira"
+   ],
+   "Rabo de andorinha passante": [
+    "Espiga e fura"
+   ],
+   "Rabo cego": [
+    "Rabo de andorinha passante"
+   ],
+   "Cavilhas e dominós": [
+    "Painéis Flutuantes, Cavilhas/Dominós e Química…"
+   ],
+   "Almofada flutuante": [
+    "Painéis Flutuantes, Cavilhas/Dominós e Química…"
+   ],
+   "Escolher a cola": [
+    "Painéis Flutuantes, Cavilhas/Dominós e Química…"
+   ],
+   "Prensar e conferir esquadro": [
+    "Escolher a cola"
+   ],
+   "Medidas ergonômicas": [
+    "Ergonomia de Assentos e Mesas, Caixaria, Gavetas…"
+   ],
+   "Caixa": [
+    "Medidas ergonômicas"
+   ],
+   "Gavetas": [
+    "Caixa"
+   ],
+   "Ferragens ocultas": [
+    "Gavetas"
+   ],
+   "Laminação curva": [
+    "Vergamento a Vapor, Laminação Curva e Folheamento…"
+   ],
+   "Vergar a vapor": [
+    "Laminação curva"
+   ],
+   "Folhear": [
+    "Vergamento a Vapor, Laminação Curva e Folheamento…"
+   ],
+   "Prensa a vácuo": [
+    "Folhear"
+   ],
+   "Plaina de acabamento": [
+    "Progressão de Lixamento, Raspilhas, Plainas…"
+   ],
+   "Raspilha": [
+    "Plaina de acabamento"
+   ],
+   "Sequência de lixas": [
+    "Raspilha"
+   ],
+   "Selar os poros": [
+    "Sequência de lixas"
+   ],
+   "Óleo de tungue": [
+    "Óleo de Tungue, Hardwax Oil, Goma-Laca Francesa…"
+   ],
+   "Hardwax": [
+    "Óleo de Tungue, Hardwax Oil, Goma-Laca Francesa…"
+   ],
+   "Goma-laca": [
+    "Óleo de Tungue, Hardwax Oil, Goma-Laca Francesa…"
+   ],
+   "Polimento francês": [
+    "Goma-laca"
+   ],
+   "Verniz PU": [
+    "Óleo de Tungue, Hardwax Oil, Goma-Laca Francesa…"
+   ],
+   "Centrar a peça": [
+    "Tornearia entre Pontas e de Placa"
+   ],
+   "Desbaste": [
+    "Centrar a peça"
+   ],
+   "Perfil com goiva": [
+    "Desbaste"
+   ],
+   "Skew": [
+    "Perfil com goiva"
+   ],
+   "Torneamento de placa": [
+    "Tornearia entre Pontas e de Placa"
+   ],
+   "Entalhe em lascas": [
+    "Entalhe Escultórico, Baixo-Relevo e Ebanização Química"
+   ],
+   "Baixo-relevo": [
+    "Entalhe em lascas"
+   ],
+   "Escultura": [
+    "Baixo-relevo"
+   ],
+   "Ebanizar com acetato de ferro": [
+    "Entalhe Escultórico, Baixo-Relevo e Ebanização Química"
+   ],
+   "Afinar a kanna": [
+    "Encaixes Japoneses sem Pregos, Plainas de Puxar…"
+   ],
+   "Serrotes japoneses": [
+    "Afinar a kanna"
+   ],
+   "Encaixes kigumi": [
+    "Serrotes japoneses"
+   ],
+   "Diagnóstico da peça": [
+    "Conservação Museológica, Reversibilidade de Adesivos…"
+   ],
+   "Intervenção reversível": [
+    "Diagnóstico da peça"
+   ],
+   "Marchetaria": [
+    "Conservação Museológica, Reversibilidade de Adesivos…"
+   ],
+   "Escolher o tampo": [
+    "Luteria: Seleção Acústica de Madeiras, Leques…"
+   ],
+   "Leque harmônico": [
+    "Escolher o tampo"
+   ],
+   "Montar o corpo": [
+    "Leque harmônico"
+   ],
+   "Filetagem": [
+    "Montar o corpo"
+   ],
+   "Verniz": [
+    "Filetagem"
+   ],
+   "Traçado de pórticos": [
+    "Timber Framing"
+   ],
+   "Encaixes pesados": [
+    "Traçado de pórticos"
+   ],
+   "Erguer a estrutura": [
+    "Encaixes pesados"
+   ],
+   "Modelo paramétrico": [
+    "Modelagem Paramétrica e Usinagem CNC 5 Eixos"
+   ],
+   "CAM": [
+    "Modelo paramétrico"
+   ],
+   "CNC de 3 eixos": [
+    "CAM"
+   ],
+   "5 eixos": [
+    "CNC de 3 eixos"
+   ],
+   "Programar trajetórias": [
+    "Montagem Robótica de Estruturas Complexas em Madeira"
+   ],
+   "Montagem robótica": [
+    "Programar trajetórias"
+   ],
+   "Madeira laminada cruzada": [
+    "Madeira Transparente, Superwood Densificada…"
+   ],
+   "Densificação": [
+    "Madeira Transparente, Superwood Densificada…"
+   ],
+   "Deslignificação": [
+    "Madeira Transparente, Superwood Densificada…"
    ]
   },
   "detalhes": {
@@ -1993,6 +4420,219 @@
    ],
    "Biossensores Vestíveis Contínuos e Epigenética…": [
     "9 · Fronteira da Ciência do Esporte"
+   ],
+   "Planos e eixos": [
+    "Planos e Eixos Anatômicos, Articulações Sinoviais…"
+   ],
+   "Articulações": [
+    "Planos e eixos"
+   ],
+   "Cadeias aberta e fechada": [
+    "Articulações"
+   ],
+   "Agachar": [
+    "Padrões Fundamentais"
+   ],
+   "Dobradiça de quadril": [
+    "Padrões Fundamentais"
+   ],
+   "Empurrar": [
+    "Padrões Fundamentais"
+   ],
+   "Puxar": [
+    "Padrões Fundamentais"
+   ],
+   "Carregar e anti-rotação": [
+    "Padrões Fundamentais"
+   ],
+   "Alavancas": [
+    "Alavancas Ósseas, Braço de Momento, Torque…"
+   ],
+   "Braço de momento": [
+    "Alavancas"
+   ],
+   "Torque": [
+    "Braço de momento"
+   ],
+   "Compressão e cisalhamento": [
+    "Torque"
+   ],
+   "Comprimento-tensão": [
+    "Curva Comprimento-Tensão, Força-Velocidade, Ciclo…"
+   ],
+   "Força-velocidade": [
+    "Comprimento-tensão"
+   ],
+   "Ciclo alongamento-encurtamento": [
+    "Força-velocidade"
+   ],
+   "Pressão intra-abdominal": [
+    "Curva Comprimento-Tensão, Força-Velocidade, Ciclo…"
+   ],
+   "ATP-CP": [
+    "Sistemas Energéticos"
+   ],
+   "Glicolítico": [
+    "ATP-CP"
+   ],
+   "Oxidativo": [
+    "Glicolítico"
+   ],
+   "Unidades motoras e Henneman": [
+    "Princípio de Henneman, Tipos de Fibra, Sinalização…"
+   ],
+   "Tipos de fibra": [
+    "Unidades motoras e Henneman"
+   ],
+   "mTOR e AMPK": [
+    "Tipos de fibra"
+   ],
+   "VO2 máx e limiares": [
+    "Princípio de Henneman, Tipos de Fibra, Sinalização…"
+   ],
+   "Sobrecarga progressiva": [
+    "Sobrecarga Progressiva, Volume, Intensidade, RPE…"
+   ],
+   "Séries efetivas": [
+    "Sobrecarga progressiva"
+   ],
+   "%1RM": [
+    "Séries efetivas"
+   ],
+   "RPE e RIR": [
+    "%1RM"
+   ],
+   "Adaptação geral de Selye": [
+    "Síndrome Geral de Adaptação e Modelo Fitness-Fadiga"
+   ],
+   "Modelo fitness-fadiga": [
+    "Adaptação geral de Selye"
+   ],
+   "Periodização linear": [
+    "Periodização Linear, Ondulatória Diária, em Blocos…"
+   ],
+   "Ondulatória": [
+    "Periodização linear"
+   ],
+   "Em blocos": [
+    "Ondulatória"
+   ],
+   "Planejar deload": [
+    "Em blocos"
+   ],
+   "Agachamento, supino e terra": [
+    "Powerlifting, Levantamento Olímpico, Pliometria…"
+   ],
+   "Arranco e arremesso": [
+    "Powerlifting, Levantamento Olímpico, Pliometria…"
+   ],
+   "Pliometria": [
+    "Powerlifting, Levantamento Olímpico, Pliometria…"
+   ],
+   "Treino por velocidade": [
+    "Powerlifting, Levantamento Olímpico, Pliometria…"
+   ],
+   "Base de baixa intensidade": [
+    "Treinamento Polarizado 80/20, HIIT e Mitigação…"
+   ],
+   "Polarizado 80/20": [
+    "Base de baixa intensidade"
+   ],
+   "HIIT": [
+    "Polarizado 80/20"
+   ],
+   "Combinar força e cardio": [
+    "Treinamento Polarizado 80/20, HIIT e Mitigação…"
+   ],
+   "Salto na plataforma": [
+    "Plataformas de Força e Perfil Força-Velocidade…"
+   ],
+   "Perfil força-velocidade": [
+    "Salto na plataforma"
+   ],
+   "Assimetrias": [
+    "Perfil força-velocidade"
+   ],
+   "Limiares ventilatórios": [
+    "Ergoespirometria e Composição Corporal"
+   ],
+   "Economia de corrida": [
+    "Limiares ventilatórios"
+   ],
+   "Composição corporal por DEXA": [
+    "Ergoespirometria e Composição Corporal"
+   ],
+   "Resposta dos tecidos à carga": [
+    "Mecanobiologia de Tendões, Ligamentos e Cartilagem"
+   ],
+   "Reabilitar tendão": [
+    "Resposta dos tecidos à carga"
+   ],
+   "Registrar sRPE": [
+    "Controle de Carga Interna/Externa e Critérios Objetivos…"
+   ],
+   "Razão aguda-crônica": [
+    "Registrar sRPE"
+   ],
+   "Critérios de retorno": [
+    "Razão aguda-crônica"
+   ],
+   "Proteína e hipertrofia": [
+    "Periodização de Carboidratos, Síntese Proteica…"
+   ],
+   "Periodizar carboidratos": [
+    "Periodização de Carboidratos, Síntese Proteica…"
+   ],
+   "Creatina e cafeína": [
+    "Periodização de Carboidratos, Síntese Proteica…"
+   ],
+   "Nitrato e beta-alanina": [
+    "Creatina e cafeína"
+   ],
+   "Aclimatar ao calor": [
+    "Fisiologia Ambiental: Treinamento em Altitude/Hipóxia…"
+   ],
+   "Altitude e hipóxia": [
+    "Fisiologia Ambiental: Treinamento em Altitude/Hipóxia…"
+   ],
+   "Restrições da tarefa": [
+    "Abordagem Baseada em Restrições e Dinâmica Ecológica"
+   ],
+   "Desenhar treinos variados": [
+    "Restrições da tarefa"
+   ],
+   "Foco externo": [
+    "Foco Externo vs. Interno de Atenção, Variabilidade…"
+   ],
+   "Prática variada": [
+    "Foco externo"
+   ],
+   "Transferência": [
+    "Prática variada"
+   ],
+   "Capturar movimento sem marcadores": [
+    "Simulação Musculoesquelética 3D e Dinâmica Inversa…"
+   ],
+   "Dinâmica inversa": [
+    "Capturar movimento sem marcadores"
+   ],
+   "Simular no OpenSim": [
+    "Dinâmica inversa"
+   ],
+   "Variabilidade motora": [
+    "Teoria das Sinergias Motoras e Hipótese do Manifold…"
+   ],
+   "Sinergias": [
+    "Variabilidade motora"
+   ],
+   "Manifold não controlado": [
+    "Sinergias"
+   ],
+   "Sensores de glicose e lactato": [
+    "Biossensores Vestíveis Contínuos e Epigenética…"
+   ],
+   "Epigenética do músculo": [
+    "Biossensores Vestíveis Contínuos e Epigenética…"
    ]
   },
   "detalhes": {
@@ -2213,6 +4853,219 @@
    ],
    "Sincronia de Ondas Gama de Alta Amplitude…": [
     "9 · Fronteira Neurofenomenológica"
+   ],
+   "Escolher o assento": [
+    "Ergonomia Contemplativa"
+   ],
+   "Coluna neutra": [
+    "Escolher o assento"
+   ],
+   "Sentar 10 minutos por dia": [
+    "Coluna neutra"
+   ],
+   "Observar a respiração": [
+    "Observação da Respiração Natural nas Narinas/Abdômen…"
+   ],
+   "Escaneamento corporal": [
+    "Observação da Respiração Natural nas Narinas/Abdômen…"
+   ],
+   "Notar a divagação": [
+    "Metacognição Básica: Ciclo Foco → Divagação →…"
+   ],
+   "Voltar sem julgar": [
+    "Notar a divagação"
+   ],
+   "Anapanasati": [
+    "Anapanasati e Superação dos Cinco Obstáculos"
+   ],
+   "Reconhecer os cinco obstáculos": [
+    "Anapanasati"
+   ],
+   "Antídotos": [
+    "Reconhecer os cinco obstáculos"
+   ],
+   "Atenção focada": [
+    "Equilíbrio entre Atenção Focada e Consciência…"
+   ],
+   "Consciência periférica": [
+    "Atenção focada"
+   ],
+   "Equilibrar as duas": [
+    "Consciência periférica"
+   ],
+   "Concentração de acesso": [
+    "Acesso à Concentração e Absorções Meditativas"
+   ],
+   "Primeiro jhana": [
+    "Concentração de acesso"
+   ],
+   "Quatro jhanas": [
+    "Primeiro jhana"
+   ],
+   "Jhanas sem forma": [
+    "Quatro jhanas"
+   ],
+   "Rotular experiências": [
+    "Quatro Fundamentos e Rotulagem Mental"
+   ],
+   "Corpo e sensações": [
+    "Rotular experiências"
+   ],
+   "Mente e fenômenos": [
+    "Corpo e sensações"
+   ],
+   "Ver a impermanência": [
+    "Percepção Direta das Três Marcas e Equanimidade"
+   ],
+   "Insatisfatoriedade": [
+    "Ver a impermanência"
+   ],
+   "Não-eu": [
+    "Insatisfatoriedade"
+   ],
+   "Equanimidade": [
+    "Percepção Direta das Três Marcas e Equanimidade"
+   ],
+   "Metta para si": [
+    "As Quatro Moradas Sublimes: Metta, Karuna, Mudita…"
+   ],
+   "Metta para os outros": [
+    "Metta para si"
+   ],
+   "Compaixão": [
+    "Metta para os outros"
+   ],
+   "Alegria empática": [
+    "Compaixão"
+   ],
+   "Equanimidade · As Quatro Moradas Su…": [
+    "Alegria empática"
+   ],
+   "Autocompaixão": [
+    "Prática de Tonglen e Autocompaixão Consciente"
+   ],
+   "Tonglen": [
+    "Autocompaixão"
+   ],
+   "Shikantaza": [
+    "Zazen e Investigação de Koans"
+   ],
+   "Trabalhar um koan": [
+    "Zazen e Investigação de Koans"
+   ],
+   "Entrevista com professor": [
+    "Trabalhar um koan"
+   ],
+   "Instrução com professor": [
+    "Reconhecimento de Rigpa e Trekchö"
+   ],
+   "Reconhecer rigpa": [
+    "Instrução com professor"
+   ],
+   "Trekchö": [
+    "Reconhecer rigpa"
+   ],
+   "Perguntar quem sou eu": [
+    "Auto-Investigação"
+   ],
+   "Repousar na fonte": [
+    "Perguntar quem sou eu"
+   ],
+   "Respiração alternada": [
+    "Regulação Autonômica via Respiração"
+   ],
+   "Retenções": [
+    "Respiração alternada"
+   ],
+   "Tummo": [
+    "Retenções"
+   ],
+   "Posturas e respiração": [
+    "Oito Membros de Patanjali e Yoga Nidra"
+   ],
+   "Recolher os sentidos": [
+    "Posturas e respiração"
+   ],
+   "Concentração": [
+    "Recolher os sentidos"
+   ],
+   "Absorção": [
+    "Concentração"
+   ],
+   "Yoga nidra": [
+    "Oito Membros de Patanjali e Yoga Nidra"
+   ],
+   "Doze elos": [
+    "Originação Dependente e Vacuidade"
+   ],
+   "Vacuidade": [
+    "Doze elos"
+   ],
+   "Dois níveis de verdade": [
+    "Vacuidade"
+   ],
+   "Mapa do Visuddhimagga": [
+    "Estágios do Insight e Desconstrução do Modelo de Self…"
+   ],
+   "Reconhecer os estágios": [
+    "Mapa do Visuddhimagga"
+   ],
+   "Desconstruir o eu narrativo": [
+    "Estágios do Insight e Desconstrução do Modelo de Self…"
+   ],
+   "Retiro de fim de semana": [
+    "Retiros Residenciais Prolongados em Silêncio Nobre"
+   ],
+   "Retiro de 10 dias": [
+    "Retiro de fim de semana"
+   ],
+   "Retiro longo": [
+    "Retiro de 10 dias"
+   ],
+   "Reconhecer efeitos adversos": [
+    "Integração Psicológica, Manejo de Fenômenos Adversos…"
+   ],
+   "Buscar apoio": [
+    "Reconhecer efeitos adversos"
+   ],
+   "Evitar o atalho espiritual": [
+    "Integração Psicológica, Manejo de Fenômenos Adversos…"
+   ],
+   "Programa MBSR de 8 semanas": [
+    "Protocolos Clínicos Validados: MBSR, MBCT, ACT…"
+   ],
+   "MBCT": [
+    "Programa MBSR de 8 semanas"
+   ],
+   "ACT": [
+    "Protocolos Clínicos Validados: MBSR, MBCT, ACT…"
+   ],
+   "Foco na compaixão": [
+    "Protocolos Clínicos Validados: MBSR, MBCT, ACT…"
+   ],
+   "Rede de modo padrão": [
+    "Desativação da Default Mode Network e Modelos…"
+   ],
+   "Processamento preditivo": [
+    "Rede de modo padrão"
+   ],
+   "Relatos em primeira pessoa": [
+    "Neurofenomenologia em Primeira/Terceira Pessoa…"
+   ],
+   "Cruzar com dados neurais": [
+    "Relatos em primeira pessoa"
+   ],
+   "Estados de cessação": [
+    "Neurofenomenologia em Primeira/Terceira Pessoa…"
+   ],
+   "Ondas gama": [
+    "Sincronia de Ondas Gama de Alta Amplitude…"
+   ],
+   "Ler os estudos de EEG": [
+    "Ondas gama"
+   ],
+   "Neuromodulação por ultrassom": [
+    "Sincronia de Ondas Gama de Alta Amplitude…"
    ]
   },
   "detalhes": {
@@ -2427,6 +5280,207 @@
    ],
    "Estimulação Acústica Closed-Loop de Ondas Lentas…": [
     "9 · Fronteira da Gerociência e Sono"
+   ],
+   "Pressão de sono e adenosina": [
+    "Modelo de Dois Processos de Borbély"
+   ],
+   "Relógio supraquiasmático": [
+    "Pressão de sono e adenosina"
+   ],
+   "Modelo de dois processos": [
+    "Relógio supraquiasmático"
+   ],
+   "Luz como zeitgeber": [
+    "Zeitgebers e Arquitetura N1, N2, N3 e REM"
+   ],
+   "Estágios N1 a N3": [
+    "Luz como zeitgeber"
+   ],
+   "REM": [
+    "Estágios N1 a N3"
+   ],
+   "Ciclos da noite": [
+    "REM"
+   ],
+   "Luz pela manhã": [
+    "Ancoragem de Luz Matinal, Bloqueio Espectral Noturno…"
+   ],
+   "Escurecer a noite": [
+    "Ancoragem de Luz Matinal, Bloqueio Espectral Noturno…"
+   ],
+   "Quarto fresco": [
+    "Ancoragem de Luz Matinal, Bloqueio Espectral Noturno…"
+   ],
+   "Meia-vida da cafeína": [
+    "Farmacocinética da Cafeína/Álcool e Terapia…"
+   ],
+   "Álcool e REM": [
+    "Farmacocinética da Cafeína/Álcool e Terapia…"
+   ],
+   "Diário do sono": [
+    "Farmacocinética da Cafeína/Álcool e Terapia…"
+   ],
+   "Controle de estímulos": [
+    "Diário do sono"
+   ],
+   "Restrição de sono": [
+    "Controle de estímulos"
+   ],
+   "Simpático e parassimpático": [
+    "Equilíbrio Simpático vs. Parassimpático"
+   ],
+   "Medir a HRV": [
+    "Simpático e parassimpático"
+   ],
+   "Respiração lenta": [
+    "Medir a HRV"
+   ],
+   "Curva do cortisol": [
+    "Eixo HPA, Depuração Metabólica Glinfática em N3…"
+   ],
+   "Sistema glinfático": [
+    "Eixo HPA, Depuração Metabólica Glinfática em N3…"
+   ],
+   "Memória durante o sono": [
+    "Eixo HPA, Depuração Metabólica Glinfática em N3…"
+   ],
+   "Glicemia e insulina": [
+    "Sensibilidade à Insulina, Lipoproteínas Aterogênicas…"
+   ],
+   "Perfil lipídico e ApoB": [
+    "Sensibilidade à Insulina, Lipoproteínas Aterogênicas…"
+   ],
+   "Pressão e endotélio": [
+    "Sensibilidade à Insulina, Lipoproteínas Aterogênicas…"
+   ],
+   "VO2 máx": [
+    "Sensibilidade à Insulina, Lipoproteínas Aterogênicas…"
+   ],
+   "Fibras e diversidade do microbioma": [
+    "Eixo Intestino-Cérebro, Diversidade do Microbioma…"
+   ],
+   "Eixo intestino-cérebro": [
+    "Fibras e diversidade do microbioma"
+   ],
+   "Exames preventivos": [
+    "Eixo Intestino-Cérebro, Diversidade do Microbioma…"
+   ],
+   "Sinais de apneia": [
+    "Apneia Obstrutiva do Sono e Síndrome das Pernas…"
+   ],
+   "Polissonografia e IAH": [
+    "Sinais de apneia"
+   ],
+   "CPAP": [
+    "Polissonografia e IAH"
+   ],
+   "Pernas inquietas": [
+    "Apneia Obstrutiva do Sono e Síndrome das Pernas…"
+   ],
+   "Atraso e avanço de fase": [
+    "Distúrbios de Fase, Narcolepsia e Leitura…"
+   ],
+   "Narcolepsia e orexina": [
+    "Distúrbios de Fase, Narcolepsia e Leitura…"
+   ],
+   "Ler um hipnograma": [
+    "Distúrbios de Fase, Narcolepsia e Leitura…"
+   ],
+   "GH e sono profundo": [
+    "Pulsos de GH em Ondas Lentas, Testosterona, Eixo…"
+   ],
+   "Testosterona e tireoide": [
+    "Pulsos de GH em Ondas Lentas, Testosterona, Eixo…"
+   ],
+   "Leptina e grelina": [
+    "Pulsos de GH em Ondas Lentas, Testosterona, Eixo…"
+   ],
+   "Relógios periféricos": [
+    "Relógios Periféricos Hepáticos/Musculares e Janelas…"
+   ],
+   "Horário das refeições": [
+    "Relógios periféricos"
+   ],
+   "Alimentação em janela": [
+    "Horário das refeições"
+   ],
+   "Homeostase sináptica": [
+    "Hipótese da Homeostase Sináptica e Replay…"
+   ],
+   "Fusos e ripples": [
+    "Hipótese da Homeostase Sináptica e Replay…"
+   ],
+   "Consolidação": [
+    "Fusos e ripples"
+   ],
+   "Amiloide e tau": [
+    "Depuração de Beta-Amiloide/Tau, Prevenção…"
+   ],
+   "Fatores de risco modificáveis": [
+    "Amiloide e tau"
+   ],
+   "Reserva cognitiva": [
+    "Fatores de risco modificáveis"
+   ],
+   "Calendário de exames": [
+    "Rastreamento Precoce Cardiovascular, Oncológico…"
+   ],
+   "Escore de cálcio": [
+    "Calendário de exames"
+   ],
+   "Rastreio de câncer": [
+    "Rastreamento Precoce Cardiovascular, Oncológico…"
+   ],
+   "Densitometria": [
+    "Rastreamento Precoce Cardiovascular, Oncológico…"
+   ],
+   "Agonistas GABA": [
+    "Farmacologia Moderna do Sono: Antagonistas Duplos…"
+   ],
+   "Antagonistas de orexina": [
+    "Farmacologia Moderna do Sono: Antagonistas Duplos…"
+   ],
+   "Comparar riscos": [
+    "Antagonistas de orexina"
+   ],
+   "Trabalho em turnos": [
+    "Epigenética Ambiental, Impacto de Conexão Social…"
+   ],
+   "Conexão social": [
+    "Epigenética Ambiental, Impacto de Conexão Social…"
+   ],
+   "Epigenética ambiental": [
+    "Epigenética Ambiental, Impacto de Conexão Social…"
+   ],
+   "Doze marcas do envelhecimento": [
+    "12 Hallmarks of Aging"
+   ],
+   "Senescência": [
+    "Doze marcas do envelhecimento"
+   ],
+   "Mitocôndria": [
+    "12 Hallmarks of Aging"
+   ],
+   "Inflammaging": [
+    "12 Hallmarks of Aging"
+   ],
+   "Senolíticos": [
+    "Reprogramação Epigenética Parcial, Senolíticos…"
+   ],
+   "NAD+": [
+    "Reprogramação Epigenética Parcial, Senolíticos…"
+   ],
+   "Fatores de Yamanaka": [
+    "Reprogramação Epigenética Parcial, Senolíticos…"
+   ],
+   "Reprogramação parcial": [
+    "Fatores de Yamanaka"
+   ],
+   "Estimulação acústica em ondas lentas": [
+    "Estimulação Acústica Closed-Loop de Ondas Lentas…"
+   ],
+   "Reativação de memória dirigida": [
+    "Estimulação Acústica Closed-Loop de Ondas Lentas…"
    ]
   },
   "detalhes": {
@@ -2653,6 +5707,351 @@
    ],
    "Agricultura Celular, Proteínas Recombinantes…": [
     "9 · Fronteira da Gastronomia Científica"
+   ],
+   "Zona de perigo térmico": [
+    "Contaminação Cruzada, Zona de Perigo Térmico e Binômio…"
+   ],
+   "Tempo e temperatura": [
+    "Zona de perigo térmico"
+   ],
+   "Evitar contaminação cruzada": [
+    "Contaminação Cruzada, Zona de Perigo Térmico e Binômio…"
+   ],
+   "Higiene das mãos": [
+    "Contaminação Cruzada, Zona de Perigo Térmico e Binômio…"
+   ],
+   "Rotular e datar": [
+    "Controle de Estoque PEPS/FIFO e Boas Práticas…"
+   ],
+   "PEPS e FIFO": [
+    "Rotular e datar"
+   ],
+   "Boas práticas": [
+    "PEPS e FIFO"
+   ],
+   "Plano APPCC": [
+    "Boas práticas"
+   ],
+   "Inox, ferro e cobre": [
+    "Condutividade e Capacidade Térmica de Panelas e Pesagem…"
+   ],
+   "Curar o ferro fundido": [
+    "Inox, ferro e cobre"
+   ],
+   "Pesar em gramas": [
+    "Condutividade e Capacidade Térmica de Panelas e Pesagem…"
+   ],
+   "Empunhadura pinça": [
+    "Empunhadura Pinch Grip, Postura de Garra e Afiação"
+   ],
+   "Mão em garra": [
+    "Empunhadura pinça"
+   ],
+   "Chaira": [
+    "Mão em garra"
+   ],
+   "Afiar em pedra d'água": [
+    "Chaira"
+   ],
+   "Emincer": [
+    "Cortes Clássicos Uniformes: Julienne, Brunoise…"
+   ],
+   "Julienne": [
+    "Emincer"
+   ],
+   "Brunoise e macedoine": [
+    "Julienne"
+   ],
+   "Chiffonade": [
+    "Cortes Clássicos Uniformes: Julienne, Brunoise…"
+   ],
+   "Tourné": [
+    "Cortes Clássicos Uniformes: Julienne, Brunoise…"
+   ],
+   "Desossar frango": [
+    "Desossa de Aves, Limpeza de Cortes Bovinos e Filetagem…"
+   ],
+   "Limpar cortes bovinos": [
+    "Desossa de Aves, Limpeza de Cortes Bovinos e Filetagem…"
+   ],
+   "Cortar contra a fibra": [
+    "Limpar cortes bovinos"
+   ],
+   "Filetar peixe": [
+    "Desossa de Aves, Limpeza de Cortes Bovinos e Filetagem…"
+   ],
+   "Condução, convecção e radiação": [
+    "Transferência de Calor e Calor Seco"
+   ],
+   "Saltear": [
+    "Condução, convecção e radiação"
+   ],
+   "Grelhar": [
+    "Saltear"
+   ],
+   "Assar": [
+    "Grelhar"
+   ],
+   "Fritar": [
+    "Assar"
+   ],
+   "Secar e pré-aquecer": [
+    "Reação de Maillard e Caramelização"
+   ],
+   "Selar com Maillard": [
+    "Secar e pré-aquecer"
+   ],
+   "Deglaçar": [
+    "Selar com Maillard"
+   ],
+   "Caramelo": [
+    "Reação de Maillard e Caramelização"
+   ],
+   "Branquear": [
+    "Calor Úmido e Calor Misto"
+   ],
+   "Poché": [
+    "Branquear"
+   ],
+   "Vapor": [
+    "Poché"
+   ],
+   "Brasear": [
+    "Vapor"
+   ],
+   "Guisar": [
+    "Brasear"
+   ],
+   "Mirepoix e bouquet garni": [
+    "Mirepoix, Bouquet Garni, Sachet d'Épices e Fundos"
+   ],
+   "Fundo claro": [
+    "Mirepoix e bouquet garni"
+   ],
+   "Fundo escuro": [
+    "Fundo claro"
+   ],
+   "Fumet": [
+    "Mirepoix, Bouquet Garni, Sachet d'Épices e Fundos"
+   ],
+   "Dashi": [
+    "Mirepoix, Bouquet Garni, Sachet d'Épices e Fundos"
+   ],
+   "Roux": [
+    "Roux e os 5 Molhos-Mãe Franceses"
+   ],
+   "Bechamel": [
+    "Roux"
+   ],
+   "Velouté": [
+    "Bechamel"
+   ],
+   "Espagnole": [
+    "Velouté"
+   ],
+   "Molho de tomate": [
+    "Roux e os 5 Molhos-Mãe Franceses"
+   ],
+   "Hollandaise": [
+    "Roux e os 5 Molhos-Mãe Franceses"
+   ],
+   "Vinagrete": [
+    "Emulsões Estáveis e Instáveis"
+   ],
+   "Maionese": [
+    "Vinagrete"
+   ],
+   "Beurre blanc": [
+    "Maionese"
+   ],
+   "Reduzir um jus": [
+    "Emulsões Estáveis e Instáveis"
+   ],
+   "Ajustar o sal": [
+    "Equilíbrio Sensorial: Sal, Gordura, Acidez, Doçura…"
+   ],
+   "Equilibrar com acidez": [
+    "Ajustar o sal"
+   ],
+   "Gordura e doçura": [
+    "Equilibrar com acidez"
+   ],
+   "Amargor": [
+    "Gordura e doçura"
+   ],
+   "Umami e sinergia": [
+    "Equilíbrio Sensorial: Sal, Gordura, Acidez, Doçura…"
+   ],
+   "Proteínas e calor": [
+    "Desnaturação Proteica, Coagulação de Ovos…"
+   ],
+   "Pontos do ovo": [
+    "Proteínas e calor"
+   ],
+   "Gelatinizar amido": [
+    "Desnaturação Proteica, Coagulação de Ovos…"
+   ],
+   "Pectina e geleia": [
+    "Desnaturação Proteica, Coagulação de Ovos…"
+   ],
+   "Porcentagem do padeiro": [
+    "Porcentagem do Padeiro, Autólise, Desenvolvimento…"
+   ],
+   "Autólise": [
+    "Porcentagem do padeiro"
+   ],
+   "Sova e glúten": [
+    "Autólise"
+   ],
+   "Criar um levain": [
+    "Sova e glúten"
+   ],
+   "Pão de fermentação natural": [
+    "Criar um levain"
+   ],
+   "Massa quebrada": [
+    "Massas Batidas, Quebradas, Choux, Folhadas e Merengues"
+   ],
+   "Choux": [
+    "Massa quebrada"
+   ],
+   "Merengues": [
+    "Massas Batidas, Quebradas, Choux, Folhadas e Merengues"
+   ],
+   "Massas batidas": [
+    "Merengues"
+   ],
+   "Laminação e folhado": [
+    "Massas Batidas, Quebradas, Choux, Folhadas e Merengues"
+   ],
+   "Curva de temperagem": [
+    "Polimorfismo da Manteiga de Cacau e Temperagem…"
+   ],
+   "Tablagem e semeadura": [
+    "Curva de temperagem"
+   ],
+   "Bombons e cascas": [
+    "Tablagem e semeadura"
+   ],
+   "Brasileira regional": [
+    "Cozinha Brasileira Regional, Francesa, Italiana…"
+   ],
+   "Bases francesas": [
+    "Cozinha Brasileira Regional, Francesa, Italiana…"
+   ],
+   "Massas e molhos italianos": [
+    "Cozinha Brasileira Regional, Francesa, Italiana…"
+   ],
+   "Wok e caldos asiáticos": [
+    "Cozinha Brasileira Regional, Francesa, Italiana…"
+   ],
+   "Ficha técnica": [
+    "Composição Visual, Ficha Técnica e Engenharia…"
+   ],
+   "Custo do prato": [
+    "Ficha técnica"
+   ],
+   "Engenharia de cardápio": [
+    "Custo do prato"
+   ],
+   "Compor o empratamento": [
+    "Composição Visual, Ficha Técnica e Engenharia…"
+   ],
+   "Atividade de água e pH": [
+    "Sais de Cura, Controle de Atividade de Água, pH…"
+   ],
+   "Salga e sais de cura": [
+    "Atividade de água e pH"
+   ],
+   "Embutidos": [
+    "Salga e sais de cura"
+   ],
+   "Dry-aging": [
+    "Embutidos"
+   ],
+   "Salmoura de equilíbrio": [
+    "Confitagem, Salmoura de Equilíbrio, Pirólise da Madeira…"
+   ],
+   "Confit": [
+    "Salmoura de equilíbrio"
+   ],
+   "Lenha e combustão": [
+    "Confitagem, Salmoura de Equilíbrio, Pirólise da Madeira…"
+   ],
+   "Defumar a frio e a quente": [
+    "Lenha e combustão"
+   ],
+   "Compostos voláteis": [
+    "Química do Sabor"
+   ],
+   "Taninos e acidez": [
+    "Química do Sabor"
+   ],
+   "Harmonizar por contraste e afinidade": [
+    "Taninos e acidez"
+   ],
+   "Degustar vinho": [
+    "Enologia, Destilados, Extração de Café Especial…"
+   ],
+   "Destilados": [
+    "Degustar vinho"
+   ],
+   "Extração de café e TDS": [
+    "Enologia, Destilados, Extração de Café Especial…"
+   ],
+   "Coquetéis clássicos": [
+    "Enologia, Destilados, Extração de Café Especial…"
+   ],
+   "Mixologia técnica": [
+    "Coquetéis clássicos"
+   ],
+   "Sous-vide": [
+    "Gastronomia Molecular"
+   ],
+   "Hidrocoloides": [
+    "Sous-vide"
+   ],
+   "Esferificação": [
+    "Hidrocoloides"
+   ],
+   "Criogenia": [
+    "Gastronomia Molecular"
+   ],
+   "Liofilização": [
+    "Gastronomia Molecular"
+   ],
+   "Rotavapor": [
+    "Gastronomia Molecular"
+   ],
+   "Cultivar koji": [
+    "Fermentação de Precisão: Koji, Missôs, Shoyus e Garums…"
+   ],
+   "Missô": [
+    "Cultivar koji"
+   ],
+   "Shoyu": [
+    "Missô"
+   ],
+   "Garum enzimático": [
+    "Shoyu"
+   ],
+   "Percepção multissensorial": [
+    "Gastrofísica Multissensorial e Food Pairing…"
+   ],
+   "Análise por GC-MS": [
+    "Percepção multissensorial"
+   ],
+   "Pareamento computacional": [
+    "Análise por GC-MS"
+   ],
+   "Proteínas recombinantes": [
+    "Agricultura Celular, Proteínas Recombinantes…"
+   ],
+   "Carne cultivada": [
+    "Proteínas recombinantes"
+   ],
+   "Bioimpressão": [
+    "Carne cultivada"
    ]
   },
   "detalhes": {
@@ -2879,6 +6278,225 @@
    ],
    "Eletrofisiologia Vegetal, Sinalização em Redes…": [
     "9 · Fronteira da Ciência Vegetal"
+   ],
+   "Fotossíntese": [
+    "Fotossíntese, Respiração, Transpiração e Transporte…"
+   ],
+   "C3, C4 e CAM": [
+    "Fotossíntese"
+   ],
+   "Transpiração": [
+    "Fotossíntese, Respiração, Transpiração e Transporte…"
+   ],
+   "Xilema e floema": [
+    "Transpiração"
+   ],
+   "Luz PAR": [
+    "Radiação Fotossinteticamente Ativa, Fotoperiodismo…"
+   ],
+   "Fotoperíodo": [
+    "Radiação Fotossinteticamente Ativa, Fotoperiodismo…"
+   ],
+   "Zona climática do jardim": [
+    "Radiação Fotossinteticamente Ativa, Fotoperiodismo…"
+   ],
+   "Textura do solo": [
+    "Granulometria, Porosidade, pH e Capacidade de Troca…"
+   ],
+   "Porosidade e drenagem": [
+    "Textura do solo"
+   ],
+   "pH": [
+    "Porosidade e drenagem"
+   ],
+   "CTC": [
+    "pH"
+   ],
+   "NPK": [
+    "Macronutrientes, Micronutrientes, Micorrizas, Rizóbios…"
+   ],
+   "Micronutrientes": [
+    "NPK"
+   ],
+   "Diagnosticar deficiências": [
+    "Micronutrientes"
+   ],
+   "Compostagem quente": [
+    "Macronutrientes, Micronutrientes, Micorrizas, Rizóbios…"
+   ],
+   "Micorrizas e rizóbios": [
+    "Macronutrientes, Micronutrientes, Micorrizas, Rizóbios…"
+   ],
+   "Testar germinação": [
+    "Viabilidade, Quebra de Dormência, Escarificação…"
+   ],
+   "Escarificar": [
+    "Testar germinação"
+   ],
+   "Estratificar a frio": [
+    "Escarificar"
+   ],
+   "Estaca com auxina": [
+    "Propagação Vegetativa: Estaquia, Alporquia, Divisão…"
+   ],
+   "Divisão de touceira": [
+    "Estaca com auxina"
+   ],
+   "Alporquia": [
+    "Divisão de touceira"
+   ],
+   "Enxertia": [
+    "Alporquia"
+   ],
+   "Evapotranspiração": [
+    "Evapotranspiração, Gotejamento, Mulching e Dominância…"
+   ],
+   "Montar gotejamento": [
+    "Evapotranspiração"
+   ],
+   "Cobertura morta": [
+    "Evapotranspiração, Gotejamento, Mulching e Dominância…"
+   ],
+   "Dominância apical": [
+    "Poda de Formação, Frutificação e Limpeza; Manejo…"
+   ],
+   "Poda de limpeza": [
+    "Dominância apical"
+   ],
+   "Formação": [
+    "Poda de limpeza"
+   ],
+   "Frutificação": [
+    "Formação"
+   ],
+   "Monitorar pragas": [
+    "Poda de Formação, Frutificação e Limpeza; Manejo…"
+   ],
+   "Controle biológico": [
+    "Monitorar pragas"
+   ],
+   "Rotação de culturas": [
+    "Rotação de Culturas, Consórcio Alelopático e Composição…"
+   ],
+   "Consórcios": [
+    "Rotação de culturas"
+   ],
+   "Canteiro por estações e texturas": [
+    "Rotação de Culturas, Consórcio Alelopático e Composição…"
+   ],
+   "Ler o terreno": [
+    "Design em Permacultura e Agricultura Sintrópica…"
+   ],
+   "Valas de infiltração": [
+    "Ler o terreno"
+   ],
+   "Linha-chave": [
+    "Valas de infiltração"
+   ],
+   "Agrofloresta sintrópica": [
+    "Design em Permacultura e Agricultura Sintrópica…"
+   ],
+   "Temperatura e umidade": [
+    "Controle Ambiental e Déficit de Pressão de Vapor"
+   ],
+   "Calcular o VPD": [
+    "Temperatura e umidade"
+   ],
+   "Controlar a estufa": [
+    "Calcular o VPD"
+   ],
+   "Solução nutritiva": [
+    "Sistemas NFT, DWC, Aeroponia, Condutividade Elétrica…"
+   ],
+   "pH e condutividade": [
+    "Solução nutritiva"
+   ],
+   "Cultivo em DWC": [
+    "pH e condutividade"
+   ],
+   "NFT": [
+    "Cultivo em DWC"
+   ],
+   "Aeroponia": [
+    "NFT"
+   ],
+   "Compartimentalização de cortes": [
+    "Compartimentalização de Danos em Árvores e Avaliação…"
+   ],
+   "Avaliar risco de queda": [
+    "Compartimentalização de cortes"
+   ],
+   "Escolher a muda": [
+    "Arte do Bonsai e Cultivo de Epífitas/Orquídeas"
+   ],
+   "Aramação": [
+    "Escolher a muda"
+   ],
+   "Nebari": [
+    "Aramação"
+   ],
+   "Ramificação fina": [
+    "Nebari"
+   ],
+   "Orquídeas e epífitas": [
+    "Arte do Bonsai e Cultivo de Epífitas/Orquídeas"
+   ],
+   "Sucessão ecológica": [
+    "Sucessão Ecológica Secundária, Nucleação e Controle…"
+   ],
+   "Nucleação": [
+    "Sucessão ecológica"
+   ],
+   "Controlar invasoras": [
+    "Sucessão Ecológica Secundária, Nucleação e Controle…"
+   ],
+   "Guardar sementes crioulas": [
+    "Melhoramento Genético Participativo, Biochar…"
+   ],
+   "Selecionar": [
+    "Guardar sementes crioulas"
+   ],
+   "Biochar": [
+    "Melhoramento Genético Participativo, Biochar…"
+   ],
+   "Carbono no solo": [
+    "Biochar"
+   ],
+   "Assepsia": [
+    "Meio de Cultura Murashige & Skoog, Assepsia in Vitro…"
+   ],
+   "Meio MS": [
+    "Assepsia"
+   ],
+   "Hormônios": [
+    "Meio MS"
+   ],
+   "Micropropagação": [
+    "Hormônios"
+   ],
+   "Embriogênese somática": [
+    "Micropropagação"
+   ],
+   "Receitas de luz LED": [
+    "Agricultura Vertical Indoor e Fotobiologia…"
+   ],
+   "Fazenda vertical": [
+    "Receitas de luz LED"
+   ],
+   "Microbioma da rizosfera": [
+    "Engenharia do Microbioma da Rizosfera e Bioestimulantes…"
+   ],
+   "Bioestimulantes": [
+    "Microbioma da rizosfera"
+   ],
+   "Sinais elétricos nas plantas": [
+    "Eletrofisiologia Vegetal, Sinalização em Redes…"
+   ],
+   "Redes micorrízicas": [
+    "Eletrofisiologia Vegetal, Sinalização em Redes…"
+   ],
+   "Edição com CRISPR": [
+    "Eletrofisiologia Vegetal, Sinalização em Redes…"
    ]
   },
   "detalhes": {
@@ -3084,6 +6702,210 @@
    ],
    "Decodificação Bioacústica com IA e Biometria Vestível…": [
     "9 · Fronteira da Cognição Animal"
+   ],
+   "Os cinco domínios": [
+    "Modelo dos Cinco Domínios do Bem-Estar Animal"
+   ],
+   "Avaliar o seu animal": [
+    "Os cinco domínios"
+   ],
+   "Vacinas e parasitas": [
+    "Biossegurança, Controle Parasitário, Nutrição…"
+   ],
+   "Dieta da espécie": [
+    "Biossegurança, Controle Parasitário, Nutrição…"
+   ],
+   "Manejo sem estresse": [
+    "Biossegurança, Controle Parasitário, Nutrição…"
+   ],
+   "Quatro perguntas de Tinbergen": [
+    "Quatro Perguntas de Tinbergen"
+   ],
+   "Aplicar a um comportamento": [
+    "Quatro perguntas de Tinbergen"
+   ],
+   "Sinais de calma": [
+    "Calming Signals, Escada da Agressão, Janelas Sensíveis…"
+   ],
+   "Escada da agressão": [
+    "Sinais de calma"
+   ],
+   "Janela de socialização": [
+    "Calming Signals, Escada da Agressão, Janelas Sensíveis…"
+   ],
+   "Montar um etograma": [
+    "Calming Signals, Escada da Agressão, Janelas Sensíveis…"
+   ],
+   "Associação clássica": [
+    "Condicionamento Clássico"
+   ],
+   "Dessensibilização": [
+    "Associação clássica"
+   ],
+   "Contracondicionamento": [
+    "Dessensibilização"
+   ],
+   "Marcador": [
+    "Condicionamento Operante"
+   ],
+   "Captura": [
+    "Marcador"
+   ],
+   "Modelagem": [
+    "Captura"
+   ],
+   "Esquemas variáveis": [
+    "Modelagem"
+   ],
+   "Comando verbal": [
+    "Esquemas variáveis"
+   ],
+   "Alimentar": [
+    "Cinco Pilares do Enriquecimento Ambiental"
+   ],
+   "Cognitivo": [
+    "Cinco Pilares do Enriquecimento Ambiental"
+   ],
+   "Físico": [
+    "Cinco Pilares do Enriquecimento Ambiental"
+   ],
+   "Sensorial": [
+    "Cinco Pilares do Enriquecimento Ambiental"
+   ],
+   "Social": [
+    "Cinco Pilares do Enriquecimento Ambiental"
+   ],
+   "Toque cooperativo": [
+    "Cuidado Cooperativo Voluntário e Manejo…"
+   ],
+   "Botão de início": [
+    "Toque cooperativo"
+   ],
+   "Exame voluntário": [
+    "Botão de início"
+   ],
+   "Tratar medos": [
+    "Cuidado Cooperativo Voluntário e Manejo…"
+   ],
+   "Registrar o ABC": [
+    "Análise Funcional e Reforçamento Diferencial"
+   ],
+   "Hipótese de função": [
+    "Registrar o ABC"
+   ],
+   "Reforço diferencial": [
+    "Hipótese de função"
+   ],
+   "Encadeamento reverso": [
+    "Backward Chaining, Controle de Estímulos…"
+   ],
+   "Controle de estímulos": [
+    "Encadeamento reverso"
+   ],
+   "Abordagem construcional": [
+    "Controle de estímulos"
+   ],
+   "Sinais vitais": [
+    "Aferição de Parâmetros Vitais, Triagem de Emergências…"
+   ],
+   "Triagem": [
+    "Sinais vitais"
+   ],
+   "Contenção segura": [
+    "Triagem"
+   ],
+   "Primeiros socorros": [
+    "Aferição de Parâmetros Vitais, Triagem de Emergências…"
+   ],
+   "Necessidade energética": [
+    "Formulação de Dietas Balanceadas e Manejo Geriátrico"
+   ],
+   "Formular a dieta": [
+    "Necessidade energética"
+   ],
+   "Cuidar do animal idoso": [
+    "Formulação de Dietas Balanceadas e Manejo Geriátrico"
+   ],
+   "Trabalho de faro": [
+    "Faro de Busca/Resgate, Biodetecção Médica…"
+   ],
+   "Busca e detecção": [
+    "Trabalho de faro"
+   ],
+   "Cão de assistência": [
+    "Faro de Busca/Resgate, Biodetecção Médica…"
+   ],
+   "Terapia assistida": [
+    "Faro de Busca/Resgate, Biodetecção Médica…"
+   ],
+   "Ler o cavalo": [
+    "Equitation Science"
+   ],
+   "Pressão e alívio": [
+    "Ler o cavalo"
+   ],
+   "Dessensibilizar": [
+    "Pressão e alívio"
+   ],
+   "Recinto e temperatura": [
+    "Manejo de Aves, Répteis e Mamíferos Silvestres"
+   ],
+   "Iluminação UVB": [
+    "Recinto e temperatura"
+   ],
+   "Aves": [
+    "Manejo de Aves, Répteis e Mamíferos Silvestres"
+   ],
+   "Mamíferos silvestres": [
+    "Manejo de Aves, Répteis e Mamíferos Silvestres"
+   ],
+   "Reabilitar": [
+    "Reabilitação para Soltura sem Imprinting Humano…"
+   ],
+   "Evitar imprinting": [
+    "Reabilitar"
+   ],
+   "Treino antipredador": [
+    "Evitar imprinting"
+   ],
+   "Zona de fuga": [
+    "Zona de Fuga, Ponto de Equilíbrio e Projeto…"
+   ],
+   "Ponto de equilíbrio": [
+    "Zona de fuga"
+   ],
+   "Projetar o curral": [
+    "Ponto de equilíbrio"
+   ],
+   "Metacognição animal": [
+    "Senciência, Teoria da Mente, Metacognição e Consciência…"
+   ],
+   "Corvídeos": [
+    "Senciência, Teoria da Mente, Metacognição e Consciência…"
+   ],
+   "Cefalópodes": [
+    "Senciência, Teoria da Mente, Metacognição e Consciência…"
+   ],
+   "Cetáceos": [
+    "Senciência, Teoria da Mente, Metacognição e Consciência…"
+   ],
+   "Gravar vídeos": [
+    "Etologia Computacional e Pose Estimation sem Marcadores"
+   ],
+   "Marcar pontos": [
+    "Gravar vídeos"
+   ],
+   "Pose com DeepLabCut": [
+    "Marcar pontos"
+   ],
+   "Gravar vocalizações": [
+    "Decodificação Bioacústica com IA e Biometria Vestível…"
+   ],
+   "Classificar com IA": [
+    "Gravar vocalizações"
+   ],
+   "Sensores vestíveis": [
+    "Decodificação Bioacústica com IA e Biometria Vestível…"
    ]
   },
   "detalhes": {
@@ -3289,6 +7111,219 @@
    ],
    "Monitoramento de Biodiversidade Aquática e Migrações…": [
     "9 · Fronteira Hidroacústica e eDNA"
+   ],
+   "Ação e potência da vara": [
+    "Ação e Poder de Varas; Molinete, Carretilha e Fly"
+   ],
+   "Molinete": [
+    "Ação e potência da vara"
+   ],
+   "Carretilha": [
+    "Molinete"
+   ],
+   "Fly": [
+    "Carretilha"
+   ],
+   "Escolher a linha": [
+    "Monofilamento, Fluorocarbono, Multifilamento e Nós…"
+   ],
+   "Nó Palomar e Uni": [
+    "Escolher a linha"
+   ],
+   "Emendas Albright e SF": [
+    "Nó Palomar e Uni"
+   ],
+   "Bimini": [
+    "Emendas Albright e SF"
+   ],
+   "Arremesso overhead": [
+    "Overhead, Pitching, Flipping, Skipping e Loop Control…"
+   ],
+   "Pitching e flipping": [
+    "Arremesso overhead"
+   ],
+   "Skipping": [
+    "Pitching e flipping"
+   ],
+   "Fly casting": [
+    "Overhead, Pitching, Flipping, Skipping e Loop Control…"
+   ],
+   "Double haul": [
+    "Fly casting"
+   ],
+   "Regular o freio": [
+    "Iscas de Superfície, Meia-Água, Fundo, Soft Baits…"
+   ],
+   "Iscas de superfície": [
+    "Regular o freio"
+   ],
+   "Meia-água": [
+    "Iscas de superfície"
+   ],
+   "Fundo e soft": [
+    "Meia-água"
+   ],
+   "Ler remansos e corredeiras": [
+    "Hidrodinâmica Fluvial"
+   ],
+   "Achar estruturas": [
+    "Hidrodinâmica Fluvial"
+   ],
+   "Termoclina e oxigênio": [
+    "Hidrodinâmica Fluvial"
+   ],
+   "Tábua de marés": [
+    "Ciclos de Maré, Pressão Barométrica, Frentes Frias…"
+   ],
+   "Sizígia e quadratura": [
+    "Tábua de marés"
+   ],
+   "Pressão e frentes frias": [
+    "Ciclos de Maré, Pressão Barométrica, Frentes Frias…"
+   ],
+   "Solunar": [
+    "Ciclos de Maré, Pressão Barométrica, Frentes Frias…"
+   ],
+   "Linha lateral": [
+    "Linha Lateral, Olfato, Visão Cromática e Ângulo Crítico…"
+   ],
+   "Olfato": [
+    "Linha Lateral, Olfato, Visão Cromática e Ângulo Crítico…"
+   ],
+   "Visão e janela de Snell": [
+    "Linha Lateral, Olfato, Visão Cromática e Ângulo Crítico…"
+   ],
+   "Anzol sem farpa": [
+    "Anzóis sem Farpa, Manejo de Barotrauma, Respeito à…"
+   ],
+   "Soltar com cuidado": [
+    "Anzol sem farpa"
+   ],
+   "Barotrauma": [
+    "Soltar com cuidado"
+   ],
+   "Piracema, licença e cotas": [
+    "Anzóis sem Farpa, Manejo de Barotrauma, Respeito à…"
+   ],
+   "Identificar insetos": [
+    "Entomologia Aquática e Atado de Moscas…"
+   ],
+   "Atar ninfas": [
+    "Identificar insetos"
+   ],
+   "Moscas secas": [
+    "Atar ninfas"
+   ],
+   "Streamers": [
+    "Moscas secas"
+   ],
+   "Achar a espinha do blank": [
+    "Rod Building Customizado: Espinha do Blank, Espaçamento…"
+   ],
+   "Reel seat": [
+    "Achar a espinha do blank"
+   ],
+   "Passadores": [
+    "Reel seat"
+   ],
+   "Acabamento em epóxi": [
+    "Passadores"
+   ],
+   "Ler a praia": [
+    "Surfcasting, Estuários e Manguezais"
+   ],
+   "Chicotes e chumbadas": [
+    "Ler a praia"
+   ],
+   "Arremesso de praia": [
+    "Chicotes e chumbadas"
+   ],
+   "Estuários e mangues": [
+    "Surfcasting, Estuários e Manguezais"
+   ],
+   "Corrico": [
+    "Pesca Oceânica, Corrico, Vertical Jigging e Correntes…"
+   ],
+   "Jigging vertical": [
+    "Corrico"
+   ],
+   "Correntes pelágicas": [
+    "Pesca Oceânica, Corrico, Vertical Jigging e Correntes…"
+   ],
+   "Ler carta náutica": [
+    "Cartas Náuticas, Plotter GPS, Radar e Regras…"
+   ],
+   "GPS e plotter": [
+    "Ler carta náutica"
+   ],
+   "Radar": [
+    "GPS e plotter"
+   ],
+   "Regras RIPEAM": [
+    "Radar"
+   ],
+   "Frequências do sonar": [
+    "Acústica CHIRP, Frequências, Cone de Varredura…"
+   ],
+   "Cone e separação de alvos": [
+    "Frequências do sonar"
+   ],
+   "CHIRP": [
+    "Cone e separação de alvos"
+   ],
+   "Motor elétrico com âncora GPS": [
+    "Acústica CHIRP, Frequências, Cone de Varredura…"
+   ],
+   "Cadeia trófica": [
+    "Migrações Reprodutivas, Bioenergética de Predadores…"
+   ],
+   "Migração reprodutiva": [
+    "Cadeia trófica"
+   ],
+   "Bioenergética": [
+    "Migração reprodutiva"
+   ],
+   "Contagem de estoques": [
+    "Manejo Comunitário Sustentável de Estoques Pesqueiros"
+   ],
+   "Acordos de pesca": [
+    "Contagem de estoques"
+   ],
+   "Manejo do pirarucu": [
+    "Acordos de pesca"
+   ],
+   "Oxigênio, amônia e nitrito": [
+    "Qualidade de Água e Genética de Populações"
+   ],
+   "Alcalinidade": [
+    "Oxigênio, amônia e nitrito"
+   ],
+   "Genética de populações": [
+    "Qualidade de Água e Genética de Populações"
+   ],
+   "Side e down imaging": [
+    "Side-Imaging, Down-Imaging e Forward-Facing Sonar…"
+   ],
+   "Sonar ao vivo": [
+    "Side e down imaging"
+   ],
+   "Mapear o fundo em 3D": [
+    "Batimetria Colaborativa 3D e Telemetria…"
+   ],
+   "Marcação acústica": [
+    "Batimetria Colaborativa 3D e Telemetria…"
+   ],
+   "Tags por satélite": [
+    "Marcação acústica"
+   ],
+   "Coletar eDNA": [
+    "Monitoramento de Biodiversidade Aquática e Migrações…"
+   ],
+   "Sequenciar": [
+    "Coletar eDNA"
+   ],
+   "Interpretar": [
+    "Sequenciar"
    ]
   },
   "detalhes": {
@@ -3541,6 +7576,210 @@
    ],
    "Segmentação Semântica e PLN Sínico": [
     "Mandarim 9 · Fronteira da Sinologia e PLN"
+   ],
+   "Quatro tons isolados": [
+    "4 Tons Contorno + Tom Neutro e Regras de Sândi Tonal"
+   ],
+   "Pares de tons": [
+    "Quatro tons isolados"
+   ],
+   "Sândi do terceiro tom": [
+    "Pares de tons"
+   ],
+   "Tons de 不 e 一": [
+    "Sândi do terceiro tom"
+   ],
+   "Iniciais zh, ch, sh e r": [
+    "Consoantes Retroflexas, Alveolopalatais, Pares Mínimos…"
+   ],
+   "j, q e x": [
+    "Iniciais zh, ch, sh e r"
+   ],
+   "Pares mínimos": [
+    "j, q e x"
+   ],
+   "Shadowing": [
+    "Pares mínimos"
+   ],
+   "Traços básicos": [
+    "8 Traços Fundamentais e Ordem Canônica dos Traços"
+   ],
+   "Ordem dos traços": [
+    "Traços básicos"
+   ],
+   "Escrever os 100 primeiros": [
+    "Ordem dos traços"
+   ],
+   "Radicais frequentes": [
+    "214 Radicais de Kangxi e Formação Liushu"
+   ],
+   "Compostos fono-semânticos": [
+    "Radicais frequentes"
+   ],
+   "Consultar dicionário por radical": [
+    "Compostos fono-semânticos"
+   ],
+   "Reconhecer os dois sistemas": [
+    "Caracteres Simplificados vs. Tradicionais"
+   ],
+   "Pares mais comuns": [
+    "Reconhecer os dois sistemas"
+   ],
+   "Ordem SVO": [
+    "Ordem SVO, Estrutura Tópico-Comentário e Palavras…"
+   ],
+   "Tópico-comentário": [
+    "Ordem SVO"
+   ],
+   "Classificadores 个, 本, 张 e 件": [
+    "Ordem SVO, Estrutura Tópico-Comentário e Palavras…"
+   ],
+   "Partícula 的": [
+    "Partículas Estruturais e Modais e Verbos Modais"
+   ],
+   "Perguntas com 吗 e 呢": [
+    "Partículas Estruturais e Modais e Verbos Modais"
+   ],
+   "Sugestões com 吧": [
+    "Partículas Estruturais e Modais e Verbos Modais"
+   ],
+   "Verbos 会, 能 e 可以": [
+    "Partículas Estruturais e Modais e Verbos Modais"
+   ],
+   "了": [
+    "Marcadores de Aspecto e Complementos Resultativos…"
+   ],
+   "过": [
+    "了"
+   ],
+   "着": [
+    "过"
+   ],
+   "Complementos resultativos": [
+    "Marcadores de Aspecto e Complementos Resultativos…"
+   ],
+   "Direcionais": [
+    "Complementos resultativos"
+   ],
+   "Potenciais": [
+    "Direcionais"
+   ],
+   "Construção 把": [
+    "Construção com 把, voz passiva 被 e comparações com 比"
+   ],
+   "Passiva 被": [
+    "Construção 把"
+   ],
+   "Comparar com 比": [
+    "Construção com 把, voz passiva 被 e comparações com 比"
+   ],
+   "Primeiros 20 chengyu": [
+    "Expressões Idiomáticas de 4 Caracteres e Provérbios"
+   ],
+   "Origem das histórias": [
+    "Primeiros 20 chengyu"
+   ],
+   "Usar em contexto": [
+    "Origem das histórias"
+   ],
+   "Fala coloquial": [
+    "Diferenciação entre Kouyu e Shumianyu"
+   ],
+   "Registro escrito": [
+    "Fala coloquial"
+   ],
+   "Ler notícias": [
+    "Registro escrito"
+   ],
+   "Mianzi e guanxi": [
+    "Pragmática Cultural: Mianzi, Guanxi e Estratégias…"
+   ],
+   "Recusar com polidez": [
+    "Mianzi e guanxi"
+   ],
+   "Conectivos literários": [
+    "Conjunções de Estilo Literário e Redação Argumentativa…"
+   ],
+   "Parágrafo argumentativo": [
+    "Conectivos literários"
+   ],
+   "Ensaio": [
+    "Parágrafo argumentativo"
+   ],
+   "Contos de Lu Xun": [
+    "Leitura Integral de Lu Xun, Lao She, Yu Hua, Mo Yan…"
+   ],
+   "Lao She e Yu Hua": [
+    "Contos de Lu Xun"
+   ],
+   "Mo Yan e Liu Cixin": [
+    "Lao She e Yu Hua"
+   ],
+   "3.000 hanzi": [
+    "Domínio de 5.000+ Hanzi e Compreensão Auditiva…"
+   ],
+   "5.000 hanzi": [
+    "3.000 hanzi"
+   ],
+   "Sotaques do norte e do sul": [
+    "Domínio de 5.000+ Hanzi e Compreensão Auditiva…"
+   ],
+   "Partículas clássicas": [
+    "Sintaxe Monossilábica do Chinês Clássico e Partículas…"
+   ],
+   "Sintaxe do wenyan": [
+    "Partículas clássicas"
+   ],
+   "Traduzir parábolas": [
+    "Sintaxe do wenyan"
+   ],
+   "Analectos": [
+    "Leitura de Analectos de Confúcio, Dao De Jing e Poesia…"
+   ],
+   "Dao De Jing": [
+    "Analectos"
+   ],
+   "Poesia Tang": [
+    "Dao De Jing"
+   ],
+   "Tomar notas": [
+    "Interpretação Simultânea/Consecutiva e Uso…"
+   ],
+   "Consecutiva": [
+    "Tomar notas"
+   ],
+   "Simultânea": [
+    "Consecutiva"
+   ],
+   "Dicionários etimológicos": [
+    "Interpretação Simultânea/Consecutiva e Uso…"
+   ],
+   "Edições comentadas": [
+    "Exegese Filológica de Textos Pré-Qin"
+   ],
+   "Variantes textuais": [
+    "Edições comentadas"
+   ],
+   "Manuscritos de bambu": [
+    "Variantes textuais"
+   ],
+   "Ossos oraculares": [
+    "Paleografia Chinesa: Ossos Oraculares e Inscrições…"
+   ],
+   "Inscrições em bronze": [
+    "Ossos oraculares"
+   ],
+   "Cantonês, wu, min e hakka": [
+    "Dialetologia Sínica e Reconstrução Fonológica do Chinês…"
+   ],
+   "Reconstrução do chinês médio": [
+    "Cantonês, wu, min e hakka"
+   ],
+   "Segmentação de palavras": [
+    "Segmentação Semântica e PLN Sínico"
+   ],
+   "Modelos de língua para chinês": [
+    "Segmentação de palavras"
    ]
   },
   "detalhes": {
@@ -3752,6 +7991,213 @@
    ],
    "Autoficção Híbrida e Coautoria Dialógica Assistida por…": [
     "9 · Fronteira Experimental e Híbrida"
+   ],
+   "Cortar advérbios": [
+    "Sujeito Concreto + Verbo Forte"
+   ],
+   "Verbos fortes": [
+    "Cortar advérbios"
+   ],
+   "Voz ativa": [
+    "Verbos fortes"
+   ],
+   "Desfazer nominalizações": [
+    "Voz ativa"
+   ],
+   "Pontuação": [
+    "Pontuação Rítmica, Paralelismo Sintático, Coesão…"
+   ],
+   "Paralelismo": [
+    "Pontuação Rítmica, Paralelismo Sintático, Coesão…"
+   ],
+   "Coesão": [
+    "Pontuação Rítmica, Paralelismo Sintático, Coesão…"
+   ],
+   "Coerência": [
+    "Coesão"
+   ],
+   "Tópico frasal": [
+    "Unidade de Parágrafo, Tópico Frasal, Variedade…"
+   ],
+   "Um assunto por parágrafo": [
+    "Tópico frasal"
+   ],
+   "Transições": [
+    "Um assunto por parágrafo"
+   ],
+   "Variar o ritmo": [
+    "Transições"
+   ],
+   "Pirâmide invertida": [
+    "Pirâmide Invertida e Pirâmide de Minto"
+   ],
+   "Conclusão primeiro": [
+    "Pirâmide Invertida e Pirâmide de Minto"
+   ],
+   "Agrupar argumentos": [
+    "Conclusão primeiro"
+   ],
+   "Cena e sumário": [
+    "Cena vs. Sumário, \"Show, Don't Tell\" e Ponto de Vista"
+   ],
+   "Mostrar em vez de contar": [
+    "Cena e sumário"
+   ],
+   "Primeira e terceira pessoa": [
+    "Mostrar em vez de contar"
+   ],
+   "Distância psíquica": [
+    "Primeira e terceira pessoa"
+   ],
+   "Desejo do personagem": [
+    "Desejo, Conflito Interno/Externo, Arco de Transformação…"
+   ],
+   "Conflito": [
+    "Desejo do personagem"
+   ],
+   "Arco": [
+    "Conflito"
+   ],
+   "Diálogo com subtexto": [
+    "Desejo, Conflito Interno/Externo, Arco de Transformação…"
+   ],
+   "Revisão estrutural": [
+    "Ciclos de Revisão: Edição Estrutural, Line Editing…"
+   ],
+   "Linha a linha": [
+    "Revisão estrutural"
+   ],
+   "Revisão final": [
+    "Linha a linha"
+   ],
+   "Ler em voz alta": [
+    "Cadência Prosódica, Metáfora Viva vs. Clichê e Teste…"
+   ],
+   "Cadência": [
+    "Ler em voz alta"
+   ],
+   "Trocar clichês por imagens": [
+    "Cadência Prosódica, Metáfora Viva vs. Clichê e Teste…"
+   ],
+   "Efeito único": [
+    "Teoria do Conto"
+   ],
+   "Iceberg": [
+    "Efeito único"
+   ],
+   "Final do conto": [
+    "Iceberg"
+   ],
+   "Observar o cotidiano": [
+    "Crônica Cotidiana e Ensaio Pessoal/Crítico"
+   ],
+   "Crônica": [
+    "Observar o cotidiano"
+   ],
+   "Ensaio pessoal": [
+    "Crônica Cotidiana e Ensaio Pessoal/Crítico"
+   ],
+   "Ensaio crítico": [
+    "Ensaio pessoal"
+   ],
+   "Premissa": [
+    "Arquitetura vs. Descoberta e Escaleta de Capítulos"
+   ],
+   "Escaleta": [
+    "Premissa"
+   ],
+   "Primeiro rascunho": [
+    "Escaleta"
+   ],
+   "Escrever descobrindo": [
+    "Arquitetura vs. Descoberta e Escaleta de Capítulos"
+   ],
+   "Subtramas": [
+    "Subtramas, Manejo do Tempo Narrativo e Worldbuilding…"
+   ],
+   "Flashback e antecipação": [
+    "Subtramas"
+   ],
+   "Regras do mundo": [
+    "Subtramas, Manejo do Tempo Narrativo e Worldbuilding…"
+   ],
+   "Imagem poética": [
+    "Métrica, Ritmo, Encavalgamento, Imagem Poética e Verso…"
+   ],
+   "Métrica": [
+    "Imagem poética"
+   ],
+   "Enjambement": [
+    "Métrica"
+   ],
+   "Verso livre": [
+    "Enjambement"
+   ],
+   "Estrutura em três atos": [
+    "Roteiro Cinematográfico e Dramaturgia Teatral"
+   ],
+   "Beat sheet": [
+    "Estrutura em três atos"
+   ],
+   "Formato de roteiro": [
+    "Beat sheet"
+   ],
+   "Cena teatral": [
+    "Roteiro Cinematográfico e Dramaturgia Teatral"
+   ],
+   "Sinopse": [
+    "Book Proposal, Query Letter, Agenciamento Literário…"
+   ],
+   "Query letter": [
+    "Sinopse"
+   ],
+   "Proposta": [
+    "Query letter"
+   ],
+   "Contratos e direitos": [
+    "Book Proposal, Query Letter, Agenciamento Literário…"
+   ],
+   "Ler como tradutor": [
+    "Tradução Literária"
+   ],
+   "Escolher uma estratégia": [
+    "Ler como tradutor"
+   ],
+   "Revisar a tradução": [
+    "Escolher uma estratégia"
+   ],
+   "Pesquisar": [
+    "Imersão Documental, Entrevista em Profundidade, Perfil…"
+   ],
+   "Entrevistar": [
+    "Pesquisar"
+   ],
+   "Checar fatos": [
+    "Entrevistar"
+   ],
+   "Perfil narrativo": [
+    "Checar fatos"
+   ],
+   "Ética com as fontes": [
+    "Imersão Documental, Entrevista em Profundidade, Perfil…"
+   ],
+   "Lipograma": [
+    "Escrita sob Restrições Formais"
+   ],
+   "Exercícios do Oulipo": [
+    "Lipograma"
+   ],
+   "Narrativa não linear": [
+    "Ficção Ergódica, Hipertexto e Narrativas Não-Lineares"
+   ],
+   "Hipertexto ramificado": [
+    "Narrativa não linear"
+   ],
+   "Escrever autoficção": [
+    "Autoficção Híbrida e Coautoria Dialógica Assistida por…"
+   ],
+   "Usar IA como interlocutora sem perder a voz": [
+    "Autoficção Híbrida e Coautoria Dialógica Assistida por…"
    ]
   },
   "detalhes": {
@@ -3957,6 +8403,222 @@
    ],
    "Fluxos Híbridos: Traço Manual + Motores Physically…": [
     "9 · Fronteira do Desenho Expandido"
+   ],
+   "Desenhar com o ombro": [
+    "Controle Motor pelo Ombro/Cotovelo, Linhas Contínuas…"
+   ],
+   "Linhas com ghosting": [
+    "Desenhar com o ombro"
+   ],
+   "Elipses": [
+    "Linhas com ghosting"
+   ],
+   "Contorno cego": [
+    "Contorno Cego, Espaços Negativos, Ângulos Relativos…"
+   ],
+   "Espaços negativos": [
+    "Contorno cego"
+   ],
+   "Ângulos": [
+    "Espaços negativos"
+   ],
+   "Sight-size": [
+    "Ângulos"
+   ],
+   "Cubo e cilindro": [
+    "Construção de Sólidos Primitivos, Interseções e Linhas…"
+   ],
+   "Esfera e cone": [
+    "Cubo e cilindro"
+   ],
+   "Interseções": [
+    "Esfera e cone"
+   ],
+   "Contorno cruzado": [
+    "Interseções"
+   ],
+   "Um ponto de fuga": [
+    "Perspectiva com 1, 2, 3, 4 e 5 Pontos de Fuga, Cone…"
+   ],
+   "Dois": [
+    "Um ponto de fuga"
+   ],
+   "Três": [
+    "Dois"
+   ],
+   "Curvilínea": [
+    "Três"
+   ],
+   "Perspectiva atmosférica": [
+    "Perspectiva com 1, 2, 3, 4 e 5 Pontos de Fuga, Cone…"
+   ],
+   "Dois valores": [
+    "Agrupamento de Valores"
+   ],
+   "Notan": [
+    "Dois valores"
+   ],
+   "Cinco valores": [
+    "Notan"
+   ],
+   "Sombra própria e projetada": [
+    "Anatomia da Sombra e Hachuras"
+   ],
+   "Terminador": [
+    "Sombra própria e projetada"
+   ],
+   "Luz refletida e oclusão": [
+    "Terminador"
+   ],
+   "Hachuras": [
+    "Anatomia da Sombra e Hachuras"
+   ],
+   "Linha de ação": [
+    "Desenho Gestual Dinâmico, Linha de Ação e Ritmo Corporal"
+   ],
+   "Poses de 30 segundos": [
+    "Linha de ação"
+   ],
+   "Poses de 5 minutos": [
+    "Poses de 30 segundos"
+   ],
+   "Manequim": [
+    "Manequim Estrutural, Esqueleto, Marcos Ósseos…"
+   ],
+   "Caixa torácica e pelve": [
+    "Manequim"
+   ],
+   "Marcos ósseos": [
+    "Caixa torácica e pelve"
+   ],
+   "Músculos": [
+    "Marcos ósseos"
+   ],
+   "Thumbnails": [
+    "Thumbnails, Hierarquia Visual, Proporção Áurea, Regra…"
+   ],
+   "Regra dos terços": [
+    "Thumbnails"
+   ],
+   "Hierarquia e contraste": [
+    "Regra dos terços"
+   ],
+   "Massas": [
+    "Hierarquia e contraste"
+   ],
+   "Sketch em locação": [
+    "Urban Sketching em Locação e Construção de Biblioteca…"
+   ],
+   "Desenhar de memória": [
+    "Urban Sketching em Locação e Construção de Biblioteca…"
+   ],
+   "Plantígrados": [
+    "Anatomia Comparada"
+   ],
+   "Digitígrados": [
+    "Anatomia Comparada"
+   ],
+   "Ungulados": [
+    "Anatomia Comparada"
+   ],
+   "Aves": [
+    "Anatomia Comparada"
+   ],
+   "Pontos de tensão": [
+    "Física do Tecido, Pontos de Tensão e os 7 Tipos…"
+   ],
+   "Dobra em tubo": [
+    "Pontos de tensão"
+   ],
+   "Zigue-zague e espiral": [
+    "Dobra em tubo"
+   ],
+   "Fralda e travas": [
+    "Zigue-zague e espiral"
+   ],
+   "Planos da cabeça": [
+    "Planos da Cabeça, Retrato, Expressões e Caricatura"
+   ],
+   "Método Loomis": [
+    "Planos da cabeça"
+   ],
+   "Retrato": [
+    "Método Loomis"
+   ],
+   "Expressões": [
+    "Retrato"
+   ],
+   "Caricatura": [
+    "Expressões"
+   ],
+   "Planos de câmera": [
+    "Narrativa Sequencial: Quadrinhos e Storyboard"
+   ],
+   "Regra dos 180 graus": [
+    "Planos de câmera"
+   ],
+   "Storyboard": [
+    "Regra dos 180 graus"
+   ],
+   "Página de quadrinhos": [
+    "Storyboard"
+   ],
+   "Pena": [
+    "Pena de Mergulho, Pincel, Aguada de Nanquim e Técnica…"
+   ],
+   "Pincel e nanquim": [
+    "Pena de Mergulho, Pincel, Aguada de Nanquim e Técnica…"
+   ],
+   "Aguada": [
+    "Pincel e nanquim"
+   ],
+   "Três lápis": [
+    "Pena de Mergulho, Pincel, Aguada de Nanquim e Técnica…"
+   ],
+   "Aquarela": [
+    "Aquarela, Guache e Transposição para Pintura/Desenho…"
+   ],
+   "Guache": [
+    "Aquarela"
+   ],
+   "Pintura digital": [
+    "Aquarela, Guache e Transposição para Pintura/Desenho…"
+   ],
+   "Silhuetas": [
+    "Silhueta Legível, Linguagem de Formas, Iteração Rápida…"
+   ],
+   "Linguagem de formas": [
+    "Silhuetas"
+   ],
+   "Iterações": [
+    "Linguagem de formas"
+   ],
+   "Folha de detalhes": [
+    "Iterações"
+   ],
+   "Desenhar em VR": [
+    "Desenho Espacial Volumétrico 3D em Realidade Virtual"
+   ],
+   "Escultura volumétrica": [
+    "Desenhar em VR"
+   ],
+   "Referência científica": [
+    "Ilustração Científica, Médica e Paleoarte…"
+   ],
+   "Prancha médica ou botânica": [
+    "Referência científica"
+   ],
+   "Paleoarte": [
+    "Ilustração Científica, Médica e Paleoarte…"
+   ],
+   "Traço manual": [
+    "Fluxos Híbridos: Traço Manual + Motores Physically…"
+   ],
+   "Base 3D": [
+    "Traço manual"
+   ],
+   "Render PBR": [
+    "Base 3D"
    ]
   },
   "detalhes": {
@@ -4162,6 +8824,252 @@
    ],
    "Composição Algorítmica, Live Coding e Síntese Neural": [
     "9 · Fronteira Pós-Tonal e Generativa"
+   ],
+   "Altura e duração": [
+    "Propriedades do Som"
+   ],
+   "Intensidade e timbre": [
+    "Altura e duração"
+   ],
+   "Série harmônica": [
+    "Intensidade e timbre"
+   ],
+   "Pulso": [
+    "Compassos Simples/Compostos/Irregulares, Síncope…"
+   ],
+   "Compassos simples e compostos": [
+    "Pulso"
+   ],
+   "Síncope": [
+    "Compassos simples e compostos"
+   ],
+   "Compassos irregulares": [
+    "Síncope"
+   ],
+   "Polirritmia": [
+    "Compassos irregulares"
+   ],
+   "Ler as claves": [
+    "Compassos Simples/Compostos/Irregulares, Síncope…"
+   ],
+   "Intervalos": [
+    "Classificação de Intervalos, Ciclo das Quintas…"
+   ],
+   "Escala maior": [
+    "Intervalos"
+   ],
+   "Ciclo das quintas": [
+    "Escala maior"
+   ],
+   "Escalas menores": [
+    "Ciclo das quintas"
+   ],
+   "Solfejo com dó móvel": [
+    "Modos Gregos, Escalas Pentatônicas/Simétricas, Solfejo…"
+   ],
+   "Ditado": [
+    "Solfejo com dó móvel"
+   ],
+   "Modos gregos": [
+    "Ditado"
+   ],
+   "Pentatônicas e simétricas": [
+    "Modos gregos"
+   ],
+   "Tríades": [
+    "Campos Harmônicos, Tríades, Tétrades, Tensões/Extensões…"
+   ],
+   "Campo harmônico": [
+    "Tríades"
+   ],
+   "Tétrades": [
+    "Campo harmônico"
+   ],
+   "Cadências": [
+    "Tétrades"
+   ],
+   "Tensões 9, 11 e 13": [
+    "Cadências"
+   ],
+   "Funções T, S e D": [
+    "Funções Harmônicas, Dominantes Secundários, SubV7…"
+   ],
+   "II-V-I": [
+    "Funções T, S e D"
+   ],
+   "Dominantes secundários": [
+    "II-V-I"
+   ],
+   "SubV7": [
+    "Dominantes secundários"
+   ],
+   "Empréstimo modal": [
+    "Funções Harmônicas, Dominantes Secundários, SubV7…"
+   ],
+   "Harmonia modal": [
+    "Empréstimo modal"
+   ],
+   "Coral a quatro vozes": [
+    "Condução de Vozes, Contraponto Modal e Contraponto Tonal"
+   ],
+   "Espécies de Fux": [
+    "Coral a quatro vozes"
+   ],
+   "Invenções": [
+    "Espécies de Fux"
+   ],
+   "Fuga": [
+    "Invenções"
+   ],
+   "Frase e período": [
+    "Morfologia: Período, Frase, Forma Binária/Ternária…"
+   ],
+   "Binária e ternária": [
+    "Frase e período"
+   ],
+   "Rondó": [
+    "Binária e ternária"
+   ],
+   "Variações": [
+    "Rondó"
+   ],
+   "Forma-sonata": [
+    "Variações"
+   ],
+   "Tessituras": [
+    "Tessitura, Transposição e Equilíbrio de Cordas…"
+   ],
+   "Transposição": [
+    "Tessituras"
+   ],
+   "Escrever para cada naipe": [
+    "Transposição"
+   ],
+   "Equilibrar a orquestra": [
+    "Escrever para cada naipe"
+   ],
+   "Síntese subtrativa": [
+    "Síntese Sonora, Acústica de Estúdio, Mixagem…"
+   ],
+   "FM e granular": [
+    "Síntese subtrativa"
+   ],
+   "Tratar a sala": [
+    "Síntese Sonora, Acústica de Estúdio, Mixagem…"
+   ],
+   "Mixar": [
+    "Tratar a sala"
+   ],
+   "Masterizar": [
+    "Mixar"
+   ],
+   "Guide tones": [
+    "Guide Tones, Desenvolvimento Motívico, Cromatismo…"
+   ],
+   "Motivos": [
+    "Guide tones"
+   ],
+   "Cromatismo e enclosures": [
+    "Motivos"
+   ],
+   "Interplay": [
+    "Cromatismo e enclosures"
+   ],
+   "Gestos de regência": [
+    "Regência, Leitura de Grade Orquestral e Psicologia…"
+   ],
+   "Ler a grade": [
+    "Gestos de regência"
+   ],
+   "Lidar com a ansiedade de palco": [
+    "Regência, Leitura de Grade Orquestral e Psicologia…"
+   ],
+   "Redução da partitura": [
+    "Análise Schenkeriana"
+   ],
+   "Prolongamento": [
+    "Redução da partitura"
+   ],
+   "Ursatz": [
+    "Prolongamento"
+   ],
+   "Operações P, L e R": [
+    "Teoria Neo-Riemanniana e Modulação Métrica"
+   ],
+   "Tonnetz": [
+    "Operações P, L e R"
+   ],
+   "Modulação métrica": [
+    "Teoria Neo-Riemanniana e Modulação Métrica"
+   ],
+   "Ragas e talas": [
+    "Sistemas Não-Ocidentais: Ragas e Talas Indianos…"
+   ],
+   "Maqamat": [
+    "Sistemas Não-Ocidentais: Ragas e Talas Indianos…"
+   ],
+   "Gamelan": [
+    "Sistemas Não-Ocidentais: Ragas e Talas Indianos…"
+   ],
+   "Polirritmias africanas": [
+    "Sistemas Não-Ocidentais: Ragas e Talas Indianos…"
+   ],
+   "Bandas críticas": [
+    "Bandas Críticas de Bark, Sistemas de Afinação e Teoria…"
+   ],
+   "Afinação pitagórica e justa": [
+    "Bandas críticas"
+   ],
+   "Temperamento igual": [
+    "Afinação pitagórica e justa"
+   ],
+   "Expectativa musical": [
+    "Bandas Críticas de Bark, Sistemas de Afinação e Teoria…"
+   ],
+   "Medir o RT60": [
+    "Tempo de Reverberação, Modos Próprios de Sala, Difusão…"
+   ],
+   "Modos da sala": [
+    "Medir o RT60"
+   ],
+   "Difusão": [
+    "Modos da sala"
+   ],
+   "Acústica dos instrumentos": [
+    "Tempo de Reverberação, Modos Próprios de Sala, Difusão…"
+   ],
+   "Conjuntos de classes de altura": [
+    "Teoria dos Conjuntos de Classes de Altura e Serialismo…"
+   ],
+   "Dodecafonismo": [
+    "Conjuntos de classes de altura"
+   ],
+   "Serialismo integral": [
+    "Dodecafonismo"
+   ],
+   "Análise espectral": [
+    "Música Espectral e Microtonalidade"
+   ],
+   "Música espectral": [
+    "Análise espectral"
+   ],
+   "Microtonalidade": [
+    "Música Espectral e Microtonalidade"
+   ],
+   "31 divisões": [
+    "Microtonalidade"
+   ],
+   "Live coding no TidalCycles": [
+    "Composição Algorítmica, Live Coding e Síntese Neural"
+   ],
+   "SuperCollider": [
+    "Live coding no TidalCycles"
+   ],
+   "Composição algorítmica": [
+    "SuperCollider"
+   ],
+   "Síntese neural": [
+    "Composição algorítmica"
    ]
   },
   "detalhes": {
@@ -4367,6 +9275,201 @@
    ],
    "Neurociência da Dança: Neurônios-Espelho, Imagética…": [
     "9 · Fronteira Coreográfica e Neural"
+   ],
+   "Alinhamento": [
+    "Alinhamento Postural Dinâmico, Estabilização do Core…"
+   ],
+   "Ativar o core": [
+    "Alinhamento"
+   ],
+   "Transferir o peso": [
+    "Ativar o core"
+   ],
+   "Contar em oito": [
+    "Contagem Musical em 8, Contratempo, Sincopação…"
+   ],
+   "Contratempo": [
+    "Contar em oito"
+   ],
+   "Síncope": [
+    "Contratempo"
+   ],
+   "Isolamentos": [
+    "Contagem Musical em 8, Contratempo, Sincopação…"
+   ],
+   "Posições dos pés": [
+    "Ballet Clássico"
+   ],
+   "Plié e tendu": [
+    "Posições dos pés"
+   ],
+   "Relevé": [
+    "Plié e tendu"
+   ],
+   "Turnout": [
+    "Relevé"
+   ],
+   "Épaulement": [
+    "Turnout"
+   ],
+   "Contração e release": [
+    "Dança Moderna/Contemporânea"
+   ],
+   "Queda e recuperação": [
+    "Contração e release"
+   ],
+   "Floorwork": [
+    "Queda e recuperação"
+   ],
+   "Groove": [
+    "Danças Urbanas e Danças de Salão"
+   ],
+   "Popping e locking": [
+    "Groove"
+   ],
+   "House": [
+    "Danças Urbanas e Danças de Salão"
+   ],
+   "Condução no salão": [
+    "Danças Urbanas e Danças de Salão"
+   ],
+   "Corpo e espaço": [
+    "Análise do Movimento de Laban/Bartenieff"
+   ],
+   "Forma": [
+    "Corpo e espaço"
+   ],
+   "Qualidades de esforço": [
+    "Forma"
+   ],
+   "Spotting": [
+    "Giros, Saltos Balísticos e Partnering / Contato…"
+   ],
+   "Giros": [
+    "Spotting"
+   ],
+   "Saltos e ballon": [
+    "Giros, Saltos Balísticos e Partnering / Contato…"
+   ],
+   "Peso compartilhado": [
+    "Giros, Saltos Balísticos e Partnering / Contato…"
+   ],
+   "Contato improvisação": [
+    "Peso compartilhado"
+   ],
+   "Improvisar com regras": [
+    "Scores de Improvisação Estruturada e Viewpoints"
+   ],
+   "Viewpoints": [
+    "Improvisar com regras"
+   ],
+   "Criar um motivo": [
+    "Desenvolvimento Coreográfico: Motivo, Variação, Cânone…"
+   ],
+   "Variar": [
+    "Criar um motivo"
+   ],
+   "Cânone e inversão": [
+    "Variar"
+   ],
+   "Compor para o palco": [
+    "Cânone e inversão"
+   ],
+   "Técnica Alexander": [
+    "Técnica Alexander e Método Feldenkrais"
+   ],
+   "Lições de Feldenkrais": [
+    "Técnica Alexander e Método Feldenkrais"
+   ],
+   "Escuta do corpo": [
+    "Body-Mind Centering"
+   ],
+   "Iniciação pelos sistemas": [
+    "Escuta do corpo"
+   ],
+   "Símbolos de Labanotation": [
+    "Sistemas de Registro Coreográfico: Labanotation…"
+   ],
+   "Registrar uma frase": [
+    "Símbolos de Labanotation"
+   ],
+   "Notação Benesh": [
+    "Sistemas de Registro Coreográfico: Labanotation…"
+   ],
+   "Ballets Russes": [
+    "História da Dança"
+   ],
+   "Dança moderna": [
+    "Ballets Russes"
+   ],
+   "Judson": [
+    "Dança moderna"
+   ],
+   "Butoh": [
+    "Judson"
+   ],
+   "Tanztheater": [
+    "História da Dança"
+   ],
+   "Funções da luz": [
+    "Desenho de Luz Escultórico"
+   ],
+   "Contraluz e laterais": [
+    "Funções da luz"
+   ],
+   "Mapa de luz": [
+    "Contraluz e laterais"
+   ],
+   "Figurino e movimento": [
+    "Figurino Cinético e Dramaturgia do Corpo"
+   ],
+   "Dramaturgia do corpo": [
+    "Figurino e movimento"
+   ],
+   "Anatomia do pé": [
+    "Biomecânica do Pé/Tornozelo em Ponta, Quadril…"
+   ],
+   "Preparar para a ponta": [
+    "Anatomia do pé"
+   ],
+   "Quadril": [
+    "Biomecânica do Pé/Tornozelo em Ponta, Quadril…"
+   ],
+   "Prevenir RED-S": [
+    "Biomecânica do Pé/Tornozelo em Ponta, Quadril…"
+   ],
+   "Planejar a aula": [
+    "Progressão Pedagógica Segura por Faixa Etária e Dança…"
+   ],
+   "Progressão por idade": [
+    "Planejar a aula"
+   ],
+   "Adaptar para inclusão": [
+    "Progressão por idade"
+   ],
+   "Captura de movimento": [
+    "Coreografia Algorítmica, Captura de Movimento…"
+   ],
+   "Visuais interativos": [
+    "Captura de movimento"
+   ],
+   "Coreografia algorítmica": [
+    "Visuais interativos"
+   ],
+   "Tecnologias de Forsythe": [
+    "Tecnologias de Improvisação e Sistemas de Tempo Real"
+   ],
+   "Sistemas em tempo real": [
+    "Tecnologias de Forsythe"
+   ],
+   "Imagética motora": [
+    "Neurociência da Dança: Neurônios-Espelho, Imagética…"
+   ],
+   "Neurônios-espelho": [
+    "Neurociência da Dança: Neurônios-Espelho, Imagética…"
+   ],
+   "Sincronia entre cérebros": [
+    "Neurônios-espelho"
    ]
   },
   "detalhes": {
@@ -4569,6 +9672,207 @@
    ],
    "E-Textiles Inteligentes e Biotêxteis": [
     "9 · Fronteira Têxtil e Moda Digital"
+   ],
+   "Identificar fibras": [
+    "Fibras Naturais, Artificiais e Sintéticas; Ligamentos…"
+   ],
+   "Tela, sarja e cetim": [
+    "Identificar fibras"
+   ],
+   "Urdume, trama e viés": [
+    "Tela, sarja e cetim"
+   ],
+   "Enfiar e regular a reta": [
+    "Máquina Reta e Overloque: Tensão de Linha, Comprimento…"
+   ],
+   "Agulhas e pontos": [
+    "Enfiar e regular a reta"
+   ],
+   "Overloque": [
+    "Agulhas e pontos"
+   ],
+   "Passar entre as costuras": [
+    "Máquina Reta e Overloque: Tensão de Linha, Comprimento…"
+   ],
+   "Costura francesa": [
+    "Costura Francesa, Inglesa, Vieses, Entretelas…"
+   ],
+   "Inglesa": [
+    "Costura francesa"
+   ],
+   "Viés": [
+    "Inglesa"
+   ],
+   "Entretelar": [
+    "Viés"
+   ],
+   "Forrar": [
+    "Entretelar"
+   ],
+   "Zíper invisível": [
+    "Aplicação de Zíperes, Golas, Punhos, Carcelas e Bolsos…"
+   ],
+   "Braguilha": [
+    "Zíper invisível"
+   ],
+   "Gola": [
+    "Aplicação de Zíperes, Golas, Punhos, Carcelas e Bolsos…"
+   ],
+   "Punho e carcela": [
+    "Gola"
+   ],
+   "Bolso embutido": [
+    "Aplicação de Zíperes, Golas, Punhos, Carcelas e Bolsos…"
+   ],
+   "Tirar medidas": [
+    "Antropometria, Diagramas Base, Transferência de Pences…"
+   ],
+   "Bases de saia e corpinho": [
+    "Tirar medidas"
+   ],
+   "Manga e calça": [
+    "Bases de saia e corpinho"
+   ],
+   "Pences": [
+    "Manga e calça"
+   ],
+   "Graduar": [
+    "Pences"
+   ],
+   "Preparar o tecido": [
+    "Moulage Tridimensional no Manequim, Fio Reto e Prova…"
+   ],
+   "Drapear no manequim": [
+    "Preparar o tecido"
+   ],
+   "Toile": [
+    "Drapear no manequim"
+   ],
+   "Ajustar na prova": [
+    "Toile"
+   ],
+   "Alinhavar a entretela": [
+    "Estruturação Interna com Crina, Pad Stitching Manual…"
+   ],
+   "Pontos de alfaiate": [
+    "Alinhavar a entretela"
+   ],
+   "Moldar a vapor": [
+    "Pontos de alfaiate"
+   ],
+   "Paletó": [
+    "Paletós, Sobretudos, Corsets Estruturados…"
+   ],
+   "Sobretudo": [
+    "Paletó"
+   ],
+   "Corset com barbatanas": [
+    "Paletós, Sobretudos, Corsets Estruturados…"
+   ],
+   "Técnicas de alta-costura": [
+    "Paletós, Sobretudos, Corsets Estruturados…"
+   ],
+   "Medir elasticidade": [
+    "Cálculo de Elasticidade e Folga Negativa, Galoneira…"
+   ],
+   "Folga negativa": [
+    "Medir elasticidade"
+   ],
+   "Galoneira e flatlock": [
+    "Folga negativa"
+   ],
+   "Calcinha e sutiã": [
+    "Construção de Lingerie, Moda Praia e Vestuário…"
+   ],
+   "Moda praia": [
+    "Construção de Lingerie, Moda Praia e Vestuário…"
+   ],
+   "Roupa de compressão": [
+    "Construção de Lingerie, Moda Praia e Vestuário…"
+   ],
+   "Nervuras": [
+    "Smocking, Plissados, Nervuras e Origami Têxtil"
+   ],
+   "Plissados": [
+    "Nervuras"
+   ],
+   "Smocking": [
+    "Plissados"
+   ],
+   "Origami têxtil": [
+    "Smocking"
+   ],
+   "Bordado Luneville": [
+    "Bordado de Alta-Costura e Tingimento Natural…"
+   ],
+   "Mordentes": [
+    "Bordado de Alta-Costura e Tingimento Natural…"
+   ],
+   "Tingimento natural": [
+    "Mordentes"
+   ],
+   "Digitalizar o molde": [
+    "Softwares CAD, Encaixe e Enfesto"
+   ],
+   "Encaixe": [
+    "Digitalizar o molde"
+   ],
+   "Enfesto": [
+    "Encaixe"
+   ],
+   "Ficha técnica": [
+    "Ficha Técnica Industrial, Cronoanálise de Operações…"
+   ],
+   "Cronoanálise": [
+    "Ficha técnica"
+   ],
+   "Solidez, pilling e tração": [
+    "Ficha Técnica Industrial, Cronoanálise de Operações…"
+   ],
+   "Silhuetas por década": [
+    "Evolução das Silhuetas Históricas, Figurino Teatral…"
+   ],
+   "Figurino de época": [
+    "Silhuetas por década"
+   ],
+   "Conservar têxteis": [
+    "Evolução das Silhuetas Históricas, Figurino Teatral…"
+   ],
+   "Chanfrar o couro": [
+    "Costura Manual em Couro, Chanframento, Reforços, Formas…"
+   ],
+   "Ponto sela": [
+    "Chanfrar o couro"
+   ],
+   "Reforços": [
+    "Ponto sela"
+   ],
+   "Montar um calçado": [
+    "Reforços"
+   ],
+   "Molde em 3D": [
+    "Simulação Física 3D de Caimento e Drapeado…"
+   ],
+   "Simular caimento": [
+    "Molde em 3D"
+   ],
+   "Ajustar parâmetros do tecido": [
+    "Simular caimento"
+   ],
+   "Modelagem zero-waste": [
+    "Modelagem Zero-Waste e Tricô 3D sem Costura"
+   ],
+   "Tricô 3D sem costura": [
+    "Modelagem Zero-Waste e Tricô 3D sem Costura"
+   ],
+   "Fios condutivos": [
+    "E-Textiles Inteligentes e Biotêxteis"
+   ],
+   "Sensores vestíveis": [
+    "Fios condutivos"
+   ],
+   "Couro de micélio e celulose": [
+    "E-Textiles Inteligentes e Biotêxteis"
    ]
   },
   "detalhes": {
@@ -4882,6 +10186,405 @@
    ],
    "Computação Quântica Tolerante a Falhas e Códigos…": [
     "9 · Fronteira da Física Fundamental"
+   ],
+   "Unidades do SI": [
+    "Sistema Internacional, Análise Dimensional…"
+   ],
+   "Análise dimensional": [
+    "Unidades do SI"
+   ],
+   "Estimativas de Fermi": [
+    "Análise dimensional"
+   ],
+   "Algarismos significativos": [
+    "Teoria de Erros, Algarismos Significativos e Propagação…"
+   ],
+   "Incerteza de medida": [
+    "Algarismos significativos"
+   ],
+   "Propagação de erros": [
+    "Incerteza de medida"
+   ],
+   "Ajuste por mínimos quadrados": [
+    "Propagação de erros"
+   ],
+   "Vetores": [
+    "Álgebra Vetorial, Limites, Derivadas, Integrais…"
+   ],
+   "Limites e derivadas": [
+    "Vetores"
+   ],
+   "Integrais": [
+    "Limites e derivadas"
+   ],
+   "Integrais múltiplas": [
+    "Integrais"
+   ],
+   "Equações diferenciais ordinárias": [
+    "Álgebra Vetorial, Limites, Derivadas, Integrais…"
+   ],
+   "Movimento em 1D": [
+    "Cinemática 1D, 2D e 3D em Coordenadas Cartesianas…"
+   ],
+   "Lançamento em 2D": [
+    "Movimento em 1D"
+   ],
+   "Coordenadas polares": [
+    "Lançamento em 2D"
+   ],
+   "Esféricas": [
+    "Coordenadas polares"
+   ],
+   "Três leis de Newton": [
+    "Leis de Newton, Forças Conservativas, Trabalho, Energia…"
+   ],
+   "Diagramas de corpo livre": [
+    "Três leis de Newton"
+   ],
+   "Trabalho e energia": [
+    "Diagramas de corpo livre"
+   ],
+   "Energia potencial e conservação": [
+    "Trabalho e energia"
+   ],
+   "Momento linear": [
+    "Momento Linear, Colisões Elásticas/Inelásticas, Torque…"
+   ],
+   "Colisões": [
+    "Momento linear"
+   ],
+   "Torque": [
+    "Momento Linear, Colisões Elásticas/Inelásticas, Torque…"
+   ],
+   "Momento angular": [
+    "Torque"
+   ],
+   "Corpo rígido": [
+    "Momento angular"
+   ],
+   "Lei da gravitação": [
+    "Gravitação Universal, Problema de Dois Corpos e Leis…"
+   ],
+   "Leis de Kepler": [
+    "Lei da gravitação"
+   ],
+   "Problema de dois corpos": [
+    "Leis de Kepler"
+   ],
+   "Oscilador harmônico": [
+    "MHS, Oscilações Amortecidas/Forçadas, Ressonância…"
+   ],
+   "Amortecimento": [
+    "Oscilador harmônico"
+   ],
+   "Ressonância": [
+    "Amortecimento"
+   ],
+   "Modos normais": [
+    "Ressonância"
+   ],
+   "Séries de Fourier": [
+    "Modos normais"
+   ],
+   "Equação de onda": [
+    "Equação de Onda, Acústica, Interferência, Difração…"
+   ],
+   "Som e acústica": [
+    "Equação de onda"
+   ],
+   "Efeito Doppler": [
+    "Som e acústica"
+   ],
+   "Interferência": [
+    "Equação de Onda, Acústica, Interferência, Difração…"
+   ],
+   "Difração": [
+    "Interferência"
+   ],
+   "Hidrostática": [
+    "Hidrostática, Equação da Continuidade, Bernoulli…"
+   ],
+   "Continuidade": [
+    "Hidrostática"
+   ],
+   "Bernoulli": [
+    "Continuidade"
+   ],
+   "Viscosidade": [
+    "Bernoulli"
+   ],
+   "Navier-Stokes": [
+    "Viscosidade"
+   ],
+   "Temperatura e lei zero": [
+    "Leis 0, 1, 2 e 3"
+   ],
+   "Primeira lei": [
+    "Temperatura e lei zero"
+   ],
+   "Ciclo de Carnot": [
+    "Primeira lei"
+   ],
+   "Entropia": [
+    "Ciclo de Carnot"
+   ],
+   "Terceira lei": [
+    "Entropia"
+   ],
+   "Transformadas de Legendre": [
+    "Potenciais Termodinâmicos e Relações de Maxwell"
+   ],
+   "Entalpia, Helmholtz e Gibbs": [
+    "Transformadas de Legendre"
+   ],
+   "Relações de Maxwell": [
+    "Entalpia, Helmholtz e Gibbs"
+   ],
+   "Teoria cinética": [
+    "Teoria Cinética e Ensembles Estatísticos"
+   ],
+   "Microcanônico": [
+    "Teoria cinética"
+   ],
+   "Canônico": [
+    "Microcanônico"
+   ],
+   "Grande canônico": [
+    "Canônico"
+   ],
+   "Fermi-Dirac e Bose-Einstein": [
+    "Grande canônico"
+   ],
+   "Gradiente, divergente e rotacional": [
+    "Cálculo Vetorial, Eletrostática e Magnetostática"
+   ],
+   "Lei de Gauss": [
+    "Gradiente, divergente e rotacional"
+   ],
+   "Poisson e Laplace": [
+    "Lei de Gauss"
+   ],
+   "Lei de Ampère": [
+    "Cálculo Vetorial, Eletrostática e Magnetostática"
+   ],
+   "Faraday-Lenz": [
+    "Lei de Faraday-Lenz, Equações de Maxwell no…"
+   ],
+   "Equações de Maxwell": [
+    "Faraday-Lenz"
+   ],
+   "Ondas eletromagnéticas": [
+    "Equações de Maxwell"
+   ],
+   "Vetor de Poynting": [
+    "Ondas eletromagnéticas"
+   ],
+   "Reflexão e refração": [
+    "Óptica Geométrica e Óptica Física"
+   ],
+   "Lentes e instrumentos": [
+    "Reflexão e refração"
+   ],
+   "Interferometria": [
+    "Óptica Geométrica e Óptica Física"
+   ],
+   "Difração · Óptica Geométrica e…": [
+    "Interferometria"
+   ],
+   "Polarização": [
+    "Difração · Óptica Geométrica e…"
+   ],
+   "Cálculo variacional": [
+    "Princípio da Mínima Ação, Equações de Euler-Lagrange…"
+   ],
+   "Euler-Lagrange": [
+    "Cálculo variacional"
+   ],
+   "Teorema de Noether": [
+    "Euler-Lagrange"
+   ],
+   "Hamiltoniano": [
+    "Formalismo Hamiltoniano, Espaço de Fase, Teorema…"
+   ],
+   "Espaço de fase": [
+    "Hamiltoniano"
+   ],
+   "Liouville": [
+    "Espaço de fase"
+   ],
+   "Colchetes de Poisson": [
+    "Formalismo Hamiltoniano, Espaço de Fase, Teorema…"
+   ],
+   "Hamilton-Jacobi": [
+    "Colchetes de Poisson"
+   ],
+   "Transformações de Lorentz": [
+    "Relatividade Restrita e Relatividade Geral"
+   ],
+   "Quadrivetores": [
+    "Transformações de Lorentz"
+   ],
+   "Princípio da equivalência": [
+    "Quadrivetores"
+   ],
+   "Tensores e curvatura": [
+    "Princípio da equivalência"
+   ],
+   "Equações de Einstein": [
+    "Tensores e curvatura"
+   ],
+   "Espaço de Hilbert": [
+    "Postulados, Espaço de Hilbert, Operadores Hermitianos…"
+   ],
+   "Notação bra-ket": [
+    "Espaço de Hilbert"
+   ],
+   "Observáveis e medição": [
+    "Notação bra-ket"
+   ],
+   "Equação de Schrödinger": [
+    "Observáveis e medição"
+   ],
+   "Oscilador quântico": [
+    "Oscilador Harmônico Quântico, Momento Angular, Átomo…"
+   ],
+   "Momento angular · Oscilador Harmônico…": [
+    "Oscilador quântico"
+   ],
+   "Átomo de hidrogênio": [
+    "Momento angular · Oscilador Harmônico…"
+   ],
+   "Spin": [
+    "Átomo de hidrogênio"
+   ],
+   "Bósons e férmions": [
+    "Partículas Idênticas, Teoria de Perturbação…"
+   ],
+   "Teoria de perturbação": [
+    "Bósons e férmions"
+   ],
+   "Emaranhamento": [
+    "Partículas Idênticas, Teoria de Perturbação…"
+   ],
+   "Desigualdades de Bell": [
+    "Emaranhamento"
+   ],
+   "Quantizar um campo": [
+    "Quantização Canônica e Integral de Caminho, Equação…"
+   ],
+   "Equação de Dirac": [
+    "Quantizar um campo"
+   ],
+   "Diagramas de Feynman": [
+    "Equação de Dirac"
+   ],
+   "Renormalização": [
+    "Diagramas de Feynman"
+   ],
+   "Integral de caminho": [
+    "Quantização Canônica e Integral de Caminho, Equação…"
+   ],
+   "Simetria de gauge": [
+    "Teorias de Gauge, Quebra Espontânea de Simetria…"
+   ],
+   "QED": [
+    "Simetria de gauge"
+   ],
+   "QCD": [
+    "QED"
+   ],
+   "Mecanismo de Higgs": [
+    "Teorias de Gauge, Quebra Espontânea de Simetria…"
+   ],
+   "Modelo Padrão": [
+    "Mecanismo de Higgs"
+   ],
+   "Rede cristalina": [
+    "Física da Matéria Condensada: Teoria de Bandas, Fônons…"
+   ],
+   "Teoria de bandas": [
+    "Rede cristalina"
+   ],
+   "Fônons": [
+    "Física da Matéria Condensada: Teoria de Bandas, Fônons…"
+   ],
+   "Supercondutividade BCS": [
+    "Fônons"
+   ],
+   "Isolantes topológicos": [
+    "Física da Matéria Condensada: Teoria de Bandas, Fônons…"
+   ],
+   "Métrica FLRW": [
+    "Equações de Friedmann, Nucleossíntese Primordial…"
+   ],
+   "Equações de Friedmann": [
+    "Métrica FLRW"
+   ],
+   "Inflação": [
+    "Equações de Friedmann"
+   ],
+   "Nucleossíntese": [
+    "Equações de Friedmann, Nucleossíntese Primordial…"
+   ],
+   "Radiação cósmica de fundo": [
+    "Nucleossíntese"
+   ],
+   "Evolução estelar": [
+    "Evolução Estelar, Anãs Brancas, Estrelas de Nêutrons…"
+   ],
+   "Anãs brancas": [
+    "Evolução estelar"
+   ],
+   "Estrelas de nêutrons": [
+    "Anãs brancas"
+   ],
+   "Ondas gravitacionais": [
+    "Estrelas de nêutrons"
+   ],
+   "Teoria de cordas": [
+    "Gravidade Quântica"
+   ],
+   "Gravidade quântica em loop": [
+    "Gravidade Quântica"
+   ],
+   "Comparar previsões": [
+    "Gravidade quântica em loop"
+   ],
+   "Entropia de buracos negros": [
+    "Correspondência AdS/CFT, Princípio Holográfico…"
+   ],
+   "Princípio holográfico": [
+    "Entropia de buracos negros"
+   ],
+   "AdS/CFT": [
+    "Princípio holográfico"
+   ],
+   "Ryu-Takayanagi": [
+    "AdS/CFT"
+   ],
+   "Evidências de matéria escura": [
+    "Natureza da Matéria Escura, Energia Escura e Tensão…"
+   ],
+   "Candidatos e detecção": [
+    "Evidências de matéria escura"
+   ],
+   "Energia escura": [
+    "Natureza da Matéria Escura, Energia Escura e Tensão…"
+   ],
+   "Tensão de Hubble": [
+    "Energia escura"
+   ],
+   "Qubits e portas": [
+    "Computação Quântica Tolerante a Falhas e Códigos…"
+   ],
+   "Decoerência": [
+    "Qubits e portas"
+   ],
+   "Códigos de correção": [
+    "Decoerência"
+   ],
+   "Códigos de superfície": [
+    "Códigos de correção"
    ]
   },
   "detalhes": {
@@ -5150,6 +10853,384 @@
    ],
    "Privacidade Diferencial e Transporte Ótimo Computacional": [
     "9 · Fronteira da Ciência Estatística"
+   ],
+   "Nominal e ordinal": [
+    "Escalas de Mensuração"
+   ],
+   "Intervalar e razão": [
+    "Escalas de Mensuração"
+   ],
+   "Escolher o resumo certo": [
+    "Intervalar e razão"
+   ],
+   "Média e mediana": [
+    "Medidas de Posição e Dispersão"
+   ],
+   "Quantis": [
+    "Média e mediana"
+   ],
+   "Variância e desvio": [
+    "Quantis"
+   ],
+   "IQR e MAD": [
+    "Variância e desvio"
+   ],
+   "Histograma e boxplot": [
+    "Assimetria, Curtose, Histogramas, Boxplots, QQ-Plots…"
+   ],
+   "Assimetria e curtose": [
+    "Histograma e boxplot"
+   ],
+   "QQ-plot": [
+    "Assimetria e curtose"
+   ],
+   "Correlação": [
+    "Assimetria, Curtose, Histogramas, Boxplots, QQ-Plots…"
+   ],
+   "Paradoxo de Simpson": [
+    "Correlação"
+   ],
+   "Axiomas": [
+    "Axiomas de Kolmogorov, Probabilidade Condicional, Lei…"
+   ],
+   "Probabilidade condicional": [
+    "Axiomas"
+   ],
+   "Probabilidade total": [
+    "Probabilidade condicional"
+   ],
+   "Teorema de Bayes": [
+    "Probabilidade total"
+   ],
+   "Variável aleatória": [
+    "Variáveis Aleatórias, PMF, PDF, CDF, Esperança…"
+   ],
+   "PMF, PDF e CDF": [
+    "Variável aleatória"
+   ],
+   "Esperança e variância": [
+    "PMF, PDF e CDF"
+   ],
+   "Covariância": [
+    "Esperança e variância"
+   ],
+   "Cópulas": [
+    "Covariância"
+   ],
+   "Geradora de momentos": [
+    "Variáveis Aleatórias, PMF, PDF, CDF, Esperança…"
+   ],
+   "Bernoulli e binomial": [
+    "Bernoulli, Binomial, Poisson, Normal, Gama, Beta…"
+   ],
+   "Poisson": [
+    "Bernoulli e binomial"
+   ],
+   "Normal": [
+    "Bernoulli, Binomial, Poisson, Normal, Gama, Beta…"
+   ],
+   "Qui-quadrado": [
+    "Normal"
+   ],
+   "t e F": [
+    "Qui-quadrado"
+   ],
+   "Gama e beta": [
+    "Bernoulli, Binomial, Poisson, Normal, Gama, Beta…"
+   ],
+   "Sigma-álgebras": [
+    "Fundamentos de Teoria da Medida"
+   ],
+   "Medida de probabilidade": [
+    "Sigma-álgebras"
+   ],
+   "Integral de Lebesgue": [
+    "Medida de probabilidade"
+   ],
+   "Modos de convergência": [
+    "Convergência em Probabilidade, Quase Certa…"
+   ],
+   "Lei dos grandes números": [
+    "Modos de convergência"
+   ],
+   "Teorema central do limite": [
+    "Lei dos grandes números"
+   ],
+   "Método delta": [
+    "Teorema central do limite"
+   ],
+   "Amostragem aleatória": [
+    "Amostragem Complexa e Delineamento Experimental"
+   ],
+   "Estratificada e por conglomerados": [
+    "Amostragem aleatória"
+   ],
+   "Blocos": [
+    "Amostragem Complexa e Delineamento Experimental"
+   ],
+   "Planos fatoriais": [
+    "Blocos"
+   ],
+   "Viés e consistência": [
+    "Viés, Consistência, Suficiência, Limite de Cramér-Rao…"
+   ],
+   "Suficiência": [
+    "Viés e consistência"
+   ],
+   "Máxima verossimilhança": [
+    "Suficiência"
+   ],
+   "Cramér-Rao": [
+    "Máxima verossimilhança"
+   ],
+   "Intervalo de confiança": [
+    "Intervalos de Confiança, Erros Tipo I e II, Lema…"
+   ],
+   "Erros tipo I e II": [
+    "Intervalo de confiança"
+   ],
+   "Poder e tamanho amostral": [
+    "Erros tipo I e II"
+   ],
+   "Neyman-Pearson": [
+    "Poder e tamanho amostral"
+   ],
+   "Teste t": [
+    "ANOVA, Testes Não-Paramétricos, Correção de Múltiplos…"
+   ],
+   "ANOVA": [
+    "Teste t"
+   ],
+   "Múltiplas comparações": [
+    "ANOVA"
+   ],
+   "Testes de postos": [
+    "ANOVA, Testes Não-Paramétricos, Correção de Múltiplos…"
+   ],
+   "Bootstrap": [
+    "ANOVA, Testes Não-Paramétricos, Correção de Múltiplos…"
+   ],
+   "Regressão simples": [
+    "Mínimos Quadrados, Teorema de Gauss-Markov, Projeção…"
+   ],
+   "Mínimos quadrados matricial": [
+    "Regressão simples"
+   ],
+   "Gauss-Markov": [
+    "Mínimos quadrados matricial"
+   ],
+   "Diagnóstico de resíduos": [
+    "Gauss-Markov"
+   ],
+   "Multicolinearidade": [
+    "Multicolinearidade, Heterocedasticidade e Regularização"
+   ],
+   "Erros robustos": [
+    "Multicolinearidade, Heterocedasticidade e Regularização"
+   ],
+   "Ridge": [
+    "Multicolinearidade, Heterocedasticidade e Regularização"
+   ],
+   "Lasso": [
+    "Ridge"
+   ],
+   "Elastic net": [
+    "Lasso"
+   ],
+   "Regressão logística": [
+    "Modelos Lineares Generalizados e Modelos Mistos…"
+   ],
+   "Contagens: Poisson e binomial negativa": [
+    "Regressão logística"
+   ],
+   "Modelos mistos": [
+    "Contagens: Poisson e binomial negativa"
+   ],
+   "Priori e posteriori": [
+    "Priori, Verossimilhança, Posteriori, Priors Conjugadas…"
+   ],
+   "Priores conjugadas": [
+    "Priori e posteriori"
+   ],
+   "Checagem preditiva": [
+    "Priores conjugadas"
+   ],
+   "Fator de Bayes": [
+    "Checagem preditiva"
+   ],
+   "Intervalo de credibilidade": [
+    "Intervalos de Credibilidade, Modelagem Hierárquica…"
+   ],
+   "Modelos hierárquicos": [
+    "Intervalo de credibilidade"
+   ],
+   "Shrinkage": [
+    "Modelos hierárquicos"
+   ],
+   "Metropolis-Hastings": [
+    "MCMC, Diagnóstico R-hat e Inferência Variacional"
+   ],
+   "Gibbs": [
+    "Metropolis-Hastings"
+   ],
+   "Hamiltonian Monte Carlo": [
+    "Gibbs"
+   ],
+   "Diagnóstico R-hat": [
+    "Hamiltonian Monte Carlo"
+   ],
+   "Inferência variacional": [
+    "MCMC, Diagnóstico R-hat e Inferência Variacional"
+   ],
+   "Estacionariedade": [
+    "Séries Temporais: Estacionariedade, ARIMA, SARIMA…"
+   ],
+   "ARIMA": [
+    "Estacionariedade"
+   ],
+   "SARIMA": [
+    "ARIMA"
+   ],
+   "Cointegração": [
+    "Séries Temporais: Estacionariedade, ARIMA, SARIMA…"
+   ],
+   "GARCH": [
+    "Séries Temporais: Estacionariedade, ARIMA, SARIMA…"
+   ],
+   "Filtro de Kalman": [
+    "Séries Temporais: Estacionariedade, ARIMA, SARIMA…"
+   ],
+   "Cadeias de Markov": [
+    "Processos Estocásticos: Cadeias de Markov, Processos…"
+   ],
+   "Processo de Poisson": [
+    "Cadeias de Markov"
+   ],
+   "Martingales": [
+    "Processos Estocásticos: Cadeias de Markov, Processos…"
+   ],
+   "Movimento browniano": [
+    "Martingales"
+   ],
+   "Cálculo de Itô": [
+    "Movimento browniano"
+   ],
+   "PCA": [
+    "PCA, Análise Fatorial, Análise Discriminante e Análise…"
+   ],
+   "Análise fatorial": [
+    "PCA"
+   ],
+   "Análise discriminante": [
+    "PCA, Análise Fatorial, Análise Discriminante e Análise…"
+   ],
+   "Censura": [
+    "PCA, Análise Fatorial, Análise Discriminante e Análise…"
+   ],
+   "Kaplan-Meier": [
+    "Censura"
+   ],
+   "Modelo de Cox": [
+    "Kaplan-Meier"
+   ],
+   "Funções de perda": [
+    "Teoria da Decisão Estatística: Funções de Perda, Risco…"
+   ],
+   "Risco de Bayes": [
+    "Funções de perda"
+   ],
+   "Minimax": [
+    "Risco de Bayes"
+   ],
+   "Densidade por kernel": [
+    "Estimadores Kernel, Splines, GAMs e Teoria VC…"
+   ],
+   "Splines": [
+    "Densidade por kernel"
+   ],
+   "GAMs": [
+    "Splines"
+   ],
+   "Dimensão VC": [
+    "Estimadores Kernel, Splines, GAMs e Teoria VC…"
+   ],
+   "Complexidade de Rademacher": [
+    "Dimensão VC"
+   ],
+   "Teste A/B clássico": [
+    "Testes A/B Sequenciais e Multi-Armed Bandits"
+   ],
+   "Teste sequencial": [
+    "Teste A/B clássico"
+   ],
+   "Bandits: UCB": [
+    "Teste sequencial"
+   ],
+   "Thompson sampling": [
+    "Bandits: UCB"
+   ],
+   "Resultados potenciais": [
+    "Resultados Potenciais e Grafos Acíclicos Direcionados"
+   ],
+   "Confundimento": [
+    "Resultados potenciais"
+   ],
+   "DAGs": [
+    "Confundimento"
+   ],
+   "Critérios backdoor e frontdoor": [
+    "DAGs"
+   ],
+   "Propensity score": [
+    "Propensity Score Matching/IPW, Variáveis Instrumentais…"
+   ],
+   "Ponderação IPW": [
+    "Propensity score"
+   ],
+   "Variáveis instrumentais": [
+    "Propensity Score Matching/IPW, Variáveis Instrumentais…"
+   ],
+   "Diferença em diferenças": [
+    "Propensity Score Matching/IPW, Variáveis Instrumentais…"
+   ],
+   "Descontinuidade": [
+    "Propensity Score Matching/IPW, Variáveis Instrumentais…"
+   ],
+   "Efeitos heterogêneos": [
+    "Double/Debiased Machine Learning, Causal Forests…"
+   ],
+   "Causal forests": [
+    "Efeitos heterogêneos"
+   ],
+   "Double machine learning": [
+    "Double/Debiased Machine Learning, Causal Forests…"
+   ],
+   "Calibração": [
+    "Predição Conformal Livre de Distribuição para Incerteza…"
+   ],
+   "Predição conformal": [
+    "Calibração"
+   ],
+   "Maldição da dimensionalidade": [
+    "Estatística de Alta Dimensão, Compressed Sensing…"
+   ],
+   "Compressed sensing": [
+    "Maldição da dimensionalidade"
+   ],
+   "Matrizes aleatórias": [
+    "Estatística de Alta Dimensão, Compressed Sensing…"
+   ],
+   "Mecanismo de Laplace": [
+    "Privacidade Diferencial e Transporte Ótimo Computacional"
+   ],
+   "Privacidade diferencial": [
+    "Mecanismo de Laplace"
+   ],
+   "Distância de Wasserstein": [
+    "Privacidade Diferencial e Transporte Ótimo Computacional"
+   ],
+   "Transporte ótimo": [
+    "Distância de Wasserstein"
    ]
   },
   "detalhes": {
@@ -5415,6 +11496,363 @@
    ],
    "Redes Metalorgânicas, Materiais 2D e Click Chemistry…": [
     "9 · Fronteira da Ciência Molecular"
+   ],
+   "Modelo atômico": [
+    "Números Quânticos, Orbitais Atômicos e Propriedades…"
+   ],
+   "Números quânticos": [
+    "Modelo atômico"
+   ],
+   "Orbitais s, p, d e f": [
+    "Números quânticos"
+   ],
+   "Tendências periódicas": [
+    "Orbitais s, p, d e f"
+   ],
+   "Iônica, covalente e metálica": [
+    "Ligação Iônica, Covalente, Metálica, Geometria…"
+   ],
+   "Estruturas de Lewis": [
+    "Iônica, covalente e metálica"
+   ],
+   "VSEPR": [
+    "Estruturas de Lewis"
+   ],
+   "Hibridização": [
+    "VSEPR"
+   ],
+   "Polaridade": [
+    "Polaridade e Forças Intermoleculares"
+   ],
+   "Dipolo-dipolo e London": [
+    "Polaridade"
+   ],
+   "Ligações de hidrogênio": [
+    "Dipolo-dipolo e London"
+   ],
+   "Mol e Avogadro": [
+    "Mol, Constante de Avogadro, Balanceamento, Reagente…"
+   ],
+   "Balancear equações": [
+    "Mol e Avogadro"
+   ],
+   "Reagente limitante": [
+    "Balancear equações"
+   ],
+   "Pureza e rendimento": [
+    "Reagente limitante"
+   ],
+   "Arrhenius": [
+    "Funções Inorgânicas: Ácidos e Bases, Sais e Óxidos"
+   ],
+   "Brønsted-Lowry": [
+    "Arrhenius"
+   ],
+   "Lewis": [
+    "Brønsted-Lowry"
+   ],
+   "Sais e óxidos": [
+    "Funções Inorgânicas: Ácidos e Bases, Sais e Óxidos"
+   ],
+   "Nomenclatura inorgânica": [
+    "Sais e óxidos"
+   ],
+   "Atribuir Nox": [
+    "Números de Oxidação e Balanceamento de Reações Redox"
+   ],
+   "Identificar oxidante e redutor": [
+    "Atribuir Nox"
+   ],
+   "Balancear redox": [
+    "Identificar oxidante e redutor"
+   ],
+   "Gás ideal": [
+    "Gases Ideais e Reais, Unidades de Concentração…"
+   ],
+   "Van der Waals": [
+    "Gás ideal"
+   ],
+   "Unidades de concentração": [
+    "Gases Ideais e Reais, Unidades de Concentração…"
+   ],
+   "Propriedades coligativas": [
+    "Unidades de concentração"
+   ],
+   "Entalpia": [
+    "Entalpia, Lei de Hess, Energia de Ligação, Entropia…"
+   ],
+   "Lei de Hess": [
+    "Entalpia"
+   ],
+   "Energia de ligação": [
+    "Lei de Hess"
+   ],
+   "Entropia": [
+    "Energia de ligação"
+   ],
+   "Energia de Gibbs": [
+    "Entropia"
+   ],
+   "Leis de velocidade": [
+    "Leis de Velocidade, Ordem de Reação, Energia…"
+   ],
+   "Ordem de reação": [
+    "Leis de velocidade"
+   ],
+   "Arrhenius e energia de ativação": [
+    "Ordem de reação"
+   ],
+   "Catálise": [
+    "Arrhenius e energia de ativação"
+   ],
+   "Kc e Kp": [
+    "Constantes Kc/Kp, Princípio de Le Chatelier, pH, Curvas…"
+   ],
+   "Le Chatelier": [
+    "Kc e Kp"
+   ],
+   "pH": [
+    "Le Chatelier"
+   ],
+   "Tampões": [
+    "pH"
+   ],
+   "Titulação": [
+    "Tampões"
+   ],
+   "Produto de solubilidade": [
+    "Constantes Kc/Kp, Princípio de Le Chatelier, pH, Curvas…"
+   ],
+   "Pilha galvânica": [
+    "Células Galvânicas, Potencial Padrão de Redução…"
+   ],
+   "Potenciais padrão": [
+    "Pilha galvânica"
+   ],
+   "Equação de Nernst": [
+    "Potenciais padrão"
+   ],
+   "Eletrólise": [
+    "Equação de Nernst"
+   ],
+   "Nomenclatura IUPAC": [
+    "Nomenclatura IUPAC, Análise Conformacional…"
+   ],
+   "Conformações": [
+    "Nomenclatura IUPAC"
+   ],
+   "Quiralidade R e S": [
+    "Conformações"
+   ],
+   "Isomeria E e Z": [
+    "Quiralidade R e S"
+   ],
+   "Aromaticidade de Hückel": [
+    "Nomenclatura IUPAC, Análise Conformacional…"
+   ],
+   "Efeito indutivo": [
+    "Efeitos Indutivo, Mesomérico/Ressonância…"
+   ],
+   "Ressonância": [
+    "Efeito indutivo"
+   ],
+   "Acidez e basicidade": [
+    "Ressonância"
+   ],
+   "SN1 e SN2": [
+    "Mecanismos: SN1, SN2, E1, E2, Adição Eletrofílica…"
+   ],
+   "E1 e E2": [
+    "SN1 e SN2"
+   ],
+   "Adição eletrofílica": [
+    "E1 e E2"
+   ],
+   "Carbonilas": [
+    "Adição eletrofílica"
+   ],
+   "Retrossíntese": [
+    "Carbonilas"
+   ],
+   "Reações pericíclicas": [
+    "Mecanismos: SN1, SN2, E1, E2, Adição Eletrofílica…"
+   ],
+   "Complexos e ligantes": [
+    "Complexos de Coordenação, Teoria de Grupos, Teoria…"
+   ],
+   "Simetria e grupos": [
+    "Complexos e ligantes"
+   ],
+   "Campo cristalino": [
+    "Simetria e grupos"
+   ],
+   "Campo ligante": [
+    "Campo cristalino"
+   ],
+   "Compostos organometálicos": [
+    "Química Organometálica e Bioinorgânica"
+   ],
+   "Ciclos catalíticos": [
+    "Compostos organometálicos"
+   ],
+   "Acoplamento cruzado": [
+    "Ciclos catalíticos"
+   ],
+   "Metais em sistemas vivos": [
+    "Química Organometálica e Bioinorgânica"
+   ],
+   "Aminoácidos e proteínas": [
+    "Biomoléculas, Cinética Enzimática e Vias Metabólicas…"
+   ],
+   "Enzimas e Michaelis-Menten": [
+    "Aminoácidos e proteínas"
+   ],
+   "Glicólise": [
+    "Enzimas e Michaelis-Menten"
+   ],
+   "Ciclo de Krebs": [
+    "Glicólise"
+   ],
+   "Segurança no laboratório": [
+    "Boas Práticas de Laboratório, Gravimetria, Volumetria…"
+   ],
+   "Gravimetria": [
+    "Segurança no laboratório"
+   ],
+   "Volumetria": [
+    "Boas Práticas de Laboratório, Gravimetria, Volumetria…"
+   ],
+   "Calibração e quimiometria": [
+    "Volumetria"
+   ],
+   "UV-Vis e Beer-Lambert": [
+    "Espectroscopia UV-Vis, Infravermelho e Ressonância…"
+   ],
+   "Infravermelho": [
+    "Espectroscopia UV-Vis, Infravermelho e Ressonância…"
+   ],
+   "RMN de 1H": [
+    "Espectroscopia UV-Vis, Infravermelho e Ressonância…"
+   ],
+   "13C": [
+    "RMN de 1H"
+   ],
+   "COSY e HSQC": [
+    "13C"
+   ],
+   "Cromatografia em camada fina": [
+    "Cromatografia e Espectrometria de Massas de Alta…"
+   ],
+   "HPLC e GC": [
+    "Cromatografia em camada fina"
+   ],
+   "Espectrometria de massas": [
+    "HPLC e GC"
+   ],
+   "MS/MS": [
+    "Espectrometria de massas"
+   ],
+   "Born-Oppenheimer": [
+    "Aproximação de Born-Oppenheimer, Teoria do Orbital…"
+   ],
+   "Orbitais moleculares": [
+    "Born-Oppenheimer"
+   ],
+   "Método de Hückel": [
+    "Orbitais moleculares"
+   ],
+   "Hartree-Fock": [
+    "Método de Hartree-Fock, Conjuntos de Base, Teoria…"
+   ],
+   "Conjuntos de base": [
+    "Hartree-Fock"
+   ],
+   "DFT": [
+    "Conjuntos de base"
+   ],
+   "Coupled cluster": [
+    "DFT"
+   ],
+   "Superfície de energia potencial": [
+    "Localização de Estados de Transição, Dinâmica Molecular…"
+   ],
+   "Estados de transição": [
+    "Superfície de energia potencial"
+   ],
+   "Dinâmica molecular": [
+    "Localização de Estados de Transição, Dinâmica Molecular…"
+   ],
+   "Docking": [
+    "Localização de Estados de Transição, Dinâmica Molecular…"
+   ],
+   "Polimerização em cadeia e em etapas": [
+    "Polimerização Controlada, Massa Molar e Transição Vítrea"
+   ],
+   "ATRP e RAFT": [
+    "Polimerização em cadeia e em etapas"
+   ],
+   "Massa molar": [
+    "Polimerização Controlada, Massa Molar e Transição Vítrea"
+   ],
+   "Transição vítrea": [
+    "Massa molar"
+   ],
+   "Adsorção": [
+    "Catálise Heterogênea, Cinética de Langmuir-Hinshelwood…"
+   ],
+   "Isoterma de BET": [
+    "Adsorção"
+   ],
+   "Langmuir-Hinshelwood": [
+    "Isoterma de BET"
+   ],
+   "Doze princípios": [
+    "12 Princípios da Química Verde, Economia Atômica…"
+   ],
+   "Economia atômica": [
+    "Doze princípios"
+   ],
+   "Química da atmosfera": [
+    "12 Princípios da Química Verde, Economia Atômica…"
+   ],
+   "Pulsos de femtossegundo": [
+    "Femtoquímica e Espectroscopia de Atossegundos"
+   ],
+   "Pump-probe": [
+    "Pulsos de femtossegundo"
+   ],
+   "Atossegundos": [
+    "Pump-probe"
+   ],
+   "Reconhecimento molecular": [
+    "Química Supramolecular, Automontagem Programada…"
+   ],
+   "Automontagem": [
+    "Reconhecimento molecular"
+   ],
+   "Máquinas moleculares": [
+    "Automontagem"
+   ],
+   "Automação de síntese": [
+    "Self-Driving Labs"
+   ],
+   "Otimização bayesiana": [
+    "Automação de síntese"
+   ],
+   "Laboratório autônomo": [
+    "Otimização bayesiana"
+   ],
+   "Síntese de MOFs": [
+    "Redes Metalorgânicas, Materiais 2D e Click Chemistry…"
+   ],
+   "Materiais 2D": [
+    "Redes Metalorgânicas, Materiais 2D e Click Chemistry…"
+   ],
+   "Click chemistry": [
+    "Redes Metalorgânicas, Materiais 2D e Click Chemistry…"
+   ],
+   "Reações bioortogonais": [
+    "Click chemistry"
    ]
   },
   "detalhes": {
@@ -5650,6 +12088,240 @@
    ],
    "Biologia Sintética, Single-Cell Multiomics…": [
     "9 · Fronteira da Biologia Sintética e IA"
+   ],
+   "Proteínas e ácidos nucleicos": [
+    "Macromoléculas, Mosaico Fluido e Endossimbiose"
+   ],
+   "Lipídios e membranas": [
+    "Macromoléculas, Mosaico Fluido e Endossimbiose"
+   ],
+   "Mosaico fluido": [
+    "Lipídios e membranas"
+   ],
+   "Endossimbiose": [
+    "Macromoléculas, Mosaico Fluido e Endossimbiose"
+   ],
+   "Glicólise": [
+    "Bioenergética Celular, Mitose e Meiose"
+   ],
+   "Ciclo de Krebs": [
+    "Glicólise"
+   ],
+   "Fosforilação oxidativa": [
+    "Ciclo de Krebs"
+   ],
+   "Fotossíntese": [
+    "Bioenergética Celular, Mitose e Meiose"
+   ],
+   "Mitose": [
+    "Bioenergética Celular, Mitose e Meiose"
+   ],
+   "Meiose": [
+    "Mitose"
+   ],
+   "Leis de Mendel": [
+    "Genética Mendeliana, Ligação Gênica, Epistasia e Dogma…"
+   ],
+   "Ligação e epistasia": [
+    "Leis de Mendel"
+   ],
+   "Replicação": [
+    "Genética Mendeliana, Ligação Gênica, Epistasia e Dogma…"
+   ],
+   "Transcrição": [
+    "Replicação"
+   ],
+   "Tradução": [
+    "Transcrição"
+   ],
+   "Operons": [
+    "Regulação Transcricional, Epigenética, ncRNAs e Técnicas"
+   ],
+   "Enhancers": [
+    "Operons"
+   ],
+   "Epigenética": [
+    "Enhancers"
+   ],
+   "RNAs não codificantes": [
+    "Epigenética"
+   ],
+   "PCR": [
+    "Regulação Transcricional, Epigenética, ncRNAs e Técnicas"
+   ],
+   "Clonagem": [
+    "PCR"
+   ],
+   "Western blot": [
+    "Regulação Transcricional, Epigenética, ncRNAs e Técnicas"
+   ],
+   "Seleção natural": [
+    "Seleção Natural, Seleção Sexual, Deriva Genética, Fluxo…"
+   ],
+   "Seleção sexual": [
+    "Seleção natural"
+   ],
+   "Deriva e fluxo gênico": [
+    "Seleção Natural, Seleção Sexual, Deriva Genética, Fluxo…"
+   ],
+   "Hardy-Weinberg": [
+    "Deriva e fluxo gênico"
+   ],
+   "Especiação": [
+    "Especiação Alopátrica/Simpátrica, Sistemática…"
+   ],
+   "Árvores filogenéticas": [
+    "Especiação"
+   ],
+   "Relógio molecular": [
+    "Árvores filogenéticas"
+   ],
+   "Três domínios": [
+    "Especiação Alopátrica/Simpátrica, Sistemática…"
+   ],
+   "Gradientes de morfógenos": [
+    "Biologia do Desenvolvimento: Gradientes de Morfógenos…"
+   ],
+   "Genes Hox": [
+    "Gradientes de morfógenos"
+   ],
+   "Evo-devo": [
+    "Genes Hox"
+   ],
+   "Fisiologia comparada": [
+    "Fisiologia Sistêmica Comparada e Imunologia…"
+   ],
+   "Imunidade inata": [
+    "Fisiologia Sistêmica Comparada e Imunologia…"
+   ],
+   "Adaptativa": [
+    "Imunidade inata"
+   ],
+   "MHC e V(D)J": [
+    "Adaptativa"
+   ],
+   "Seleção clonal": [
+    "MHC e V(D)J"
+   ],
+   "Crescimento populacional": [
+    "Dinâmica Populacional, Nicho Ecológico, Redes Tróficas…"
+   ],
+   "Lotka-Volterra": [
+    "Crescimento populacional"
+   ],
+   "Nicho": [
+    "Dinâmica Populacional, Nicho Ecológico, Redes Tróficas…"
+   ],
+   "Redes tróficas": [
+    "Nicho"
+   ],
+   "Ciclos biogeoquímicos": [
+    "Redes tróficas"
+   ],
+   "Biogeografia de ilhas": [
+    "Biogeografia de Ilhas e Biologia da Conservação"
+   ],
+   "Biologia da conservação": [
+    "Biogeografia de ilhas"
+   ],
+   "Metabolismo bacteriano": [
+    "Fisiologia Bacteriana/Arqueana, Biofilmes, Quorum…"
+   ],
+   "Biofilmes": [
+    "Metabolismo bacteriano"
+   ],
+   "Quorum sensing": [
+    "Biofilmes"
+   ],
+   "Transferência horizontal": [
+    "Fisiologia Bacteriana/Arqueana, Biofilmes, Quorum…"
+   ],
+   "Ciclos lítico e lisogênico": [
+    "Ciclos Replicativos Virais e Metagenômica de Microbiomas"
+   ],
+   "Metagenômica": [
+    "Ciclos lítico e lisogênico"
+   ],
+   "Potencial de membrana": [
+    "Potencial de Ação, Transmissão Sináptica e Plasticidade"
+   ],
+   "Hodgkin-Huxley": [
+    "Potencial de membrana"
+   ],
+   "Sinapses": [
+    "Hodgkin-Huxley"
+   ],
+   "LTP e LTD": [
+    "Sinapses"
+   ],
+   "Vias sensoriais": [
+    "Circuitos Sensoriais, Motores e Conectômica"
+   ],
+   "Controle motor": [
+    "Vias sensoriais"
+   ],
+   "Conectômica": [
+    "Controle motor"
+   ],
+   "BLAST": [
+    "Alinhamento de Sequências, Montagem de Genomas…"
+   ],
+   "Montagem de genomas": [
+    "BLAST"
+   ],
+   "RNA-Seq": [
+    "Montagem de genomas"
+   ],
+   "Redes metabólicas": [
+    "Modelagem Matemática de Redes Metabólicas e Motivos…"
+   ],
+   "Análise de fluxos": [
+    "Redes metabólicas"
+   ],
+   "Motivos regulatórios": [
+    "Modelagem Matemática de Redes Metabólicas e Motivos…"
+   ],
+   "Cristalografia": [
+    "Crio-Microscopia Eletrônica, Cristalografia de Raios-X…"
+   ],
+   "Cryo-EM": [
+    "Crio-Microscopia Eletrônica, Cristalografia de Raios-X…"
+   ],
+   "Motores moleculares": [
+    "Cryo-EM"
+   ],
+   "CRISPR-Cas9": [
+    "Edição Genômica de Precisão: CRISPR-Cas9, Base Editing…"
+   ],
+   "Base editing": [
+    "CRISPR-Cas9"
+   ],
+   "Prime editing": [
+    "Base editing"
+   ],
+   "Terapia gênica": [
+    "Prime editing"
+   ],
+   "Dobramento de proteínas": [
+    "Predição e Design De Novo de Proteínas por IA"
+   ],
+   "AlphaFold": [
+    "Dobramento de proteínas"
+   ],
+   "Design com RFdiffusion": [
+    "AlphaFold"
+   ],
+   "Circuitos genéticos": [
+    "Biologia Sintética, Single-Cell Multiomics…"
+   ],
+   "Células mínimas": [
+    "Circuitos genéticos"
+   ],
+   "Multiômica de célula única": [
+    "Biologia Sintética, Single-Cell Multiomics…"
+   ],
+   "Astrobiologia": [
+    "Biologia Sintética, Single-Cell Multiomics…"
    ]
   },
   "detalhes": {
@@ -5852,6 +12524,204 @@
    ],
    "Arqueogenética e Cliodinâmica Matemática": [
     "9 · Fronteira Global e Arqueogenética"
+   ],
+   "Tempo e periodização": [
+    "Tempo Histórico, Periodização e Fontes Primárias…"
+   ],
+   "Fontes primárias e secundárias": [
+    "Tempo e periodização"
+   ],
+   "Crítica externa": [
+    "Crítica Externa e Interna e Combate ao Anacronismo"
+   ],
+   "Crítica interna": [
+    "Crítica externa"
+   ],
+   "Evitar anacronismo": [
+    "Crítica interna"
+   ],
+   "Revolução neolítica": [
+    "Revolução Neolítica, Urbanização e Escrita"
+   ],
+   "Mesopotâmia e Egito": [
+    "Revolução neolítica"
+   ],
+   "Vale do Indo e China": [
+    "Mesopotâmia e Egito"
+   ],
+   "Origem da escrita": [
+    "Vale do Indo e China"
+   ],
+   "Pólis e democracia": [
+    "Antiguidade Clássica: Grécia e Roma"
+   ],
+   "Helenismo": [
+    "Pólis e democracia"
+   ],
+   "República romana": [
+    "Helenismo"
+   ],
+   "Império e direito": [
+    "República romana"
+   ],
+   "Feudalismo": [
+    "Feudalismo Ocidental, Império Bizantino e Expansão dos…"
+   ],
+   "Bizâncio": [
+    "Feudalismo Ocidental, Império Bizantino e Expansão dos…"
+   ],
+   "Califados": [
+    "Feudalismo Ocidental, Império Bizantino e Expansão dos…"
+   ],
+   "Idade de ouro islâmica": [
+    "Califados"
+   ],
+   "Império mongol": [
+    "Império Mongol, Rota da Seda e Reinos Africanos"
+   ],
+   "Rota da Seda": [
+    "Império mongol"
+   ],
+   "Mali e Songhai": [
+    "Império Mongol, Rota da Seda e Reinos Africanos"
+   ],
+   "Grande Zimbábue": [
+    "Império Mongol, Rota da Seda e Reinos Africanos"
+   ],
+   "Renascimento": [
+    "Renascimento, Reforma Protestante, Expansão Marítima…"
+   ],
+   "Reforma": [
+    "Renascimento"
+   ],
+   "Expansão marítima": [
+    "Renascimento, Reforma Protestante, Expansão Marítima…"
+   ],
+   "Intercâmbio colombiano": [
+    "Expansão marítima"
+   ],
+   "Iluminismo": [
+    "Iluminismo, Revoluções Atlânticas e Revolução Industrial"
+   ],
+   "Revoluções atlânticas": [
+    "Iluminismo"
+   ],
+   "Revolução Industrial": [
+    "Iluminismo, Revoluções Atlânticas e Revolução Industrial"
+   ],
+   "Nacionalismo": [
+    "Nacionalismos, Imperialismo, Primeira e Segunda Guerras…"
+   ],
+   "Imperialismo": [
+    "Nacionalismo"
+   ],
+   "Primeira Guerra": [
+    "Imperialismo"
+   ],
+   "Totalitarismos": [
+    "Primeira Guerra"
+   ],
+   "Segunda Guerra": [
+    "Totalitarismos"
+   ],
+   "Guerra Fria": [
+    "Guerra Fria, Estado de Bem-Estar Social…"
+   ],
+   "Bem-estar social": [
+    "Guerra Fria"
+   ],
+   "Descolonização": [
+    "Guerra Fria, Estado de Bem-Estar Social…"
+   ],
+   "Bandung": [
+    "Descolonização"
+   ],
+   "Ranke": [
+    "Historicismo, Materialismo Histórico e Escola dos…"
+   ],
+   "Marx e Thompson": [
+    "Ranke"
+   ],
+   "Annales e longa duração": [
+    "Marx e Thompson"
+   ],
+   "Micro-história": [
+    "Micro-História Italiana, História Cultural e História…"
+   ],
+   "História cultural": [
+    "Micro-História Italiana, História Cultural e História…"
+   ],
+   "História dos conceitos": [
+    "Micro-História Italiana, História Cultural e História…"
+   ],
+   "Povos indígenas": [
+    "História do Brasil"
+   ],
+   "Colônia": [
+    "Povos indígenas"
+   ],
+   "Império": [
+    "Colônia"
+   ],
+   "República": [
+    "Império"
+   ],
+   "Redemocratização": [
+    "República"
+   ],
+   "Reinos africanos": [
+    "História da África Pré-Colonial/Colonial e da Ásia…"
+   ],
+   "Colonização da África": [
+    "Reinos africanos"
+   ],
+   "Ásia moderna": [
+    "História da África Pré-Colonial/Colonial e da Ásia…"
+   ],
+   "Cliometria": [
+    "Cliometria, História Intelectual e História das…"
+   ],
+   "História intelectual": [
+    "Cliometria, História Intelectual e História das…"
+   ],
+   "História das mulheres e de gênero": [
+    "Cliometria, História Intelectual e História das…"
+   ],
+   "Estratigrafia": [
+    "Estratigrafia Arqueológica, Datação por Radiocarbono…"
+   ],
+   "Radiocarbono": [
+    "Estratigrafia"
+   ],
+   "Paleografia": [
+    "Estratigrafia Arqueológica, Datação por Radiocarbono…"
+   ],
+   "Epigrafia": [
+    "Estratigrafia Arqueológica, Datação por Radiocarbono…"
+   ],
+   "Numismática": [
+    "Estratigrafia Arqueológica, Datação por Radiocarbono…"
+   ],
+   "Histórias conectadas": [
+    "História Global / Connected Histories e Estudos…"
+   ],
+   "Estudos subalternos": [
+    "História Global / Connected Histories e Estudos…"
+   ],
+   "Antropoceno": [
+    "História Ambiental do Antropoceno e Paleoclimatologia…"
+   ],
+   "Paleoclima por isótopos e anéis": [
+    "Antropoceno"
+   ],
+   "DNA antigo": [
+    "Arqueogenética e Cliodinâmica Matemática"
+   ],
+   "Migrações antigas": [
+    "DNA antigo"
+   ],
+   "Cliodinâmica": [
+    "Arqueogenética e Cliodinâmica Matemática"
    ]
   },
   "detalhes": {
@@ -6048,6 +12918,186 @@
    ],
    "Econometria Espacial e Arqueologia por LiDAR…": [
     "9 · Fronteira de GeoAI e Gêmeos Digitais"
+   ],
+   "Espaço e lugar": [
+    "Categorias Analíticas: Espaço Geográfico, Território…"
+   ],
+   "Território": [
+    "Espaço e lugar"
+   ],
+   "Paisagem e região": [
+    "Território"
+   ],
+   "Latitude e longitude": [
+    "Coordenadas Geográficas, Fusos Horários, Escala…"
+   ],
+   "Fusos": [
+    "Latitude e longitude"
+   ],
+   "Escala": [
+    "Fusos"
+   ],
+   "Projeções": [
+    "Escala"
+   ],
+   "Curvas de nível": [
+    "Projeções"
+   ],
+   "Placas tectônicas": [
+    "Tectônica de Placas, Ciclo das Rochas, Geomorfologia…"
+   ],
+   "Ciclo das rochas": [
+    "Placas tectônicas"
+   ],
+   "Relevo": [
+    "Ciclo das rochas"
+   ],
+   "Solos": [
+    "Relevo"
+   ],
+   "Circulação atmosférica": [
+    "Circulação Geral da Atmosfera, Massas de Ar, ENSO…"
+   ],
+   "Massas de ar": [
+    "Circulação atmosférica"
+   ],
+   "El Niño": [
+    "Massas de ar"
+   ],
+   "Bacias hidrográficas": [
+    "Circulação Geral da Atmosfera, Massas de Ar, ENSO…"
+   ],
+   "Pirâmides etárias": [
+    "Transição Demográfica, Pirâmides Etárias e Fluxos…"
+   ],
+   "Transição demográfica": [
+    "Pirâmides etárias"
+   ],
+   "Migrações": [
+    "Transição Demográfica, Pirâmides Etárias e Fluxos…"
+   ],
+   "Rede urbana": [
+    "Redes Urbanas, Metropolização, Segregação Socioespacial…"
+   ],
+   "Lugares centrais": [
+    "Rede urbana"
+   ],
+   "Metropolização": [
+    "Lugares centrais"
+   ],
+   "Segregação": [
+    "Metropolização"
+   ],
+   "Heartland e Rimland": [
+    "Geopolítica Clássica e Contemporânea: Heartland…"
+   ],
+   "Estreitos estratégicos": [
+    "Heartland e Rimland"
+   ],
+   "Disputa por recursos": [
+    "Estreitos estratégicos"
+   ],
+   "Determinismo": [
+    "Epistemologia: Determinismo, Possibilismo, Geografia…"
+   ],
+   "Possibilismo": [
+    "Determinismo"
+   ],
+   "Quantitativa": [
+    "Possibilismo"
+   ],
+   "Crítica": [
+    "Quantitativa"
+   ],
+   "Instalar o QGIS": [
+    "Sistemas de Informação Geográfica: Dados Vetoriais…"
+   ],
+   "Vetor e raster": [
+    "Instalar o QGIS"
+   ],
+   "Sistema de referência": [
+    "Vetor e raster"
+   ],
+   "Análise espacial": [
+    "Sistema de referência"
+   ],
+   "GNSS": [
+    "Sistemas de Informação Geográfica: Dados Vetoriais…"
+   ],
+   "Assinatura espectral": [
+    "Sensoriamento Remoto Orbital, Assinatura Espectral…"
+   ],
+   "Imagens Sentinel e Landsat": [
+    "Assinatura espectral"
+   ],
+   "NDVI, NDWI e NDBI": [
+    "Imagens Sentinel e Landsat"
+   ],
+   "Classificação": [
+    "NDVI, NDWI e NDBI"
+   ],
+   "Suscetibilidade a deslizamento": [
+    "Mapeamento de Áreas de Risco e Cenários Climáticos"
+   ],
+   "Inundações": [
+    "Mapeamento de Áreas de Risco e Cenários Climáticos"
+   ],
+   "Cenários do IPCC": [
+    "Inundações"
+   ],
+   "Zoneamento ecológico-econômico": [
+    "Zoneamento Ecológico-Econômico e Avaliação de Impacto…"
+   ],
+   "Estudo de impacto ambiental": [
+    "Zoneamento Ecológico-Econômico e Avaliação de Impacto…"
+   ],
+   "Plano diretor": [
+    "Planos Diretores, Zoneamento Urbano, Desenvolvimento…"
+   ],
+   "Zoneamento": [
+    "Plano diretor"
+   ],
+   "Transporte e uso do solo": [
+    "Zoneamento"
+   ],
+   "PostGIS": [
+    "Bancos Espaciais, Python Geoespacial e Google Earth…"
+   ],
+   "GeoPandas e Rasterio": [
+    "PostGIS"
+   ],
+   "Google Earth Engine": [
+    "GeoPandas e Rasterio"
+   ],
+   "Semivariograma": [
+    "Semivariogramas, Interpolação por Krigagem…"
+   ],
+   "Krigagem": [
+    "Semivariograma"
+   ],
+   "Modelagem hidrológica": [
+    "Semivariogramas, Interpolação por Krigagem…"
+   ],
+   "Deep learning em imagens": [
+    "GeoAI: Deep Learning em Imagens Hiperespectrais e Radar…"
+   ],
+   "SAR e InSAR": [
+    "Deep learning em imagens"
+   ],
+   "Gêmeos digitais": [
+    "Gêmeos Digitais Planetários e Modelagem Baseada…"
+   ],
+   "Modelos baseados em agentes": [
+    "Gêmeos digitais"
+   ],
+   "Índice de Moran": [
+    "Econometria Espacial e Arqueologia por LiDAR…"
+   ],
+   "Regressão GWR": [
+    "Índice de Moran"
+   ],
+   "LiDAR na arqueologia": [
+    "Econometria Espacial e Arqueologia por LiDAR…"
    ]
   },
   "detalhes": {
@@ -6310,6 +13360,501 @@
    ],
    "Metafísica da Mecânica Quântica e Cognição 4E": [
     "9 · Fronteira Filosófica Atual"
+   ],
+   "Narrativa mítica vs. explicação racional": [
+    "Mito vs. Logos e Espanto"
+   ],
+   "O espanto como começo": [
+    "Mito vs. Logos e Espanto"
+   ],
+   "Formular uma pergunta filosófica": [
+    "Mito vs. Logos e Espanto"
+   ],
+   "Identificar tese e argumentos": [
+    "Exegese, Hermenêutica e Fichamento Estrutural"
+   ],
+   "Fichar um capítulo": [
+    "Identificar tese e argumentos"
+   ],
+   "Comparar interpretações": [
+    "Fichar um capítulo"
+   ],
+   "O que existe e o que é ser": [
+    "Ontologia, Metafísica, Epistemologia, Ética, Estética…"
+   ],
+   "Como sabemos": [
+    "Ontologia, Metafísica, Epistemologia, Ética, Estética…"
+   ],
+   "Como agir": [
+    "Ontologia, Metafísica, Epistemologia, Ética, Estética…"
+   ],
+   "O belo": [
+    "Ontologia, Metafísica, Epistemologia, Ética, Estética…"
+   ],
+   "A vida em comum": [
+    "Ontologia, Metafísica, Epistemologia, Ética, Estética…"
+   ],
+   "Frases descritivas e normativas": [
+    "Distinção Fato vs. Valor"
+   ],
+   "Lei de Hume": [
+    "Frases descritivas e normativas"
+   ],
+   "Falácia naturalista": [
+    "Distinção Fato vs. Valor"
+   ],
+   "Analítico e sintético": [
+    "Analítico vs. Sintético e A Priori vs. A Posteriori"
+   ],
+   "A priori e a posteriori": [
+    "Analítico vs. Sintético e A Priori vs. A Posteriori"
+   ],
+   "Cruzar as duas distinções": [
+    "A priori e a posteriori"
+   ],
+   "Premissas e conclusão": [
+    "Validade, Solidez, Consistência e Completude"
+   ],
+   "Validade e solidez": [
+    "Premissas e conclusão"
+   ],
+   "Consistência": [
+    "Validade e solidez"
+   ],
+   "Completude de um sistema": [
+    "Consistência"
+   ],
+   "Proposições A, E, I e O": [
+    "Silogística Categórica e Quadrado das Oposições"
+   ],
+   "Quadrado das oposições": [
+    "Proposições A, E, I e O"
+   ],
+   "Figuras do silogismo": [
+    "Quadrado das oposições"
+   ],
+   "Falácias formais": [
+    "Falácias Formais e Informais"
+   ],
+   "Falácias de relevância": [
+    "Falácias Formais e Informais"
+   ],
+   "Falácias de ambiguidade": [
+    "Falácias Formais e Informais"
+   ],
+   "Achar falácias num debate real": [
+    "Falácias de ambiguidade"
+   ],
+   "Conectivos": [
+    "Cálculo Proposicional, Tabelas-Verdade e Dedução Natural"
+   ],
+   "Tabelas-verdade": [
+    "Conectivos"
+   ],
+   "Dedução natural": [
+    "Tabelas-verdade"
+   ],
+   "Prova por absurdo": [
+    "Dedução natural"
+   ],
+   "Quantificadores": [
+    "Lógica de Predicados de 1a Ordem e Lógica Modal"
+   ],
+   "Formalizar frases": [
+    "Quantificadores"
+   ],
+   "Contraexemplos": [
+    "Formalizar frases"
+   ],
+   "Necessidade e possibilidade": [
+    "Lógica de Predicados de 1a Ordem e Lógica Modal"
+   ],
+   "Mundos possíveis": [
+    "Necessidade e possibilidade"
+   ],
+   "Tales e a água": [
+    "Pré-Socráticos: Physis e Arché"
+   ],
+   "Heráclito e o devir": [
+    "Pré-Socráticos: Physis e Arché"
+   ],
+   "Parmênides e o ser": [
+    "Pré-Socráticos: Physis e Arché"
+   ],
+   "Paradoxos de Zenão": [
+    "Parmênides e o ser"
+   ],
+   "Átomos de Demócrito": [
+    "Pré-Socráticos: Physis e Arché"
+   ],
+   "Relativismo de Protágoras": [
+    "Sofistas vs. Sócrates"
+   ],
+   "Ironia e maiêutica": [
+    "Sofistas vs. Sócrates"
+   ],
+   "Virtude como conhecimento": [
+    "Sofistas vs. Sócrates"
+   ],
+   "Apologia de Sócrates": [
+    "Virtude como conhecimento"
+   ],
+   "Teoria das ideias": [
+    "Platão"
+   ],
+   "Alegoria da caverna": [
+    "Teoria das ideias"
+   ],
+   "Dialética": [
+    "Platão"
+   ],
+   "Cidade justa na República": [
+    "Platão"
+   ],
+   "Categorias e substância": [
+    "Aristóteles"
+   ],
+   "Quatro causas": [
+    "Categorias e substância"
+   ],
+   "Ato e potência": [
+    "Quatro causas"
+   ],
+   "Virtude como meio-termo": [
+    "Aristóteles"
+   ],
+   "A política": [
+    "Virtude como meio-termo"
+   ],
+   "Estoicismo: o que depende de nós": [
+    "Estoicismo, Epicurismo e Ceticismo Pirrônico"
+   ],
+   "Prazer em Epicuro": [
+    "Estoicismo, Epicurismo e Ceticismo Pirrônico"
+   ],
+   "Suspensão do juízo": [
+    "Estoicismo, Epicurismo e Ceticismo Pirrônico"
+   ],
+   "Iluminação em Agostinho": [
+    "Patrística"
+   ],
+   "O tempo nas Confissões": [
+    "Patrística"
+   ],
+   "Problema do mal": [
+    "Patrística"
+   ],
+   "Livre-arbítrio": [
+    "Problema do mal"
+   ],
+   "Avicena: essência e existência": [
+    "Falsafa Islâmica e Judaica"
+   ],
+   "Al-Ghazali contra os filósofos": [
+    "Falsafa Islâmica e Judaica"
+   ],
+   "Resposta de Averróis": [
+    "Al-Ghazali contra os filósofos"
+   ],
+   "Maimônides": [
+    "Falsafa Islâmica e Judaica"
+   ],
+   "Fé e razão em Aquino": [
+    "Escolástica"
+   ],
+   "Essência e existência": [
+    "Fé e razão em Aquino"
+   ],
+   "As cinco vias": [
+    "Essência e existência"
+   ],
+   "Realismo": [
+    "Querela dos Universais e Navalha de Ockham"
+   ],
+   "Conceitualismo": [
+    "Querela dos Universais e Navalha de Ockham"
+   ],
+   "Nominalismo": [
+    "Querela dos Universais e Navalha de Ockham"
+   ],
+   "Navalha de Ockham": [
+    "Nominalismo"
+   ],
+   "Dúvida metódica": [
+    "Descartes, Espinosa e Leibniz"
+   ],
+   "Cogito": [
+    "Dúvida metódica"
+   ],
+   "Dualismo mente-corpo": [
+    "Cogito"
+   ],
+   "Monismo de Espinosa": [
+    "Descartes, Espinosa e Leibniz"
+   ],
+   "Mônadas e razão suficiente": [
+    "Descartes, Espinosa e Leibniz"
+   ],
+   "Bacon e a indução": [
+    "Bacon, Locke, Berkeley e Hume"
+   ],
+   "Tábula rasa de Locke": [
+    "Bacon, Locke, Berkeley e Hume"
+   ],
+   "Imaterialismo de Berkeley": [
+    "Tábula rasa de Locke"
+   ],
+   "Hume e a causalidade": [
+    "Imaterialismo de Berkeley"
+   ],
+   "Problema da indução": [
+    "Hume e a causalidade"
+   ],
+   "Maquiavel e o poder": [
+    "Contratualismo Moderno"
+   ],
+   "Estado de natureza em Hobbes": [
+    "Contratualismo Moderno"
+   ],
+   "Propriedade em Locke": [
+    "Estado de natureza em Hobbes"
+   ],
+   "Vontade geral": [
+    "Propriedade em Locke"
+   ],
+   "Três poderes": [
+    "Contratualismo Moderno"
+   ],
+   "Revolução copernicana": [
+    "Revolução Copernicana, Estética/Analítica…"
+   ],
+   "Espaço e tempo": [
+    "Revolução copernicana"
+   ],
+   "Categorias do entendimento": [
+    "Espaço e tempo"
+   ],
+   "Fenômeno e númeno": [
+    "Categorias do entendimento"
+   ],
+   "Boa vontade e dever": [
+    "Ética Deontológica e Crítica da Faculdade do Juízo"
+   ],
+   "Imperativo categórico": [
+    "Boa vontade e dever"
+   ],
+   "Autonomia": [
+    "Imperativo categórico"
+   ],
+   "Juízo estético": [
+    "Ética Deontológica e Crítica da Faculdade do Juízo"
+   ],
+   "Idealismo de Fichte e Schelling": [
+    "Fichte, Schelling e Hegel"
+   ],
+   "Dialética em Hegel": [
+    "Idealismo de Fichte e Schelling"
+   ],
+   "Senhor e escravo": [
+    "Dialética em Hegel"
+   ],
+   "Espírito objetivo": [
+    "Senhor e escravo"
+   ],
+   "Mundo como vontade": [
+    "Schopenhauer e Kierkegaard"
+   ],
+   "Estádios da existência": [
+    "Schopenhauer e Kierkegaard"
+   ],
+   "Salto da fé": [
+    "Estádios da existência"
+   ],
+   "Materialismo histórico": [
+    "Mestres da Suspeita"
+   ],
+   "Alienação e ideologia": [
+    "Materialismo histórico"
+   ],
+   "Genealogia da moral": [
+    "Mestres da Suspeita"
+   ],
+   "Niilismo": [
+    "Genealogia da moral"
+   ],
+   "Inconsciente em Freud": [
+    "Mestres da Suspeita"
+   ],
+   "Intencionalidade": [
+    "Fenomenologia"
+   ],
+   "Epoché": [
+    "Intencionalidade"
+   ],
+   "Mundo da vida": [
+    "Epoché"
+   ],
+   "Corpo próprio em Merleau-Ponty": [
+    "Fenomenologia"
+   ],
+   "Dasein e ser-no-mundo": [
+    "Existencialismo"
+   ],
+   "Existência precede a essência": [
+    "Existencialismo"
+   ],
+   "Má-fé": [
+    "Existência precede a essência"
+   ],
+   "Beauvoir e O Segundo Sexo": [
+    "Existencialismo"
+   ],
+   "Indústria cultural": [
+    "Escola de Frankfurt e Pós-Estruturalismo"
+   ],
+   "Ação comunicativa": [
+    "Indústria cultural"
+   ],
+   "Poder e saber em Foucault": [
+    "Escola de Frankfurt e Pós-Estruturalismo"
+   ],
+   "Desconstrução": [
+    "Escola de Frankfurt e Pós-Estruturalismo"
+   ],
+   "Diferença em Deleuze": [
+    "Escola de Frankfurt e Pós-Estruturalismo"
+   ],
+   "Sentido e referência": [
+    "Virada Linguística: Frege, Russell e Wittgenstein"
+   ],
+   "Descrições definidas": [
+    "Sentido e referência"
+   ],
+   "Tractatus": [
+    "Descrições definidas"
+   ],
+   "Jogos de linguagem": [
+    "Tractatus"
+   ],
+   "Verificacionismo": [
+    "Positivismo Lógico e Quine"
+   ],
+   "Dois dogmas de Quine": [
+    "Verificacionismo"
+   ],
+   "Holismo": [
+    "Dois dogmas de Quine"
+   ],
+   "Falseacionismo": [
+    "Filosofia da Ciência: Popper, Kuhn, Lakatos e Feyerabend"
+   ],
+   "Paradigmas de Kuhn": [
+    "Falseacionismo"
+   ],
+   "Programas de pesquisa de Lakatos": [
+    "Paradigmas de Kuhn"
+   ],
+   "Anarquismo de Feyerabend": [
+    "Filosofia da Ciência: Popper, Kuhn, Lakatos e Feyerabend"
+   ],
+   "Posição original e véu da ignorância": [
+    "Filosofia Política e Ética Analítica"
+   ],
+   "Crítica de Nozick": [
+    "Posição original e véu da ignorância"
+   ],
+   "Capacidades em Sen": [
+    "Filosofia Política e Ética Analítica"
+   ],
+   "Ética prática de Singer": [
+    "Filosofia Política e Ética Analítica"
+   ],
+   "Fisicalismo": [
+    "Filosofia da Mente: Fisicalismo, Funcionalismo…"
+   ],
+   "Funcionalismo": [
+    "Fisicalismo"
+   ],
+   "Computacionalismo": [
+    "Funcionalismo"
+   ],
+   "Quarto chinês": [
+    "Computacionalismo"
+   ],
+   "Postura intencional": [
+    "Filosofia da Mente: Fisicalismo, Funcionalismo…"
+   ],
+   "Designadores rígidos": [
+    "Semântica Modal, Designadores Rígidos, Externalismo…"
+   ],
+   "Necessário a posteriori": [
+    "Designadores rígidos"
+   ],
+   "Terra gêmea": [
+    "Semântica Modal, Designadores Rígidos, Externalismo…"
+   ],
+   "Externalismo semântico": [
+    "Terra gêmea"
+   ],
+   "Realismo moral": [
+    "Metaética"
+   ],
+   "Expressivismo": [
+    "Metaética"
+   ],
+   "Construtivismo": [
+    "Metaética"
+   ],
+   "Teoria do erro": [
+    "Metaética"
+   ],
+   "Qualia e lacuna explicativa": [
+    "Problema Difícil da Consciência"
+   ],
+   "Panpsiquismo": [
+    "Qualia e lacuna explicativa"
+   ],
+   "Informação integrada": [
+    "Problema Difícil da Consciência"
+   ],
+   "Ilusionismo": [
+    "Problema Difícil da Consciência"
+   ],
+   "Graus de crença": [
+    "Epistemologia Formal, Bayesiana e Epistemologia Social"
+   ],
+   "Atualização bayesiana": [
+    "Graus de crença"
+   ],
+   "Desacordo entre pares": [
+    "Epistemologia Formal, Bayesiana e Epistemologia Social"
+   ],
+   "Injustiça epistêmica": [
+    "Epistemologia Formal, Bayesiana e Epistemologia Social"
+   ],
+   "Alinhamento de valores": [
+    "Ética de Inteligência Artificial, Alinhamento…"
+   ],
+   "Ética populacional": [
+    "Ética de Inteligência Artificial, Alinhamento…"
+   ],
+   "Conclusão repugnante": [
+    "Ética populacional"
+   ],
+   "Riscos existenciais": [
+    "Ética de Inteligência Artificial, Alinhamento…"
+   ],
+   "Problema da medição": [
+    "Metafísica da Mecânica Quântica e Cognição 4E"
+   ],
+   "Muitos mundos": [
+    "Problema da medição"
+   ],
+   "Interpretação relacional": [
+    "Metafísica da Mecânica Quântica e Cognição 4E"
+   ],
+   "Cognição 4E": [
+    "Metafísica da Mecânica Quântica e Cognição 4E"
    ]
   },
   "detalhes": {
@@ -6575,6 +14120,189 @@
    ],
    "Decodificação Neural Contínua da Fala e Documentação…": [
     "9 · Fronteira Neurolinguística e PLN"
+   ],
+   "Descrever sem prescrever": [
+    "Descritivismo Científico vs. Prescritivismo Normativo…"
+   ],
+   "Propriedades da linguagem": [
+    "Descrever sem prescrever"
+   ],
+   "Língua e fala": [
+    "Dicotomias de Saussure: Langue/Parole…"
+   ],
+   "Signo e arbitrariedade": [
+    "Língua e fala"
+   ],
+   "Sincronia e diacronia": [
+    "Signo e arbitrariedade"
+   ],
+   "Aparelho fonador": [
+    "Fonética Articulatória, Acústica e Auditiva…"
+   ],
+   "Alfabeto fonético": [
+    "Aparelho fonador"
+   ],
+   "Transcrever": [
+    "Alfabeto fonético"
+   ],
+   "Formantes": [
+    "Fonética Articulatória, Acústica e Auditiva…"
+   ],
+   "Pares mínimos": [
+    "Fonema, Alofone, Pares Mínimos, Traços Distintivos…"
+   ],
+   "Fonemas e alofones": [
+    "Pares mínimos"
+   ],
+   "Traços distintivos": [
+    "Fonemas e alofones"
+   ],
+   "Sílaba": [
+    "Traços distintivos"
+   ],
+   "Prosódia": [
+    "Sílaba"
+   ],
+   "Identificar morfemas": [
+    "Morfemas, Alomorfia, Flexão/Derivação e Tipologia…"
+   ],
+   "Flexão e derivação": [
+    "Identificar morfemas"
+   ],
+   "Tipologia morfológica": [
+    "Flexão e derivação"
+   ],
+   "Constituintes": [
+    "Constituintes, Árvores Sintáticas, Teoria X-Barra…"
+   ],
+   "Árvores": [
+    "Constituintes"
+   ],
+   "X-barra": [
+    "Árvores"
+   ],
+   "Gerativismo vs. funcionalismo": [
+    "X-barra"
+   ],
+   "Condições de verdade": [
+    "Semântica Composicional, Condições de Verdade…"
+   ],
+   "Composicionalidade": [
+    "Condições de verdade"
+   ],
+   "Quantificadores": [
+    "Composicionalidade"
+   ],
+   "Papéis temáticos": [
+    "Semântica Composicional, Condições de Verdade…"
+   ],
+   "Dêixis": [
+    "Pragmática: Dêixis, Pressuposição, Atos de Fala…"
+   ],
+   "Pressuposição": [
+    "Pragmática: Dêixis, Pressuposição, Atos de Fala…"
+   ],
+   "Atos de fala": [
+    "Pragmática: Dêixis, Pressuposição, Atos de Fala…"
+   ],
+   "Máximas de Grice": [
+    "Atos de fala"
+   ],
+   "Variação em Labov": [
+    "Sociolinguística Variacionista, Aquisição da Linguagem…"
+   ],
+   "Aquisição da linguagem": [
+    "Sociolinguística Variacionista, Aquisição da Linguagem…"
+   ],
+   "Afasias": [
+    "Sociolinguística Variacionista, Aquisição da Linguagem…"
+   ],
+   "Leis de Grimm": [
+    "Linguística Histórica: Leis Fonéticas, Método…"
+   ],
+   "Método comparativo": [
+    "Leis de Grimm"
+   ],
+   "Reconstrução": [
+    "Método comparativo"
+   ],
+   "Gêneros e dialogismo": [
+    "Gêneros Discursivos e Dialogismo, Formação Discursiva…"
+   ],
+   "Formação discursiva": [
+    "Gêneros e dialogismo"
+   ],
+   "Análise crítica": [
+    "Formação discursiva"
+   ],
+   "Ícone, índice e símbolo": [
+    "Semiótica Peirceana e Semiótica Greimasiana"
+   ],
+   "Percurso de Greimas": [
+    "Semiótica Peirceana e Semiótica Greimasiana"
+   ],
+   "Tipos de alinhamento": [
+    "Alinhamento Nominativo-Acusativo…"
+   ],
+   "Universais de Greenberg": [
+    "Tipos de alinhamento"
+   ],
+   "Metáfora conceptual": [
+    "Alinhamento Nominativo-Acusativo…"
+   ],
+   "Elicitação": [
+    "Metodologia de Campo: Elicitação Direta, Glosagem…"
+   ],
+   "Glosar pelas regras de Leipzig": [
+    "Elicitação"
+   ],
+   "Gramática descritiva": [
+    "Glosar pelas regras de Leipzig"
+   ],
+   "Concordâncias e colocações": [
+    "Linguística de Corpus, WordNet e Análise…"
+   ],
+   "Etiquetagem": [
+    "Concordâncias e colocações"
+   ],
+   "WordNet": [
+    "Etiquetagem"
+   ],
+   "Espectrograma no Praat": [
+    "Linguística de Corpus, WordNet e Análise…"
+   ],
+   "Linguagens regulares": [
+    "Hierarquia de Chomsky e Cálculo Lambda Tipado"
+   ],
+   "Livres de contexto": [
+    "Linguagens regulares"
+   ],
+   "Sensíveis ao contexto": [
+    "Livres de contexto"
+   ],
+   "Cálculo lambda": [
+    "Hierarquia de Chomsky e Cálculo Lambda Tipado"
+   ],
+   "Entropia": [
+    "Teoria da Informação Aplicada à Linguagem"
+   ],
+   "Lei de Zipf": [
+    "Entropia"
+   ],
+   "Eficiência comunicativa": [
+    "Lei de Zipf"
+   ],
+   "Sondagem sintática": [
+    "Interpretabilidade Mecanística de Grandes Modelos…"
+   ],
+   "Interpretabilidade mecanística": [
+    "Sondagem sintática"
+   ],
+   "Decodificar a fala neural": [
+    "Decodificação Neural Contínua da Fala e Documentação…"
+   ],
+   "Documentar uma língua ameaçada": [
+    "Decodificação Neural Contínua da Fala e Documentação…"
    ]
   },
   "detalhes": {
@@ -6771,6 +14499,186 @@
    ],
    "Ecocrítica Pós-Humana e Literatura Eletrônica Nativa": [
     "9 · Fronteira da Weltliteratur e Leitura Distante"
+   ],
+   "Épico, lírico e dramático": [
+    "Gêneros Clássicos e Elementos da Narrativa"
+   ],
+   "Narrador": [
+    "Gêneros Clássicos e Elementos da Narrativa"
+   ],
+   "Tempo e espaço": [
+    "Narrador"
+   ],
+   "Mimesis e catarse": [
+    "Conceitos de Mimesis, Catarse, Verossimilhança, Ironia…"
+   ],
+   "Verossimilhança": [
+    "Mimesis e catarse"
+   ],
+   "Ironia": [
+    "Verossimilhança"
+   ],
+   "Leitura cerrada": [
+    "Ironia"
+   ],
+   "Ilíada e Odisseia": [
+    "Epopeia e Tragédia: Homero, Virgílio, Sófocles e Dante"
+   ],
+   "Tragédias de Sófocles": [
+    "Ilíada e Odisseia"
+   ],
+   "Eneida": [
+    "Tragédias de Sófocles"
+   ],
+   "Divina Comédia": [
+    "Eneida"
+   ],
+   "Camões": [
+    "Renascimento e Barroco: Camões, Shakespeare e Cervantes"
+   ],
+   "Shakespeare": [
+    "Renascimento e Barroco: Camões, Shakespeare e Cervantes"
+   ],
+   "Dom Quixote": [
+    "Renascimento e Barroco: Camões, Shakespeare e Cervantes"
+   ],
+   "Goethe": [
+    "Goethe, Balzac, Flaubert, Dostoiévski, Tolstói, Henry…"
+   ],
+   "Balzac e Flaubert": [
+    "Goethe"
+   ],
+   "Dostoiévski e Tolstói": [
+    "Balzac e Flaubert"
+   ],
+   "Henry James": [
+    "Dostoiévski e Tolstói"
+   ],
+   "Machado de Assis": [
+    "Goethe, Balzac, Flaubert, Dostoiévski, Tolstói, Henry…"
+   ],
+   "Baudelaire": [
+    "Poesia Moderna: Baudelaire, Rimbaud, Mallarmé e Emily…"
+   ],
+   "Rimbaud e Mallarmé": [
+    "Baudelaire"
+   ],
+   "Emily Dickinson": [
+    "Poesia Moderna: Baudelaire, Rimbaud, Mallarmé e Emily…"
+   ],
+   "Proust": [
+    "Fluxo de Consciência e Vanguardas: Joyce, Virginia…"
+   ],
+   "Joyce e Woolf": [
+    "Proust"
+   ],
+   "Kafka": [
+    "Fluxo de Consciência e Vanguardas: Joyce, Virginia…"
+   ],
+   "Pessoa": [
+    "Fluxo de Consciência e Vanguardas: Joyce, Virginia…"
+   ],
+   "T.S. Eliot": [
+    "Fluxo de Consciência e Vanguardas: Joyce, Virginia…"
+   ],
+   "Drummond": [
+    "Literatura Brasileira e Latino-Americana: Drummond…"
+   ],
+   "Guimarães Rosa": [
+    "Literatura Brasileira e Latino-Americana: Drummond…"
+   ],
+   "Clarice Lispector": [
+    "Literatura Brasileira e Latino-Americana: Drummond…"
+   ],
+   "Borges": [
+    "Literatura Brasileira e Latino-Americana: Drummond…"
+   ],
+   "Estranhamento": [
+    "Formalismo Russo, New Criticism e Estruturalismo"
+   ],
+   "New criticism": [
+    "Estranhamento"
+   ],
+   "Estruturalismo": [
+    "New criticism"
+   ],
+   "Desconstrução": [
+    "Pós-Estruturalismo e Desconstrução, Crítica Feminista…"
+   ],
+   "Crítica feminista": [
+    "Pós-Estruturalismo e Desconstrução, Crítica Feminista…"
+   ],
+   "Orientalismo de Said": [
+    "Pós-Estruturalismo e Desconstrução, Crítica Feminista…"
+   ],
+   "Genji": [
+    "Ásia: O Conto de Genji, O Sonho da Câmara Vermelha…"
+   ],
+   "Sonho da Câmara Vermelha": [
+    "Ásia: O Conto de Genji, O Sonho da Câmara Vermelha…"
+   ],
+   "Haicais de Bashō": [
+    "Ásia: O Conto de Genji, O Sonho da Câmara Vermelha…"
+   ],
+   "Achebe": [
+    "África e Oriente Médio: Chinua Achebe, Ngũgĩ wa…"
+   ],
+   "Ngũgĩ": [
+    "África e Oriente Médio: Chinua Achebe, Ngũgĩ wa…"
+   ],
+   "Mia Couto": [
+    "África e Oriente Médio: Chinua Achebe, Ngũgĩ wa…"
+   ],
+   "Mahfouz": [
+    "África e Oriente Médio: Chinua Achebe, Ngũgĩ wa…"
+   ],
+   "Intertextualidade": [
+    "Intertextualidade, Transtextualidade, Crítica Genética…"
+   ],
+   "Transtextualidade": [
+    "Intertextualidade"
+   ],
+   "Crítica genética": [
+    "Intertextualidade, Transtextualidade, Crítica Genética…"
+   ],
+   "História do livro": [
+    "Intertextualidade, Transtextualidade, Crítica Genética…"
+   ],
+   "Ficção especulativa": [
+    "Ficção Especulativa Literária, Literatura de Testemunho…"
+   ],
+   "Literatura de testemunho": [
+    "Ficção Especulativa Literária, Literatura de Testemunho…"
+   ],
+   "Poesia concreta": [
+    "Ficção Especulativa Literária, Literatura de Testemunho…"
+   ],
+   "Campo literário": [
+    "Sociologia do Campo Literário, Formação do Cânone…"
+   ],
+   "Formação do cânone": [
+    "Campo literário"
+   ],
+   "Estética da recepção": [
+    "Formação do cânone"
+   ],
+   "Literatura mundial": [
+    "Weltliteratur e Teoria da Transcriação"
+   ],
+   "Transcriação": [
+    "Literatura mundial"
+   ],
+   "Leitura distante": [
+    "Humanidades Digitais: Leitura Distante e Estilometria…"
+   ],
+   "Estilometria": [
+    "Leitura distante"
+   ],
+   "Ecocrítica": [
+    "Ecocrítica Pós-Humana e Literatura Eletrônica Nativa"
+   ],
+   "Literatura eletrônica": [
+    "Ecocrítica Pós-Humana e Literatura Eletrônica Nativa"
    ]
   },
   "detalhes": {

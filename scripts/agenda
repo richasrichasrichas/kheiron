@@ -2017,8 +2017,37 @@ def contar_roadmap(roadmaps, progresso, skill):
     return sum(n in da_skill(progresso, skill)["feitos"] for n in nos), len(nos)
 
 
-def posicoes(nos):
+def em_blocos(nos, espinha):
+    """Níveis empilhados na coluna 0, cada um com os seus ramos abrindo para a direita."""
+    filhos = {}
+    for nome, pais in nos.items():
+        if pais and nome not in espinha:
+            filhos.setdefault(pais[0], []).append(nome)
+    lugar, dos_niveis = {}, set()
+
+    def ramo(nome, coluna, linha_):
+        """Coloca o ramo e devolve a primeira linha livre depois dele."""
+        lugar[nome], fim = (coluna, linha_), linha_
+        dos_niveis.add(nome)
+        for filho in filhos.get(nome, []):
+            fim = ramo(filho, coluna + 1, fim)
+        return max(fim, linha_ + 1)
+
+    livre = 0
+    for nome in espinha:
+        livre = ramo(nome, 0, livre)
+    soltos = {n: [p for p in pais if p not in dos_niveis] for n, pais in nos.items() if n not in dos_niveis}
+    if soltos:  # o que não é de nível nenhum fica em cima
+        de_cima = posicoes(soltos)
+        altura = max(l for _, l in de_cima.values()) + 1
+        lugar = {**de_cima, **{n: (c, l + altura) for n, (c, l) in lugar.items()}}
+    return lugar
+
+
+def posicoes(nos, espinha=()):
     """{talento: (coluna, linha)}: a base fica à esquerda do que ela sustenta."""
+    if espinha:
+        return em_blocos(nos, espinha)
     colunas = {}
 
     def coluna(nome):
@@ -4883,11 +4912,14 @@ class JanelaDaSkill(Gtk.Window):
             self.raiz.destroy()
         skill, dona = self.skill, self.ficha.dona
         self.nos = arvore(self.roadmaps, self.progresso, skill)
-        self.lugar = posicoes(self.nos)
+        detalhes = self.roadmaps.get(skill, {}).get("detalhes", {})
+        self.espinha = [n for n in self.nos if "marco" in detalhes.get(n, {})]
+        self.lugar = posicoes(self.nos, self.espinha)
         if self.escolhido not in self.nos:
             abertos = [n for n in self.nos if estado_do_talento(self.nos, self.feitos, n) == "aberto"]
             essenciais = [n for n in abertos if not opcional(n)]
-            self.escolhido = min(essenciais or abertos or self.nos, key=self.lugar.get, default=None)
+            ordem = (lambda n: self.lugar[n][::-1]) if self.espinha else self.lugar.get
+            self.escolhido = min(essenciais or abertos or self.nos, key=ordem, default=None)
         _, nivel, _ = jogo(dona.eventos, date.today(), self.ficha.loja)["skills"][skill]
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=14)
         self.add(self.raiz)
@@ -4899,6 +4931,14 @@ class JanelaDaSkill(Gtk.Window):
         self.raiz.pack_start(topo, False, False, 0)
         self.andamento = Gtk.ProgressBar()
         self.raiz.pack_start(self.andamento, False, False, 0)
+        if self.espinha:
+            pulos = Gtk.Box(spacing=4)
+            pulos.pack_start(rotulo("Nível", "apagado"), False, False, 4)
+            for n, nome in enumerate(self.espinha):
+                pulo = Gtk.Button(label=str(n), tooltip_text=nome)
+                pulo.connect("clicked", lambda _, x=nome: self.pular(x))
+                pulos.pack_start(pulo, False, False, 0)
+            self.raiz.pack_start(pulos, False, False, 0)
 
         corpo = Gtk.Box(spacing=12)
         self.tela = Gtk.Fixed(margin=10)
@@ -4946,6 +4986,12 @@ class JanelaDaSkill(Gtk.Window):
                 ajuste.set_value(onde - ajuste.get_page_size() / 3)
         return False
 
+    def pular(self, nome):
+        """Leva o nível para o alto da tela."""
+        self.escolher(nome)
+        self.rola.get_hadjustment().set_value(0)
+        self.rola.get_vadjustment().set_value(self.lugar[nome][1] * (self.NO_A + self.VAO_Y))
+
     def ligar(self, _, cr):
         for nome, pais in self.nos.items():
             c, l = self.lugar[nome]
@@ -4960,8 +5006,17 @@ class JanelaDaSkill(Gtk.Window):
                     cr.set_source_rgba(0.96, 0.93, 0.85, 0.65 if perto else 0.20)
                 cr.set_line_width(3 if perto else 1.6)
                 cr.set_dash([5, 4] if opcional(pai) else [])
-                cr.move_to(x1, y1)
-                cr.curve_to(x1 + self.VAO_X, y1, x2 - self.VAO_X, y2, x2, y2)
+                if pc == c:  # de um nível para o seguinte: reto para baixo
+                    cr.move_to(x2 + self.NO_L / 2, y1 + self.NO_A / 2)
+                    cr.line_to(x2 + self.NO_L / 2, y2 - self.NO_A / 2)
+                elif self.espinha:  # cotovelo: os ramos descem pelo vão sem se cruzar
+                    cr.move_to(x1, y1)
+                    cr.line_to(x1 + self.VAO_X / 2, y1)
+                    cr.line_to(x1 + self.VAO_X / 2, y2)
+                    cr.line_to(x2, y2)
+                else:
+                    cr.move_to(x1, y1)
+                    cr.curve_to(x1 + self.VAO_X, y1, x2 - self.VAO_X, y2, x2, y2)
                 cr.stroke()
         return False
 

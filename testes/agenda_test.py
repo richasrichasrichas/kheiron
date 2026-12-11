@@ -947,11 +947,15 @@ class Roadmaps(unittest.TestCase):
             nos, mais = r[skill]["talentos"], r[skill]["detalhes"]
             espinha = [n for n in mais if "marco" in mais[n]]
             self.assertEqual([mais[n]["fase"].split()[1] for n in espinha], [str(i) for i in range(10)], skill)
-            lugar = a.posicoes(nos)
-            topo = lugar[espinha[0]][1] if skill == "idiomas" else 0  # em idiomas o mandarim fica embaixo do geral
-            self.assertEqual([lugar[n][0] for n in espinha], list(range(10)), skill)
-            if skill != "idiomas":
-                self.assertEqual({lugar[n][1] for n in espinha}, {topo}, skill)
+            lugar = a.posicoes(nos, espinha)
+            self.assertEqual(set(lugar), set(nos), skill)
+            self.assertEqual(len(set(lugar.values())), len(nos), skill)  # nenhum em cima do outro
+            self.assertEqual({lugar[n][0] for n in espinha}, {0}, skill)
+            linhas = [lugar[n][1] for n in espinha]
+            self.assertEqual(linhas, sorted(set(linhas)), skill)
+            for n in mais:
+                if "texto" in mais[n]:  # todo tópico se desdobra em específicos
+                    self.assertTrue(any(n in pais for pais in nos.values()), (skill, n))
             for n, d in mais.items():
                 self.assertTrue(all(d.values()), (skill, n))
                 self.assertEqual(len(nos[n]), 0 if n == espinha[0] else 1, (skill, n))
