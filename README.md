@@ -1,0 +1,77 @@
+# agenda
+
+Agenda de tarefas em GTK com jogo (atributos, skills, ficha, loja, expedição), hábitos, pessoas e sincronização
+somente leitura com o Google Agenda. Um único script Python em `bin/agenda`.
+
+Separada dos [dotfiles](https://github.com/richasrichasrichas/dotfiles) em 2026-12-11; o histórico dos commits foi preservado.
+
+## Instalar
+
+```sh
+git clone git@github.com:richasrichasrichas/agenda.git ~/agenda
+~/agenda/instalar.sh
+```
+
+Isso liga `agenda` e `agenda-google` em `~/.local/bin` e ativa os timers `agenda-cobranca` e `agenda-google`
+(unidades em `systemd/`, ligadas em `~/.config/systemd/user/`). Os dados ficam fora do repositório:
+`~/.local/share/agenda/` (base, loja, pessoas, progresso) e `~/.local/state/agenda/` (Google).
+
+Estrutura: `bin/` (programas e árvores de talentos), `systemd/` (timers), `testes/` (`python3 testes/agenda_test.py`), `instalar.sh`.
+
+## Uso
+
+`bin/agenda` (Super+A no Hyprland). O timer `agenda-cobranca` avisa às 8h, 12h, 18h e 22h e a cada 2h de uso,
+e às 22h abre a janela se sobrar tarefa. Para desligar: `systemctl --user disable --now agenda-cobranca.timer`.
+
+Jogo no modelo do [Dungeons and Habits](https://github.com/richasrichasrichas/dungeons-and-habits):
+`!m !d !e` define a dificuldade, `#redes` a skill, `@int` o atributo; Ctrl+F abre ficha e loja
+(recompensas em `~/.local/share/agenda/loja.json`).
+A ficha abre num hexágono com os seis atributos.
+32 skills treináveis (abas Skills e Estudos: exatas, natureza e humanas) no estilo RuneScape (níveis 1–99, mesma curva de XP, patentes).
+O job vem do equipamento (estilo da arma × peso
+da armadura, 36 combinações) e o nível da skill ligada a ele dá o grau.
+Skill parada há 7 dias perde 2% por dia (piso: metade do máximo).
+As conclusões ficam congeladas num histórico e só valem para hoje ou ontem; há backup diário
+em `~/.local/share/agenda-backups/` (mesmo disco). Testes: `python3 testes/agenda_test.py`.
+Há um seletor de skill ao lado do campo (a agenda lembra a da última tarefa igual ou adivinha pelo título) e F2 edita.
+O botão 🎲 (Ctrl+G) sugere tarefas prontas: a fraqueza do chefe, uma skill parada e uma nunca treinada.
+A janela Pessoas (Ctrl+R) é um dating sim de gente real: namorada, família e amigos têm corações que sobem com o
+que você registra e caem sem contato; os dados ficam em `~/.local/share/agenda/pessoas.json`, fora do repositório.
+Clicar no nome abre o perfil: nome completo, aniversário, contatos, gostos e desgostos por categoria, observações e ideias de
+presente com link.
+Clicar numa skill abre a árvore de talentos dela (`bin/agenda-roadmaps.json`, editável), em que cada
+conceito é base de outros. A de matemática segue as setas de github.com/talalalrawajfeh/mathematics-roadmap.
+29 skills seguem o documento "Roadmaps de Conhecimento": uma espinha de 10 níveis (0 à fronteira), com os
+tópicos como ramos, cada um desdobrado nos conceitos específicos (esses não vêm do documento), e o marco
+de domínio e a leitura no painel. Os botões de 0 a 9 pulam entre os níveis. Idiomas tem a árvore geral e a de mandarim.
+Dia de descanso (25 moedas) congela a ferrugem e a sequência e cala a cobrança.
+Ctrl+B abre os hábitos (quests diárias) com sequência e quadro de 30 dias.
+A loja tem catálogo, itens mágicos (descanso, poção de foco, selo; o preço sobe com o nível), relíquias e troféus por
+requisito, e mochila na aba Personagem.
+Ctrl+I: chefe a cada 5 andares; quests causam dano (dobro na skill fraca) e a vitória rende moedas.
+Ctrl+E: expedição roguelike (vida, salas, bênçãos, morte); skills e moedas sobrevivem à morte.
+Na expedição: porta sorteada por dia, habilidades de arma e peito (energia das quests), pacto semanal, mapa e diário narrado.
+100 conquistas (dentro da aba Personagem) rendem moedas e títulos equipáveis.
+Equipamento (dentro de Personagem), inspirado em Stoneshard e Battle Brothers: 13 espaços,
+famílias de arma com propriedades, itens amaldiçoados e bolsa com 2 suprimentos por expedição.
+A loja tem um mercador com 8 peças sorteadas por dia.
+A aba Ajuda explica cada tela.
+Moedas compram coisas do jogo; cristais, ganhos só com quests, compram recompensas de verdade.
+382 peças em cinco cores (branco, rosa, verde, azul e roxo, esta só de chefe), com armas para os jobs.
+Conquistas traz bestiário e enciclopédia de eventos, objetos, salas e masmorras.
+`agenda --numeros` resume os registros; a base SQLite fica em `~/.local/share/agenda/agenda.db`.
+
+### Google Agenda (só leitura)
+
+`bin/agenda-google` traz aniversários, feriados e compromissos, ao ligar e a cada 30 min.
+A rotina (o que se repete toda semana ou mais) é bloqueada.
+Para conectar, uma vez:
+
+1. Em <https://console.cloud.google.com>, crie um projeto e ative a **Google Calendar API**.
+2. Em *Google Auth Platform*, preencha a identificação, público **Externo**, e **publique o app**
+   (em modo de teste o acesso vence em 7 dias).
+3. Em *Clientes*, crie um do tipo **App para computador** e baixe o JSON.
+4. `agenda-google --entrar ~/Downloads/client_secret_*.json` e autorize no navegador
+   (no aviso de app não verificado: Avançado → continuar). Depois apague o JSON.
+
+Desconectar: `agenda-google --sair`. Token e eventos ficam em `~/.local/state/agenda/`, fora do git.
