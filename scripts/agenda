@@ -46,6 +46,7 @@ as peças todo dia. A cor é a raridade (branco, rosa, verde, azul, roxo); as ro
 A bolsa leva 2 suprimentos, um uso de cada por expedição.
 Em Personagem → Conquistas (100, em seis categorias), cada uma dá moedas e um título que você pode equipar.
 Ali também ficam o bestiário e a enciclopédia de eventos, objetos, salas e masmorras.
+A aba Ajuda explica cada tela.
 Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
 O chefe fica na Expedição (Ctrl+I também abre): há um a cada 5 andares da expedição, cada vez mais forte, e ele bloqueia a
 descida. Quest concluída causa dano igual ao XP (em dobro na skill fraca); derrotado, rende moedas.
@@ -2747,6 +2748,66 @@ def raio_relativo(nivel, teto):
     return 0.14 + 0.86 * (nivel - 1) / (teto - 1)  # um miolo mínimo, para o polígono existir no nível 1
 
 
+def textos_de_ajuda():
+    """A aba Ajuda: {assunto: (título do botão, [(subtítulo, texto)])}. Os números vêm das regras."""
+    xp = "/".join(str(d[2]) for d in DIFICULDADES.values())
+    premio_ = "/".join(str(d[3]) for d in DIFICULDADES.values())
+    degraus = ", ".join(map(str, DEGRAUS))
+    return {
+        "anotar": ("Agenda", [
+            ("Tarefas são quests", f"Escreva no campo do dia. !m, !d e !e marcam média, difícil e épica (sem nada: "
+             f"fácil). Valem {xp} XP e {premio_} moedas e cristais."),
+            ("Skill", "Use #nome (#redes, #historia), o seletor ao lado do campo ou deixe em auto: a agenda adivinha "
+             "pelo título e lembra o que você usou antes. @int, @for… trocam o atributo."),
+            ("Teclas", "Espaço conclui, > migra, x cancela, * prioriza, d muda a dificuldade, F2 edita. "
+             "Só dá para concluir ou desfazer hoje e ontem."),
+            ("Atalhos", "Ctrl+F ficha · Ctrl+B hábitos · Ctrl+E expedição.")]),
+        "ficha": ("Ficha", [
+            ("Job", "É o da sua skill mais alta e muda de forma nos níveis " + degraus + ". Ele define o poder "
+             "semanal da expedição."),
+            ("Gráfico", "Mostra as 8 skills mais altas. Os pilares dizem para onde vai o seu esforço."),
+            ("Atributos", "Sobem a cada 100 XP e com o equipamento vestido."),
+            ("Mochila", "Recompensas compradas e ainda não usadas, e os troféus que são seus.")]),
+        "skills": ("Skills e Estudos", [
+            ("Níveis", "De 1 a 99, com a curva do RuneScape; cada quest dá à skill 4× o XP dela. "
+             "A aba Estudos reúne exatas, natureza e humanas."),
+            ("Ferrugem", f"Sem quest por {CARENCIA} dias, a skill perde 2% por dia, até a metade do máximo que "
+             "alcançou. Descanso e selo, na Loja, protegem."),
+            ("Detalhes", "Passe o mouse numa skill para ver a marca #, o job, o XP que falta e a ferrugem.")]),
+        "equipamento": ("Equipamento", [
+            ("Vestir", "Clique numa peça da mochila para vestir; clique de novo para tirar. Arma de duas mãos "
+             "ocupa também a secundária."),
+            ("Cores", "Branco, rosa, verde e azul se compram no mercador (verde e azul pedem nível na skill). "
+             "Roxo só cai de chefe. Amaldiçoado não sai até você morrer."),
+            ("Efeitos", "Golpe aumenta o dano no chefe, defesa reduz o que você leva, cura soma quando o dia cura. "
+             "Cada família de arma tem uma propriedade própria."),
+            ("Bolsa", "Dois suprimentos; cada um se usa uma vez por expedição. Botão direito devolve.")]),
+        "conquistas": ("Conquistas", [
+            ("Conquistas", f"São {len(CONQUISTAS)}. Cada uma dá moedas e um título, que você pode equipar."),
+            ("Enciclopédia", "Bestiário, eventos, objetos, salas e masmorras que você já encontrou. "
+             "Sobrevive à morte.")]),
+        "habitos": ("Hábitos", [
+            ("O que são", "Quests criadas com a repetição \"todo dia\". Aqui aparecem com a sequência, o recorde "
+             "e os últimos 30 dias, e dá para concluir as de hoje.")]),
+        "expedicao": ("Expedição", [
+            ("Quando o dia conta", "Um dia é fechado dois dias depois, quando você já não pode mais concluir nada nele."),
+            ("Vida", f"Você começa com {VIDA}. Tarefa aberta tira {DANO_ABERTA}, migrada ou cancelada {DANO_FUGA}, "
+             f"dia sem quest {DANO_VAZIO} (no máximo {DANO_MAXIMO} por dia). Zerar o dia cura {CURA_LIMPO}."),
+            ("Andares e salas", f"Dia com quest desce um andar. Cada dia sorteia uma sala com regra própria. "
+             f"A cada {ANDARES_POR_RELIQUIA} andares, um baú com uma bênção."),
+            ("Chefes", f"Um a cada {ANDARES_POR_CHEFE} andares, bloqueando a descida. O XP das quests é o dano (em "
+             f"dobro na skill fraca). Dia sem golpe, ele ataca. Vencê-lo dá moedas, vida e uma peça roxa."),
+            ("Semana", "Um uso do poder do job e um pacto: cumprir dá um baú, falhar dá uma maldição."),
+            ("Morte", "Reinicia a expedição e leva as bênçãos. Skills, moedas, cristais e equipamento ficam "
+             "(menos o amaldiçoado).")]),
+        "loja": ("Loja", [
+            ("Duas moedas", "Moedas (◈) vêm de quests, chefes, baús e conquistas e compram coisas do jogo. "
+             "Cristais (💎) vêm só de quests e compram recompensas de verdade."),
+            ("Mercador", "8 peças por dia, trocadas à meia-noite, e os suprimentos da bolsa."),
+            ("Itens mágicos", "Dia de descanso, poção de foco (dobra o XP de skill do dia) e selo contra ferrugem."),
+            ("Recompensas", "Crie as suas com o preço que quiser; o × tira da loja.")])}
+
+
 def skills_do_grafico(xp_por_skill, quantas=8):
     """As mais treinadas (22 pontas não cabem no desenho), com as do mesmo pilar juntas."""
     maiores = set(sorted(SUBEIXOS, key=lambda k: -xp_por_skill.get(k, 0))[:quantas])
@@ -2946,6 +3007,7 @@ class Ficha(Gtk.Window):
         self.livro = "conquistas"
         self.secao = "ficha"
         self.balcao = "mercador"
+        self.assunto = "anotar"
         self.confirmar = None
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
         self.montar()
@@ -3653,6 +3715,21 @@ class Ficha(Gtk.Window):
         self.dona.mudar(evento, "feito", date.today())
         GLib.idle_add(self.montar)
 
+    def pagina_ajuda(self):
+        self.assuntos = Gtk.Stack()
+        for chave, (titulo, secoes) in textos_de_ajuda().items():
+            caixa = self.coluna(titulo)
+            dentro = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+            for subtitulo, texto in secoes:
+                dentro.pack_start(rotulo(subtitulo, "hora"), False, False, 5)
+                dentro.pack_start(rotulo(texto, wrap=True, max_width_chars=90), False, False, 0)
+            caixa.pack_start(self.dona.rolagem(dentro), True, True, 4)
+            self.assuntos.add_titled(caixa, chave, titulo)
+        pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        pagina.pack_start(Gtk.StackSwitcher(stack=self.assuntos, halign=Gtk.Align.CENTER), False, False, 0)
+        pagina.pack_start(self.assuntos, True, True, 0)
+        return pagina
+
     def montar(self):
         if self.raiz:  # guarda onde você está antes de redesenhar
             self.aba = self.abas.get_visible_child_name()
@@ -3660,6 +3737,7 @@ class Ficha(Gtk.Window):
             self.grupo = self.grupos.get_visible_child_name()
             self.livro = self.livros.get_visible_child_name()
             self.balcao = self.balcoes.get_visible_child_name()
+            self.assunto = self.assuntos.get_visible_child_name()
             self.raiz.destroy()
         j = jogo(self.dona.eventos, date.today(), self.loja)
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
@@ -3678,6 +3756,7 @@ class Ficha(Gtk.Window):
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
         self.abas.add_titled(self.pagina_expedicao(j), "expedicao", "Expedição")
         self.abas.add_titled(self.pagina_loja(j), "loja", "Loja")
+        self.abas.add_titled(self.pagina_ajuda(), "ajuda", "Ajuda")
         seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
         self.raiz.pack_start(seletor, False, False, 0)
         self.raiz.pack_start(self.abas, True, True, 0)
@@ -3687,6 +3766,7 @@ class Ficha(Gtk.Window):
         self.grupos.set_visible_child_name(self.grupo)
         self.livros.set_visible_child_name(self.livro)
         self.balcoes.set_visible_child_name(self.balcao)
+        self.assuntos.set_visible_child_name(self.assunto)
 
     def gravar(self):
         salvar_loja(self.loja)

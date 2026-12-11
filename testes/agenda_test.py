@@ -684,6 +684,14 @@ class Equipamento(Base):
         self.assertEqual(a.posses(self.loja("pena"), a.nova_expedicao(HOJE)), set())
 
 
+class Ajuda(Base):
+    def test_cada_aba_tem_explicacao(self):
+        textos = a.textos_de_ajuda()
+        self.assertEqual(list(textos), ["anotar", "ficha", "skills", "equipamento", "conquistas", "habitos",
+                                        "expedicao", "loja"])
+        self.assertTrue(all(secoes and all(t and c for t, c in secoes) for _, secoes in textos.values()))
+
+
 class Enciclopedia(Base):
     def test_dias_fechados_viram_verbetes(self):
         inicio = HOJE - timedelta(5)
