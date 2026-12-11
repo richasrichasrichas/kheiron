@@ -29,8 +29,8 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   F2                 edita o item selecionado (Enter salva, Esc desiste)
 Sem #skill, o seletor ao lado do campo vale; em "auto", repete a da última tarefa igual ou adivinha por palavras do título (PALAVRAS).
 Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), com patentes nos
-níveis 1, 10, 25, 50 e 99. Cada skill tem um job (nomes do Final Fantasy XIV) com 5 formas nesses
-níveis; vale o job da skill mais alta, e a Ficha desenha os seis atributos num hexágono (as skills ficam em Personagem → Skills e → Estudos).
+níveis 1, 10, 25, 50 e 99. O job vem do equipamento (estilo da arma x peso da armadura, 36 combinações) e o
+nível da skill ligada a ele dá o grau; a Ficha desenha os seis atributos num hexágono.
 Skill sem quest por 7 dias perde 2% do XP por dia, até a metade do máximo alcançado.
 "Dia de descanso" na loja (25 moedas) congela isso e a sequência, e cala a cobrança do dia.
 A loja também vende Poção de foco (dobra o XP de skill do dia), Selo de preservação (14 dias sem
@@ -106,48 +106,51 @@ PILARES = {"Físico": ("esportes", "saude", "danca", "pesca", "marcenaria"),
                       "biologia", "historia", "geografia", "linguistica"),
            "Espiritual": ("meditacao", "jardinagem", "animais", "filosofia"),
            "Criativo": ("escrita", "criativas", "musica", "culinaria", "costura", "literatura")}
-# jobs (nomes do Final Fantasy XIV): skill -> (formas nos níveis 1, 10, 25, 50 e 99, poder semanal)
-JOBS = {
-    "organizacao": (("Recruta", "Gladiador", "Paladino", "Cavaleiro Sagrado", "Bastião"), "barreira"),
-    "meditacao": (("Noviço", "Conjurador", "Mago Branco", "Sábio Branco", "Santo Elemental"), "prece"),
-    "financas": (("Observador", "Cartomante", "Astrólogo", "Grande Astrólogo", "Senhor do Destino"), "prece"),
-    "esportes": (("Brigão", "Pugilista", "Monge", "Mestre do Punho", "Punho Celestial"), "furia"),
-    "redes": (("Batedor", "Ladino", "Ninja", "Mestre das Sombras", "Kage"), "furia"),
-    "programacao": (("Aprendiz de Runas", "Gravador", "Criador de Runas", "Mestre Rúnico", "Arquiteto das Runas"),
-                    "barreira"),
-    "musica": (("Menestrel", "Arqueiro", "Bardo", "Trovador", "Maestro"), "improviso"),
-    "escrita": (("Escriba", "Arcanista", "Invocador", "Grande Invocador", "Senhor dos Eidolons"), "furia"),
-    "criativas": (("Aprendiz de Ateliê", "Pintor", "Pictomante", "Mestre das Cores", "Criador de Mundos"), "furia"),
-    "idiomas": (("Intérprete", "Emissário", "Diplomata", "Embaixador", "Voz das Nações"), "improviso"),
-    "estudos": (("Estudante", "Estudioso", "Alquimista", "Erudito", "Pensador"), "barreira"),
-    "culinaria": (("Ajudante de Cozinha", "Cozinheiro", "Culinarista", "Chef", "Mestre-cuca"), "prece"),
-    "marcenaria": (("Aprendiz de Oficina", "Marceneiro", "Carpinteiro", "Mestre Carpinteiro",
-                    "Arquiteto da Madeira"), "barreira"),
-    "jardinagem": (("Semeador", "Jardineiro", "Botânico", "Mestre Botânico", "Guardião da Floresta"), "prece"),
-    "costura": (("Aprendiz de Linha", "Alfaiate", "Tecelão", "Mestre Tecelão", "Tecelão do Destino"), "improviso"),
-    "vendas": (("Ambulante", "Vendedor", "Mercador", "Mestre Mercador", "Magnata"), "improviso"),
-    "saude": (("Zelador", "Curandeiro", "Sábio", "Grão-Sábio", "Panaceia"), "prece"),
-    "danca": (("Passista", "Pé de Valsa", "Dançarino", "Mestre de Baile", "Estrela do Palco"), "improviso"),
-    "animais": (("Tratador", "Domador", "Mestre das Feras", "Senhor das Feras", "Rei da Selva"), "furia"),
-    "eletronica": (("Curioso dos Fios", "Montador", "Maquinista", "Engenheiro", "Mestre das Máquinas"),
-                   "improviso"),
-    "jogos": (("Novato", "Jogador", "Mago Azul", "Mestre de Jogo", "Lenda do Fliperama"), "furia"),
-    "pesca": (("Aprendiz de Anzol", "Pescador", "Arpoador", "Mestre Pescador", "Senhor dos Mares"), "barreira"),
-    "matematica": (("Calculista", "Geômetra", "Aritmante", "Mestre dos Teoremas", "Mestre Pitagórico"), "barreira"),
-    "fisica": (("Experimentador", "Mecanicista", "Mago do Tempo", "Mestre das Forças", "Senhor da Relatividade"),
-               "furia"),
-    "estatistica": (("Contador de Dados", "Amostrador", "Oráculo", "Mestre das Probabilidades", "Domador do Acaso"),
-                    "improviso"),
-    "quimica": (("Aprendiz de Laboratório", "Boticário", "Químico", "Mestre dos Elementos", "Transmutador"),
-                "furia"),
-    "biologia": (("Coletor", "Naturalista", "Biomante", "Mestre da Vida", "Guardião das Espécies"), "prece"),
-    "historia": (("Curioso do Passado", "Escavador", "Cronista", "Historiador", "Guardião das Eras"), "prece"),
-    "geografia": (("Andarilho", "Explorador", "Cartógrafo", "Grande Navegador", "Senhor dos Mapas"), "improviso"),
-    "filosofia": (("Perguntador", "Discípulo do Pórtico", "Filósofo", "Mestre da Dialética", "Rei-Filósofo"),
-                  "prece"),
-    "linguistica": (("Soletrador", "Gramático", "Filólogo", "Mestre das Línguas", "Guardião do Verbo"), "barreira"),
-    "literatura": (("Leitor", "Resenhista", "Crítico Literário", "Mestre das Letras", "Imortal da Academia"),
-                   "improviso")}
+# o job vem do equipamento: estilo da arma x peso da armadura do corpo.
+# estilo: (nome, tipos de arma)
+ESTILOS = {
+    "espada1": ("Espada de 1 mão", ("espada", "cutelo")),
+    "espada2": ("Espada de 2 mãos", ("montante", "cutelo2", "estoque")),
+    "machado": ("Machado", ("machado", "machadao")),
+    "maca": ("Maça e martelo", ("maca", "martelo", "clava", "mangual", "mangual2", "picareta")),
+    "adaga": ("Adaga", ("adaga", "gemeas")),
+    "lanca": ("Lança e haste", ("lanca", "lanca2", "haste", "arpao")),
+    "arco": ("Arco e besta", ("arco", "besta")),
+    "arremesso": ("Arremesso", ("arremesso", "funda", "chakram")),
+    "fogo": ("Arma de fogo", ("fogo",)),
+    "cajado": ("Cajado", ("bengala", "cetro", "bastao", "globo", "noulith")),
+    "punhos": ("Punhos", ("punhos",)),
+    "ferramenta": ("Ferramenta", ("cinzel", "pincel", "almofariz", "panela", "serrote", "foicinha", "fuso", "balanca"))}
+PESOS = {"leve": "leve", "media": "média", "pesada": "pesada"}
+PESO_DA_FUNCAO = {"f_defensiva": "pesada", "f_golpe": "media", "f_mira": "media", "f_batedor": "leve",
+                  "f_conjuracao": "leve", "f_cura": "leve", "maldito": "pesada"}
+GRAUS = ("Iniciante", "Adepto", "Veterano", "Mestre", "Lendário")  # nos níveis de DEGRAUS da skill do job
+# (estilo, peso): (job, skill que dá o grau, poder semanal)
+JOBS = {(estilo, peso): job for estilo, trio in {
+    "espada1": (("Duelista", "idiomas", "improviso"), ("Mercenário", "financas", "furia"),
+                ("Paladino", "organizacao", "barreira")),
+    "espada2": (("Espadachim", "esportes", "furia"), ("Samurai", "escrita", "furia"),
+                ("Cavaleiro Negro", "literatura", "barreira")),
+    "machado": (("Lenhador", "jardinagem", "prece"), ("Berserker", "esportes", "furia"),
+                ("Guerreiro", "marcenaria", "barreira")),
+    "maca": (("Frade", "culinaria", "prece"), ("Clérigo", "saude", "prece"), ("Cruzado", "historia", "barreira")),
+    "adaga": (("Ladino", "redes", "improviso"), ("Assassino", "quimica", "furia"),
+              ("Corsário", "vendas", "improviso")),
+    "lanca": (("Arpoador", "pesca", "improviso"), ("Dragoneiro", "animais", "furia"),
+              ("Hoplita", "filosofia", "barreira")),
+    "arco": (("Bardo", "musica", "improviso"), ("Patrulheiro", "geografia", "improviso"),
+             ("Besteiro", "estatistica", "barreira")),
+    "arremesso": (("Dançarino", "danca", "improviso"), ("Caçador", "biologia", "furia"),
+                  ("Granadeiro", "fisica", "furia")),
+    "fogo": (("Pistoleiro", "jogos", "furia"), ("Maquinista", "eletronica", "improviso"),
+             ("Artilheiro", "matematica", "barreira")),
+    "cajado": (("Mago", "linguistica", "furia"), ("Druida", "biologia", "prece"),
+               ("Mago de Guerra", "estudos", "barreira")),
+    "punhos": (("Monge", "meditacao", "prece"), ("Pugilista", "esportes", "furia"),
+               ("Brutamontes", "marcenaria", "barreira")),
+    "ferramenta": (("Artista", "criativas", "improviso"), ("Artesão", "costura", "improviso"),
+                   ("Ferreiro Rúnico", "programacao", "barreira")),
+}.items() for peso, job in zip(PESOS, trio)}
 # XP total para cada nível (fórmula do RuneScape): nível 2 = 83, 10 = 1154, 99 = 13.034.431
 TABELA_XP = [0]
 _soma = 0
@@ -1347,6 +1350,17 @@ def familia_de(ident):
     return HERDA.get(tipo, tipo)
 
 
+def estilo_da_arma(ident):
+    """O estilo (para o job) de uma arma, ou None sem arma."""
+    return next((estilo for estilo, (_, tipos) in ESTILOS.items() if TIPO_DE.get(ident) in tipos), None)
+
+
+def peso_da_armadura(ident):
+    """Leve, média ou pesada, pelo que vai no corpo; sem nada, leve."""
+    tipo = TIPO_DE.get(ident)
+    return tipo if tipo in PESOS else PESO_DA_FUNCAO.get(tipo, "leve")
+
+
 def duas_maos(ident):
     return familia_de(ident) in DUAS_MAOS
 
@@ -1604,8 +1618,8 @@ def comprar_no_mercador(x, hoje, moedas):
 
 
 def poderes_da_classe(base):
-    """O poder semanal do job; sem job, só o fôlego."""
-    return [next((poder for formas, poder in JOBS.values() if formas[2] == base), "folego")]
+    """O poder semanal do job; sem job (de mãos vazias), só o fôlego."""
+    return [next((poder for nome, _, poder in JOBS.values() if nome == base), "folego")]
 
 
 def poder_pronto(x, hoje):
@@ -1975,7 +1989,7 @@ def jogo(eventos, hoje, loja=None, historico=None):
          "ferrugem": ferrugem, "skills": {k: patente(v) for k, v in subeixos.items()}, "no_nivel": xp - marco(nivel),
          "do_nivel": marco(nivel + 1) - marco(nivel), "sequencia": sequencia, "recorde": recorde,
          "hoje": len(feitos.get(hoje, []))}
-    j["classe"] = forma_da_classe(subeixos)
+    j["classe"] = forma_da_classe(subeixos, x["equipado"])
     j["titulo"], j["pilares"] = j["classe"]["nome"], j["classe"]["pilares"]
     j["total"] = sum(n for _, n, _ in j["skills"].values())
     j["niveis"] = {k: nivel_skill(sum(v.values())) for k, v in treinos.items()}  # o que você já alcançou, sem ferrugem
@@ -2182,18 +2196,19 @@ def usar(loja, titulo, hoje):
     return False
 
 
-def forma_da_classe(xp_por_skill):
-    """O job da skill mais alta, na forma que o nível dela dá. "base" é o nome do job."""
-    fracoes = fracoes_dos_pilares(xp_por_skill)
-    skill = max(JOBS, key=lambda k: xp_por_skill.get(k, 0))  # no empate, a primeira da tabela
-    if not xp_por_skill.get(skill):
+def forma_da_classe(xp_por_skill, equipado=()):
+    """O job que o equipamento forma, no grau que o nível da skill dele dá. "base" é o nome sem o grau."""
+    fracoes, equipado = fracoes_dos_pilares(xp_por_skill), dict(equipado)
+    estilo = estilo_da_arma(equipado.get("arma"))
+    if not estilo:
         return {"nome": "Aventureiro", "base": "Aventureiro", "skill": None, "pilares": fracoes, "proxima": ""}
-    formas = JOBS[skill][0]
-    degrau = sum(nivel_skill(xp_por_skill[skill]) >= n for n in DEGRAUS)  # 1 a 5
+    base, skill, _ = JOBS[estilo, peso_da_armadura(equipado.get("corpo"))]
+    degrau = sum(nivel_skill(xp_por_skill.get(skill, 0)) >= n for n in DEGRAUS)  # 1 a 5
     proxima = ""
     if degrau < len(DEGRAUS):
-        proxima = f"{formas[degrau]} com {SUBEIXOS[skill]} no nível {DEGRAUS[degrau]}"
-    return {"nome": formas[degrau - 1], "base": formas[2], "skill": skill, "pilares": fracoes, "proxima": proxima}
+        proxima = f"{base} {GRAUS[degrau]} com {SUBEIXOS[skill]} no nível {DEGRAUS[degrau]}"
+    return {"nome": f"{base} {GRAUS[degrau - 1]}", "base": base, "skill": skill, "pilares": fracoes,
+            "proxima": proxima}
 
 
 def resumo_pilares(pilares):
@@ -2207,7 +2222,7 @@ def subidas(antes, depois):
     if depois["nivel"] > antes["nivel"]:
         avisos.append((f"Nível {depois['nivel']}: {depois['titulo']}", f"{depois['xp']} XP no total."))
     if depois["titulo"] != antes["titulo"]:
-        avisos.append((f"Nova classe: {depois['titulo']}", resumo_pilares(depois["pilares"])))
+        avisos.append((f"Novo job: {depois['titulo']}", resumo_pilares(depois["pilares"])))
     for skill, (nome, nivel, degrau) in depois["skills"].items():
         _, antigo, degrau_antigo = antes["skills"][skill]
         if nivel > antigo or degrau > degrau_antigo:
@@ -2771,7 +2786,7 @@ def textos_de_ajuda():
     Os números e as listas vêm das próprias regras, para não ficarem velhos."""
     media = DIFICULDADES["media"][2]
     degraus = ", ".join(map(str, DEGRAUS))
-    poderes = {chave: [formas[2] for formas, poder in JOBS.values() if poder == chave] for chave in PODERES}
+    poderes = {chave: [nome for nome, _, poder in JOBS.values() if poder == chave] for chave in PODERES}
     return {
         "anotar": ("Agenda", [
             ("Tarefas são quests", "Cada tarefa concluída paga XP (personagem), XP de skill, moedas e cristais.", (
@@ -2797,11 +2812,20 @@ def textos_de_ajuda():
             ("Nível do personagem", "Sobe com o XP das quests e nunca cai. Cada nível pede 100 × o nível atual.", (
                 ("Nível", "XP total", f"Quests médias ({media} XP)"),
                 [(n, marco(n), -(-marco(n) // media)) for n in (2, 3, 5, 10, 20, 50)])),
-            ("Job e formas", f"O job é o da sua skill mais alta. A forma muda nos níveis {degraus} dela; a lista "
-             "de todos os jobs está em Skills e Estudos.", (
-                ("Nível da skill", "Exemplo: Esportes", "Patente da skill"),
-                [(n, forma, patente_) for n, forma, patente_ in zip(DEGRAUS, JOBS["esportes"][0], PATENTES)])),
-            ("Poder do job", "Um uso por semana, na Expedição. Sem job (nenhum treino), vale o Fôlego.", (
+            ("Job", "A arma e a armadura do corpo formam o job: troque uma delas e ele muda. Sem arma você é "
+             "Aventureiro; sem nada no corpo, conta como armadura leve. Entre parênteses, a skill que dá o grau.", (
+                ("Arma", *(f"Armadura {nome}" for nome in PESOS.values())),
+                [(nome, *(f"{JOBS[estilo, peso][0]} ({SUBEIXOS[JOBS[estilo, peso][1]]})" for peso in PESOS))
+                 for estilo, (nome, _) in ESTILOS.items()])),
+            ("Grau do job", f"Sobe nos níveis {degraus} da skill ligada ao job.", (
+                ("Nível da skill", "Exemplo: Espadachim (Esportes)"),
+                [(n, f"Espadachim {grau}") for n, grau in zip(DEGRAUS, GRAUS)])),
+            ("Peso da armadura", "Passe o mouse numa peça do corpo para ver o peso dela.", (
+                ("Peso", "Armaduras"),
+                [("Leve", "Gibão remendado, Houppelande, Penumbra; Batedor, Conjuração, Cura"),
+                 ("Média", "Cota de recruta, Brigantina, Mithril; Golpe, Mira"),
+                 ("Pesada", "Escamas soltas, Armadura gótica, Soberana; Defensiva, Armadura Faminta")])),
+            ("Poder do job", "Um uso por semana, na Expedição. De mãos vazias, vale o Fôlego.", (
                 ("Poder", "Efeito", "Jobs"),
                 [(PODERES[k][0], PODERES[k][1], ", ".join(v) or "Aventureiro") for k, v in poderes.items()])),
             ("Atributos (o hexágono)", "Começam em 10 e vão até 30: +1 a cada 100 XP de quests ligadas a eles, "
@@ -2822,13 +2846,14 @@ def textos_de_ajuda():
                 [(d, max(int(10000 * (1 - FERRUGEM) ** max(0, d - CARENCIA)), int(10000 * PISO)))
                  for d in (CARENCIA, 14, 21, 30, 60)])),
             ("Todas as skills", "A marca é o que você escreve depois do #.", (
-                ("Skill", "Marca", "Atributo", f"Job (nível {DEGRAUS[2]})", "Chefe fraco contra ela"),
-                [(nome, f"#{chave}", ATRIBUTOS[ATRIBUTO_DO_SUBEIXO[chave]], JOBS[chave][0][2], INIMIGOS[chave][0])
+                ("Skill", "Marca", "Atributo", "Dá o grau de", "Chefe fraco contra ela"),
+                [(nome, f"#{chave}", ATRIBUTOS[ATRIBUTO_DO_SUBEIXO[chave]],
+                  ", ".join(job for job, skill, _ in JOBS.values() if skill == chave), INIMIGOS[chave][0])
                  for chave, nome in SUBEIXOS.items()]))]),
         "equipamento": ("Equipamento", [
             ("Vestir", f"São {len(ESPACOS)} espaços. Clique numa peça da mochila para vestir e de novo para tirar. "
-             "Arma de duas mãos ocupa também a secundária. Qualquer job veste qualquer peça. Passe o mouse para "
-             "ver os efeitos.", None),
+             "Arma de duas mãos ocupa também a secundária. A arma e o corpo definem o seu job (veja em Ficha). "
+             "Passe o mouse para ver os efeitos.", None),
             ("Raridade", "A cor da borda diz como a peça é obtida.", (
                 ("Cor", "Como consegue", "Exige", "Atributo", "Preço"),
                 [("Branco", "mercador", "nada", "—", _faixa_de_preco("branco")),
@@ -3152,7 +3177,8 @@ class Ficha(Gtk.Window):
                 dica += f" · enferruja em {CARENCIA - parado + 1}"
         if enferrujando:
             dica += f"\nEnferrujando: −{perdido} XP"
-        celula.set_tooltip_text(f"#{parte} · {JOBS[parte][0][2]}\n{dica}")
+        dos_jobs = ", ".join(nome for nome, skill, _ in JOBS.values() if skill == parte)
+        celula.set_tooltip_text(f"#{parte} · dá o grau de: {dos_jobs}\n{dica}")
         return celula
 
     def pagina_de_skills(self, j, grupos, soltas=()):
@@ -3176,15 +3202,14 @@ class Ficha(Gtk.Window):
         pagina = Gtk.Box(spacing=12)
         grafico = self.coluna(f"{com_titulo(j)} · nível {j['nivel']}")
         skill = j["classe"]["skill"]
-        linha_ = f"Job {j['classe']['base']} ({SUBEIXOS[skill]}) · " if skill else ""
+        linha_ = (f"{SUBEIXOS[skill]} dá o grau · " if skill else "Sem arma, sem job · ")
         foco = rotulo(linha_ + resumo_pilares(j["pilares"]), "apagado", wrap=True, max_width_chars=48)
-        jobs = [f"{SUBEIXOS[k]}: {formas[2]}" for k, (formas, _) in JOBS.items()]
-        foco.set_tooltip_text("O job é o da sua skill mais alta.\n"
-                              + "\n".join("  ·  ".join(jobs[i:i + 3]) for i in range(0, len(jobs), 3)))
+        foco.set_tooltip_text("A arma e a armadura do corpo formam o job; a skill ligada a ele dá o grau.\n"
+                              "A tabela completa está em Ajuda → Ficha.")
         grafico.pack_start(foco, False, False, 0)
         if j["classe"]["proxima"]:
-            adiante = rotulo(f"Próxima forma: {j['classe']['proxima']}", "apagado", wrap=True, max_width_chars=48)
-            adiante.set_tooltip_text(" → ".join(JOBS[skill][0]))
+            adiante = rotulo(f"Próximo grau: {j['classe']['proxima']}", "apagado", wrap=True, max_width_chars=48)
+            adiante.set_tooltip_text(" → ".join(GRAUS))
             grafico.pack_start(adiante, False, False, 0)
         grafico.pack_start(Radar(j), True, True, 0)
         pagina.pack_start(grafico, True, True, 0)
@@ -3379,7 +3404,12 @@ class Ficha(Gtk.Window):
         espaco, nome = EQUIPAMENTOS[ident][:2]
         tipo = TIPOS_NOMEADOS.get(TIPO_DE[ident])
         onde = f"{ESPACOS[espaco]} ({tipo})" if tipo else ESPACOS[espaco]
-        return f"{nome} · {RARIDADES[raridade_de(ident)]} · {onde}\n" + efeitos(ident).replace(" · ", "\n")
+        texto = f"{nome} · {RARIDADES[raridade_de(ident)]} · {onde}\n" + efeitos(ident).replace(" · ", "\n")
+        if espaco == "arma":
+            texto += f"\nEstilo: {ESTILOS[estilo_da_arma(ident)][0]}"
+        if espaco == "corpo":
+            texto += f"\nArmadura {PESOS[peso_da_armadura(ident)]}"
+        return texto
 
     def classes_do_item(self, ident):
         return (raridade_de(ident),)
@@ -3405,7 +3435,7 @@ class Ficha(Gtk.Window):
         pagina = Gtk.Box(spacing=12)
 
         # o boneco: espaços dispostos em volta do corpo, e a bolsa embaixo
-        boneco = self.coluna("Equipado")
+        boneco = self.coluna(f"Equipado · {j['classe']['base']}")
         corpo = Gtk.Grid(column_spacing=6, row_spacing=6, halign=Gtk.Align.CENTER)
         lugares = {"brincos": (0, 0), "cabeca": (1, 0), "amuleto": (2, 0), "capa": (3, 0), "arma": (0, 1),
                    "corpo": (1, 1), "escudo": (2, 1), "bracelete": (3, 1), "luvas": (0, 2), "pernas": (1, 2),

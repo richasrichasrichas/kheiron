@@ -103,15 +103,28 @@ class Regras(Base):
     def test_curva_e_classes(self):
         self.assertEqual([a.TABELA_XP[n - 1] for n in (2, 10, 99)], [83, 1154, 13034431])
 
-    def test_job_da_skill_mais_alta_em_5_formas(self):
-        self.assertEqual(a.forma_da_classe({})["nome"], "Aventureiro")
-        classe = a.forma_da_classe({"esportes": 500, "meditacao": 450})
-        self.assertEqual((classe["base"], classe["skill"]), ("Monge", "esportes"))
-        nomes = [a.forma_da_classe({"organizacao": a.TABELA_XP[n - 1] or 1})["nome"] for n in (1, 10, 25, 50, 99)]
-        self.assertEqual(nomes, ["Recruta", "Gladiador", "Paladino", "Cavaleiro Sagrado", "Bastião"])
-        self.assertEqual(set(a.JOBS), set(a.SUBEIXOS))
-        formas = [f for tiers, _ in a.JOBS.values() for f in tiers]
-        self.assertEqual((len(formas), len(set(formas))), (5 * len(a.SUBEIXOS),) * 2)
+    def test_job_vem_da_arma_e_da_armadura(self):
+        def job(arma=None, corpo=None, xp={}):
+            pecas = {k: v for k, v in (("arma", arma), ("corpo", corpo)) if v}
+            return a.forma_da_classe(xp, pecas)
+
+        self.assertEqual(job()["nome"], "Aventureiro")
+        self.assertEqual(job("claymore", "gambeson")["base"], "Espadachim")  # espada de 2 mãos + leve
+        self.assertEqual(job("arma.bengala.branco", "escamas")["base"], "Mago de Guerra")  # cajado + pesada
+        self.assertEqual(job("caseira", "corpo.f_defensiva.azul")["base"], "Paladino")
+        self.assertEqual(job("caseira")["base"], "Duelista")  # sem nada no corpo é leve
+        nomes = [job("claymore", xp={"esportes": a.TABELA_XP[n - 1]})["nome"] for n in (1, 10, 25, 50, 99)]
+        self.assertEqual(nomes, [f"Espadachim {grau}" for grau in a.GRAUS])
+        # o grau segue a skill do job, não a mais alta
+        self.assertEqual(job("claymore", xp={"redes": a.TABELA_XP[50]})["nome"], "Espadachim Iniciante")
+
+    def test_36_jobs_cobrem_armas_e_skills(self):
+        self.assertEqual((len(a.JOBS), len({nome for nome, _, _ in a.JOBS.values()})), (36, 36))
+        self.assertEqual({skill for _, skill, _ in a.JOBS.values()}, set(a.SUBEIXOS))
+        self.assertTrue({poder for _, _, poder in a.JOBS.values()} <= set(a.PODERES) - {"folego"})
+        for ident, peca in a.EQUIPAMENTOS.items():
+            if peca[0] == "arma":
+                self.assertIsNotNone(a.estilo_da_arma(ident), ident)
 
     def test_cobranca(self):
         eventos = [quest("estudar", feita=False)]
@@ -146,7 +159,7 @@ class Atrito(Base):
     def test_toda_skill_esta_completa(self):
         todas = set(a.SUBEIXOS)
         self.assertEqual(len(todas), 32)
-        for tabela in (a.ATRIBUTO_DO_SUBEIXO, a.PALAVRAS, a.INIMIGOS, a.JOBS):
+        for tabela in (a.ATRIBUTO_DO_SUBEIXO, a.PALAVRAS, a.INIMIGOS):
             self.assertEqual(set(tabela), todas)
         for grupos in ({**a.EIXOS, **a.ESTUDOS, "Geral": ("estudos",)}, a.PILARES):
             self.assertEqual(sorted(k for partes in grupos.values() for k in partes), sorted(todas))
@@ -414,7 +427,7 @@ class Expedicao(Base):
 
     def test_poder_um_por_semana(self):
         self.assertEqual(a.poderes_da_classe("Aventureiro"), ["folego"])
-        for base in (tiers[2] for tiers, _ in a.JOBS.values()):
+        for base, _, _ in a.JOBS.values():
             self.assertTrue(set(a.poderes_da_classe(base)) <= set(a.PODERES) - {"folego"})
         x = {**a.nova_expedicao(HOJE), "hp": 50}
         self.assertTrue(a.usar_poder(x, "folego", "Aventureiro", HOJE))
