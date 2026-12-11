@@ -19,7 +19,7 @@ Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e 
 às 22h, se sobrar tarefa, a janela abre sozinha. Opções: --cobrar, --avisar, --barra.
 
 Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
-  !m !d !e           média, difícil, épica (sem nada: fácil) → 10/25/50/100 XP, 5/12/25/50 moedas
+  !m !d !e           média, difícil, épica (sem nada: fácil) → 10/25/50/100 XP, 5/12/25/50 moedas e cristais
   #redes             skill: programacao redes financas organizacao esportes meditacao idiomas escrita
                      artes musica estudos culinaria marcenaria jardinagem costura vendas saude
                      danca animais eletronica jogos pesca; de estudo: estudos matematica fisica
@@ -39,7 +39,8 @@ Os preços mágicos sobem 10% do base por nível da skill (a escolhida no selo; 
 Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e só vale hoje ou ontem.
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
-Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
+Ctrl+F abre a ficha e a loja. Moedas (◈) compram coisas do jogo: equipamento, suprimentos, itens mágicos e
+troféus. Cristais (💎), que só vêm de quests, compram as recompensas de verdade.
 Em Personagem → Equipamento você veste 13 peças e vê a mochila. Compra-se em Loja → Mercador, que troca
 as peças todo dia. A cor é a raridade (branco, rosa, verde, azul, roxo); as roxas caem de chefes e os amaldiçoados só saem com a morte. Cada família de arma tem uma propriedade (passe o mouse no item).
 A bolsa leva 2 suprimentos, um uso de cada por expedição.
@@ -1008,7 +1009,7 @@ def numeros(hoje):
     linhas.append(f"\nSkills: {ativas or 'nenhuma ainda (use #skill nas tarefas)'}")
     linha_ = f" (job {j['classe']['base']})" if j["classe"]["base"] != "Aventureiro" else ""
     linhas.append(f"Classe: {j['titulo']}{linha_} — {resumo_pilares(j['pilares'])}")
-    linhas.append(f"\nJogo: nível {j['nivel']} ({j['titulo']}), {j['xp']} XP, {j['moedas']} moedas · "
+    linhas.append(f"\nJogo: nível {j['nivel']} ({j['titulo']}), {j['xp']} XP, {j['moedas']} moedas, {j['cristais']} cristais · "
                   f"sequência {j['sequencia']}, "
                   f"recorde {j['recorde']} · conquistas {len(j['conquistas'])}/{len(CONQUISTAS)}")
     return "\n".join(linhas)
@@ -1917,6 +1918,10 @@ def selados(loja, skill):
             for n in range(s["dias"])}
 
 
+def gasto(compras, moeda):
+    return sum(c["custo"] for c in compras if c.get("moeda", "moedas") == moeda)
+
+
 def jogo(eventos, hoje, loja=None, historico=None):
     loja = carregar_loja() if loja is None else loja
     compras = loja.get("compras", [])
@@ -1961,7 +1966,7 @@ def jogo(eventos, hoje, loja=None, historico=None):
     saque = sum(v["saque"] for v in x.get("vitorias", []) + caido)
     moedas += saque + x["ouro"]
     j = {"chefe": chefe, "saque": saque, "vitorias": len(x.get("vitorias", []) + caido), "feitas": feitas, "epicas": epicas, "limpos": limpos, "xp": xp, "nivel": nivel,
-         "moedas": moedas - sum(c["custo"] for c in compras), "subeixos": subeixos, "atributos": atributos,
+         "moedas": moedas - gasto(compras, "moedas"), "subeixos": subeixos, "atributos": atributos,
          "ferrugem": ferrugem, "skills": {k: patente(v) for k, v in subeixos.items()}, "no_nivel": xp - marco(nivel),
          "do_nivel": marco(nivel + 1) - marco(nivel), "sequencia": sequencia, "recorde": recorde,
          "hoje": len(feitos.get(hoje, []))}
@@ -1973,7 +1978,7 @@ def jogo(eventos, hoje, loja=None, historico=None):
     j["fundo"] = max([x["andar"]] + [t["andar"] for t in x["cemiterio"]])
     j["mortes"] = len(x["cemiterio"])
     j["colecao"] = len({c.get("premio") for c in compras if c.get("unico")})
-    j["compras"], j["gastos"] = len(compras), sum(c["custo"] for c in compras)
+    j["compras"], j["gastos"] = len(compras), gasto(compras, "moedas")
     j["descansos"] = len(loja.get("descansos", []))
     j["dias_ativos"] = len(feitos)
     j["melhor_dia"] = max(map(len, feitos.values()), default=0)
@@ -1982,6 +1987,8 @@ def jogo(eventos, hoje, loja=None, historico=None):
     j["madrugou"], j["corujou"] = sum(h < 7 for h in horas), sum(h >= 23 for h in horas)
     j["dificeis"] = sum(e.get("dificuldade") == "dificil" for v in feitos.values() for e in v)
     j["ganhas"] = sum(e["moedas"] for v in feitos.values() for e in v)
+    # cristais compram recompensas de verdade, então só vêm de quests (o mesmo tanto que as moedas)
+    j["cristais"] = j["ganhas"] - gasto(compras, "cristais")
     j["fins_de_semana"] = sum(d.weekday() >= 5 for d in feitos)
     j["soma_niveis"] = sum(j["niveis"].values())
     j["chefes_na_run"] = max([x.get("chefes", 0)] + [t.get("chefes", 0) for t in x["cemiterio"]])
@@ -2110,13 +2117,18 @@ def possui(loja, item):
     return any(c.get("premio") == item["id"] for c in loja["compras"])
 
 
+def moeda_do_premio(item):
+    """Troféu do jogo (único, com requisito) custa moedas; recompensa de verdade, cristais."""
+    return "moedas" if item.get("unico") and item.get("requisito") else "cristais"
+
+
 def comprar(eventos, loja, item, hoje):
-    """Gasta moedas num item. Devolve False se não der."""
-    j = jogo(eventos, hoje, loja)
-    if j["moedas"] < item["custo"] or falta_para(item, j) or (item.get("unico") and possui(loja, item)):
+    """Compra um prêmio na moeda dele. Devolve False se não der."""
+    j, moeda = jogo(eventos, hoje, loja), moeda_do_premio(item)
+    if j[moeda] < item["custo"] or falta_para(item, j) or (item.get("unico") and possui(loja, item)):
         return False
     gastar(loja, item["titulo"], item["custo"], item["id"], tipo=item["tipo"], atributo=item["atributo"],
-           bonus=item["bonus"], unico=bool(item.get("unico")))
+           bonus=item["bonus"], unico=bool(item.get("unico")), moeda=moeda)
     return True
 
 
@@ -2378,7 +2390,7 @@ def linha(evento, dia, prefixo="", ao_clicar=None):
         extra = " ".join(p for p in (SUBEIXOS.get(evento.get("subeixo"), ""), dificuldade[1]) if p)
         if extra:
             etiqueta = rotulo(extra, "apagado")
-            etiqueta.set_tooltip_text(f"{dificuldade[0]}: {dificuldade[2]} XP, {dificuldade[3]} moedas")
+            etiqueta.set_tooltip_text(f"{dificuldade[0]}: {dificuldade[2]} XP, {dificuldade[3]} moedas e cristais")
             caixa.pack_end(etiqueta, False, False, 0)
     r = Gtk.ListBoxRow()
     r.add(caixa)
@@ -2554,8 +2566,8 @@ class Janela(Gtk.ApplicationWindow):
         self.nivel.set_text(f"Nível {j['nivel']} · {com_titulo(j)}")
         self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
-        self.sequencia.set_text(f"◈ {j['moedas']} · total {j['total']} · sequência {j['sequencia']}")
-        self.sequencia.set_tooltip_text("moedas · soma dos níveis das skills · dias seguidos")
+        self.sequencia.set_text(f"◈ {j['moedas']} · 💎 {j['cristais']} · total {j['total']} · sequência {j['sequencia']}")
+        self.sequencia.set_tooltip_text("moedas (jogo) · cristais (recompensas) · soma dos níveis · dias seguidos")
         x, r = carregar_expedicao(date.today()), j["chefe"]
         if not r:
             chefe = f"chefe no {(x['andar'] // ANDARES_POR_CHEFE + 1) * ANDARES_POR_CHEFE}"
@@ -3396,7 +3408,9 @@ class Ficha(Gtk.Window):
         magia.set_size_request(320, -1)
         pagina.pack_start(magia, False, False, 0)
 
-        loja = self.coluna(f"Loja · ◈ {moedas} moedas")
+        loja = self.coluna(f"Recompensas · 💎 {j['cristais']} cristais")
+        loja.pack_start(rotulo("Cristais vêm das quests; os troféus do jogo custam moedas (◈).", "apagado",
+                               wrap=True), False, False, 0)
         filtro = Gtk.ComboBoxText()
         filtro.append("todos", "Todas as categorias")
         for chave, nome in TIPOS_PREMIO.items():
@@ -3409,6 +3423,7 @@ class Ficha(Gtk.Window):
                 continue
             tem = item.get("unico") and possui(self.loja, item)
             falta = falta_para(item, j)
+            moeda = moeda_do_premio(item)
             detalhes = [TIPOS_PREMIO[item["tipo"]]] if self.categoria == "todos" else []
             if item.get("bonus"):
                 detalhes.append(f"+{item['bonus']} {ATRIBUTOS[item['atributo']]}")
@@ -3417,8 +3432,9 @@ class Ficha(Gtk.Window):
             tirar = Gtk.Button(label="×", tooltip_text="Tirar da loja", valign=Gtk.Align.CENTER)
             tirar.connect("clicked", lambda _, i=item: self.tirar(i))
             premios.pack_start(self.linha_da_loja(
-                item["titulo"], " · ".join(detalhes), "★ seu" if tem else f"◈ {item['custo']}",
-                not tem and not falta and moedas >= item["custo"], lambda i=item: self.comprar(i), tirar),
+                item["titulo"], " · ".join(detalhes),
+                "★ seu" if tem else f"{'◈' if moeda == 'moedas' else '💎'} {item['custo']}",
+                not tem and not falta and j[moeda] >= item["custo"], lambda i=item: self.comprar(i), tirar),
                 False, False, 0)
         loja.pack_start(self.dona.rolagem(premios), True, True, 4)
         filtro.connect("changed", self.filtrar)

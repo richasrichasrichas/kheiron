@@ -263,6 +263,17 @@ class Loja(Base):
         j = a.jogo(eventos, HOJE, loja)
         self.assertEqual(j["moedas"], 600 - 150 + j["saque"] + j["recompensas"])
 
+    def test_cristais_para_recompensas_moedas_para_o_jogo(self):
+        eventos, loja = self.rico(), a.carregar_loja()
+        antes = a.jogo(eventos, HOJE, loja)
+        self.assertEqual(antes["cristais"], 600)  # só quests: sem saque nem conquistas
+        self.assertTrue(a.comprar(eventos, loja, self.item(loja, "Café especial"), HOJE))
+        depois = a.jogo(eventos, HOJE, loja)
+        self.assertEqual((depois["cristais"], depois["gastos"]), (570, 0))
+        self.assertTrue(a.comprar(eventos, loja, self.item(loja, "Estandarte do aventureiro"), HOJE))
+        fim = a.jogo(eventos, HOJE, loja)
+        self.assertEqual((fim["cristais"], fim["gastos"]), (570, 150))
+
     def test_mochila(self):
         eventos, loja = self.rico(), a.carregar_loja()
         cafe = self.item(loja, "Café especial")
