@@ -36,6 +36,7 @@ gravação e lembra também o que foi apagado. Itens do Google não entram.
 import bisect
 import calendar
 import json
+import math
 import os
 import re
 import sqlite3
@@ -48,7 +49,8 @@ from datetime import date, datetime, timedelta
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, Gio, GLib, Gtk
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango, PangoCairo
 
 ARQUIVO = os.path.expanduser("~/.local/share/agenda/eventos.json")
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
@@ -961,6 +963,94 @@ class Janela(Gtk.ApplicationWindow):
         return True
 
 
+def teto_do_grafico(niveis):
+    """Borda do gráfico: o primeiro degrau de classe que comporta a maior skill."""
+    return next(t for t in (10, 25, 50, 99) if max(niveis) <= t)
+
+
+def raio_relativo(nivel, teto):
+    return 0.14 + 0.86 * (nivel - 1) / (teto - 1)  # um miolo mínimo, para o polígono existir no nível 1
+
+
+class Radar(Gtk.DrawingArea):
+    """Gráfico poligonal das skills, no jeito do Persona."""
+
+    def __init__(self, j):
+        super().__init__()
+        self.dados = [(SUBEIXOS[k], j["classes"][k][1], j["classes"][k][0]) for k in SUBEIXOS]
+        self.teto = teto_do_grafico([n for _, n, _ in self.dados])
+        self.set_size_request(760, 500)
+        self.connect("draw", self.desenhar)
+
+    def ponto(self, centro, raio, n):
+        angulo = -math.pi / 2 + 2 * math.pi * n / len(self.dados)
+        return centro[0] + raio * math.cos(angulo), centro[1] + raio * math.sin(angulo)
+
+    def poligono(self, cr, centro, raios):
+        for n, raio in enumerate(raios):
+            (cr.move_to if n == 0 else cr.line_to)(*self.ponto(centro, raio, n))
+        cr.close_path()
+
+    def texto(self, cr, x, y, marcacao, ancora_x, ancora_y):
+        desenho = PangoCairo.create_layout(cr)
+        desenho.set_font_description(Pango.FontDescription("Inter 11"))
+        desenho.set_alignment(Pango.Alignment.CENTER)
+        desenho.set_markup(marcacao, -1)
+        largura, altura = desenho.get_pixel_size()
+        cr.move_to(x - largura * ancora_x, y - altura * ancora_y)
+        PangoCairo.show_layout(cr, desenho)
+
+    def desenhar(self, _, cr):
+        largura, altura = self.get_allocated_width(), self.get_allocated_height()
+        centro, total = (largura / 2, altura / 2), len(self.dados)
+        maximo = min(altura / 2 - 62, largura / 2 - 150)
+
+        for anel in range(4, 0, -1):  # teia, de fora para dentro
+            self.poligono(cr, centro, [maximo * anel / 4] * total)
+            cr.set_source_rgba(0.96, 0.93, 0.85, 0.035)
+            cr.fill_preserve()
+            cr.set_source_rgba(0.96, 0.93, 0.85, 0.30 if anel == 4 else 0.12)
+            cr.set_line_width(1)
+            cr.stroke()
+        for n in range(total):
+            cr.move_to(*centro)
+            cr.line_to(*self.ponto(centro, maximo, n))
+        cr.set_source_rgba(0.96, 0.93, 0.85, 0.12)
+        cr.stroke()
+
+        raios = [maximo * raio_relativo(nivel, self.teto) for _, nivel, _ in self.dados]
+        cr.save()  # sombra deslocada, marca do estilo
+        cr.translate(5, 6)
+        self.poligono(cr, centro, raios)
+        cr.set_source_rgba(0, 0, 0, 0.45)
+        cr.fill()
+        cr.restore()
+        self.poligono(cr, centro, raios)
+        cr.set_source_rgba(0.90, 0.72, 0.40, 0.62)
+        cr.fill_preserve()
+        cr.set_source_rgb(0.98, 0.95, 0.88)
+        cr.set_line_width(3)
+        cr.set_line_join(1)  # cantos arredondados
+        cr.stroke()
+        for n, raio in enumerate(raios):
+            cr.arc(*self.ponto(centro, raio, n), 3.5, 0, 2 * math.pi)
+            cr.fill()
+
+        for n, (nome, nivel, titulo) in enumerate(self.dados):
+            x, y = self.ponto(centro, maximo + 14, n)
+            lado = math.cos(-math.pi / 2 + 2 * math.pi * n / total)
+            vertical = math.sin(-math.pi / 2 + 2 * math.pi * n / total)
+            ancora_x = 0 if lado > 0.2 else 1 if lado < -0.2 else 0.5
+            ancora_y = 1 if vertical < -0.9 else 0 if vertical > 0.9 else 0.5
+            classe_ = "" if titulo == "—" else f"\n<span size='small' foreground='#a8987a'>{GLib.markup_escape_text(titulo)}</span>"
+            cr.set_source_rgb(0.96, 0.93, 0.85)
+            self.texto(cr, x, y, f"<b>{nome}</b> <span foreground='#e6c88a' size='large'><b>{nivel}</b></span>{classe_}",
+                       ancora_x, ancora_y)
+        cr.set_source_rgba(0.96, 0.93, 0.85, 0.45)
+        self.texto(cr, 6, altura - 4, f"<span size='small'>borda = nível {self.teto}</span>", 0, 1)
+        return False
+
+
 class Ficha(Gtk.Window):
     """Atributos, eixos de vida, conquistas, loja e mochila."""
 
@@ -970,7 +1060,7 @@ class Ficha(Gtk.Window):
         self.dona = dona
         self.loja = carregar_loja()
         self.raiz = None
-        self.aba = "skills"
+        self.aba = "grafico"
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
         self.montar()
 
@@ -1098,6 +1188,9 @@ class Ficha(Gtk.Window):
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
         self.add(self.raiz)
         self.abas = Gtk.Stack()
+        grafico = self.coluna("Como as habilidades se espalham")
+        grafico.pack_start(Radar(j), True, True, 0)
+        self.abas.add_titled(grafico, "grafico", "Gráfico")
         self.abas.add_titled(self.grade_de_skills(j), "skills", "Skills")
         self.abas.add_titled(self.personagem(j), "loja", "Personagem e loja")
         seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
