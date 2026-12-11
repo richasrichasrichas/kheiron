@@ -7,6 +7,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import date, datetime, timedelta
 from importlib.machinery import SourceFileLoader
 
@@ -495,17 +496,31 @@ class Equipamento(Base):
         ids = [linha[0] for linha in a._ARSENAL]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(len({p[1] for p in a.EQUIPAMENTOS.values()}), len(ids))
-        colunas = [c for _, cs in a.ESTANTES.values() for c in cs]
-        self.assertEqual(len(colunas), len(set(colunas)))
-        for espaco, tipo in colunas:
+        familias = {(l[2], l[3]) for l in a._ARSENAL if l[0] not in a.MALDITOS}
+        for espaco, tipo in familias:
             pecas = [a.EQUIPAMENTOS[l[0]] for l in a._ARSENAL if (l[2], l[3]) == (espaco, tipo)]
             self.assertEqual([bool(p[7]) for p in pecas], [True, True, False], (espaco, tipo))
             self.assertEqual([bool(p[8]) for p in pecas], [False, True, False], (espaco, tipo))
-        self.assertEqual(len(ids), 3 * len(colunas) + len(a.MALDITOS))
+        self.assertEqual(len(ids), 3 * len(familias) + len(a.MALDITOS))
         self.assertEqual({p[0] for p in a.EQUIPAMENTOS.values()}, set(a.ESPACOS))
         for i, p in a.EQUIPAMENTOS.items():
             self.assertTrue((not p[5] or p[5] in a.ATRIBUTOS) and (not p[8] or p[8][0] in a.SUBEIXOS), i)
             self.assertTrue(p[0] != "arma" or a.TIPO_DE[i] in a.FAMILIAS, i)
+
+    def test_mercador_troca_todo_dia(self):
+        dias = [HOJE + timedelta(n) for n in range(60)]
+        vitrines = [a.ofertas_do_dia(d) for d in dias]
+        self.assertEqual(vitrines[0], a.ofertas_do_dia(HOJE))
+        self.assertEqual(len(set(map(tuple, vitrines))), 60)
+        for v in vitrines:
+            self.assertEqual((len(v), len(set(v))), (8, 8))
+            self.assertTrue(all(a.EQUIPAMENTOS[i][7] for i in v))  # lendário não se vende
+            self.assertEqual(sum(a.EQUIPAMENTOS[i][0] == "arma" for i in v[:7]), 2)
+        com_maldito = sum(1 for v in vitrines if a.MALDITOS & set(v))
+        self.assertTrue(0 < com_maldito < 30, com_maldito)
+        fora = next(i for i, p in a.EQUIPAMENTOS.items() if p[7] and i not in vitrines[0])
+        with mock.patch.object(a, "jogo", return_value={"moedas": 9999, "skills": {}}):
+            self.assertFalse(a.comprar_equipamento([], {"compras": []}, a.nova_expedicao(HOJE), fora, HOJE))
 
     def test_compra_e_veste(self):
         eventos = [quest(f"q{n}", skill="redes") for n in range(6)]
@@ -513,6 +528,9 @@ class Equipamento(Base):
         for e in eventos:
             a.atualizar_historico(e, HOJE)
         loja, x = a.carregar_loja(), a.nova_expedicao(HOJE)
+        vitrine = mock.patch.object(a, "ofertas_do_dia", return_value=["radiante", "cavaleiro", "recruta", "couraca", "faca"])
+        vitrine.start()
+        self.addCleanup(vitrine.stop)
         self.assertFalse(a.vestir_equipamento(x, loja, "recruta"))
         self.assertFalse(a.comprar_equipamento(eventos, loja, x, "radiante", HOJE))  # só de chefe
         self.assertFalse(a.comprar_equipamento(eventos, loja, x, "cavaleiro", HOJE))  # requer escrita
