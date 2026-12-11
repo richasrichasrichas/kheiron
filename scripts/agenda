@@ -14,14 +14,18 @@ No item selecionado (↓ sai do campo):
   Espaço conclui ×   > migra para amanhã (ou hoje, se atrasado)   x cancela
   * prioridade       Delete apaga
 Alt+← → muda o dia · Ctrl+H hoje · Esc fecha.
+
+Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e a cada 2h de uso;
+às 22h, se sobrar tarefa, a janela abre sozinha. Opções: --cobrar, --avisar, --barra.
 """
 import calendar
 import json
 import os
 import re
+import subprocess
 import sys
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import gi
 gi.require_version("Gtk", "3.0")
@@ -34,6 +38,12 @@ MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
          "agosto", "setembro", "outubro", "novembro", "dezembro")
 MARCA = {"tarefa": "•", "evento": "○", "nota": "–"}
 ESTADO = {"feito": "×", "migrado": ">", "cancelado": "•"}
+MEMORIA = os.path.expanduser("~/.local/state/agenda/cobranca.json")
+FAIXAS = (8, 12, 18, 22)
+PASSO = 5            # minutos entre execuções do timer
+USO = 120            # minutos de uso entre cobranças
+FOLGA = 15           # minutos mínimos entre dois avisos
+SINAL_BARRA = 10     # "signal" do custom/agenda no waybar
 REPETE = (("", "uma vez"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
@@ -86,6 +96,7 @@ def salvar(eventos):
     with open(ARQUIVO + ".tmp", "w", encoding="utf-8") as f:
         json.dump(eventos, f, ensure_ascii=False, indent=1)
     os.replace(ARQUIVO + ".tmp", ARQUIVO)
+    subprocess.run(["pkill", f"-RTMIN+{SINAL_BARRA}", "-x", "waybar"], check=False)
 
 
 def acontece(evento, dia):
@@ -171,6 +182,95 @@ def pendentes(eventos, hoje):
     atrasadas = [(date.fromisoformat(e["data"]), e) for e in eventos
                  if tipo_de(e) == "tarefa" and not e.get("repete") and date.fromisoformat(e["data"]) < hoje]
     return sorted(((d, e) for d, e in atrasadas if not estado(e, d)), key=lambda par: par[0])
+
+
+def abertas(eventos, hoje):
+    """(tarefas de hoje sem solução, tarefas atrasadas), como textos."""
+    de_hoje = [e["titulo"] for e in do_dia(eventos, hoje) if tipo_de(e) == "tarefa" and not estado(e, hoje)]
+    return de_hoje, [e["titulo"] for _, e in pendentes(eventos, hoje)]
+
+
+def mensagem(eventos, hoje):
+    """(título, corpo) da cobrança, ou None quando não há o que cobrar."""
+    de_hoje, atrasadas = abertas(eventos, hoje)
+    total = len(de_hoje) + len(atrasadas)
+    if total:
+        titulo = "1 tarefa esperando você" if total == 1 else f"{total} tarefas esperando você"
+        linhas = [f"• {t}" for t in de_hoje] + [f"• {t} (atrasada)" for t in atrasadas]
+        if len(linhas) > 4:
+            linhas = linhas[:4] + [f"… e mais {len(linhas) - 4}"]
+        return titulo, "\n".join(linhas + ["Conclua, migre ou cancele."])
+    if not do_dia(eventos, hoje):
+        return "Seu dia está em branco", "Planeje o dia: escreva ao menos uma tarefa (Super+A)."
+    return None
+
+
+def decidir(agora, memoria, eventos, travado):
+    """Chamada a cada PASSO minutos. Devolve (aviso ou None, abrir janela, memória nova)."""
+    hoje = agora.date()
+    m = dict(memoria)
+    if m.get("dia") != hoje.isoformat():
+        m = {"dia": hoje.isoformat(), "faixas": [], "minutos": 0, "ultimo": None}
+    if travado:
+        return None, False, m
+    m["minutos"] += PASSO
+    novas = [h for h in FAIXAS if h <= agora.hour and h not in m["faixas"]]
+    if not novas and m["minutos"] < USO:
+        return None, False, m
+    if m["ultimo"] and agora - datetime.fromisoformat(m["ultimo"]) < timedelta(minutes=FOLGA):
+        return None, False, m  # fica para a próxima volta
+    m["faixas"] = m["faixas"] + novas  # horários perdidos saem juntos, num aviso só
+    m["minutos"] = 0
+    aviso = mensagem(eventos, hoje)
+    if aviso:
+        m["ultimo"] = agora.isoformat(timespec="seconds")
+    abrir = bool(aviso) and FAIXAS[-1] in novas and any(abertas(eventos, hoje))
+    return aviso, abrir, m
+
+
+def barra(eventos, hoje):
+    de_hoje, atrasadas = abertas(eventos, hoje)
+    total = len(de_hoje) + len(atrasadas)
+    dica = ["Agenda (Super+A)"] + [f"• {t}" for t in de_hoje] + [f"• {t} (atrasada)" for t in atrasadas]
+    return {"text": f"\U000F00ED {total}" if total else "\U000F00ED",
+            "tooltip": GLib.markup_escape_text("\n".join(dica[:12])),
+            "class": "atrasada" if atrasadas else "pendente" if total else "livre"}
+
+
+def solto(*comando):
+    """Roda fora do serviço, para não morrer quando ele terminar."""
+    subprocess.run(["systemd-run", "--user", "--collect", "--quiet", "--", *comando], check=False)
+
+
+def cobrar():
+    try:
+        with open(MEMORIA, encoding="utf-8") as f:
+            memoria = json.load(f)
+    except (OSError, ValueError):
+        memoria = {}
+    travado = subprocess.run(["pgrep", "-x", "hyprlock"], capture_output=True).returncode == 0
+    aviso, abrir, memoria = decidir(datetime.now(), memoria, carregar(), travado)
+    os.makedirs(os.path.dirname(MEMORIA), mode=0o700, exist_ok=True)
+    with open(MEMORIA, "w", encoding="utf-8") as f:
+        json.dump(memoria, f)
+    eu = os.path.realpath(__file__)
+    if aviso:
+        solto(eu, "--avisar")
+    if abrir:
+        solto(eu)
+
+
+def avisar():
+    """Mostra o pop-up e abre a agenda se o botão for clicado."""
+    aviso = mensagem(carregar(), date.today())
+    if not aviso:
+        return
+    escolha = subprocess.run(
+        ["notify-send", "-a", "Agenda", "-u", "critical", "-i", "x-office-calendar",
+         "-h", "string:x-canonical-private-synchronous:agenda", "-A", "abrir=Abrir agenda",
+         aviso[0], GLib.markup_escape_text(aviso[1])], capture_output=True, text=True)
+    if escolha.stdout.strip() == "abrir":
+        solto(os.path.realpath(__file__))
 
 
 def nome_do_dia(dia):
@@ -441,11 +541,23 @@ class Agenda(Gtk.Application):
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
     def do_activate(self):
-        janela = self.get_active_window() or Janela(self)
+        janela = self.get_active_window()
+        if janela:  # já aberta, talvez desde ontem
+            janela.eventos = carregar()
+            janela.ir(date.today())
+        else:
+            janela = Janela(self)
         janela.show_all()
         janela.present()
 
 
 if __name__ == "__main__":
+    if "--cobrar" in sys.argv:
+        sys.exit(cobrar())
+    if "--avisar" in sys.argv:
+        sys.exit(avisar())
+    if "--barra" in sys.argv:
+        print(json.dumps(barra(carregar(), date.today()), ensure_ascii=False))
+        sys.exit()
     GLib.set_prgname("br.local.agenda")
     sys.exit(Agenda().run(sys.argv))
