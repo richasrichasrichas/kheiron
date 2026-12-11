@@ -113,6 +113,24 @@ class Regras(Base):
         self.assertIsNone(a.decidir(datetime(2026, 12, 11, 22), memoria, eventos, True)[0])
 
 
+class Atrito(Base):
+    def test_seletor_e_memoria(self):
+        antigas = [{"titulo": "Correr no parque", "dificuldade": "media", "subeixo": "esportes"}]
+        r = a.montar_entrada("correr no parque", "auto", antigas)
+        self.assertEqual((r["subeixo"], r["dificuldade"]), ("esportes", "media"))
+        self.assertEqual(a.montar_entrada("correr no parque !e", "auto", antigas)["dificuldade"], "epica")
+        self.assertNotIn("subeixo", a.montar_entrada("correr no parque", "nenhuma", antigas))
+        self.assertEqual(a.montar_entrada("ler", "idiomas", antigas)["subeixo"], "idiomas")
+        self.assertEqual(a.montar_entrada("ler #redes", "idiomas", antigas)["subeixo"], "redes")
+
+    def test_editar_devolve_o_mesmo(self):
+        for texto in ("comprar pão", "* ler !dificil @sab", "14:30 dentista", "o festa", "- senha trocada",
+                      '"2026" metas', ". 09:00 correr !media", '* 14:30 ver "1984"', "bug #42 em C#"):
+            original = a.interpretar(texto)
+            volta = a.interpretar(a.escrever(original))
+            self.assertEqual({k: v for k, v in volta.items() if v}, {k: v for k, v in original.items() if v}, texto)
+
+
 if __name__ == "__main__":
     try:
         unittest.main()

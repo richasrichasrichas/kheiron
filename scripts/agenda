@@ -24,6 +24,8 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
                      idiomas escrita artes musica
   @int               atributo (for des con int sab car); sem isso, vem do subeixo
   d                  no item selecionado, troca a dificuldade
+  F2                 edita o item selecionado (Enter salva, Esc desiste)
+Sem #skill, o seletor ao lado do campo vale; em "auto", repete a da última tarefa igual.
 Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), com patentes nos
 níveis 1, 10, 25, 50 e 99. A classe do personagem vem da intersecção dos pilares em foco
 (físico, mental, espiritual, criativo): físico = Bárbaro, mental = Mago, físico+espiritual = Paladino…
@@ -240,6 +242,12 @@ def inserir_no_historico(banco, e, dia):
     banco.execute("INSERT OR IGNORE INTO historico VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                   (e["id"], dia, e["titulo"], e.get("dificuldade", "facil"), e.get("subeixo"), e.get("atributo"),
                    xp, moedas, datetime.now().isoformat(timespec="seconds")))
+
+
+def carregar_historico_como_tarefas():
+    """O histórico no formato que lembrar() entende (inclui tarefas já apagadas)."""
+    return [{"titulo": r["titulo"], "dificuldade": r["dificuldade"], "subeixo": r["subeixo"],
+             "atributo": r["atributo"]} for r in carregar_historico()]
 
 
 def carregar_historico():
@@ -494,6 +502,50 @@ def migrar(eventos, e, dia, destino):
                     "repete": "", "migrada_de": e["id"],
                     **{k: e[k] for k in ("dificuldade", "subeixo", "atributo") if k in e}})
     return True
+
+
+def lembrar(anteriores, titulo):
+    """Skill e dificuldade da última tarefa com o mesmo título."""
+    alvo = sem_acento(titulo.strip())
+    for e in reversed(anteriores):
+        if sem_acento(e["titulo"]) == alvo:
+            return {k: e[k] for k in ("dificuldade", "subeixo", "atributo") if e.get(k)}
+    return {}
+
+
+def montar_entrada(texto, escolha, anteriores):
+    """O que foi digitado + o seletor de skill. '#skill' no texto vence o seletor;
+    escolha 'auto' repete a última tarefa igual, 'nenhuma' não usa skill."""
+    novo = interpretar(texto)
+    if escolha in SUBEIXOS:
+        novo.setdefault("subeixo", escolha)
+    elif escolha == "auto" and novo["tipo"] == "tarefa":
+        memoria = lembrar(anteriores, novo["titulo"])
+        if "subeixo" in novo:
+            memoria.pop("subeixo", None)
+            memoria.pop("atributo", None)
+        novo = {**memoria, **novo}
+    return novo
+
+
+def escrever(e):
+    """O inverso de interpretar (sem a skill, que vai no seletor): para editar no campo."""
+    partes = ["*"] if e.get("prioridade") else []
+    tipo, hora = tipo_de(e), e.get("hora", "")
+    if tipo == "nota":
+        partes.append("-")
+    elif tipo == "evento" and not hora:
+        partes.append("o")
+    elif tipo == "tarefa" and hora:
+        partes.append(".")
+    if hora:
+        partes.append(hora)
+    partes.append(re.sub(r"(?<!\d)(\d{4})(?!\d)", r'"\1"', e["titulo"]))
+    if e.get("dificuldade", "facil") != "facil":
+        partes.append("!" + e["dificuldade"])
+    if e.get("atributo"):
+        partes.append("@" + e["atributo"])
+    return " ".join(partes)
 
 
 def pendentes(eventos, hoje):
@@ -861,6 +913,7 @@ class Janela(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Agenda")
         self.set_default_size(880, 610)
+        self.editando = None
         self.eventos = carregar()
         self.externos = carregar_google()
         self.vigia = Gio.File.new_for_path(GOOGLE).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
@@ -874,7 +927,7 @@ class Janela(Gtk.ApplicationWindow):
         placa = self.placa(esquerda)
         self.calendario = Gtk.Calendar()
         self.calendario.set_size_request(300, 240)
-        self.calendario.connect("day-selected", lambda *_: self.atualizar())
+        self.calendario.connect("day-selected", lambda *_: (self.cancelar_edicao(), self.atualizar()))
         self.calendario.connect("month-changed", lambda *_: self.marcar())
         placa.pack_start(self.calendario, False, False, 0)
         hoje = Gtk.Button(label="Hoje")
@@ -921,10 +974,18 @@ class Janela(Gtk.ApplicationWindow):
         for chave, nome in REPETE:
             self.repete.append(chave or "nao", nome)
         self.repete.set_active(0)
+        self.campo.set_width_chars(10)
+        self.skill = Gtk.ComboBoxText(tooltip_text="Skill da tarefa. 'auto' repete a da última tarefa igual")
+        self.skill.append("auto", "skill: auto")
+        self.skill.append("nenhuma", "sem skill")
+        for chave, nome in SUBEIXOS.items():
+            self.skill.append(chave, nome)
+        self.skill.set_active_id("auto")
         novo.pack_start(self.campo, True, True, 0)
+        novo.pack_start(self.skill, False, False, 0)
         novo.pack_start(self.repete, False, False, 0)
         do_dia_placa.pack_start(novo, False, False, 0)
-        self.dica = dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · #redes · ↓", "apagado")
+        self.dica = dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · F2 edita · ↓", "apagado")
         do_dia_placa.pack_start(dica, False, False, 6)
 
         abaixo = self.placa(direita)
@@ -1072,16 +1133,47 @@ class Janela(Gtk.ApplicationWindow):
         self.ir(date.today())
 
     def adicionar(self):
-        novo = interpretar(self.campo.get_text())
+        escolha = self.skill.get_active_id()
+        anteriores = carregar_historico_como_tarefas() + self.eventos
+        if self.editando:
+            novo = montar_entrada(self.campo.get_text(), "nenhuma" if escolha == "auto" else escolha, anteriores)
+        else:
+            novo = montar_entrada(self.campo.get_text(), escolha, anteriores)
         if not novo["titulo"]:
             return
         repete = self.repete.get_active_id()
-        self.eventos.append({"id": uuid.uuid4().hex, "data": self.dia().isoformat(), **novo,
-                             "repete": "" if repete == "nao" else repete})
+        repete = "" if repete == "nao" else repete
+        if self.editando:
+            ident = self.editando
+            alvo = next((e for e in self.eventos if e["id"] == ident), None)
+            if alvo:
+                for chave in ("dificuldade", "subeixo", "atributo"):
+                    alvo.pop(chave, None)
+                alvo.update(novo, repete=repete)
+        else:
+            ident = None
+            self.eventos.append({"id": uuid.uuid4().hex, "data": self.dia().isoformat(), **novo, "repete": repete})
         salvar(self.eventos)
-        self.campo.set_text("")
-        self.repete.set_active(0)
+        self.cancelar_edicao(limpar=True)
         self.atualizar()
+        if ident:
+            self.selecionar(ident)
+
+    def editar(self, evento):
+        self.editando = evento["id"]
+        self.campo.set_text(escrever(evento))
+        self.skill.set_active_id(evento.get("subeixo") if evento.get("subeixo") in SUBEIXOS else "auto")
+        self.repete.set_active_id(evento.get("repete") or "nao")
+        self.campo.grab_focus()
+        self.recado("Editando: Enter salva, Esc desiste.")
+
+    def cancelar_edicao(self, limpar=False):
+        if not (self.editando or limpar) or not hasattr(self, "campo"):
+            return
+        self.editando = None
+        self.campo.set_text("")
+        self.skill.set_active_id("auto")
+        self.repete.set_active_id("nao")
 
     def apagar(self):
         escolhido = self.lista.get_selected_row()
@@ -1109,7 +1201,15 @@ class Janela(Gtk.ApplicationWindow):
         ctrl = ev.state & Gdk.ModifierType.CONTROL_MASK
         alt = ev.state & Gdk.ModifierType.MOD1_MASK
         if ev.keyval == Gdk.KEY_Escape:
-            self.close()
+            if self.editando:
+                self.cancelar_edicao()
+            else:
+                self.close()
+        elif ev.keyval == Gdk.KEY_F2:
+            linha_ = self.lista.get_selected_row()
+            if linha_ is None or linha_.evento.get("externo"):
+                return False
+            self.editar(linha_.evento)
         elif self.campo.is_focus() and ev.keyval == Gdk.KEY_Down and self.lista.get_children():
             self.selecionar(self.lista.get_children()[0].evento["id"])
         elif ev.keyval == Gdk.KEY_Delete and not self.campo.is_focus():
