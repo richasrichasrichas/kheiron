@@ -328,49 +328,49 @@ class Chefes(Base):
 
 
 class Expedicao(Base):
-    def contas(self, d, eventos=(), historico=(), reliquias=(), descanso=frozenset(), porta="corredor", **extra):
-        x = {**a.nova_expedicao(d), "reliquias": list(reliquias), "portas": {d.isoformat(): porta}, **extra}
-        r = a.contas_do_dia(x, d, list(eventos), list(historico), descanso)
+    def dia_de(self, porta):
+        return next(HOJE + timedelta(n) for n in range(400) if a.porta_do_dia(HOJE + timedelta(n)) == porta)
+
+    def contas(self, porta="corredor", abertas=0, feito=(), reliquias=(), descanso=False, **extra):
+        d = self.dia_de(porta)
+        eventos = [quest(f"a{n}", feita=False, data=d.isoformat()) for n in range(abertas)]
+        historico = [{"dia": d.isoformat(), "dificuldade": dif, "xp": 10} for dif in feito]
+        x = {**a.nova_expedicao(d), "reliquias": list(reliquias), **extra}
+        if "poder" in extra:
+            x["poder"] = {"dia": d.isoformat(), "qual": extra["poder"]}
+        r = a.contas_do_dia(x, d, eventos, historico, {d} if descanso else set())
         return r["dano"], r["cura"], r["andares"]
 
     def test_dano_e_cura_do_dia(self):
-        d = HOJE
-        aberta = quest("a", feita=False, data=d.isoformat())
-        feito = [{"dia": d.isoformat(), "dificuldade": "epica", "xp": 100}]
-        self.assertEqual(self.contas(d), (10, 0, 0))
-        self.assertEqual(self.contas(d, [aberta]), (18, 0, 0))
-        self.assertEqual(self.contas(d, [aberta] * 9), (30, 0, 0))
-        self.assertEqual(self.contas(d, [aberta], feito), (8, 0, 1))
-        self.assertEqual(self.contas(d, historico=feito), (0, 10, 1))
-        self.assertEqual(self.contas(d, historico=feito, reliquias=["botas", "presas", "cantil"]), (0, 25, 2))
-        self.assertEqual(self.contas(d, [aberta], reliquias=["escudo", "pao"]), (9, 0, 0))
-        self.assertEqual(self.contas(d, [aberta], descanso={d}), (0, 15, 0))
+        self.assertEqual(self.contas(), (10, 0, 0))
+        self.assertEqual(self.contas(abertas=1), (18, 0, 0))
+        self.assertEqual(self.contas(abertas=9), (30, 0, 0))
+        self.assertEqual(self.contas(abertas=1, feito=["epica"]), (8, 0, 1))
+        self.assertEqual(self.contas(feito=["epica"]), (0, 10, 1))
+        self.assertEqual(self.contas(feito=["epica"], reliquias=["botas", "presas", "cantil"]), (0, 25, 2))
+        self.assertEqual(self.contas(abertas=1, reliquias=["escudo", "pao"]), (9, 0, 0))
+        self.assertEqual(self.contas(abertas=1, descanso=True), (0, 15, 0))
 
     def test_portas_e_poderes(self):
-        d, aberta = HOJE, quest("a", feita=False, data=HOJE.isoformat())
-        facil = [{"dia": d.isoformat(), "dificuldade": "facil", "xp": 10}]
-        self.assertEqual(self.contas(d, historico=facil, porta="fonte"), (0, 20, 1))
-        self.assertEqual(self.contas(d, historico=facil, porta="santuario"), (0, 10, 0))
-        self.assertEqual(self.contas(d, historico=facil, porta="armadilha"), (0, 10, 2))
-        self.assertEqual(self.contas(d, [aberta], facil, porta="tesouro"), (13, 0, 1))
-        self.assertEqual(self.contas(d, historico=facil, porta="elite"), (20, 10, 1))
-        self.assertEqual(self.contas(d, [aberta], poder={"dia": d.isoformat(), "qual": "barreira"}), (0, 0, 0))
-        self.assertEqual(self.contas(d, historico=facil, poder={"dia": d.isoformat(), "qual": "improviso"}), (0, 10, 2))
-        self.assertEqual(self.contas(d, [aberta], maldicoes=["peso"]), (22, 0, 0))
+        self.assertEqual(self.contas("fonte", feito=["facil"]), (0, 20, 1))
+        self.assertEqual(self.contas("santuario", feito=["facil"]), (0, 10, 0))
+        self.assertEqual(self.contas("armadilha", feito=["facil"]), (0, 10, 2))
+        self.assertEqual(self.contas("tesouro", abertas=1, feito=["facil"]), (13, 0, 1))
+        self.assertEqual(self.contas("elite", feito=["facil"]), (10, 10, 1))
+        self.assertEqual(self.contas(abertas=1, poder="barreira"), (0, 0, 0))
+        self.assertEqual(self.contas(feito=["facil"], poder="improviso"), (0, 10, 2))
+        self.assertEqual(self.contas(abertas=1, maldicoes=["peso"]), (22, 0, 0))
 
-    def test_porta_se_escolhe_cedo_e_uma_vez(self):
-        x, cedo = a.nova_expedicao(HOJE), datetime(2026, 12, 11, 9)
-        tres = a.portas_do_dia(HOJE)
-        self.assertEqual(len(set(tres)), 3)
-        self.assertFalse(a.escolher_porta(x, tres[0], [], cedo.replace(hour=14), 999))
-        self.assertFalse(a.escolher_porta(x, tres[0], [{"dia": HOJE.isoformat()}], cedo, 999))
-        self.assertTrue(a.escolher_porta(x, tres[0], [], cedo, 999))
-        self.assertFalse(a.escolher_porta(x, tres[1], [], cedo, 999))
-        dia_ = next(HOJE + timedelta(n) for n in range(60) if "mercador" in a.portas_do_dia(HOJE + timedelta(n)))
-        x = a.nova_expedicao(dia_)
-        manha = datetime(dia_.year, dia_.month, dia_.day, 8)
-        self.assertFalse(a.escolher_porta(x, "mercador", [], manha, 39))
-        self.assertTrue(a.escolher_porta(x, "mercador", [], manha, 40))
+    def test_porta_sorteada_e_mercador(self):
+        sorteadas = [a.porta_do_dia(HOJE + timedelta(n)) for n in range(200)]
+        self.assertEqual(set(sorteadas), set(a.SALAS))
+        self.assertEqual(a.porta_do_dia(HOJE), sorteadas[0])
+        d = self.dia_de("mercador")
+        x = a.nova_expedicao(d)
+        self.assertFalse(a.comprar_no_mercador(x, d, 39))
+        self.assertFalse(a.comprar_no_mercador(x, self.dia_de("fonte"), 999))
+        self.assertTrue(a.comprar_no_mercador(x, d, 40))
+        self.assertFalse(a.comprar_no_mercador(x, d, 40))
         self.assertEqual((x["ouro"], len(a.ofertas(x))), (-40, 3))
 
     def test_poder_um_por_semana(self):
@@ -403,7 +403,7 @@ class Expedicao(Base):
         a.salvar_expedicao({"inicio": HOJE.isoformat(), "fechado": dia(1).isoformat(), "hp": 70, "andar": 2,
                             "chefes": 0, "chefe": None, "reliquias": [], "escolhas": 0, "diario": [], "cemiterio": []})
         x = a.carregar_expedicao(HOJE)
-        self.assertEqual((x["hp"], x["portas"], x["maldicoes"], x["ouro"]), (70, {}, [], 0))
+        self.assertEqual((x["hp"], x["mercador"], x["maldicoes"], x["ouro"]), (70, "", [], 0))
 
     def test_so_fecha_o_que_nao_muda_mais(self):
         x = a.nova_expedicao(HOJE)
