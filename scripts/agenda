@@ -18,8 +18,14 @@ Alt+← → muda o dia · Ctrl+H hoje · Esc fecha.
 Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e a cada 2h de uso;
 às 22h, se sobrar tarefa, a janela abre sozinha. Opções: --cobrar, --avisar, --barra.
 
-Jogo: tarefa feita vale 10 XP (★ vale 20); dia limpo (3+ feitas e nada aberto) dá +20.
-Sequência = dias seguidos com ao menos uma tarefa feita. Tudo é calculado das tarefas.
+Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
+  !m !d !e           média, difícil, épica (sem nada: fácil) → 10/25/50/100 XP, 5/12/25/50 moedas
+  #estudos           subeixo: trabalho estudos metas fisica mental espiritual materiais criativas lazer
+  @int               atributo (for des con int sab car); sem isso, vem do subeixo
+  d                  no item selecionado, troca a dificuldade
+Cada skill (#subeixo) tem sua classe, promovida nos níveis 1, 3, 5 e 10; a principal é a de mais XP.
+Nível sobe com 100 × nível de XP; subeixo e atributo, a cada 100 XP. Diária = repetir "todo dia".
+Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
 
 Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é atualizada a cada
 gravação e lembra também o que foi apagado. Itens do Google não entram.
@@ -31,6 +37,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import unicodedata
 import uuid
 from datetime import date, datetime, timedelta
 
@@ -54,14 +61,41 @@ SINAL_BARRA = 10     # "signal" do custom/agenda no waybar
 BANCO = os.path.expanduser("~/.local/share/agenda/agenda.db")
 GOOGLE = os.path.expanduser("~/.local/state/agenda/google.json")  # escrito pelo agenda-google
 ORIGEM = {"aniversario": "♥", "feriado": "⚑", "google": "◇"}
-TITULOS = ("Aprendiz", "Escriba", "Cronista", "Arquivista", "Mestre do diário", "Lenda")
-CONQUISTAS = (("Primeiro traço", "concluir 1 tarefa", lambda j: j["feitas"] >= 1),
-              ("Dia limpo", "zerar um dia com 3 ou mais tarefas", lambda j: j["limpos"] >= 1),
+# uma classe por skill (subeixo); promove nos níveis 1, 3, 5 e 10 daquela skill
+DEGRAUS = (1, 3, 5, 10)
+CLASSES = {"trabalho": ("Aprendiz de ofício", "Artífice", "Mestre artífice", "Grão-mestre da forja"),
+           "estudos": ("Aprendiz arcano", "Mago", "Feiticeiro", "Arquimago"),
+           "metas": ("Batedor", "Estrategista", "Comandante", "Senhor da guerra"),
+           "fisica": ("Recruta", "Guerreiro", "Campeão", "Herói lendário"),
+           "mental": ("Noviço", "Monge", "Mestre zen", "Iluminado"),
+           "espiritual": ("Acólito", "Clérigo", "Sumo sacerdote", "Santo"),
+           "materiais": ("Mascate", "Mercador", "Magnata", "Rei do ouro"),
+           "criativas": ("Menestrel", "Bardo", "Virtuose", "Lenda das canções"),
+           "lazer": ("Viajante", "Andarilho", "Explorador", "Desbravador de mundos")}
+CONQUISTAS = (("Primeiro traço", "concluir 1 quest", lambda j: j["feitas"] >= 1),
+              ("Dia limpo", "zerar um dia com 3 ou mais quests", lambda j: j["limpos"] >= 1),
               ("Semana viva", "7 dias seguidos", lambda j: j["recorde"] >= 7),
               ("Mês inteiro", "30 dias seguidos", lambda j: j["recorde"] >= 30),
-              ("O que importa", "concluir 10 prioridades", lambda j: j["prioridades"] >= 10),
-              ("Centena", "concluir 100 tarefas", lambda j: j["feitas"] >= 100))
-REPETE = (("", "uma vez"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
+              ("Matador de gigantes", "concluir uma quest épica", lambda j: j["epicas"] >= 1),
+              ("Centena", "concluir 100 quests", lambda j: j["feitas"] >= 100))
+# dificuldade: (nome, marca na lista, XP, moedas)
+DIFICULDADES = {"facil": ("Fácil", "", 10, 5), "media": ("Média", "◆", 25, 12),
+                "dificil": ("Difícil", "◆◆", 50, 25), "epica": ("Épica", "◆◆◆", 100, 50)}
+EIXOS = {"Financeiro": ("trabalho", "estudos", "metas"), "Saúde": ("fisica", "mental", "espiritual"),
+         "Paixões": ("materiais", "criativas", "lazer")}
+SUBEIXOS = {"trabalho": "Trabalho", "estudos": "Estudos", "metas": "Metas", "fisica": "Física",
+            "mental": "Mental", "espiritual": "Espiritual", "materiais": "Materiais",
+            "criativas": "Criativas", "lazer": "Lazer"}
+ATRIBUTOS = {"for": "Força", "des": "Destreza", "con": "Constituição", "int": "Inteligência",
+             "sab": "Sabedoria", "car": "Carisma"}
+ATRIBUTO_DO_SUBEIXO = {"trabalho": "con", "estudos": "int", "metas": "sab", "fisica": "for", "mental": "sab",
+                       "espiritual": "sab", "materiais": "des", "criativas": "car", "lazer": "car"}
+TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipamento": "Equipamento",
+                "colecionavel": "Colecionável"}
+LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
+PREMIOS_INICIAIS = (("Café especial", 30, "consumivel", "", 0), ("Uma hora de jogo", 45, "descanso", "", 0),
+                    ("Passeio ao ar livre", 60, "colecionavel", "", 0), ("Livro novo", 90, "equipamento", "int", 1))
+REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
 window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: Inter;
@@ -122,6 +156,10 @@ def abrir_banco():
         CREATE TABLE IF NOT EXISTS estados (
             id TEXT, dia TEXT, estado TEXT, PRIMARY KEY (id, dia));
     """)
+    colunas = {linha[1] for linha in banco.execute("PRAGMA table_info(entradas)")}
+    for nova in ("dificuldade", "subeixo", "atributo"):
+        if nova not in colunas:
+            banco.execute(f"ALTER TABLE entradas ADD COLUMN {nova} TEXT")
     return banco
 
 
@@ -133,12 +171,15 @@ def registrar(eventos):
         for e in eventos:
             tipo = "aniversario" if e.get("origem") == "aniversario" else tipo_de(e)
             banco.execute("""
-                INSERT INTO entradas VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+                INSERT INTO entradas (id, data, hora, titulo, tipo, prioridade, repete, migrada_de, criada_em)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (id) DO UPDATE SET data = excluded.data, hora = excluded.hora,
                     titulo = excluded.titulo, tipo = excluded.tipo, prioridade = excluded.prioridade,
                     repete = excluded.repete, apagada_em = NULL""",
                           (e["id"], e["data"], e.get("hora", ""), e["titulo"], tipo,
                            int(bool(e.get("prioridade"))), e.get("repete", ""), e.get("migrada_de"), agora))
+            banco.execute("UPDATE entradas SET dificuldade = ?, subeixo = ?, atributo = ? WHERE id = ?",
+                          (e.get("dificuldade"), e.get("subeixo"), e.get("atributo"), e["id"]))
             banco.execute("DELETE FROM estados WHERE id = ?", (e["id"],))
             banco.executemany("INSERT INTO estados VALUES (?, ?, ?)",
                               [(e["id"], dia, estado) for dia, estado in e.get("estados", {}).items()])
@@ -180,8 +221,11 @@ def numeros(hoje):
     linhas.append("\nEscritos por mês:")
     linhas += [f"  {mes}  {total}" for mes, total in meses]
     banco.close()
-    j = jogo(carregar(), hoje)
-    linhas.append(f"\nJogo: nível {j['nivel']} ({j['titulo']}), {j['xp']} XP · sequência {j['sequencia']}, "
+    j = jogo(carregar(), hoje, carregar_loja())
+    ativas = ", ".join(f"{SUBEIXOS[k]}: {t} ({n})" for k, (t, n, d) in j["classes"].items() if d)
+    linhas.append(f"\nClasses: {ativas or 'nenhuma ainda (use #skill nas tarefas)'}")
+    linhas.append(f"\nJogo: nível {j['nivel']} ({j['titulo']}), {j['xp']} XP, {j['moedas']} moedas · "
+                  f"sequência {j['sequencia']}, "
                   f"recorde {j['recorde']} · conquistas {len(j['conquistas'])}/{len(CONQUISTAS)}")
     return "\n".join(linhas)
 
@@ -212,6 +256,8 @@ def acontece(evento, dia):
     if dia < inicio:
         return False
     repete = evento.get("repete", "")
+    if repete == "dia":
+        return True
     if repete == "semana":
         return (dia - inicio).days % 7 == 0
     ultimo = calendar.monthrange(dia.year, dia.month)[1]
@@ -240,6 +286,27 @@ def separar(texto):
     return hora, titulo.strip()
 
 
+def sem_acento(palavra):
+    return "".join(c for c in unicodedata.normalize("NFD", palavra.lower()) if not unicodedata.combining(c))
+
+
+def etiquetas(texto):
+    """Tira do texto !dificuldade, #subeixo e @atributo. O que não for reconhecido fica como está."""
+    achado, resto = {}, []
+    atalhos = {"f": "facil", "m": "media", "d": "dificil", "e": "epica"}
+    for palavra in texto.split():
+        sinal, nome = palavra[:1], sem_acento(palavra[1:])
+        if sinal == "!" and atalhos.get(nome, nome) in DIFICULDADES:
+            achado["dificuldade"] = atalhos.get(nome, nome)
+        elif sinal == "#" and nome in SUBEIXOS:
+            achado["subeixo"] = nome
+        elif sinal == "@" and nome in ATRIBUTOS:
+            achado["atributo"] = nome
+        else:
+            resto.append(palavra)
+    return achado, " ".join(resto)
+
+
 def interpretar(texto):
     """'* - ligar' -> prioridade e tipo; com horário e sem prefixo vira evento."""
     texto, prioridade, tipo = texto.strip(), False, None
@@ -252,9 +319,10 @@ def interpretar(texto):
             prioridade = True
         else:
             tipo = {"-": "nota", "–": "nota", "o": "evento", "○": "evento"}.get(sinal, "tarefa")
+    marcas, texto = etiquetas(texto)
     hora, titulo = separar(texto)
     return {"tipo": tipo or ("evento" if hora else "tarefa"), "prioridade": prioridade,
-            "hora": hora, "titulo": titulo}
+            "hora": hora, "titulo": titulo, **marcas}
 
 
 def tipo_de(e):
@@ -281,7 +349,8 @@ def migrar(eventos, e, dia, destino):
     e.setdefault("estados", {})[dia.isoformat()] = "migrado"
     eventos.append({"id": uuid.uuid4().hex, "data": destino.isoformat(), "hora": e.get("hora", ""),
                     "titulo": e["titulo"], "tipo": tipo_de(e), "prioridade": e.get("prioridade", False),
-                    "repete": "", "migrada_de": e["id"]})
+                    "repete": "", "migrada_de": e["id"],
+                    **{k: e[k] for k in ("dificuldade", "subeixo", "atributo") if k in e}})
     return True
 
 
@@ -293,22 +362,47 @@ def pendentes(eventos, hoje):
 
 
 def marco(nivel):
-    """XP total para chegar ao nível: 0, 100, 250, 450, 700…"""
-    return 25 * (nivel - 1) * (nivel + 2)
+    """XP total para chegar ao nível: cada nível pede 100 × nível atual."""
+    return 50 * nivel * (nivel - 1)
 
 
-def jogo(eventos, hoje):
-    feitos = {}  # dia -> tarefas concluídas
+def premio(e):
+    """(XP, moedas) que a quest vale."""
+    return DIFICULDADES.get(e.get("dificuldade"), DIFICULDADES["facil"])[2:]
+
+
+def classe(subeixo, xp):
+    """(título, nível da skill, degrau 0–4). Sem XP ainda não há classe."""
+    nivel = 1 + xp // 100
+    degrau = sum(nivel >= n for n in DEGRAUS) if xp else 0
+    return (CLASSES[subeixo][degrau - 1] if degrau else "—"), nivel, degrau
+
+
+def jogo(eventos, hoje, loja=None):
+    compras = (loja or {}).get("compras", [])
+    feitos = {}  # dia -> quests concluídas
     for e in eventos:
         if tipo_de(e) == "tarefa" and e.get("origem") != "aniversario":
             for dia, situacao in e.get("estados", {}).items():
                 if situacao == "feito":
                     feitos.setdefault(date.fromisoformat(dia), []).append(e)
-    feitas = sum(len(v) for v in feitos.values())
-    prioridades = sum(1 for v in feitos.values() for e in v if e.get("prioridade"))
+    xp = moedas = feitas = epicas = 0
+    subeixos = dict.fromkeys(SUBEIXOS, 0)
+    pontos = dict.fromkeys(ATRIBUTOS, 0)
+    for lista in feitos.values():
+        for e in lista:
+            ganho, ouro = premio(e)
+            xp, moedas, feitas = xp + ganho, moedas + ouro, feitas + 1
+            epicas += e.get("dificuldade") == "epica"
+            if e.get("subeixo") in subeixos:
+                subeixos[e["subeixo"]] += ganho
+            atributo = e.get("atributo") or ATRIBUTO_DO_SUBEIXO.get(e.get("subeixo"))
+            if atributo in pontos:
+                pontos[atributo] += ganho
+    atributos = {a: min(30, 10 + pontos[a] // 100 + sum(c.get("bonus", 0) for c in compras if c.get("atributo") == a))
+                 for a in ATRIBUTOS}
     limpos = sum(1 for d, v in feitos.items() if d <= hoje and len(v) >= 3
                  and all(estado(e, d) for e in do_dia(eventos, d) if tipo_de(e) == "tarefa"))
-    xp = 10 * feitas + 10 * prioridades + 20 * limpos
     nivel = 1
     while xp >= marco(nivel + 1):
         nivel += 1
@@ -319,12 +413,44 @@ def jogo(eventos, hoje):
         recorde, anterior = max(recorde, corrida), d
     # a sequência segue viva enquanto o dia de hoje não acaba
     sequencia = corrida if anterior and (hoje - anterior).days <= 1 else 0
-    j = {"feitas": feitas, "prioridades": prioridades, "limpos": limpos, "xp": xp, "nivel": nivel,
-         "titulo": TITULOS[min(nivel, len(TITULOS)) - 1], "no_nivel": xp - marco(nivel),
+    j = {"feitas": feitas, "epicas": epicas, "limpos": limpos, "xp": xp, "nivel": nivel,
+         "moedas": moedas - sum(c["custo"] for c in compras), "subeixos": subeixos, "atributos": atributos,
+         "classes": {k: classe(k, v) for k, v in subeixos.items()}, "no_nivel": xp - marco(nivel),
          "do_nivel": marco(nivel + 1) - marco(nivel), "sequencia": sequencia, "recorde": recorde,
          "hoje": len(feitos.get(hoje, []))}
+    # classe principal: a da skill com mais XP
+    principal = max(subeixos, key=subeixos.get)
+    j["titulo"] = j["classes"][principal][0] if subeixos[principal] else "Aventureiro"
     j["conquistas"] = [nome for nome, _, vale in CONQUISTAS if vale(j)]
     return j
+
+
+def carregar_loja():
+    try:
+        with open(LOJA, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {"premios": [{"id": uuid.uuid4().hex, "titulo": t, "custo": c, "tipo": k, "atributo": a, "bonus": b}
+                            for t, c, k, a, b in PREMIOS_INICIAIS], "compras": []}
+    except (OSError, ValueError):
+        os.replace(LOJA, LOJA + ".estragado")
+        return {"premios": [], "compras": []}
+
+
+def salvar_loja(loja):
+    os.makedirs(os.path.dirname(LOJA), mode=0o700, exist_ok=True)
+    with open(LOJA + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(loja, f, ensure_ascii=False, indent=1)
+    os.replace(LOJA + ".tmp", LOJA)
+
+
+def comprar(eventos, loja, item, hoje):
+    """Gasta moedas numa recompensa. Devolve False se não der."""
+    if jogo(eventos, hoje, loja)["moedas"] < item["custo"]:
+        return False
+    loja["compras"].append({**{k: item[k] for k in ("titulo", "custo", "tipo", "atributo", "bonus")},
+                            "premio": item["id"], "quando": datetime.now().isoformat(timespec="seconds")})
+    return True
 
 
 def subidas(antes, depois):
@@ -332,6 +458,9 @@ def subidas(antes, depois):
     avisos = []
     if depois["nivel"] > antes["nivel"]:
         avisos.append((f"Nível {depois['nivel']}: {depois['titulo']}", f"{depois['xp']} XP no total."))
+    for skill, (titulo, nivel, degrau) in depois["classes"].items():
+        if degrau > antes["classes"][skill][2]:
+            avisos.append((f"Classe: {titulo}", f"{SUBEIXOS[skill]} chegou ao nível {nivel}."))
     for nome in depois["conquistas"]:
         if nome not in antes["conquistas"]:
             avisos.append((f"Conquista: {nome}", next(d for n, d, _ in CONQUISTAS if n == nome).capitalize() + "."))
@@ -488,6 +617,13 @@ def linha(evento, dia, prefixo="", ao_clicar=None):
     caixa.pack_start(titulo, True, True, 0)
     if evento.get("repete"):
         caixa.pack_end(rotulo("↻", "apagado"), False, False, 0)
+    if tipo_de(evento) == "tarefa" and not evento.get("externo"):
+        dificuldade = DIFICULDADES.get(evento.get("dificuldade"), DIFICULDADES["facil"])
+        extra = " ".join(p for p in (SUBEIXOS.get(evento.get("subeixo"), ""), dificuldade[1]) if p)
+        if extra:
+            etiqueta = rotulo(extra, "apagado")
+            etiqueta.set_tooltip_text(f"{dificuldade[0]}: {dificuldade[2]} XP, {dificuldade[3]} moedas")
+            caixa.pack_end(etiqueta, False, False, 0)
     r = Gtk.ListBoxRow()
     r.add(caixa)
     r.evento, r.dia = evento, dia
@@ -522,8 +658,9 @@ class Janela(Gtk.ApplicationWindow):
         self.nivel = rotulo("", "hora")
         self.barra_xp = Gtk.ProgressBar()
         self.sequencia = rotulo("", "apagado")
-        self.premios = rotulo("", "apagado")
-        for peca in (self.nivel, self.barra_xp, self.sequencia, self.premios):
+        ficha = Gtk.Button(label="Ficha e loja  (Ctrl+F)")
+        ficha.connect("clicked", lambda *_: self.abrir_ficha())
+        for peca in (self.nivel, self.barra_xp, self.sequencia, ficha):
             placar.pack_start(peca, False, False, 3)
 
         legenda = self.placa(esquerda, expandir=True)
@@ -560,7 +697,7 @@ class Janela(Gtk.ApplicationWindow):
         novo.pack_start(self.campo, True, True, 0)
         novo.pack_start(self.repete, False, False, 0)
         do_dia_placa.pack_start(novo, False, False, 0)
-        dica = rotulo("tarefa  ·  14:30 evento  ·  - nota  ·  * urgente  ·  ↓ itens", "apagado")
+        dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · #estudos · ↓", "apagado")
         do_dia_placa.pack_start(dica, False, False, 6)
 
         abaixo = self.placa(direita)
@@ -647,14 +784,11 @@ class Janela(Gtk.ApplicationWindow):
         self.nome_abaixo.set_text(f"{len(atrasadas)} pendente(s) e próximos 14 dias" if atrasadas
                                   else "Próximos 14 dias")
         self.trazer.set_visible(bool(atrasadas))
-        j = jogo(self.eventos, date.today())
+        j = jogo(self.eventos, date.today(), carregar_loja())
         self.nivel.set_text(f"Nível {j['nivel']} · {j['titulo']}")
         self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
-        self.sequencia.set_text(f"Sequência: {j['sequencia']} dia(s) · recorde {j['recorde']}")
-        self.premios.set_text(f"Conquistas: {len(j['conquistas'])}/{len(CONQUISTAS)} · {j['xp']} XP")
-        self.premios.set_tooltip_text("\n".join(f"{'★' if nome in j['conquistas'] else '☆'} {nome}: {como}"
-                                                for nome, como, _ in CONQUISTAS))
+        self.sequencia.set_text(f"◈ {j['moedas']} moedas · sequência {j['sequencia']}")
         self.lista.show_all()
         self.futuros.show_all()
         self.marcar()
@@ -674,6 +808,9 @@ class Janela(Gtk.ApplicationWindow):
         antes = jogo(self.eventos, date.today())
         if novo == "prioridade":
             evento["prioridade"] = not evento.get("prioridade")
+        elif novo == "dificuldade":
+            ordem = list(DIFICULDADES)
+            evento["dificuldade"] = ordem[(ordem.index(evento.get("dificuldade", "facil")) + 1) % len(ordem)]
         elif novo == "migrado":
             destino = date.today() if dia < date.today() else dia + timedelta(days=1)
             if not migrar(self.eventos, evento, dia, destino):
@@ -723,6 +860,9 @@ class Janela(Gtk.ApplicationWindow):
         self.atualizar()
         return True
 
+    def abrir_ficha(self):
+        Ficha(self).show_all()
+
     def tecla(self, _, ev):
         ctrl = ev.state & Gdk.ModifierType.CONTROL_MASK
         alt = ev.state & Gdk.ModifierType.MOD1_MASK
@@ -735,17 +875,152 @@ class Janela(Gtk.ApplicationWindow):
         elif not (ctrl or alt) and isinstance(self.get_focus(), Gtk.ListBoxRow) \
                 and self.get_focus().get_parent() is self.lista:
             acao = {Gdk.KEY_space: "feito", Gdk.KEY_greater: "migrado", Gdk.KEY_x: "cancelado",
-                    Gdk.KEY_asterisk: "prioridade"}.get(ev.keyval)
+                    Gdk.KEY_asterisk: "prioridade", Gdk.KEY_d: "dificuldade"}.get(ev.keyval)
             if not acao:
                 return False
             self.mudar(self.get_focus().evento, acao)
         elif alt and ev.keyval in (Gdk.KEY_Left, Gdk.KEY_Right):
             self.ir(self.dia() + timedelta(days=-1 if ev.keyval == Gdk.KEY_Left else 1))
+        elif ctrl and ev.keyval == Gdk.KEY_f:
+            self.abrir_ficha()
         elif ctrl and ev.keyval == Gdk.KEY_h:
             self.ir(date.today())
         else:
             return False
         return True
+
+
+class Ficha(Gtk.Window):
+    """Atributos, eixos de vida, conquistas, loja e mochila."""
+
+    def __init__(self, dona):
+        super().__init__(title="Ficha e loja", transient_for=dona, modal=True)
+        self.set_default_size(880, 580)
+        self.dona = dona
+        self.loja = carregar_loja()
+        self.raiz = None
+        self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
+        self.montar()
+
+    def coluna(self, titulo):
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        caixa.get_style_context().add_class("placa")
+        caixa.pack_start(rotulo(titulo, "hora"), False, False, 4)
+        return caixa
+
+    def par(self, nome, valor):
+        linha_ = Gtk.Box(spacing=8)
+        linha_.pack_start(rotulo(nome), True, True, 0)
+        linha_.pack_end(rotulo(valor, "hora"), False, False, 0)
+        return linha_
+
+    def montar(self):
+        if self.raiz:
+            self.raiz.destroy()
+        j = jogo(self.dona.eventos, date.today(), self.loja)
+        self.raiz = Gtk.Box(spacing=12, margin=14)
+        self.add(self.raiz)
+
+        atributos = self.coluna("Atributos")
+        for chave, nome in ATRIBUTOS.items():
+            atributos.pack_start(self.par(nome, str(j["atributos"][chave])), False, False, 0)
+        atributos.pack_start(rotulo("Conquistas", "hora"), False, False, 8)
+        for nome, como, _ in CONQUISTAS:
+            item = rotulo(f"{'★' if nome in j['conquistas'] else '☆'} {nome}",
+                          None if nome in j["conquistas"] else "apagado")
+            item.set_tooltip_text(como)
+            atributos.pack_start(item, False, False, 0)
+        atributos.set_size_request(190, -1)
+        self.raiz.pack_start(atributos, False, False, 0)
+
+        eixos = self.coluna("Classes por skill")
+        for eixo, partes in EIXOS.items():
+            eixos.pack_start(rotulo(eixo, "apagado"), False, False, 4)
+            for parte in partes:
+                xp = j["subeixos"][parte]
+                titulo, nivel, degrau = j["classes"][parte]
+                eixos.pack_start(self.par(f"{SUBEIXOS[parte]} {nivel}", titulo), False, False, 0)
+                proximo = f"{CLASSES[parte][degrau]} no nível {DEGRAUS[degrau]}" if degrau < len(DEGRAUS) else "classe máxima"
+                barra_ = Gtk.ProgressBar(fraction=(xp % 100) / 100,
+                                         tooltip_text=f"{xp % 100}/100 XP · próximo: {proximo}")
+                eixos.pack_start(barra_, False, False, 0)
+        eixos.set_size_request(270, -1)
+        self.raiz.pack_start(eixos, False, False, 0)
+
+        loja = self.coluna(f"Loja · ◈ {j['moedas']} moedas")
+        premios = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        for item in self.loja["premios"]:
+            linha_ = Gtk.Box(spacing=6)
+            texto = rotulo(item["titulo"], wrap=True)
+            bonus = f" · +{item['bonus']} {ATRIBUTOS[item['atributo']]}" if item.get("bonus") else ""
+            texto.set_tooltip_text(TIPOS_PREMIO[item["tipo"]] + bonus)
+            linha_.pack_start(texto, True, True, 0)
+            apagar = Gtk.Button(label="×", tooltip_text="Tirar da loja")
+            apagar.connect("clicked", lambda _, i=item: self.tirar(i))
+            botao = Gtk.Button(label=f"◈ {item['custo']}", tooltip_text="Comprar")
+            botao.set_sensitive(j["moedas"] >= item["custo"])
+            botao.connect("clicked", lambda _, i=item: self.comprar(i))
+            linha_.pack_end(apagar, False, False, 0)
+            linha_.pack_end(botao, False, False, 0)
+            premios.pack_start(linha_, False, False, 0)
+        loja.pack_start(self.dona.rolagem(premios), True, True, 0)
+
+        mochila = {}
+        for compra in self.loja["compras"]:
+            mochila[compra["titulo"]] = mochila.get(compra["titulo"], 0) + 1
+        guardado = ", ".join(f"{t} ×{n}" for t, n in mochila.items()) or "vazia"
+        loja.pack_start(rotulo(f"Mochila: {guardado}", "apagado", wrap=True, max_width_chars=40), False, False, 6)
+
+        self.titulo = Gtk.Entry(placeholder_text="Nova recompensa")
+        self.custo = Gtk.SpinButton.new_with_range(1, 100000, 5)
+        self.custo.set_value(50)
+        self.tipo = Gtk.ComboBoxText()
+        for chave, nome in TIPOS_PREMIO.items():
+            self.tipo.append(chave, nome)
+        self.tipo.set_active(0)
+        self.atributo = Gtk.ComboBoxText(tooltip_text="Só vale para equipamento: +1 no atributo")
+        self.atributo.append("nenhum", "sem bônus")
+        for chave, nome in ATRIBUTOS.items():
+            self.atributo.append(chave, f"+1 {nome}")
+        self.atributo.set_active(0)
+        for peca in (self.titulo, self.custo):
+            peca.connect("activate", lambda *_: self.criar())
+        um = Gtk.Box(spacing=6)
+        um.pack_start(self.titulo, True, True, 0)
+        um.pack_start(self.custo, False, False, 0)
+        dois = Gtk.Box(spacing=6)
+        dois.pack_start(self.tipo, True, True, 0)
+        dois.pack_start(self.atributo, True, True, 0)
+        criar = Gtk.Button(label="Criar")
+        criar.connect("clicked", lambda *_: self.criar())
+        dois.pack_start(criar, False, False, 0)
+        loja.pack_start(um, False, False, 0)
+        loja.pack_start(dois, False, False, 4)
+        self.raiz.pack_start(loja, True, True, 0)
+        self.raiz.show_all()
+
+    def gravar(self):
+        salvar_loja(self.loja)
+        self.dona.atualizar()
+        GLib.idle_add(self.montar)  # depois do clique que pediu a mudança
+
+    def comprar(self, item):
+        if comprar(self.dona.eventos, self.loja, item, date.today()):
+            self.gravar()
+
+    def tirar(self, item):
+        self.loja["premios"] = [p for p in self.loja["premios"] if p["id"] != item["id"]]
+        self.gravar()
+
+    def criar(self):
+        titulo = self.titulo.get_text().strip()
+        if not titulo:
+            return
+        tipo, atributo = self.tipo.get_active_id(), self.atributo.get_active_id()
+        com_bonus = tipo == "equipamento" and atributo != "nenhum"
+        self.loja["premios"].append({"id": uuid.uuid4().hex, "titulo": titulo, "custo": self.custo.get_value_as_int(),
+                                     "tipo": tipo, "atributo": atributo if com_bonus else "", "bonus": int(com_bonus)})
+        self.gravar()
 
 
 class Agenda(Gtk.Application):
