@@ -21,7 +21,7 @@ Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e 
 Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   !m !d !e           média, difícil, épica (sem nada: fácil) → 10/25/50/100 XP, 5/12/25/50 moedas
   #estudos           skill: trabalho estudos metas financas organizacao fisica mental espiritual
-                     esportes marciais materiais artes musica escrita lazer
+                     esportes materiais artes musica escrita lazer
   @int               atributo (for des con int sab car); sem isso, vem do subeixo
   d                  no item selecionado, troca a dificuldade
 Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), cada uma com sua
@@ -78,7 +78,6 @@ CLASSES = {
     "mental": ("Noviço", "Monge", "Mestre zen", "Iluminado"),
     "espiritual": ("Acólito", "Clérigo", "Sumo sacerdote", "Santo"),
     "esportes": ("Corredor", "Atleta", "Gladiador", "Olimpiano"),
-    "marciais": ("Discípulo", "Espadachim", "Mestre de armas", "Sensei lendário"),
     "materiais": ("Mascate", "Mercador", "Magnata", "Rei do ouro"),
     "criativas": ("Aprendiz de ateliê", "Artista", "Mestre pintor", "Visionário"),
     "musica": ("Menestrel", "Bardo", "Maestro", "Lenda das canções"),
@@ -104,17 +103,18 @@ CONQUISTAS = (("Primeiro traço", "concluir 1 quest", lambda j: j["feitas"] >= 1
 DIFICULDADES = {"facil": ("Fácil", "", 10, 5), "media": ("Média", "◆", 25, 12),
                 "dificil": ("Difícil", "◆◆", 50, 25), "epica": ("Épica", "◆◆◆", 100, 50)}
 EIXOS = {"Financeiro": ("trabalho", "estudos", "metas", "financas", "organizacao"),
-         "Saúde": ("fisica", "mental", "espiritual", "esportes", "marciais"),
+         "Saúde": ("fisica", "mental", "espiritual", "esportes"),
          "Paixões": ("materiais", "criativas", "musica", "escrita", "lazer")}
 SUBEIXOS = {"trabalho": "Trabalho", "estudos": "Estudos", "metas": "Metas", "financas": "Finanças",
             "organizacao": "Organização", "fisica": "Física", "mental": "Mental", "espiritual": "Espiritual",
-            "esportes": "Esportes", "marciais": "Marciais", "materiais": "Materiais", "criativas": "Artes",
+            "esportes": "Esportes", "materiais": "Materiais", "criativas": "Artes",
             "musica": "Música", "escrita": "Escrita", "lazer": "Lazer"}
+APELIDOS = {"artes": "criativas", "marciais": "esportes"}  # outras formas de escrever a skill
 ATRIBUTOS = {"for": "Força", "des": "Destreza", "con": "Constituição", "int": "Inteligência",
              "sab": "Sabedoria", "car": "Carisma"}
 ATRIBUTO_DO_SUBEIXO = {"trabalho": "con", "estudos": "int", "metas": "sab", "fisica": "for", "mental": "sab",
                        "espiritual": "sab", "materiais": "des", "criativas": "car", "lazer": "car",
-                       "financas": "int", "organizacao": "sab", "esportes": "con", "marciais": "des",
+                       "financas": "int", "organizacao": "sab", "esportes": "con",
                        "musica": "car", "escrita": "int"}
 TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipamento": "Equipamento",
                 "colecionavel": "Colecionável"}
@@ -326,8 +326,8 @@ def etiquetas(texto):
         sinal, nome = palavra[:1], sem_acento(palavra[1:])
         if sinal == "!" and atalhos.get(nome, nome) in DIFICULDADES:
             achado["dificuldade"] = atalhos.get(nome, nome)
-        elif sinal == "#" and {"artes": "criativas"}.get(nome, nome) in SUBEIXOS:
-            achado["subeixo"] = {"artes": "criativas"}.get(nome, nome)
+        elif sinal == "#" and APELIDOS.get(nome, nome) in SUBEIXOS:
+            achado["subeixo"] = APELIDOS.get(nome, nome)
         elif sinal == "@" and nome in ATRIBUTOS:
             achado["atributo"] = nome
         else:
