@@ -925,30 +925,40 @@ class Pessoas(unittest.TestCase):
 
 
 class Roadmaps(unittest.TestCase):
-    def test_um_para_cada_skill(self):
+    def test_uma_arvore_sem_ciclo_para_cada_skill(self):
         r = a.carregar_roadmaps()
         self.assertEqual(set(r), set(a.SUBEIXOS))
         for skill, mapa in r.items():
-            itens = [i for lista in mapa["etapas"].values() for i in lista]
-            self.assertEqual(len(itens), len(set(itens)), skill)
-            self.assertTrue(len(itens) >= 12, skill)
-        self.assertEqual(len([i for l in r["matematica"]["etapas"].values() for i in l]), 45)
-        self.assertEqual(a.arrumar_link(r["matematica"]["fonte"]), r["matematica"]["fonte"])
+            nos = mapa["talentos"]
+            self.assertTrue(len(nos) >= 12, skill)
+            self.assertTrue(all(p in nos for pais in nos.values() for p in pais), skill)
+            lugar = a.posicoes(nos)  # estoura a pilha se houver ciclo
+            self.assertEqual(len(set(lugar.values())), len(nos), skill)
+            for nome, pais in nos.items():
+                self.assertTrue(all(lugar[p][0] < lugar[nome][0] for p in pais), (skill, nome))
+        self.assertEqual(len(r["matematica"]["talentos"]), 52)
+        self.assertEqual(r["matematica"]["talentos"]["Cálculo"], ["Pré-cálculo"])
 
-    def test_marcar_juntar_e_tirar(self):
+    def test_aprender_pede_a_base(self):
         r, p = a.carregar_roadmaps(), {}
-        total = a.contar_roadmap(r, p, "matematica")[1]
-        a.marcar_item(p, "matematica", "Cálculo", True, HOJE)
-        self.assertEqual(a.contar_roadmap(r, p, "matematica"), (1, total))
-        self.assertTrue(a.adicionar_item(r, p, "matematica", "  Prova  de cálculo "))
-        self.assertFalse(a.adicionar_item(r, p, "matematica", "Cálculo"))
-        self.assertFalse(a.adicionar_item(r, p, "matematica", "  "))
-        self.assertEqual(a.etapas_do_roadmap(r, p, "matematica")[0], ("Meus itens", ["Prova de cálculo"]))
-        a.marcar_item(p, "matematica", "Prova de cálculo", True, HOJE)
-        a.remover_item(p, "matematica", "Prova de cálculo")
-        self.assertEqual(a.contar_roadmap(r, p, "matematica"), (1, total))
-        a.marcar_item(p, "matematica", "Cálculo", False, HOJE)
-        self.assertEqual(p["matematica"]["feitos"], {})
+        nos = a.arvore(r, p, "matematica")
+        self.assertEqual(a.estado_do_talento(nos, {}, "Pré-cálculo"), "aberto")  # a base opcional não trava
+        self.assertFalse(a.aprender(p, nos, "matematica", "Álgebra linear", HOJE))
+        self.assertTrue(a.aprender(p, nos, "matematica", "Álgebra linear", HOJE, com_a_base=True))
+        self.assertEqual(sorted(p["matematica"]["feitos"]), ["Cálculo", "Pré-cálculo", "Álgebra linear"])
+        self.assertFalse(a.esquecer(p, nos, "matematica", "Cálculo"))  # sustenta a álgebra
+        self.assertTrue(a.esquecer(p, nos, "matematica", "Álgebra linear"))
+        self.assertTrue(a.esquecer(p, nos, "matematica", "Cálculo"))
+
+    def test_talento_proprio(self):
+        r, p = a.carregar_roadmaps(), {"redes": {"feitos": {}, "meus": ["Item antigo"], "link": ""}}
+        self.assertEqual(a.arvore(r, p, "redes")["Item antigo"], [])
+        self.assertTrue(a.adicionar_talento(r, p, "redes", " Meu  laboratório ", "VLANs"))
+        self.assertFalse(a.adicionar_talento(r, p, "redes", "VLANs"))
+        self.assertEqual(a.arvore(r, p, "redes")["Meu laboratório"], ["VLANs"])
+        self.assertTrue(a.adicionar_talento(r, p, "redes", "Depois", "Meu laboratório"))
+        a.remover_talento(p, "redes", "Meu laboratório")
+        self.assertEqual(a.arvore(r, p, "redes")["Depois"], [])
         a.salvar_progresso(p)
         self.assertEqual(a.carregar_progresso(), p)
         os.remove(a.PROGRESSO)

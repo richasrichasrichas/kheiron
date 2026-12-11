@@ -857,6 +857,13 @@ button.nome:hover { background: rgba(230,200,138,0.18); }
          background-color: rgba(0,0,0,0.25); padding: 4px 8px; }
 textview, textview text { background-color: transparent; color: #f0e4cc; }
 .compacto entry { min-height: 28px; }
+button.talento { padding: 2px 6px; border-width: 2px; }
+button.talento.fechado { background-color: rgba(0,0,0,0.45); border-color: rgba(245,236,217,0.10); }
+button.talento.fechado label { color: #80725c; }
+button.talento.aberto { background-color: rgba(0,0,0,0.30); border-color: #b8955a; }
+button.talento.aprendido { background-color: #8f7142; border-color: #e6c88a; }
+button.talento.aprendido label { color: #fff6e2; }
+button.talento.escolhido { border-color: #fff6e2; }
 button.skill { background: transparent; border-color: transparent; padding: 0 4px; min-height: 0; font-weight: normal; }
 button.skill:hover { background: rgba(230,200,138,0.16); }
 .assuntos button { min-width: 0; padding-left: 8px; padding-right: 8px; }
@@ -1953,42 +1960,101 @@ def salvar_progresso(progresso):
 
 
 def da_skill(progresso, skill):
-    """O que é seu no roadmap dela: feitos {item: dia}, itens próprios e um link."""
+    """O que é seu na árvore dela: feitos {talento: dia}, talentos próprios e um link."""
     return progresso.setdefault(skill, {"feitos": {}, "meus": [], "link": ""})
 
 
-def etapas_do_roadmap(roadmaps, progresso, skill):
-    """[(etapa, [itens])], com os seus na frente."""
-    meus = da_skill(progresso, skill)["meus"]
-    return ([("Meus itens", meus)] if meus else []) + list(roadmaps.get(skill, {}).get("etapas", {}).items())
+def arvore(roadmaps, progresso, skill):
+    """{talento: [de que ele depende]}: os do arquivo e os seus."""
+    nos = dict(roadmaps.get(skill, {}).get("talentos", {}))
+    for meu in da_skill(progresso, skill)["meus"]:
+        meu = {"nome": meu, "pede": ""} if isinstance(meu, str) else meu  # item da checklist antiga
+        nos[meu["nome"]] = [meu["pede"]] if meu["pede"] else []
+    return {nome: [p for p in pais if p in nos] for nome, pais in nos.items()}
 
 
-def contar_roadmap(roadmaps, progresso, skill):
-    """(feitos, total)."""
-    itens = [i for _, lista in etapas_do_roadmap(roadmaps, progresso, skill) for i in lista]
-    return sum(i in da_skill(progresso, skill)["feitos"] for i in itens), len(itens)
+def opcional(nome):
+    return nome.endswith("(opcional)")
 
 
-def marcar_item(progresso, skill, item, feito, hoje):
+def falta_aprender(nos, feitos, nome):
+    """As bases que ainda faltam; as opcionais não travam nada."""
+    return [p for p in nos[nome] if p not in feitos and not opcional(p)]
+
+
+def estado_do_talento(nos, feitos, nome):
+    if nome in feitos:
+        return "aprendido"
+    return "fechado" if falta_aprender(nos, feitos, nome) else "aberto"
+
+
+def apoiados_em(nos, feitos, nome):
+    """Os já aprendidos que dependem deste."""
+    return [] if opcional(nome) else [n for n, pais in nos.items() if nome in pais and n in feitos]
+
+
+def aprender(progresso, nos, skill, nome, hoje, com_a_base=False):
     feitos = da_skill(progresso, skill)["feitos"]
-    if feito:
-        feitos.setdefault(item, hoje.isoformat())
-    else:
-        feitos.pop(item, None)
-
-
-def adicionar_item(roadmaps, progresso, skill, texto):
-    texto = " ".join(texto.split())
-    if not texto or any(texto in lista for _, lista in etapas_do_roadmap(roadmaps, progresso, skill)):
+    if com_a_base:
+        for base in falta_aprender(nos, feitos, nome):
+            aprender(progresso, nos, skill, base, hoje, True)
+    if falta_aprender(nos, feitos, nome):
         return False
-    da_skill(progresso, skill)["meus"].append(texto)
+    feitos.setdefault(nome, hoje.isoformat())
     return True
 
 
-def remover_item(progresso, skill, texto):
+def esquecer(progresso, nos, skill, nome):
+    feitos = da_skill(progresso, skill)["feitos"]
+    if apoiados_em(nos, feitos, nome):
+        return False
+    return feitos.pop(nome, None) is not None
+
+
+def contar_roadmap(roadmaps, progresso, skill):
+    """(aprendidos, total)."""
+    nos = arvore(roadmaps, progresso, skill)
+    return sum(n in da_skill(progresso, skill)["feitos"] for n in nos), len(nos)
+
+
+def posicoes(nos):
+    """{talento: (coluna, linha)}: a base fica à esquerda do que ela sustenta."""
+    colunas = {}
+
+    def coluna(nome):
+        if nome not in colunas:
+            colunas[nome] = max((coluna(p) + 1 for p in nos[nome]), default=0)
+        return colunas[nome]
+
+    for nome in nos:
+        coluna(nome)
+    for nome, pais in nos.items():  # raiz solta chega perto de quem precisa dela
+        filhos = [colunas[f] for f, ps in nos.items() if nome in ps]
+        if not pais and filhos:
+            colunas[nome] = min(filhos) - 1
+    lugar = {}
+    for c in range(max(colunas.values(), default=-1) + 1):
+        desta = [n for n in nos if colunas[n] == c]
+        quer = {n: sum(lugar[p][1] for p in nos[n]) / len(nos[n]) if nos[n] else i for i, n in enumerate(desta)}
+        livre = 0
+        for n in sorted(desta, key=quer.get):
+            linha_ = max(livre, round(quer[n]))
+            lugar[n], livre = (c, linha_), linha_ + 1
+    return lugar
+
+
+def adicionar_talento(roadmaps, progresso, skill, texto, pede=""):
+    texto, nos = " ".join(texto.split()), arvore(roadmaps, progresso, skill)
+    if not texto or texto in nos:
+        return False
+    da_skill(progresso, skill)["meus"].append({"nome": texto, "pede": pede if pede in nos else ""})
+    return True
+
+
+def remover_talento(progresso, skill, nome):
     dela = da_skill(progresso, skill)
-    dela["meus"] = [i for i in dela["meus"] if i != texto]
-    dela["feitos"].pop(texto, None)
+    dela["meus"] = [m for m in dela["meus"] if (m if isinstance(m, str) else m["nome"]) != nome]
+    dela["feitos"].pop(nome, None)
 
 
 def porta_do_dia(dia):
@@ -3369,8 +3435,12 @@ def textos_de_ajuda():
                 [(nome, f"#{chave}", ATRIBUTOS[ATRIBUTO_DO_SUBEIXO[chave]],
                   ", ".join(job for job, skill in JOBS.values() if skill == chave), INIMIGOS[chave][0])
                  for chave, nome in SUBEIXOS.items()])),
-            ("Roadmap", "Clique numa skill para abrir o roadmap dela: marque o que já fez, junte itens seus e "
-             "guarde um link. Marcar não dá XP: o XP continua vindo das quests.", None)]),
+            ("Árvore de talentos", "Clique numa skill. Cada conceito serve de base para os que estão à direita dele. "
+             "Arraste o fundo para andar pela árvore. Aprender não dá XP: o XP continua vindo das quests.", (
+                ("No desenho", "Quer dizer"),
+                [("cheio e dourado", "aprendido"), ("borda dourada", "disponível: a base já foi aprendida"),
+                 ("apagado", "fechado: o botão \"Já sei até aqui\" marca ele e a base"),
+                 ("◇ e linha tracejada", "opcional: não trava o que vem depois")]))]),
         "equipamento": ("Equipamento", [
             ("Vestir", f"São {len(ESPACOS)} espaços. Clique numa peça da mochila para vestir e de novo para tirar. "
              "Arma de duas mãos ocupa também a secundária. A arma e o corpo definem o seu job (veja em Ficha). "
@@ -3737,7 +3807,7 @@ class Ficha(Gtk.Window):
         dos_jobs = ", ".join(nome for nome, skill in JOBS.values() if skill == parte)
         feitos, total_ = contar_roadmap(self.roadmaps, self.progresso, parte)
         botao = Gtk.Button(tooltip_text=f"#{parte} · dá o grau de: {dos_jobs}\n{dica}\n"
-                                        f"Clique para abrir o roadmap ({feitos} de {total_})")
+                                        f"Clique para abrir a árvore de talentos ({feitos} de {total_})")
         botao.get_style_context().add_class("skill")
         botao.add(celula)
         botao.connect("clicked", lambda *_: JanelaDaSkill(self, parte).show_all())
@@ -3749,7 +3819,7 @@ class Ficha(Gtk.Window):
         total = sum(j["skills"][parte][1] for parte in todas)
         self.roadmaps, self.progresso = carregar_roadmaps(), carregar_progresso()
         pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        pagina.pack_start(rotulo(f"Nível total {total} / {99 * len(todas)} · clique numa skill para ver o roadmap", "hora"), False, False, 0)
+        pagina.pack_start(rotulo(f"Nível total {total} / {99 * len(todas)} · clique numa skill para ver a árvore de talentos", "hora"), False, False, 0)
         for parte in soltas:
             pagina.pack_start(self.celula_da_skill(j, parte), False, False, 0)
         colunas = Gtk.Box(spacing=12, homogeneous=True)
@@ -4791,23 +4861,34 @@ class Ficha(Gtk.Window):
 
 
 class JanelaDaSkill(Gtk.Window):
-    """O perfil de uma skill: o roadmap com o que você já fez."""
+    """O perfil de uma skill: a árvore de talentos, em que cada conceito é base de outros."""
+    NO_L, NO_A, VAO_X, VAO_Y = 168, 60, 42, 10
 
     def __init__(self, ficha, skill):
         super().__init__(title=SUBEIXOS[skill], transient_for=ficha, modal=True)
-        self.set_default_size(960, 640)
-        self.ficha, self.skill, self.raiz = ficha, skill, None
+        self.set_default_size(1060, 660)
+        self.ficha, self.skill, self.raiz, self.escolhido = ficha, skill, None, None
         self.roadmaps, self.progresso = carregar_roadmaps(), carregar_progresso()
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
         self.connect("destroy", lambda *_: GLib.idle_add(ficha.montar))  # atualiza a contagem na ficha
         self.montar()
 
+    @property
+    def feitos(self):
+        return da_skill(self.progresso, self.skill)["feitos"]
+
     def montar(self):
         if self.raiz:
+            self.arrasto = None  # solta o gesto antes de destruir a área dele
             self.raiz.destroy()
         skill, dona = self.skill, self.ficha.dona
-        j = jogo(dona.eventos, date.today(), self.ficha.loja)
-        _, nivel, _ = j["skills"][skill]
+        self.nos = arvore(self.roadmaps, self.progresso, skill)
+        self.lugar = posicoes(self.nos)
+        if self.escolhido not in self.nos:
+            abertos = [n for n in self.nos if estado_do_talento(self.nos, self.feitos, n) == "aberto"]
+            essenciais = [n for n in abertos if not opcional(n)]
+            self.escolhido = min(essenciais or abertos or self.nos, key=self.lugar.get, default=None)
+        _, nivel, _ = jogo(dona.eventos, date.today(), self.ficha.loja)["skills"][skill]
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=14)
         self.add(self.raiz)
         topo = Gtk.Box(spacing=10)
@@ -4820,85 +4901,183 @@ class JanelaDaSkill(Gtk.Window):
         self.raiz.pack_start(self.andamento, False, False, 0)
 
         corpo = Gtk.Box(spacing=12)
-        lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        feitos = da_skill(self.progresso, skill)["feitos"]
-        self.titulos = {}
-        for etapa, itens in etapas_do_roadmap(self.roadmaps, self.progresso, skill):
-            caixa = self.ficha.coluna(etapa)
-            self.titulos[etapa] = (caixa.get_children()[0], itens)
-            grade = Gtk.Grid(column_spacing=14, row_spacing=2, column_homogeneous=True)
-            for n, item in enumerate(itens):
-                par = Gtk.Box(spacing=4)
-                marca = Gtk.CheckButton(active=item in feitos)
-                marca.add(rotulo(item, wrap=True, max_width_chars=30))
-                if item in feitos:
-                    dia = feitos[item]
-                    marca.set_tooltip_text(f"Feito em {dia[8:10]}/{dia[5:7]}/{dia[:4]}")
-                marca.connect("toggled", lambda m, i=item: self.marcar(i, m.get_active()))
-                par.pack_start(marca, True, True, 0)
-                if etapa == "Meus itens":
-                    tirar_ = Gtk.Button(label="×", tooltip_text="Apagar o item")
-                    tirar_.connect("clicked", lambda _, i=item: self.tirar(i))
-                    par.pack_end(tirar_, False, False, 0)
-                grade.attach(par, n % 2, n // 2, 1, 1)
-            caixa.pack_start(grade, False, False, 0)
-            lista.pack_start(caixa, False, False, 0)
-        corpo.pack_start(dona.rolagem(lista), True, True, 0)
+        self.tela = Gtk.Fixed(margin=10)
+        self.tela.connect("draw", self.ligar)  # antes dos botões, para as linhas passarem por trás
+        self.botoes = {}
+        for nome, (c, l) in self.lugar.items():
+            botao = Gtk.Button(tooltip_text=nome)
+            botao.get_style_context().add_class("talento")
+            texto = rotulo(nome.replace(" (opcional)", " ◇"), wrap=True, max_width_chars=20, justify=Gtk.Justification.CENTER)
+            texto.set_xalign(0.5)
+            texto.set_lines(3)
+            texto.set_ellipsize(Pango.EllipsizeMode.END)
+            botao.add(texto)
+            botao.set_size_request(self.NO_L, self.NO_A)
+            botao.connect("clicked", lambda _, n=nome: self.escolher(n))
+            self.tela.put(botao, c * (self.NO_L + self.VAO_X), l * (self.NO_A + self.VAO_Y))
+            self.botoes[nome] = botao
+        rola = Gtk.ScrolledWindow()
+        rola.add(self.tela)
+        rola.get_style_context().add_class("placa")
+        self.rola = rola
+        self.arrasto = Gtk.GestureDrag.new(rola)  # puxar o fundo move a árvore
+        self.arrasto.connect("drag-begin", lambda *_: setattr(self, "de_onde", (
+            rola.get_hadjustment().get_value(), rola.get_vadjustment().get_value())))
+        self.arrasto.connect("drag-update", self.arrastar)
+        corpo.pack_start(rola, True, True, 0)
+        self.painel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.painel.set_size_request(260, -1)
+        corpo.pack_start(dona.rolagem(self.painel), False, False, 0)
+        self.raiz.pack_start(corpo, True, True, 0)
+        self.pintar()
+        self.raiz.show_all()
+        GLib.idle_add(self.focar)
 
-        lado = self.ficha.coluna("Meu item")
-        lado.set_size_request(250, -1)
-        novo = Gtk.Entry(placeholder_text="algo seu para o roadmap", width_chars=18)
-        novo.connect("activate", lambda *_: self.juntar(novo.get_text()))
-        anotar_ = Gtk.Button(label="Adicionar")
-        anotar_.connect("clicked", lambda *_: self.juntar(novo.get_text()))
-        lado.pack_start(novo, False, False, 2)
-        lado.pack_start(anotar_, False, False, 2)
+    def arrastar(self, _, dx, dy):
+        self.rola.get_hadjustment().set_value(self.de_onde[0] - dx)
+        self.rola.get_vadjustment().set_value(self.de_onde[1] - dy)
 
-        lado.pack_start(rotulo("Links", "hora"), False, False, 8)
-        fonte = self.roadmaps.get(skill, {}).get("fonte", "")
-        meu = da_skill(self.progresso, skill)["link"]
-        for nome, url in (("Roadmap original", fonte), ("Abrir o meu link", meu)):
+    def focar(self):
+        """Rola até o talento escolhido, deixando à vista a base dele."""
+        if self.escolhido in self.lugar:
+            c, l = self.lugar[self.escolhido]
+            for ajuste, onde in ((self.rola.get_hadjustment(), c * (self.NO_L + self.VAO_X)),
+                                 (self.rola.get_vadjustment(), l * (self.NO_A + self.VAO_Y))):
+                ajuste.set_value(onde - ajuste.get_page_size() / 3)
+        return False
+
+    def ligar(self, _, cr):
+        for nome, pais in self.nos.items():
+            c, l = self.lugar[nome]
+            x2, y2 = c * (self.NO_L + self.VAO_X), l * (self.NO_A + self.VAO_Y) + self.NO_A / 2
+            for pai in pais:
+                pc, pl = self.lugar[pai]
+                x1, y1 = pc * (self.NO_L + self.VAO_X) + self.NO_L, pl * (self.NO_A + self.VAO_Y) + self.NO_A / 2
+                perto = self.escolhido in (nome, pai)
+                if pai in self.feitos:
+                    cr.set_source_rgba(0.90, 0.78, 0.54, 1.0 if perto else 0.8)
+                else:
+                    cr.set_source_rgba(0.96, 0.93, 0.85, 0.65 if perto else 0.20)
+                cr.set_line_width(3 if perto else 1.6)
+                cr.set_dash([5, 4] if opcional(pai) else [])
+                cr.move_to(x1, y1)
+                cr.curve_to(x1 + self.VAO_X, y1, x2 - self.VAO_X, y2, x2, y2)
+                cr.stroke()
+        return False
+
+    def pintar(self):
+        """Atualiza cores, contagem e painel sem remontar (a árvore não volta para o começo)."""
+        for nome, botao in self.botoes.items():
+            estilo = botao.get_style_context()
+            for classe in ("aprendido", "aberto", "fechado", "escolhido"):
+                estilo.remove_class(classe)
+            estilo.add_class(estado_do_talento(self.nos, self.feitos, nome))
+            if nome == self.escolhido:
+                estilo.add_class("escolhido")
+        feitos, total = contar_roadmap(self.roadmaps, self.progresso, self.skill)
+        self.contagem.set_text(f"{feitos} de {total} talentos")
+        self.andamento.set_fraction(feitos / total if total else 0)
+        self.encher_painel()
+        self.tela.queue_draw()
+
+    def encher_painel(self):
+        for filho in self.painel.get_children():
+            filho.destroy()
+        nome = self.escolhido
+
+        def escrever_(caixa, texto, classe=None):
+            caixa.pack_start(rotulo(texto, classe, wrap=True, max_width_chars=28), False, False, 0)
+
+        def botao(caixa, texto, ao_clicar, pode=True):
+            b = Gtk.Button(label=texto, sensitive=pode)
+            b.connect("clicked", lambda *_: ao_clicar())
+            caixa.pack_start(b, False, False, 2)
+
+        meus = {m if isinstance(m, str) else m["nome"] for m in da_skill(self.progresso, self.skill)["meus"]}
+        if nome:
+            ficha = self.ficha.coluna("Talento")
+            escrever_(ficha, nome, "titulo")
+            situacao = estado_do_talento(self.nos, self.feitos, nome)
+            if situacao == "aprendido":
+                dia = self.feitos[nome]
+                escrever_(ficha, f"Aprendido em {dia[8:10]}/{dia[5:7]}/{dia[:4]}.", "hora")
+            else:
+                escrever_(ficha, "Disponível." if situacao == "aberto" else "Fechado: falta a base.", "apagado")
+            if self.nos[nome]:
+                escrever_(ficha, "Se apoia em: " + "; ".join(
+                    f"{'✓ ' if p in self.feitos else ''}{p}" for p in self.nos[nome]))
+            libera = [n for n, pais in self.nos.items() if nome in pais]
+            if libera:
+                escrever_(ficha, "Serve de base para: " + "; ".join(libera))
+            if situacao == "aberto":
+                botao(ficha, "Aprender", lambda: self.mudar(True))
+            elif situacao == "fechado":
+                botao(ficha, "Já sei até aqui", lambda: self.mudar(True, True))
+            else:
+                presos = apoiados_em(self.nos, self.feitos, nome)
+                botao(ficha, "Esquecer", lambda: self.mudar(False), not presos)
+                if presos:
+                    escrever_(ficha, "Antes, esqueça: " + "; ".join(presos), "apagado")
+            if nome in meus:
+                botao(ficha, "Apagar este talento", lambda: self.tirar(nome))
+            self.painel.pack_start(ficha, False, False, 0)
+
+        novo = self.ficha.coluna("Novo talento")
+        campo = Gtk.Entry(placeholder_text="algo seu", width_chars=18)
+        sobre = Gtk.CheckButton(active=bool(nome))
+        sobre.add(rotulo("apoiado no escolhido", "apagado"))
+        campo.connect("activate", lambda *_: self.juntar(campo.get_text(), sobre.get_active()))
+        novo.pack_start(campo, False, False, 2)
+        novo.pack_start(sobre, False, False, 0)
+        botao(novo, "Adicionar", lambda: self.juntar(campo.get_text(), sobre.get_active()))
+        self.painel.pack_start(novo, False, False, 0)
+
+        links = self.ficha.coluna("Links")
+        fonte = self.roadmaps.get(self.skill, {}).get("fonte", "")
+        meu = da_skill(self.progresso, self.skill)["link"]
+        for rotulo_, url in (("Roadmap original", fonte), ("Abrir o meu link", meu)):
             if url:
-                abrir = Gtk.Button(label=nome, tooltip_text=url)
+                abrir = Gtk.Button(label=rotulo_, tooltip_text=url)
                 abrir.connect("clicked", lambda _, u=url: Gtk.show_uri_on_window(self, u, Gdk.CURRENT_TIME))
-                lado.pack_start(abrir, False, False, 2)
+                links.pack_start(abrir, False, False, 2)
         link = Gtk.Entry(placeholder_text="meu link (Enter salva)", text=meu, width_chars=18)
         link.connect("activate", lambda *_: self.guardar_link(link))
-        lado.pack_start(link, False, False, 2)
+        links.pack_start(link, False, False, 2)
+        self.painel.pack_start(links, False, False, 0)
 
-        lado.pack_start(rotulo("Últimas quests", "hora"), False, False, 8)
-        quests = [r for r in carregar_historico() if r.get("subeixo") == skill][-5:]
+        ultimas = self.ficha.coluna("Últimas quests")
+        quests = [r for r in carregar_historico() if r.get("subeixo") == self.skill][-5:]
         for r in reversed(quests):
-            lado.pack_start(rotulo(f"{r['dia'][8:10]}/{r['dia'][5:7]} · {r['titulo']}", wrap=True,
-                                   max_width_chars=28), False, False, 0)
+            escrever_(ultimas, f"{r['dia'][8:10]}/{r['dia'][5:7]} · {r['titulo']}")
         if not quests:
-            lado.pack_start(rotulo("Nenhuma ainda.", "apagado"), False, False, 0)
-        corpo.pack_start(lado, False, False, 0)
-        self.raiz.pack_start(corpo, True, True, 0)
-        self.contar()
-        self.raiz.show_all()
+            escrever_(ultimas, "Nenhuma ainda.", "apagado")
+        self.painel.pack_start(ultimas, False, False, 0)
+        self.painel.show_all()
 
-    def contar(self):
-        feitos, total = contar_roadmap(self.roadmaps, self.progresso, self.skill)
-        self.contagem.set_text(f"{feitos} de {total} feitos")
-        self.andamento.set_fraction(feitos / total if total else 0)
-        marcados = da_skill(self.progresso, self.skill)["feitos"]
-        for etapa, (titulo, itens) in self.titulos.items():
-            titulo.set_text(f"{etapa} · {sum(i in marcados for i in itens)}/{len(itens)}")
+    def escolher(self, nome):
+        self.escolhido = nome
+        self.pintar()
 
-    def marcar(self, item, feito):
-        marcar_item(self.progresso, self.skill, item, feito, date.today())
-        salvar_progresso(self.progresso)
-        self.contar()
-
-    def juntar(self, texto):
-        if adicionar_item(self.roadmaps, self.progresso, self.skill, texto):
+    def mudar(self, sim, com_a_base=False):
+        if sim:
+            mudou = aprender(self.progresso, self.nos, self.skill, self.escolhido, date.today(), com_a_base)
+        else:
+            mudou = esquecer(self.progresso, self.nos, self.skill, self.escolhido)
+        if mudou:
             salvar_progresso(self.progresso)
+            GLib.idle_add(self.pintar)
+
+    def juntar(self, texto, apoiado):
+        base = self.escolhido if apoiado else ""
+        if adicionar_talento(self.roadmaps, self.progresso, self.skill, texto, base or ""):
+            salvar_progresso(self.progresso)
+            self.escolhido = " ".join(texto.split())
             GLib.idle_add(self.montar)
 
-    def tirar(self, item):
-        remover_item(self.progresso, self.skill, item)
+    def tirar(self, nome):
+        remover_talento(self.progresso, self.skill, nome)
         salvar_progresso(self.progresso)
+        self.escolhido = None
         GLib.idle_add(self.montar)
 
     def guardar_link(self, campo):
@@ -4909,7 +5088,7 @@ class JanelaDaSkill(Gtk.Window):
             return
         da_skill(self.progresso, self.skill)["link"] = link
         salvar_progresso(self.progresso)
-        GLib.idle_add(self.montar)
+        GLib.idle_add(self.pintar)
 
 
 class JanelaAvulsa(Ficha):
