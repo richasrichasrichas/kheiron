@@ -34,6 +34,7 @@ Skill sem quest por 7 dias perde 2% do XP por dia, até a metade do máximo alca
 "Dia de descanso" na loja (25 moedas) congela isso e a sequência, e cala a cobrança do dia.
 A loja também vende Poção de foco (dobra o XP de skill do dia), Selo de preservação (14 dias sem
 ferrugem numa skill), relíquias e troféus desbloqueados por nível, e recompensas suas.
+Os preços mágicos sobem 10% do base por nível da skill (a escolhida no selo; a mais alta nos outros).
 Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e só vale hoje ou ontem.
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
@@ -809,15 +810,29 @@ def habitos(eventos, historico, descanso, hoje):
     return lista
 
 
+def preco_magico(base, nivel):
+    """Cada nível da skill soma 10% do preço base (arredondado a 5 moedas)."""
+    return int(base * (1 + (nivel - 1) / 10) / 5 + 0.5) * 5
+
+
+def precos_magicos(j, skill=None):
+    """Descanso e poção valem para todas as skills: seguem a mais alta. O selo segue a escolhida."""
+    mais_alta = max(nivel for _, nivel, _ in j["skills"].values())
+    return {"descanso": preco_magico(PRECO_DESCANSO, mais_alta), "pocao": preco_magico(PRECO_POCAO, mais_alta),
+            "selo": preco_magico(PRECO_SELO, j["skills"][skill][1] if skill in SUBEIXOS else 1)}
+
+
 def comprar_descanso(eventos, loja, hoje):
     """Cobre o próximo dia ainda descoberto, de hoje em diante. Devolve o dia, ou None."""
-    if jogo(eventos, hoje, loja)["moedas"] < PRECO_DESCANSO:
+    j = jogo(eventos, hoje, loja)
+    preco = precos_magicos(j)["descanso"]
+    if j["moedas"] < preco:
         return None
     dia = hoje
     while dia in folgas(loja):
         dia += timedelta(days=1)
     loja.setdefault("descansos", []).append(dia.isoformat())
-    loja["compras"].append({"titulo": "Dia de descanso", "custo": PRECO_DESCANSO, "tipo": "descanso",
+    loja["compras"].append({"titulo": "Dia de descanso", "custo": preco, "tipo": "descanso",
                             "atributo": "", "bonus": 0, "premio": "descanso",
                             "quando": datetime.now().isoformat(timespec="seconds")})
     return dia
@@ -855,19 +870,25 @@ def comprar(eventos, loja, item, hoje):
 
 def comprar_pocao(eventos, loja, hoje):
     """Dobra o XP de skill das quests de hoje. Uma por dia."""
-    if hoje.isoformat() in loja.get("focos", []) or jogo(eventos, hoje, loja)["moedas"] < PRECO_POCAO:
+    j = jogo(eventos, hoje, loja)
+    preco = precos_magicos(j)["pocao"]
+    if hoje.isoformat() in loja.get("focos", []) or j["moedas"] < preco:
         return False
     loja.setdefault("focos", []).append(hoje.isoformat())
-    gastar(loja, "Poção de foco", PRECO_POCAO, "pocao", usado_em=hoje.isoformat())
+    gastar(loja, "Poção de foco", preco, "pocao", usado_em=hoje.isoformat())
     return True
 
 
 def comprar_selo(eventos, loja, skill, hoje):
     """Protege uma skill da ferrugem por 14 dias."""
-    if skill not in SUBEIXOS or hoje in selados(loja, skill) or jogo(eventos, hoje, loja)["moedas"] < PRECO_SELO:
+    if skill not in SUBEIXOS or hoje in selados(loja, skill):
+        return False
+    j = jogo(eventos, hoje, loja)
+    preco = precos_magicos(j, skill)["selo"]
+    if j["moedas"] < preco:
         return False
     loja.setdefault("selos", []).append({"skill": skill, "de": hoje.isoformat(), "dias": DIAS_DO_SELO})
-    gastar(loja, f"Selo de {SUBEIXOS[skill]}", PRECO_SELO, "selo", usado_em=hoje.isoformat())
+    gastar(loja, f"Selo de {SUBEIXOS[skill]}", preco, "selo", usado_em=hoje.isoformat())
     return True
 
 
@@ -1562,6 +1583,7 @@ class Ficha(Gtk.Window):
         self.raiz = None
         self.aba = aba
         self.categoria = "todos"
+        self.selada = None
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
         self.montar()
 
@@ -1663,26 +1685,32 @@ class Ficha(Gtk.Window):
     def pagina_loja(self, j):
         pagina = Gtk.Box(spacing=12)
         hoje, moedas = date.today(), j["moedas"]
+        escolhida = self.selada or next(iter(j["ferrugem"]), "programacao")
+        precos = precos_magicos(j, escolhida)
 
         magia = self.coluna("Itens mágicos")
         cobertos = sorted(d for d in folgas(self.loja) if d >= hoje)
         ate = f" Coberto até {cobertos[-1].day:02d}/{cobertos[-1].month:02d}." if cobertos else ""
         magia.pack_start(self.linha_da_loja(
-            "Dia de descanso", "Congela ferrugem e sequência, sem cobrança." + ate, f"◈ {PRECO_DESCANSO}",
-            moedas >= PRECO_DESCANSO, self.descansar), False, False, 4)
+            "Dia de descanso", "Congela ferrugem e sequência, sem cobrança." + ate, f"◈ {precos['descanso']}",
+            moedas >= precos["descanso"], self.descansar), False, False, 4)
         ativa = hoje.isoformat() in self.loja.get("focos", [])
         magia.pack_start(self.linha_da_loja(
             "Poção de foco", "Ativa até a meia-noite." if ativa else "Dobra o XP de skill das quests de hoje.",
-            f"◈ {PRECO_POCAO}", moedas >= PRECO_POCAO and not ativa, self.pocao), False, False, 4)
+            f"◈ {precos['pocao']}", moedas >= precos["pocao"] and not ativa, self.pocao), False, False, 4)
         self.selo_skill = Gtk.ComboBoxText()
         for chave, nome in SUBEIXOS.items():
             protegida = " (selada)" if hoje in selados(self.loja, chave) else ""
             self.selo_skill.append(chave, nome + protegida)
-        self.selo_skill.set_active_id(next(iter(j["ferrugem"]), "programacao"))
+        self.selo_skill.set_active_id(escolhida)
+        self.selo_skill.connect("changed", self.escolher_selo)
         magia.pack_start(self.linha_da_loja(
-            "Selo de preservação", f"A skill escolhida não enferruja por {DIAS_DO_SELO} dias.", f"◈ {PRECO_SELO}",
-            moedas >= PRECO_SELO, self.selar), False, False, 4)
+            "Selo de preservação", f"A skill escolhida não enferruja por {DIAS_DO_SELO} dias.", f"◈ {precos['selo']}",
+            moedas >= precos["selo"] and hoje not in selados(self.loja, escolhida), self.selar), False, False, 4)
         magia.pack_start(self.selo_skill, False, False, 0)
+        nota = rotulo("Os preços sobem 10% do valor base por nível: o selo segue a skill escolhida; "
+                      "descanso e poção, a sua skill mais alta.", "apagado", wrap=True, max_width_chars=38)
+        magia.pack_start(nota, False, False, 10)
         magia.set_size_request(320, -1)
         pagina.pack_start(magia, False, False, 0)
 
@@ -1743,6 +1771,10 @@ class Ficha(Gtk.Window):
 
     def filtrar(self, combo):
         self.categoria = combo.get_active_id()
+        GLib.idle_add(self.montar)
+
+    def escolher_selo(self, combo):
+        self.selada = combo.get_active_id()
         GLib.idle_add(self.montar)
 
     def pocao(self):

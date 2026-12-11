@@ -198,6 +198,20 @@ class Loja(Base):
     def item(self, loja, titulo):
         return next(p for p in loja["premios"] if p["titulo"] == titulo)
 
+    def test_preco_magico_sobe_com_o_nivel(self):
+        self.assertEqual([a.preco_magico(80, n) for n in (1, 10, 25, 50, 99)], [80, 150, 270, 470, 865])
+        eventos, loja = self.rico(), a.carregar_loja()
+        j = a.jogo(eventos, HOJE, loja)
+        alta = j["skills"]["redes"][1]
+        self.assertGreater(alta, 10)
+        self.assertEqual(a.precos_magicos(j, "musica")["selo"], 80)
+        self.assertEqual(a.precos_magicos(j, "redes")["selo"], a.preco_magico(80, alta))
+        self.assertEqual(a.precos_magicos(j, "musica")["pocao"], a.preco_magico(60, alta))
+        self.assertTrue(a.comprar_selo(eventos, loja, "redes", HOJE))
+        self.assertEqual(loja["compras"][-1]["custo"], a.preco_magico(80, alta))
+        self.assertEqual(a.comprar_descanso(eventos, loja, HOJE), HOJE)
+        self.assertEqual(loja["compras"][-1]["custo"], a.preco_magico(25, alta))
+
     def test_catalogo_entra_uma_vez(self):
         loja = a.carregar_loja()
         self.assertEqual(len(loja["premios"]), len(a.CATALOGO))
