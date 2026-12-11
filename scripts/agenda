@@ -25,7 +25,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   @int               atributo (for des con int sab car); sem isso, vem do subeixo
   d                  no item selecionado, troca a dificuldade
   F2                 edita o item selecionado (Enter salva, Esc desiste)
-Sem #skill, o seletor ao lado do campo vale; em "auto", repete a da última tarefa igual.
+Sem #skill, o seletor ao lado do campo vale; em "auto", repete a da última tarefa igual ou adivinha por palavras do título (PALAVRAS).
 Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), com patentes nos
 níveis 1, 10, 25, 50 e 99. A classe do personagem vem da intersecção dos pilares em foco
 (físico, mental, espiritual, criativo): físico = Bárbaro, mental = Mago, físico+espiritual = Paladino…
@@ -507,18 +507,43 @@ def migrar(eventos, e, dia, destino):
     return True
 
 
+# Palavras que entregam a skill (sem acento). Fique à vontade para acrescentar.
+PALAVRAS = {
+    "programacao": "python codigo codar programar programacao bug git commit script javascript swift api refatorar deploy",
+    "redes": "rede redes wifi wi-fi roteador switch ccna cisco packet subrede firewall vlan",
+    "financas": "pagar boleto fatura orcamento investir investimento imposto banco extrato financas",
+    "organizacao": "organizar faxina planejar planejamento agendar",
+    "esportes": "correr corrida treino treinar academia musculacao caminhar caminhada nadar natacao pedalar "
+                "bike futebol judo karate boxe alongar alongamento flexoes",
+    "meditacao": "meditar meditacao mindfulness yoga respiracao",
+    "idiomas": "ingles espanhol frances alemao japones duolingo idioma vocabulario",
+    "escrita": "escrever redacao redigir diario",
+    "criativas": "desenhar desenho pintar pintura aquarela ilustracao fotografia",
+    "musica": "violao guitarra piano cantar canto ensaio musica partitura"}
+SKILL_DA_PALAVRA = {palavra: skill for skill, lista in PALAVRAS.items() for palavra in lista.split()}
+
+
+def adivinhar(titulo):
+    """Skill pela primeira palavra conhecida do título, ou None."""
+    for palavra in re.findall(r"[a-z0-9-]+", sem_acento(titulo)):
+        if palavra in SKILL_DA_PALAVRA:
+            return SKILL_DA_PALAVRA[palavra]
+    return None
+
+
 def lembrar(anteriores, titulo):
-    """Skill e dificuldade da última tarefa com o mesmo título."""
+    """Skill e dificuldade da última tarefa com o mesmo título, preferindo uma que tenha skill."""
     alvo = sem_acento(titulo.strip())
-    for e in reversed(anteriores):
-        if sem_acento(e["titulo"]) == alvo:
-            return {k: e[k] for k in ("dificuldade", "subeixo", "atributo") if e.get(k)}
-    return {}
+    iguais = [e for e in reversed(anteriores) if sem_acento(e["titulo"]) == alvo]
+    if not iguais:
+        return {}
+    escolhida = next((e for e in iguais if e.get("subeixo")), iguais[0])
+    return {k: escolhida[k] for k in ("dificuldade", "subeixo", "atributo") if escolhida.get(k)}
 
 
 def montar_entrada(texto, escolha, anteriores):
     """O que foi digitado + o seletor de skill. '#skill' no texto vence o seletor;
-    escolha 'auto' repete a última tarefa igual, 'nenhuma' não usa skill."""
+    'auto' repete a última tarefa igual ou adivinha pelo título; 'nenhuma' não usa skill."""
     novo = interpretar(texto)
     if escolha in SUBEIXOS:
         novo.setdefault("subeixo", escolha)
@@ -528,6 +553,9 @@ def montar_entrada(texto, escolha, anteriores):
             memoria.pop("subeixo", None)
             memoria.pop("atributo", None)
         novo = {**memoria, **novo}
+        palpite = adivinhar(novo["titulo"])
+        if "subeixo" not in novo and palpite:
+            novo["subeixo"] = palpite
     return novo
 
 
@@ -1032,7 +1060,7 @@ class Janela(Gtk.ApplicationWindow):
             self.repete.append(chave or "nao", nome)
         self.repete.set_active(0)
         self.campo.set_width_chars(10)
-        self.skill = Gtk.ComboBoxText(tooltip_text="Skill da tarefa. 'auto' repete a da última tarefa igual")
+        self.skill = Gtk.ComboBoxText(tooltip_text="Skill da tarefa. 'auto' repete a da última tarefa igual ou adivinha pelo título")
         self.skill.append("auto", "skill: auto")
         self.skill.append("nenhuma", "sem skill")
         for chave, nome in SUBEIXOS.items():

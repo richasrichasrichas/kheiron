@@ -123,6 +123,22 @@ class Atrito(Base):
         self.assertEqual(a.montar_entrada("ler", "idiomas", antigas)["subeixo"], "idiomas")
         self.assertEqual(a.montar_entrada("ler #redes", "idiomas", antigas)["subeixo"], "redes")
 
+    def test_palpite_pelo_titulo(self):
+        self.assertEqual(a.montar_entrada("Correr 5 km", "auto", [])["subeixo"], "esportes")
+        self.assertEqual(a.montar_entrada("corrigir BUG no script", "auto", [])["subeixo"], "programacao")
+        self.assertEqual(a.montar_entrada("Praticar violão", "auto", [])["subeixo"], "musica")
+        self.assertNotIn("subeixo", a.montar_entrada("comprar pão", "auto", []))
+        self.assertNotIn("subeixo", a.montar_entrada("correr", "nenhuma", []))
+        self.assertNotIn("subeixo", a.montar_entrada("14:30 treino", "auto", []))  # evento
+        self.assertEqual(a.montar_entrada("correr #redes", "auto", [])["subeixo"], "redes")
+        self.assertTrue(set(a.PALAVRAS) <= set(a.SUBEIXOS))
+        self.assertEqual(len(a.SKILL_DA_PALAVRA), sum(len(v.split()) for v in a.PALAVRAS.values()))
+
+    def test_memoria_pula_a_sem_skill_e_vence_o_palpite(self):
+        antigas = [{"titulo": "correr", "subeixo": "meditacao", "dificuldade": "media"}, {"titulo": "Correr"}]
+        r = a.montar_entrada("correr", "auto", antigas)
+        self.assertEqual((r["subeixo"], r["dificuldade"]), ("meditacao", "media"))
+
     def test_editar_devolve_o_mesmo(self):
         for texto in ("comprar pão", "* ler !dificil @sab", "14:30 dentista", "o festa", "- senha trocada",
                       '"2026" metas', ". 09:00 correr !media", '* 14:30 ver "1984"', "bug #42 em C#"):
