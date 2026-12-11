@@ -31,6 +31,7 @@ níveis 1, 10, 25, 50 e 99. A classe do personagem vem da intersecção dos pila
 (físico, mental, espiritual, criativo): físico = Bárbaro, mental = Mago, físico+espiritual = Paladino…
 Cada classe tem 5 formas (níveis 1, 10, 25, 50, 99) e ganha o epíteto da skill que se destaca.
 Skill sem quest por 7 dias perde 2% do XP por dia, até a metade do máximo alcançado.
+"Dia de descanso" na loja (25 moedas) congela isso e a sequência, e cala a cobrança do dia.
 Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e só vale hoje ou ontem.
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
@@ -149,6 +150,7 @@ ATRIBUTO_DO_SUBEIXO = {"programacao": "int", "redes": "int", "financas": "int", 
 TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipamento": "Equipamento",
                 "colecionavel": "Colecionável"}
 LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
+PRECO_DESCANSO = 25
 BACKUPS = os.path.expanduser("~/.local/share/agenda-backups")
 PREMIOS_INICIAIS = (("Café especial", 30, "consumivel", "", 0), ("Uma hora de jogo", 45, "descanso", "", 0),
                     ("Passeio ao ar livre", 60, "colecionavel", "", 0), ("Livro novo", 90, "equipamento", "int", 1))
@@ -588,13 +590,36 @@ def classe_do_conjunto(xp_por_skill):
     return CLASSE_DO_FOCO[foco], fracoes
 
 
-def treinar(ganhos, hoje):
+def folgas(loja):
+    """Dias de descanso comprados."""
+    return {date.fromisoformat(d) for d in loja.get("descansos", [])}
+
+
+def sequencias(dias, descanso, hoje):
+    """(sequência atual, recorde) de dias feitos. Descanso não conta nem quebra."""
+    def emenda(antes, depois):
+        return all(antes + timedelta(n) in descanso for n in range(1, (depois - antes).days))
+
+    recorde = corrida = 0
+    anterior = None
+    for d in sorted(d for d in dias if d <= hoje):
+        corrida = corrida + 1 if anterior and emenda(anterior, d) else 1
+        recorde, anterior = max(recorde, corrida), d
+    # continua viva enquanto o dia de hoje não acaba
+    viva = anterior and (anterior == hoje or emenda(anterior, hoje))
+    return (corrida if viva else 0), recorde
+
+
+def treinar(ganhos, hoje, descanso=frozenset()):
     """ganhos = {dia: XP}. Devolve (XP atual, XP perdido desde o último treino, dias parado)."""
     xp = topo = 0.0
     ultimo = None
 
+    def sem_treino(ate):
+        return max(0, (ate - ultimo).days - sum(1 for d in descanso if ultimo < d <= ate))
+
     def enferrujar(valor, ate):
-        parado = max(0, (ate - ultimo).days - CARENCIA)
+        parado = max(0, sem_treino(ate) - CARENCIA)
         return max(valor * (1 - FERRUGEM) ** parado, min(valor, topo * PISO))
 
     for dia in sorted(ganhos):
@@ -605,7 +630,7 @@ def treinar(ganhos, hoje):
     if not ultimo:
         return 0, 0, 0
     atual = enferrujar(xp, hoje)
-    return int(atual), int(xp) - int(atual), max(0, (hoje - ultimo).days)
+    return int(atual), int(xp) - int(atual), sem_treino(hoje)
 
 
 def alertas(j):
@@ -641,7 +666,7 @@ def jogo(eventos, hoje, loja=None, historico=None):
                 pontos[atributo] += ganho
     subeixos, ferrugem = {}, {}
     for skill, ganhos in treinos.items():
-        subeixos[skill], perdido, parado = treinar(ganhos, hoje)
+        subeixos[skill], perdido, parado = treinar(ganhos, hoje, folgas(loja))
         if ganhos:
             ferrugem[skill] = (parado, perdido)
     atributos = {a: min(30, 10 + pontos[a] // 100 + sum(c.get("bonus", 0) for c in compras if c.get("atributo") == a))
@@ -651,13 +676,7 @@ def jogo(eventos, hoje, loja=None, historico=None):
     nivel = 1
     while xp >= marco(nivel + 1):
         nivel += 1
-    recorde = corrida = 0
-    anterior = None
-    for d in sorted(d for d in feitos if d <= hoje):
-        corrida = corrida + 1 if anterior and (d - anterior).days == 1 else 1
-        recorde, anterior = max(recorde, corrida), d
-    # a sequência segue viva enquanto o dia de hoje não acaba
-    sequencia = corrida if anterior and (hoje - anterior).days <= 1 else 0
+    sequencia, recorde = sequencias(feitos, folgas(loja), hoje)
     j = {"feitas": feitas, "epicas": epicas, "limpos": limpos, "xp": xp, "nivel": nivel,
          "moedas": moedas - sum(c["custo"] for c in compras), "subeixos": subeixos, "atributos": atributos,
          "ferrugem": ferrugem, "skills": {k: patente(v) for k, v in subeixos.items()}, "no_nivel": xp - marco(nivel),
@@ -687,6 +706,20 @@ def salvar_loja(loja):
     with open(LOJA + ".tmp", "w", encoding="utf-8") as f:
         json.dump(loja, f, ensure_ascii=False, indent=1)
     os.replace(LOJA + ".tmp", LOJA)
+
+
+def comprar_descanso(eventos, loja, hoje):
+    """Cobre o próximo dia ainda descoberto, de hoje em diante. Devolve o dia, ou None."""
+    if jogo(eventos, hoje, loja)["moedas"] < PRECO_DESCANSO:
+        return None
+    dia = hoje
+    while dia in folgas(loja):
+        dia += timedelta(days=1)
+    loja.setdefault("descansos", []).append(dia.isoformat())
+    loja["compras"].append({"titulo": "Dia de descanso", "custo": PRECO_DESCANSO, "tipo": "descanso",
+                            "atributo": "", "bonus": 0, "premio": "descanso",
+                            "quando": datetime.now().isoformat(timespec="seconds")})
+    return dia
 
 
 def comprar(eventos, loja, item, hoje):
@@ -765,6 +798,10 @@ def novidades(externos, hoje):
 
 def mensagem(eventos, hoje, externos=(), manha=False):
     """(título, corpo) da cobrança, ou None quando não há o que cobrar."""
+    if hoje in folgas(carregar_loja()):
+        aniversarios = [e for e in eventos if e.get("origem") == "aniversario"]
+        extras = novidades(list(externos) + aniversarios, hoje) if manha else []
+        return ("Hoje é descanso", "\n".join(extras)) if extras else None
     de_hoje, atrasadas = abertas(eventos, hoje)
     total = len(de_hoje) + len(atrasadas)
     aniversarios = [e for e in eventos if e.get("origem") == "aniversario"]  # anotados à mão
@@ -802,7 +839,8 @@ def decidir(agora, memoria, eventos, travado, externos=()):
     aviso = mensagem(eventos, hoje, externos, FAIXAS[0] in novas)
     if aviso:
         m["ultimo"] = agora.isoformat(timespec="seconds")
-    abrir = bool(aviso) and FAIXAS[-1] in novas and any(abertas(eventos, hoje))
+    abrir = (bool(aviso) and FAIXAS[-1] in novas and any(abertas(eventos, hoje))
+             and hoje not in folgas(carregar_loja()))
     return aviso, abrir, m
 
 
@@ -1394,6 +1432,17 @@ class Ficha(Gtk.Window):
 
         loja = self.coluna(f"Loja · ◈ {j['moedas']} moedas")
         premios = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        cobertos = sorted(d for d in folgas(self.loja) if d >= date.today())
+        resumo = f" · coberto até {cobertos[-1].day:02d}/{cobertos[-1].month:02d}" if cobertos else ""
+        descanso = Gtk.Box(spacing=6)
+        texto = rotulo(f"Dia de descanso{resumo}", "hora", wrap=True)
+        texto.set_tooltip_text("Congela a ferrugem e a sequência, sem cobrança. Vale de hoje em diante.")
+        descanso.pack_start(texto, True, True, 0)
+        botao = Gtk.Button(label=f"◈ {PRECO_DESCANSO}", tooltip_text="Comprar um dia")
+        botao.set_sensitive(j["moedas"] >= PRECO_DESCANSO)
+        botao.connect("clicked", lambda *_: self.descansar())
+        descanso.pack_end(botao, False, False, 44)
+        premios.pack_start(descanso, False, False, 0)
         for item in self.loja["premios"]:
             linha_ = Gtk.Box(spacing=6)
             texto = rotulo(item["titulo"], wrap=True)
@@ -1485,6 +1534,10 @@ class Ficha(Gtk.Window):
 
     def comprar(self, item):
         if comprar(self.dona.eventos, self.loja, item, date.today()):
+            self.gravar()
+
+    def descansar(self):
+        if comprar_descanso(self.dona.eventos, self.loja, date.today()):
             self.gravar()
 
     def tirar(self, item):

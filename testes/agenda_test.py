@@ -131,6 +131,35 @@ class Atrito(Base):
             self.assertEqual({k: v for k, v in volta.items() if v}, {k: v for k, v in original.items() if v}, texto)
 
 
+class Descanso(Base):
+    def test_congela_ferrugem_e_sequencia(self):
+        ganhos = {dia(10): 1000}
+        self.assertLess(a.treinar(ganhos, HOJE)[0], 1000)
+        self.assertEqual(a.treinar(ganhos, HOJE, {dia(1), dia(2), dia(3)}), (1000, 0, 7))
+        self.assertEqual(a.sequencias({dia(3), dia(2)}, set(), HOJE), (0, 2))
+        self.assertEqual(a.sequencias({dia(3), dia(2)}, {dia(1)}, HOJE), (2, 2))
+        self.assertEqual(a.sequencias({dia(3), dia(1)}, {dia(2)}, HOJE), (2, 2))
+
+    def test_compra_cobre_de_hoje_em_diante(self):
+        rico = [quest("x"), quest("y", 1)]
+        for e in rico:
+            a.salvar(rico)
+            a.atualizar_historico(e, date.fromisoformat(e["data"]))
+        loja = a.carregar_loja()
+        self.assertEqual(a.comprar_descanso(rico, loja, HOJE), HOJE)
+        self.assertEqual(a.comprar_descanso(rico, loja, HOJE), HOJE + timedelta(1))
+        self.assertEqual(a.jogo(rico, HOJE, loja)["moedas"], 100 - 50)
+        self.assertIsNone(a.comprar_descanso([], {"compras": [{"custo": 90}], "premios": []}, HOJE))
+
+    def test_sem_cobranca_no_descanso(self):
+        eventos = [quest("estudar", feita=False)]
+        a.salvar_loja({"premios": [], "compras": [], "descansos": [HOJE.isoformat()]})
+        aviso, abrir, _ = a.decidir(datetime(2026, 12, 11, 22), {}, eventos, False)
+        self.assertEqual((aviso, abrir), (None, False))
+        aniversario = [{"id": "n", "data": HOJE.isoformat(), "titulo": "Ana", "origem": "aniversario"}]
+        self.assertIn("Ana", a.mensagem(eventos, HOJE, aniversario, True)[1])
+
+
 if __name__ == "__main__":
     try:
         unittest.main()
