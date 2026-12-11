@@ -187,6 +187,67 @@ class Habitos(Base):
                          ["antes", "perdido", "feito", "feito", "descanso", "feito", "hoje"])
 
 
+class Loja(Base):
+    def rico(self):
+        eventos = [quest(f"q{n}", skill="redes") for n in range(12)]  # 1200 XP, 600 moedas
+        a.salvar(eventos)
+        for e in eventos:
+            a.atualizar_historico(e, HOJE)
+        return eventos
+
+    def item(self, loja, titulo):
+        return next(p for p in loja["premios"] if p["titulo"] == titulo)
+
+    def test_catalogo_entra_uma_vez(self):
+        loja = a.carregar_loja()
+        self.assertEqual(len(loja["premios"]), len(a.CATALOGO))
+        self.assertEqual(len({p["id"] for p in loja["premios"]}), len(a.CATALOGO))
+        loja["premios"] = loja["premios"][1:]
+        a.salvar_loja(loja)
+        self.assertEqual(len(a.carregar_loja()["premios"]), len(a.CATALOGO) - 1)
+        for p in loja["premios"]:
+            self.assertTrue(p["tipo"] in a.TIPOS_PREMIO and (not p["bonus"] or p["atributo"] in a.ATRIBUTOS))
+            self.assertTrue(not p["requisito"] or p["requisito"][0] in {"nivel", *a.SUBEIXOS})
+
+    def test_requisito_e_item_unico(self):
+        eventos, loja = self.rico(), a.carregar_loja()
+        self.assertFalse(a.comprar(eventos, loja, self.item(loja, "Botas do corredor"), HOJE))
+        grimorio = self.item(loja, "Grimório das teias")
+        self.assertTrue(a.comprar(eventos, loja, grimorio, HOJE))
+        self.assertFalse(a.comprar(eventos, loja, grimorio, HOJE))
+        j = a.jogo(eventos, HOJE, loja)
+        self.assertEqual((j["moedas"], j["atributos"]["int"]), (300, 10 + 12 + 2))
+
+    def test_mochila(self):
+        eventos, loja = self.rico(), a.carregar_loja()
+        cafe = self.item(loja, "Café especial")
+        a.comprar(eventos, loja, cafe, HOJE)
+        a.comprar(eventos, loja, cafe, HOJE)
+        self.assertEqual(a.mochila(loja)[0]["Café especial"][1], 2)
+        self.assertTrue(a.usar(loja, "Café especial", HOJE))
+        self.assertEqual(a.mochila(loja)[0]["Café especial"][1], 1)
+
+    def test_pocao_dobra_so_a_skill_de_hoje(self):
+        eventos, loja = self.rico(), a.carregar_loja()
+        antes = a.jogo(eventos, HOJE, loja)
+        self.assertTrue(a.comprar_pocao(eventos, loja, HOJE))
+        self.assertFalse(a.comprar_pocao(eventos, loja, HOJE))
+        depois = a.jogo(eventos, HOJE, loja)
+        self.assertEqual(depois["subeixos"]["redes"], 2 * antes["subeixos"]["redes"])
+        self.assertEqual(depois["xp"], antes["xp"])
+
+    def test_selo_protege_so_a_skill_escolhida(self):
+        eventos, loja = self.rico(), a.carregar_loja()
+        depois = HOJE + timedelta(14)
+        sem = a.jogo(eventos, depois, loja)["subeixos"]["redes"]
+        self.assertTrue(a.comprar_selo(eventos, loja, "redes", HOJE))
+        self.assertFalse(a.comprar_selo(eventos, loja, "redes", HOJE))
+        com = a.jogo(eventos, depois, loja)["subeixos"]["redes"]
+        self.assertLess(sem, com)
+        self.assertEqual(com, a.jogo(eventos, HOJE, loja)["subeixos"]["redes"])
+        self.assertEqual(a.selados(loja, "musica"), set())
+
+
 if __name__ == "__main__":
     try:
         unittest.main()

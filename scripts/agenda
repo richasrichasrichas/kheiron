@@ -32,6 +32,8 @@ níveis 1, 10, 25, 50 e 99. A classe do personagem vem da intersecção dos pila
 Cada classe tem 5 formas (níveis 1, 10, 25, 50, 99) e ganha o epíteto da skill que se destaca.
 Skill sem quest por 7 dias perde 2% do XP por dia, até a metade do máximo alcançado.
 "Dia de descanso" na loja (25 moedas) congela isso e a sequência, e cala a cobrança do dia.
+A loja também vende Poção de foco (dobra o XP de skill do dia), Selo de preservação (14 dias sem
+ferrugem numa skill), relíquias e troféus desbloqueados por nível, e recompensas suas.
 Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e só vale hoje ou ontem.
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
@@ -153,6 +155,37 @@ TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipament
 LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
 PRECO_DESCANSO = 25
 BACKUPS = os.path.expanduser("~/.local/share/agenda-backups")
+PRECO_DESCANSO, PRECO_POCAO, PRECO_SELO, DIAS_DO_SELO = 25, 60, 80, 14
+# (título, custo, tipo, atributo, bônus, único, requisito). Requisito: ("nivel", n) ou (skill, n).
+CATALOGO = (
+    ("Soneca de 30 minutos", 20, "descanso", "", 0, False, None),
+    ("Um episódio de série", 25, "descanso", "", 0, False, None),
+    ("Dormir até mais tarde", 40, "descanso", "", 0, False, None),
+    ("Uma hora de jogo", 45, "descanso", "", 0, False, None),
+    ("Tarde livre sem culpa", 120, "descanso", "", 0, False, None),
+    ("Doce favorito", 20, "consumivel", "", 0, False, None),
+    ("Café especial", 30, "consumivel", "", 0, False, None),
+    ("Sorvete", 35, "consumivel", "", 0, False, None),
+    ("Pedir comida", 110, "consumivel", "", 0, False, None),
+    ("Jantar fora", 220, "consumivel", "", 0, False, None),
+    ("Passeio ao ar livre", 60, "colecionavel", "", 0, False, None),
+    ("Cinema", 150, "colecionavel", "", 0, False, None),
+    ("Presente para mim", 500, "colecionavel", "", 0, False, None),
+    ("Livro novo", 90, "equipamento", "int", 1, False, None),
+    ("Teclado rúnico", 300, "equipamento", "int", 2, True, ("programacao", 10)),
+    ("Grimório das teias", 300, "equipamento", "int", 2, True, ("redes", 10)),
+    ("Botas do corredor", 300, "equipamento", "for", 2, True, ("esportes", 10)),
+    ("Anel do sábio", 300, "equipamento", "sab", 2, True, ("meditacao", 10)),
+    ("Ampulheta do arquivista", 300, "equipamento", "con", 2, True, ("organizacao", 10)),
+    ("Pincel encantado", 300, "equipamento", "des", 2, True, ("criativas", 10)),
+    ("Alaúde antigo", 300, "equipamento", "car", 2, True, ("musica", 10)),
+    ("Estandarte do aventureiro", 150, "colecionavel", "", 0, True, ("nivel", 3)),
+    ("Gato do grimório", 300, "colecionavel", "", 0, True, ("nivel", 5)),
+    ("Coroa de louros", 800, "colecionavel", "", 0, True, ("nivel", 10)),
+    ("Dragão de estimação", 3000, "colecionavel", "", 0, True, ("nivel", 20)))
+VERSAO_CATALOGO = 2
+PRECO_DESCANSO = 25
+BACKUPS = os.path.expanduser("~/.local/share/agenda-backups")
 PREMIOS_INICIAIS = (("Café especial", 30, "consumivel", "", 0), ("Uma hora de jogo", 45, "descanso", "", 0),
                     ("Passeio ao ar livre", 60, "colecionavel", "", 0), ("Livro novo", 90, "equipamento", "int", 1))
 REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
@@ -191,6 +224,7 @@ entry, combobox button, button {
     text-shadow: none; border-radius: 9px; border: 1px solid rgba(245,236,217,0.07);
     border-top-color: rgba(245,236,217,0.34); border-left-color: rgba(245,236,217,0.18); }
 button:hover { background-color: rgba(230,200,138,0.22); }
+button:disabled, button:disabled label { color: #6f6250; border-top-color: rgba(245,236,217,0.10); }
 button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
 """
@@ -674,6 +708,12 @@ def alertas(j):
     return linhas[:3]
 
 
+def selados(loja, skill):
+    """Dias em que o selo protege a skill."""
+    return {date.fromisoformat(s["de"]) + timedelta(n) for s in loja.get("selos", []) if s["skill"] == skill
+            for n in range(s["dias"])}
+
+
 def jogo(eventos, hoje, loja=None, historico=None):
     loja = carregar_loja() if loja is None else loja
     compras = loja.get("compras", [])
@@ -682,6 +722,7 @@ def jogo(eventos, hoje, loja=None, historico=None):
         feitos.setdefault(date.fromisoformat(registro["dia"]), []).append(registro)
     xp = moedas = feitas = epicas = 0
     treinos = {k: {} for k in SUBEIXOS}  # skill -> {dia: XP}
+    focos = {date.fromisoformat(d) for d in loja.get("focos", [])}  # dias com poção
     pontos = dict.fromkeys(ATRIBUTOS, 0)
     for dia, lista in feitos.items():
         for e in lista:
@@ -689,13 +730,13 @@ def jogo(eventos, hoje, loja=None, historico=None):
             xp, moedas, feitas = xp + ganho, moedas + ouro, feitas + 1
             epicas += e.get("dificuldade") == "epica"
             if e.get("subeixo") in treinos:
-                treinos[e["subeixo"]][dia] = treinos[e["subeixo"]].get(dia, 0) + ganho * RITMO
+                treinos[e["subeixo"]][dia] = treinos[e["subeixo"]].get(dia, 0) + ganho * RITMO * (2 if dia in focos else 1)
             atributo = e.get("atributo") or ATRIBUTO_DO_SUBEIXO.get(e.get("subeixo"))
             if atributo in pontos:
                 pontos[atributo] += ganho
     subeixos, ferrugem = {}, {}
     for skill, ganhos in treinos.items():
-        subeixos[skill], perdido, parado = treinar(ganhos, hoje, folgas(loja))
+        subeixos[skill], perdido, parado = treinar(ganhos, hoje, folgas(loja) | selados(loja, skill))
         if ganhos:
             ferrugem[skill] = (parado, perdido)
     atributos = {a: min(30, 10 + pontos[a] // 100 + sum(c.get("bonus", 0) for c in compras if c.get("atributo") == a))
@@ -718,16 +759,29 @@ def jogo(eventos, hoje, loja=None, historico=None):
     return j
 
 
+def completar_catalogo(loja):
+    """Acrescenta os itens do catálogo uma vez; o que você tirar depois não volta."""
+    if loja.get("catalogo", 0) >= VERSAO_CATALOGO:
+        return loja
+    tem = {p["titulo"]: p for p in loja["premios"]}
+    for titulo, custo, tipo, atributo, bonus, unico, requisito in CATALOGO:
+        if titulo not in tem:
+            loja["premios"].append({"id": "cat:" + titulo, "titulo": titulo, "custo": custo, "tipo": tipo,
+                                    "atributo": atributo, "bonus": bonus, "unico": unico,
+                                    "requisito": list(requisito) if requisito else None})
+    loja["catalogo"] = VERSAO_CATALOGO
+    return loja
+
+
 def carregar_loja():
     try:
         with open(LOJA, encoding="utf-8") as f:
-            return json.load(f)
+            return completar_catalogo(json.load(f))
     except FileNotFoundError:
-        return {"premios": [{"id": uuid.uuid4().hex, "titulo": t, "custo": c, "tipo": k, "atributo": a, "bonus": b}
-                            for t, c, k, a, b in PREMIOS_INICIAIS], "compras": []}
+        pass
     except (OSError, ValueError):
         os.replace(LOJA, LOJA + ".estragado")
-        return {"premios": [], "compras": []}
+    return completar_catalogo({"premios": [], "compras": []})
 
 
 def salvar_loja(loja):
@@ -769,13 +823,72 @@ def comprar_descanso(eventos, loja, hoje):
     return dia
 
 
+def gastar(loja, titulo, custo, premio_, **extra):
+    loja["compras"].append({"titulo": titulo, "custo": custo, "premio": premio_,
+                            "quando": datetime.now().isoformat(timespec="seconds"),
+                            "tipo": "consumivel", "atributo": "", "bonus": 0, **extra})
+
+
+def falta_para(item, j):
+    """O que impede de desbloquear o item, ou None."""
+    if not item.get("requisito"):
+        return None
+    chave, nivel = item["requisito"]
+    if chave == "nivel":
+        return None if j["nivel"] >= nivel else f"requer nível {nivel}"
+    return None if j["skills"][chave][1] >= nivel else f"requer {SUBEIXOS[chave]} {nivel}"
+
+
+def possui(loja, item):
+    return any(c.get("premio") == item["id"] for c in loja["compras"])
+
+
 def comprar(eventos, loja, item, hoje):
-    """Gasta moedas numa recompensa. Devolve False se não der."""
-    if jogo(eventos, hoje, loja)["moedas"] < item["custo"]:
+    """Gasta moedas num item. Devolve False se não der."""
+    j = jogo(eventos, hoje, loja)
+    if j["moedas"] < item["custo"] or falta_para(item, j) or (item.get("unico") and possui(loja, item)):
         return False
-    loja["compras"].append({**{k: item[k] for k in ("titulo", "custo", "tipo", "atributo", "bonus")},
-                            "premio": item["id"], "quando": datetime.now().isoformat(timespec="seconds")})
+    gastar(loja, item["titulo"], item["custo"], item["id"], tipo=item["tipo"], atributo=item["atributo"],
+           bonus=item["bonus"], unico=bool(item.get("unico")))
     return True
+
+
+def comprar_pocao(eventos, loja, hoje):
+    """Dobra o XP de skill das quests de hoje. Uma por dia."""
+    if hoje.isoformat() in loja.get("focos", []) or jogo(eventos, hoje, loja)["moedas"] < PRECO_POCAO:
+        return False
+    loja.setdefault("focos", []).append(hoje.isoformat())
+    gastar(loja, "Poção de foco", PRECO_POCAO, "pocao", usado_em=hoje.isoformat())
+    return True
+
+
+def comprar_selo(eventos, loja, skill, hoje):
+    """Protege uma skill da ferrugem por 14 dias."""
+    if skill not in SUBEIXOS or hoje in selados(loja, skill) or jogo(eventos, hoje, loja)["moedas"] < PRECO_SELO:
+        return False
+    loja.setdefault("selos", []).append({"skill": skill, "de": hoje.isoformat(), "dias": DIAS_DO_SELO})
+    gastar(loja, f"Selo de {SUBEIXOS[skill]}", PRECO_SELO, "selo", usado_em=hoje.isoformat())
+    return True
+
+
+def mochila(loja):
+    """({título: (id, quantos para usar)}, relíquias e troféus)."""
+    guardados, permanentes = {}, []
+    for c in loja["compras"]:
+        if c.get("unico"):
+            permanentes.append(c)
+        elif c.get("premio") not in ("descanso", "pocao", "selo") and not c.get("usado_em"):
+            _, quantos = guardados.get(c["titulo"], (None, 0))
+            guardados[c["titulo"]] = (c.get("premio"), quantos + 1)
+    return guardados, permanentes
+
+
+def usar(loja, titulo, hoje):
+    for c in loja["compras"]:
+        if c["titulo"] == titulo and not c.get("usado_em") and not c.get("unico"):
+            c["usado_em"] = hoje.isoformat()
+            return True
+    return False
 
 
 def forma_da_classe(xp_por_skill):
@@ -1448,6 +1561,7 @@ class Ficha(Gtk.Window):
         self.loja = carregar_loja()
         self.raiz = None
         self.aba = aba
+        self.categoria = "todos"
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
         self.montar()
 
@@ -1509,42 +1623,97 @@ class Ficha(Gtk.Window):
         atributos.set_size_request(220, -1)
         pagina.pack_start(atributos, False, False, 0)
 
-        loja = self.coluna(f"Loja · ◈ {j['moedas']} moedas")
-        premios = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        cobertos = sorted(d for d in folgas(self.loja) if d >= date.today())
-        resumo = f" · coberto até {cobertos[-1].day:02d}/{cobertos[-1].month:02d}" if cobertos else ""
-        descanso = Gtk.Box(spacing=6)
-        texto = rotulo(f"Dia de descanso{resumo}", "hora", wrap=True)
-        texto.set_tooltip_text("Congela a ferrugem e a sequência, sem cobrança. Vale de hoje em diante.")
-        descanso.pack_start(texto, True, True, 0)
-        botao = Gtk.Button(label=f"◈ {PRECO_DESCANSO}", tooltip_text="Comprar um dia")
-        botao.set_sensitive(j["moedas"] >= PRECO_DESCANSO)
-        botao.connect("clicked", lambda *_: self.descansar())
-        descanso.pack_end(botao, False, False, 44)
-        premios.pack_start(descanso, False, False, 0)
-        for item in self.loja["premios"]:
-            linha_ = Gtk.Box(spacing=6)
-            texto = rotulo(item["titulo"], wrap=True)
-            bonus = f" · +{item['bonus']} {ATRIBUTOS[item['atributo']]}" if item.get("bonus") else ""
-            texto.set_tooltip_text(TIPOS_PREMIO[item["tipo"]] + bonus)
-            linha_.pack_start(texto, True, True, 0)
-            apagar = Gtk.Button(label="×", tooltip_text="Tirar da loja")
-            apagar.connect("clicked", lambda _, i=item: self.tirar(i))
-            botao = Gtk.Button(label=f"◈ {item['custo']}", tooltip_text="Comprar")
-            botao.set_sensitive(j["moedas"] >= item["custo"])
-            botao.connect("clicked", lambda _, i=item: self.comprar(i))
-            linha_.pack_end(apagar, False, False, 0)
+        bolsa = self.coluna("Mochila")
+        guardados, permanentes = mochila(self.loja)
+        itens = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        for titulo, (_id, quantos) in guardados.items():
+            linha_ = Gtk.Box(spacing=8)
+            linha_.pack_start(rotulo(f"{titulo} ×{quantos}", wrap=True), True, True, 0)
+            botao = Gtk.Button(label="Usar")
+            botao.connect("clicked", lambda _, t=titulo: self.usar(t))
             linha_.pack_end(botao, False, False, 0)
-            premios.pack_start(linha_, False, False, 0)
-        loja.pack_start(self.dona.rolagem(premios), True, True, 0)
+            itens.pack_start(linha_, False, False, 0)
+        if not guardados:
+            itens.pack_start(rotulo("Nada para usar.", "apagado"), False, False, 0)
+        itens.pack_start(rotulo("Relíquias e troféus", "hora"), False, False, 8)
+        for c in permanentes:
+            bonus = f"  +{c['bonus']} {ATRIBUTOS[c['atributo']]}" if c.get("bonus") else ""
+            itens.pack_start(rotulo(f"★ {c['titulo']}{bonus}"), False, False, 0)
+        if not permanentes:
+            itens.pack_start(rotulo("Nenhum ainda: veja os requisitos na loja.", "apagado"), False, False, 0)
+        bolsa.pack_start(self.dona.rolagem(itens), True, True, 0)
+        pagina.pack_start(bolsa, True, True, 0)
+        return pagina
 
-        mochila = {}
-        for compra in self.loja["compras"]:
-            mochila[compra["titulo"]] = mochila.get(compra["titulo"], 0) + 1
-        guardado = ", ".join(f"{t} ×{n}" for t, n in mochila.items()) or "vazia"
-        loja.pack_start(rotulo(f"Mochila: {guardado}", "apagado", wrap=True, max_width_chars=60), False, False, 6)
+    def linha_da_loja(self, nome, detalhe, preco, pode, ao_comprar, extra=None):
+        linha_ = Gtk.Box(spacing=6)
+        textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        textos.pack_start(rotulo(nome, wrap=True), False, False, 0)
+        if detalhe:
+            textos.pack_start(rotulo(detalhe, "apagado", wrap=True), False, False, 0)
+        linha_.pack_start(textos, True, True, 0)
+        if extra:
+            linha_.pack_end(extra, False, False, 0)
+        botao = Gtk.Button(label=preco, valign=Gtk.Align.CENTER)
+        botao.set_sensitive(pode)
+        botao.connect("clicked", lambda *_: ao_comprar())
+        linha_.pack_end(botao, False, False, 0)
+        return linha_
 
-        self.titulo = Gtk.Entry(placeholder_text="Nova recompensa")
+    def pagina_loja(self, j):
+        pagina = Gtk.Box(spacing=12)
+        hoje, moedas = date.today(), j["moedas"]
+
+        magia = self.coluna("Itens mágicos")
+        cobertos = sorted(d for d in folgas(self.loja) if d >= hoje)
+        ate = f" Coberto até {cobertos[-1].day:02d}/{cobertos[-1].month:02d}." if cobertos else ""
+        magia.pack_start(self.linha_da_loja(
+            "Dia de descanso", "Congela ferrugem e sequência, sem cobrança." + ate, f"◈ {PRECO_DESCANSO}",
+            moedas >= PRECO_DESCANSO, self.descansar), False, False, 4)
+        ativa = hoje.isoformat() in self.loja.get("focos", [])
+        magia.pack_start(self.linha_da_loja(
+            "Poção de foco", "Ativa até a meia-noite." if ativa else "Dobra o XP de skill das quests de hoje.",
+            f"◈ {PRECO_POCAO}", moedas >= PRECO_POCAO and not ativa, self.pocao), False, False, 4)
+        self.selo_skill = Gtk.ComboBoxText()
+        for chave, nome in SUBEIXOS.items():
+            protegida = " (selada)" if hoje in selados(self.loja, chave) else ""
+            self.selo_skill.append(chave, nome + protegida)
+        self.selo_skill.set_active_id(next(iter(j["ferrugem"]), "programacao"))
+        magia.pack_start(self.linha_da_loja(
+            "Selo de preservação", f"A skill escolhida não enferruja por {DIAS_DO_SELO} dias.", f"◈ {PRECO_SELO}",
+            moedas >= PRECO_SELO, self.selar), False, False, 4)
+        magia.pack_start(self.selo_skill, False, False, 0)
+        magia.set_size_request(320, -1)
+        pagina.pack_start(magia, False, False, 0)
+
+        loja = self.coluna(f"Loja · ◈ {moedas} moedas")
+        filtro = Gtk.ComboBoxText()
+        filtro.append("todos", "Todas as categorias")
+        for chave, nome in TIPOS_PREMIO.items():
+            filtro.append(chave, nome)
+        filtro.set_active_id(self.categoria)
+        loja.pack_start(filtro, False, False, 0)
+        premios = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        for item in sorted(self.loja["premios"], key=lambda p: (falta_para(p, j) is not None, p["custo"])):
+            if self.categoria not in ("todos", item["tipo"]):
+                continue
+            tem = item.get("unico") and possui(self.loja, item)
+            falta = falta_para(item, j)
+            detalhes = [TIPOS_PREMIO[item["tipo"]]] if self.categoria == "todos" else []
+            if item.get("bonus"):
+                detalhes.append(f"+{item['bonus']} {ATRIBUTOS[item['atributo']]}")
+            if falta and not tem:
+                detalhes.append(falta)
+            tirar = Gtk.Button(label="×", tooltip_text="Tirar da loja", valign=Gtk.Align.CENTER)
+            tirar.connect("clicked", lambda _, i=item: self.tirar(i))
+            premios.pack_start(self.linha_da_loja(
+                item["titulo"], " · ".join(detalhes), "★ seu" if tem else f"◈ {item['custo']}",
+                not tem and not falta and moedas >= item["custo"], lambda i=item: self.comprar(i), tirar),
+                False, False, 0)
+        loja.pack_start(self.dona.rolagem(premios), True, True, 4)
+        filtro.connect("changed", self.filtrar)
+
+        self.titulo = Gtk.Entry(placeholder_text="Nova recompensa", width_chars=10)
         self.custo = Gtk.SpinButton.new_with_range(1, 100000, 5)
         self.custo.set_value(50)
         self.tipo = Gtk.ComboBoxText()
@@ -1571,6 +1740,22 @@ class Ficha(Gtk.Window):
         loja.pack_start(dois, False, False, 4)
         pagina.pack_start(loja, True, True, 0)
         return pagina
+
+    def filtrar(self, combo):
+        self.categoria = combo.get_active_id()
+        GLib.idle_add(self.montar)
+
+    def pocao(self):
+        if comprar_pocao(self.dona.eventos, self.loja, date.today()):
+            self.gravar()
+
+    def selar(self):
+        if comprar_selo(self.dona.eventos, self.loja, self.selo_skill.get_active_id(), date.today()):
+            self.gravar()
+
+    def usar(self, titulo):
+        if usar(self.loja, titulo, date.today()):
+            self.gravar()
 
     def pagina_habitos(self):
         caixa = self.coluna("Hábitos · últimos 30 dias")
@@ -1624,7 +1809,8 @@ class Ficha(Gtk.Window):
         self.abas.add_titled(grafico, "grafico", "Gráfico")
         self.abas.add_titled(self.grade_de_skills(j), "skills", "Skills")
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
-        self.abas.add_titled(self.personagem(j), "loja", "Personagem e loja")
+        self.abas.add_titled(self.personagem(j), "personagem", "Personagem")
+        self.abas.add_titled(self.pagina_loja(j), "loja", "Loja")
         seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
         self.raiz.pack_start(seletor, False, False, 0)
         self.raiz.pack_start(self.abas, True, True, 0)
