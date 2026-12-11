@@ -531,6 +531,12 @@ class Equipamento(Base):
             self.assertTrue((not p[5] or p[5] in a.ATRIBUTOS) and (not p[8] or p[8][0] in a.SUBEIXOS), i)
             self.assertTrue(p[0] != "arma" or a.TIPO_DE[i] in a.FAMILIAS, i)
 
+    def test_raridade_pela_forma_de_obter(self):
+        cores = [a.raridade_de(i) for i in ("faca", "estilete", "rondel", "m_lamina", "bacamarte")]
+        self.assertEqual(cores, ["branco", "verde", "roxo", "maldito", "verde"])
+        self.assertEqual([a.EQUIPAMENTOS[i][1] for i in ("faca", "estilete", "rondel")],
+                         ["Faca cega", "Main Gauche", "Agulha"])
+
     def test_mercador_troca_todo_dia(self):
         dias = [HOJE + timedelta(n) for n in range(60)]
         vitrines = [a.ofertas_do_dia(d) for d in dias]

@@ -40,7 +40,7 @@ Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
 Em Personagem → Equipamento você veste 10 peças e vê a mochila. Compra-se em Loja → Mercador, que troca
-as peças todo dia; os lendários caem de chefes e os amaldiçoados só saem com a morte. Cada família de arma tem uma propriedade (passe o mouse no item).
+as peças todo dia; as roxas caem de chefes e os amaldiçoados só saem com a morte. Cada família de arma tem uma propriedade (passe o mouse no item).
 A bolsa leva 2 suprimentos, um uso de cada por expedição.
 Em Personagem → Conquistas (100, em seis categorias), cada uma dá moedas e um título que você pode equipar.
 Ali também ficam o bestiário e a enciclopédia de eventos, objetos, salas e masmorras.
@@ -48,7 +48,7 @@ Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dia
 O chefe fica na Expedição (Ctrl+I também abre): há um a cada 5 andares da expedição, cada vez mais forte, e ele bloqueia a
 descida. Quest concluída causa dano igual ao XP (em dobro na skill fraca); derrotado, rende moedas.
 Ctrl+E abre a expedição (roguelike): tarefa deixada para trás tira vida, dia zerado cura, cada dia
-com quest é um andar, a cada 3 andares há um baú com relíquias. Morrer reinicia só a expedição.
+com quest é um andar, a cada 3 andares há um baú com bênçãos. Morrer reinicia só a expedição.
 Cada dia sorteia uma porta; a classe dá um poder por semana; um pacto por semana vale um baú
 ou uma maldição. A aba Expedição mostra também o mapa e o diário.
 
@@ -347,7 +347,7 @@ EVENTOS = {"limpa": ("Sala limpa", "Um dia com quest e nada deixado para trás."
            "surgiu": ("O chefe desperta", "Um chefe fechou o caminho."),
            "ataque": ("Emboscada", "O chefe atacou num dia sem golpe."),
            "vitoria": ("Chefe derrubado", "Você venceu um chefe."),
-           "lendario": ("Relíquia do vencido", "Um chefe deixou um item lendário."),
+           "lendario": ("Espólio do vencido", "Um chefe deixou uma peça roxa."),
            "bau": ("Baú", "Você achou um baú."),
            "pacto": ("Pacto cumprido", "Você honrou a palavra."),
            "maldicao": ("Pacto quebrado", "A palavra não cumprida virou maldição."),
@@ -428,143 +428,143 @@ FAMILIAS = {"espada": "o chefe sangra: +10 no dia em que apanha",
             "fogo": "3 ou mais quests no dia: golpe em dobro · chefe ataca pela metade"}
 # (id, ícone, espaço, tipo, nome, % golpe, % menos dano, cura, atributo, bônus, preço, requisito); preço 0 = chefe
 _ARSENAL = (
-    ("milicia", "🥢", "arma", "lanca", "Lança de milícia", 10, 0, 0, "", 0, 90, None),
-    ("javali", "🐗", "arma", "lanca", "Lança de javali", 22, 0, 0, "con", 2, 320, ("organizacao", 10)),
-    ("gaebulg", "🦔", "arma", "lanca", "Gáe Bulg", 40, 0, 0, "con", 3, 0, None),
+    ("milicia", "🥢", "arma", "lanca", "Pau afiado", 10, 0, 0, "", 0, 90, None),
+    ("javali", "🐗", "arma", "lanca", "Partasana", 22, 0, 0, "con", 2, 320, ("organizacao", 10)),
+    ("gaebulg", "🦔", "arma", "lanca", "Vigília", 40, 0, 0, "con", 3, 0, None),
     ("mangualpau", "🪇", "arma", "mangual", "Mangual de madeira", 10, 0, 0, "", 0, 90, None),
-    ("trescabecas", "☘️", "arma", "mangual", "Mangual de três cabeças", 22, 0, 0, "des", 2, 320, ("musica", 10)),
-    ("eclipse", "🌑", "arma", "mangual", "Mangual do Eclipse", 40, 0, 0, "des", 3, 0, None),
+    ("trescabecas", "☘️", "arma", "mangual", "Kisten", 22, 0, 0, "des", 2, 320, ("musica", 10)),
+    ("eclipse", "🌑", "arma", "mangual", "Eclipse", 40, 0, 0, "des", 3, 0, None),
     ("acougueiro", "🍖", "arma", "cutelo", "Cutelo de açougueiro", 10, 0, 0, "", 0, 90, None),
     ("khopesh", "🐫", "arma", "cutelo", "Khopesh", 22, 0, 0, "for", 2, 320, ("idiomas", 10)),
     ("decapitador", "🎃", "arma", "cutelo", "O Decapitador", 40, 0, 0, "for", 3, 0, None),
     ("picareta", "⛏️", "arma", "picareta", "Picareta de mina", 10, 0, 0, "", 0, 90, None),
-    ("picomilitar", "🦅", "arma", "picareta", "Picareta militar", 22, 0, 0, "con", 2, 320, ("redes", 10)),
-    ("corvo", "🐦‍⬛", "arma", "picareta", "Bico do Corvo", 40, 0, 0, "con", 3, 0, None),
+    ("picomilitar", "🦅", "arma", "picareta", "Bec de corbin", 22, 0, 0, "con", 2, 320, ("redes", 10)),
+    ("corvo", "🐦‍⬛", "arma", "picareta", "Agouro", 40, 0, 0, "con", 3, 0, None),
     ("macadupla", "🌵", "arma", "clava", "Maça de espinhos", 22, 0, 0, "", 0, 130, None),
     ("flangeada", "❄️", "arma", "clava", "Maça flangeada", 40, 0, 0, "for", 2, 340, ("esportes", 10)),
-    ("hercules", "🦁", "arma", "clava", "Clava de Hércules", 70, 0, 0, "for", 3, 0, None),
+    ("hercules", "🦁", "arma", "clava", "Nemeia", 70, 0, 0, "for", 3, 0, None),
     ("campones", "🌽", "arma", "mangual2", "Mangual de camponês", 22, 0, 0, "", 0, 130, None),
-    ("mangualguerra", "⛓️‍💥", "arma", "mangual2", "Mangual de guerra", 40, 0, 0, "for", 2, 340, ("financas", 10)),
-    ("berserker", "😤", "arma", "mangual2", "Corrente do Berserker", 70, 0, 0, "for", 3, 0, None),
-    ("saifduplo", "🌙", "arma", "cutelo2", "Grande saif", 22, 0, 0, "", 0, 130, None),
-    ("cimitarra", "🏜️", "arma", "cutelo2", "Cimitarra de duas mãos", 40, 0, 0, "for", 2, 340, ("escrita", 10)),
-    ("cripta", "⚰️", "arma", "cutelo2", "Cutelo da Cripta", 70, 0, 0, "for", 3, 0, None),
-    ("forquilha", "🥄", "arma", "lanca2", "Forquilha de guerra", 22, 0, 0, "", 0, 130, None),
+    ("mangualguerra", "⛓️‍💥", "arma", "mangual2", "Mangual hussita", 40, 0, 0, "for", 2, 340, ("financas", 10)),
+    ("berserker", "😤", "arma", "mangual2", "Frenesi", 70, 0, 0, "for", 3, 0, None),
+    ("saifduplo", "🌙", "arma", "cutelo2", "Saif cego", 22, 0, 0, "", 0, 130, None),
+    ("cimitarra", "🏜️", "arma", "cutelo2", "Kriegsmesser", 40, 0, 0, "for", 2, 340, ("escrita", 10)),
+    ("cripta", "⚰️", "arma", "cutelo2", "Coveiro", 70, 0, 0, "for", 3, 0, None),
+    ("forquilha", "🥄", "arma", "lanca2", "Forquilha torta", 22, 0, 0, "", 0, 130, None),
     ("spetum", "🔻", "arma", "lanca2", "Spetum", 40, 0, 0, "sab", 2, 340, ("meditacao", 10)),
     ("gungnir", "🌩️", "arma", "lanca2", "Gungnir", 70, 0, 0, "sab", 3, 0, None),
-    ("estoqueferro", "🪡", "arma", "estoque", "Estoque de ferro", 22, 0, 0, "", 0, 130, None),
-    ("estoc", "📍", "arma", "estoque", "Estoque de duelo", 40, 0, 0, "des", 2, 340, ("programacao", 10)),
-    ("agulha", "🕊️", "arma", "estoque", "Agulha do Duelista", 70, 0, 0, "des", 3, 0, None),
+    ("estoqueferro", "🪡", "arma", "estoque", "Estoque enferrujado", 22, 0, 0, "", 0, 130, None),
+    ("estoc", "📍", "arma", "estoque", "Estoc", 40, 0, 0, "des", 2, 340, ("programacao", 10)),
+    ("agulha", "🕊️", "arma", "estoque", "Colibri", 70, 0, 0, "des", 3, 0, None),
     ("canhao", "🧨", "arma", "fogo", "Canhão de mão", 15, 0, 0, "", 0, 130, None),
     ("bacamarte", "💥", "arma", "fogo", "Bacamarte", 30, 0, 0, "int", 2, 340, ("programacao", 15)),
-    ("trovao", "🎆", "arma", "fogo", "Trovão de Bolso", 55, 0, 0, "int", 3, 0, None),
-    ("caseira", "🗡️", "arma", "espada", "Espada caseira", 10, 0, 0, "", 0, 90, None),
-    ("cavaleiro", "🤺", "arma", "espada", "Lâmina de cavaleiro", 22, 0, 0, "des", 2, 320, ("escrita", 10)),
-    ("radiante", "🌟", "arma", "espada", "Espada Radiante", 40, 0, 0, "des", 3, 0, None),
+    ("trovao", "🎆", "arma", "fogo", "Trovão", 55, 0, 0, "int", 3, 0, None),
+    ("caseira", "🗡️", "arma", "espada", "Espada torta", 10, 0, 0, "", 0, 90, None),
+    ("cavaleiro", "🤺", "arma", "espada", "Claymore", 22, 0, 0, "des", 2, 320, ("escrita", 10)),
+    ("radiante", "🌟", "arma", "espada", "Aurora", 40, 0, 0, "des", 3, 0, None),
     ("machadinha", "🪚", "arma", "machado", "Machadinha de mato", 10, 0, 0, "", 0, 90, None),
-    ("combate", "⛏️", "arma", "machado", "Machado de combate", 22, 0, 0, "for", 2, 320, ("esportes", 10)),
+    ("combate", "⛏️", "arma", "machado", "Machado dinamarquês", 22, 0, 0, "for", 2, 320, ("esportes", 10)),
     ("partescudos", "🪓", "arma", "machado", "Parte-Escudos", 40, 0, 0, "for", 3, 0, None),
     ("porrete", "🦴", "arma", "maca", "Porrete com pregos", 10, 0, 0, "", 0, 90, None),
-    ("alada", "🏏", "arma", "maca", "Maça alada", 22, 0, 0, "for", 2, 320, ("organizacao", 10)),
+    ("alada", "🏏", "arma", "maca", "Pernach", 22, 0, 0, "for", 2, 320, ("organizacao", 10)),
     ("quebraelmos", "☄️", "arma", "maca", "Quebra-Elmos", 40, 0, 0, "for", 3, 0, None),
-    ("faca", "🔪", "arma", "adaga", "Faca de cozinha", 10, 0, 0, "", 0, 90, None),
-    ("estilete", "✒️", "arma", "adaga", "Estilete", 22, 0, 0, "des", 2, 320, ("programacao", 10)),
-    ("rondel", "🐍", "arma", "adaga", "Rondel do Carrasco", 40, 0, 0, "des", 3, 0, None),
+    ("faca", "🔪", "arma", "adaga", "Faca cega", 10, 0, 0, "", 0, 90, None),
+    ("estilete", "✒️", "arma", "adaga", "Main Gauche", 22, 0, 0, "des", 2, 320, ("programacao", 10)),
+    ("rondel", "🐍", "arma", "adaga", "Agulha", 40, 0, 0, "des", 3, 0, None),
     ("foice", "🌾", "arma", "montante", "Foice de guerra", 22, 0, 0, "", 0, 130, None),
-    ("claymore", "⚔️", "arma", "montante", "Claymore", 40, 0, 0, "for", 2, 340, ("esportes", 10)),
-    ("flamberge", "🔥", "arma", "montante", "Flamberge", 70, 0, 0, "for", 3, 0, None),
+    ("claymore", "⚔️", "arma", "montante", "Zweihänder", 40, 0, 0, "for", 2, 340, ("esportes", 10)),
+    ("flamberge", "🔥", "arma", "montante", "Labareda", 70, 0, 0, "for", 3, 0, None),
     ("lenhador", "🌲", "arma", "machadao", "Machado de lenhador", 22, 0, 0, "", 0, 130, None),
     ("bardiche", "🌘", "arma", "machadao", "Bardiche", 40, 0, 0, "for", 2, 340, ("financas", 10)),
     ("partecranios", "💀", "arma", "machadao", "Parte-Crânios", 70, 0, 0, "for", 3, 0, None),
     ("marreta", "🔨", "arma", "martelo", "Marreta de obra", 22, 0, 0, "", 0, 130, None),
-    ("martelo", "⚒️", "arma", "martelo", "Martelo de guerra", 40, 0, 0, "con", 2, 340, ("redes", 10)),
+    ("martelo", "⚒️", "arma", "martelo", "Martelo de Lucerna", 40, 0, 0, "con", 2, 340, ("redes", 10)),
     ("mjolnir", "⚡", "arma", "martelo", "Mjölnir", 70, 0, 0, "con", 3, 0, None),
     ("forcado", "🍴", "arma", "haste", "Forcado", 22, 0, 0, "", 0, 130, None),
     ("alabarda", "🚩", "arma", "haste", "Alabarda", 40, 0, 0, "sab", 2, 340, ("meditacao", 10)),
-    ("longinus", "🔱", "arma", "haste", "Lança de Longinus", 70, 0, 0, "sab", 3, 0, None),
-    ("arco", "🏹", "arma", "arco", "Arco de camponês", 15, 0, 0, "", 0, 130, None),
-    ("arcolongo", "🎻", "arma", "arco", "Arco longo", 30, 0, 0, "des", 2, 340, ("musica", 10)),
-    ("relicto", "🌙", "arma", "arco", "Arco Relicto", 55, 0, 0, "des", 3, 0, None),
-    ("besta", "➕", "arma", "besta", "Besta leve", 15, 0, 0, "", 0, 130, None),
-    ("bestapesada", "⚙️", "arma", "besta", "Besta pesada", 30, 0, 0, "des", 2, 340, ("redes", 10)),
-    ("arbaleste", "🏯", "arma", "besta", "Arbaleste do Cerco", 55, 0, 0, "des", 3, 0, None),
+    ("longinus", "🔱", "arma", "haste", "Longinus", 70, 0, 0, "sab", 3, 0, None),
+    ("arco", "🏹", "arma", "arco", "Arco rachado", 15, 0, 0, "", 0, 130, None),
+    ("arcolongo", "🎻", "arma", "arco", "Arco composto", 30, 0, 0, "des", 2, 340, ("musica", 10)),
+    ("relicto", "🌙", "arma", "arco", "Andorinha", 55, 0, 0, "des", 3, 0, None),
+    ("besta", "➕", "arma", "besta", "Besta frouxa", 15, 0, 0, "", 0, 130, None),
+    ("bestapesada", "⚙️", "arma", "besta", "Arbalesta", 30, 0, 0, "des", 2, 340, ("redes", 10)),
+    ("arbaleste", "🏯", "arma", "besta", "Aríete", 55, 0, 0, "des", 3, 0, None),
     ("estilingue", "🪀", "arma", "funda", "Estilingue", 6, 0, 0, "", 0, 90, None),
-    ("pastor", "🐑", "arma", "funda", "Funda de pastor", 16, 0, 0, "des", 2, 320, ("idiomas", 10)),
-    ("davi", "🪨", "arma", "funda", "Funda de Davi", 32, 0, 0, "des", 3, 0, None),
+    ("pastor", "🐑", "arma", "funda", "Funda baleárica", 16, 0, 0, "des", 2, 320, ("idiomas", 10)),
+    ("davi", "🪨", "arma", "funda", "Golias", 32, 0, 0, "des", 3, 0, None),
     ("seixos", "🥌", "arma", "arremesso", "Seixos de rio", 6, 0, 0, "", 0, 90, None),
-    ("azagaias", "📌", "arma", "arremesso", "Azagaias", 16, 0, 0, "for", 2, 320, ("financas", 10)),
-    ("francisca", "🪃", "arma", "arremesso", "Francisca de Clóvis", 32, 0, 0, "for", 3, 0, None),
+    ("azagaias", "📌", "arma", "arremesso", "Pilum", 16, 0, 0, "for", 2, 320, ("financas", 10)),
+    ("francisca", "🪃", "arma", "arremesso", "Clóvis", 32, 0, 0, "for", 3, 0, None),
     ("capuz", "🧢", "cabeca", "leve", "Capuz de viagem", 0, 0, 2, "", 0, 80, None),
-    ("diadema", "💠", "cabeca", "leve", "Diadema da academia", 0, 0, 5, "sab", 2, 300, ("meditacao", 10)),
-    ("louros", "🌿", "cabeca", "leve", "Louros do Sábio", 5, 0, 10, "sab", 3, 0, None),
-    ("cervelliere", "⛑️", "cabeca", "media", "Cervelliere", 0, 8, 0, "", 0, 90, None),
-    ("barbuta", "🎧", "cabeca", "media", "Barbuta do vigia", 5, 12, 0, "int", 2, 320, ("programacao", 10)),
-    ("coroa", "👑", "cabeca", "media", "Coroa do Foco", 15, 15, 0, "int", 3, 0, None),
-    ("viseira", "🪣", "cabeca", "pesada", "Elmo com viseira", -5, 14, 0, "", 0, 90, None),
+    ("diadema", "💠", "cabeca", "leve", "Chaperon", 0, 0, 5, "sab", 2, 300, ("meditacao", 10)),
+    ("louros", "🌿", "cabeca", "leve", "Minerva", 5, 0, 10, "sab", 3, 0, None),
+    ("cervelliere", "⛑️", "cabeca", "media", "Calota amassada", 0, 8, 0, "", 0, 90, None),
+    ("barbuta", "🎧", "cabeca", "media", "Barbuta", 5, 12, 0, "int", 2, 320, ("programacao", 10)),
+    ("coroa", "👑", "cabeca", "media", "Clarividência", 15, 15, 0, "int", 3, 0, None),
+    ("viseira", "🪣", "cabeca", "pesada", "Elmo amassado", -5, 14, 0, "", 0, 90, None),
     ("topfhelm", "🪖", "cabeca", "pesada", "Topfhelm", -5, 22, 0, "con", 2, 320, ("organizacao", 10)),
-    ("focinho", "🐗", "cabeca", "pesada", "Bacinete Focinho", 0, 30, 0, "con", 3, 0, None),
-    ("gambeson", "👕", "corpo", "leve", "Gambeson", 0, 3, 3, "", 0, 90, None),
-    ("mantomago", "🥻", "corpo", "leve", "Manto do mago", 0, 8, 6, "int", 2, 320, ("idiomas", 10)),
-    ("capainv", "🌫️", "corpo", "leve", "Veste Invisível", 0, 15, 8, "des", 3, 0, None),
+    ("focinho", "🐗", "cabeca", "pesada", "Cérbero", 0, 30, 0, "con", 3, 0, None),
+    ("gambeson", "👕", "corpo", "leve", "Gibão remendado", 0, 3, 3, "", 0, 90, None),
+    ("mantomago", "🥻", "corpo", "leve", "Houppelande", 0, 8, 6, "int", 2, 320, ("idiomas", 10)),
+    ("capainv", "🌫️", "corpo", "leve", "Penumbra", 0, 15, 8, "des", 3, 0, None),
     ("recruta", "🦺", "corpo", "media", "Cota de recruta", 0, 10, 0, "", 0, 100, None),
-    ("couraca", "🧥", "corpo", "media", "Couraça de soldado", 0, 20, 0, "con", 2, 300, ("redes", 10)),
-    ("mithril", "⛓️", "corpo", "media", "Cota de Mithril", 5, 28, 0, "con", 3, 0, None),
-    ("escamas", "🐟", "corpo", "pesada", "Armadura de escamas", -10, 18, 0, "", 0, 110, None),
-    ("cavalaria", "🏺", "corpo", "pesada", "Cota de placas", -10, 28, 0, "for", 2, 340, ("esportes", 10)),
-    ("nobre", "🏰", "corpo", "pesada", "Armadura do Nobre", 0, 35, 0, "car", 3, 0, None),
+    ("couraca", "🧥", "corpo", "media", "Brigantina", 0, 20, 0, "con", 2, 300, ("redes", 10)),
+    ("mithril", "⛓️", "corpo", "media", "Mithril", 5, 28, 0, "con", 3, 0, None),
+    ("escamas", "🐟", "corpo", "pesada", "Escamas soltas", -10, 18, 0, "", 0, 110, None),
+    ("cavalaria", "🏺", "corpo", "pesada", "Armadura gótica", -10, 28, 0, "for", 2, 340, ("esportes", 10)),
+    ("nobre", "🏰", "corpo", "pesada", "Soberana", 0, 35, 0, "car", 3, 0, None),
     ("atadura", "🩹", "luvas", "leve", "Ataduras", 3, 0, 0, "", 0, 60, None),
-    ("pelica", "🧤", "luvas", "leve", "Luvas de pelica", 8, 0, 2, "des", 2, 300, ("musica", 10)),
-    ("midas", "✨", "luvas", "leve", "Toque de Midas", 15, 0, 5, "car", 3, 0, None),
+    ("pelica", "🧤", "luvas", "leve", "Quiroteca", 8, 0, 2, "des", 2, 300, ("musica", 10)),
+    ("midas", "✨", "luvas", "leve", "Midas", 15, 0, 5, "car", 3, 0, None),
     ("couro", "🥊", "luvas", "media", "Luvas de couro", 0, 4, 0, "", 0, 60, None),
-    ("malha", "🕸️", "luvas", "media", "Manoplas de malha", 5, 8, 0, "for", 2, 300, ("esportes", 10)),
-    ("infinito", "🖐️", "luvas", "media", "Manopla do Infinito", 25, 8, 0, "for", 3, 0, None),
-    ("ferro", "🔩", "luvas", "pesada", "Manoplas de ferro", -3, 8, 0, "", 0, 70, None),
-    ("placas", "🦾", "luvas", "pesada", "Manoplas de placas", -3, 14, 0, "con", 2, 320, ("organizacao", 10)),
-    ("titas", "🗿", "luvas", "pesada", "Punhos de Titã", 10, 18, 0, "con", 3, 0, None),
+    ("malha", "🕸️", "luvas", "media", "Guante de malha", 5, 8, 0, "for", 2, 300, ("esportes", 10)),
+    ("infinito", "🖐️", "luvas", "media", "Infinito", 25, 8, 0, "for", 3, 0, None),
+    ("ferro", "🔩", "luvas", "pesada", "Manoplas tortas", -3, 8, 0, "", 0, 70, None),
+    ("placas", "🦾", "luvas", "pesada", "Manoplas góticas", -3, 14, 0, "con", 2, 320, ("organizacao", 10)),
+    ("titas", "🗿", "luvas", "pesada", "Atlas", 10, 18, 0, "con", 3, 0, None),
     ("tenis", "👟", "pes", "leve", "Tênis surrado", 0, 5, 0, "", 0, 60, None),
-    ("sapatilha", "🩰", "pes", "leve", "Sapatilha de palco", 0, 5, 6, "des", 2, 300, ("musica", 10)),
-    ("hermes", "👡", "pes", "leve", "Sandálias de Hermes", 0, 20, 5, "des", 3, 0, None),
+    ("sapatilha", "🩰", "pes", "leve", "Borzeguim", 0, 5, 6, "des", 2, 300, ("musica", 10)),
+    ("hermes", "👡", "pes", "leve", "Hermes", 0, 20, 5, "des", 3, 0, None),
     ("coturno", "🥾", "pes", "media", "Coturno usado", 0, 8, 0, "", 0, 80, None),
-    ("botas", "👢", "pes", "media", "Botas do corredor", 0, 15, 0, "for", 2, 300, ("esportes", 10)),
-    ("leguas", "🦿", "pes", "media", "Botas de Sete Léguas", 15, 15, 0, "for", 3, 0, None),
+    ("botas", "👢", "pes", "media", "Botas hessianas", 0, 15, 0, "for", 2, 300, ("esportes", 10)),
+    ("leguas", "🦿", "pes", "media", "Sete Léguas", 15, 15, 0, "for", 3, 0, None),
     ("grevas", "🦵", "pes", "pesada", "Grevas amassadas", -5, 12, 0, "", 0, 80, None),
-    ("sabatons", "🛼", "pes", "pesada", "Sabatons de ferro", -5, 20, 0, "con", 2, 320, ("organizacao", 10)),
-    ("colosso", "🦶", "pes", "pesada", "Passos do Colosso", 0, 28, 0, "con", 3, 0, None),
+    ("sabatons", "🛼", "pes", "pesada", "Sabatons", -5, 20, 0, "con", 2, 320, ("organizacao", 10)),
+    ("colosso", "🦶", "pes", "pesada", "Colosso", 0, 28, 0, "con", 3, 0, None),
     ("tampa", "🍳", "escudo", "broquel", "Tampa de panela", 0, 8, 0, "", 0, 70, None),
-    ("buckler", "🥏", "escudo", "broquel", "Broquel do esgrimista", 10, 10, 0, "des", 2, 300, ("escrita", 10)),
-    ("vibranium", "💿", "escudo", "broquel", "Disco de Vibranium", 15, 20, 0, "des", 3, 0, None),
+    ("buckler", "🥏", "escudo", "broquel", "Broquel", 10, 10, 0, "des", 2, 300, ("escrita", 10)),
+    ("vibranium", "💿", "escudo", "broquel", "Vibranium", 15, 20, 0, "des", 3, 0, None),
     ("tabuas", "🚪", "escudo", "escudo", "Escudo de tábuas", -5, 12, 0, "", 0, 80, None),
     ("heraldico", "🛡️", "escudo", "escudo", "Escudo heráldico", 0, 15, 2, "car", 2, 300, ("organizacao", 10)),
     ("egide", "🦉", "escudo", "escudo", "Égide", 0, 30, 0, "sab", 3, 0, None),
-    ("kite", "🪁", "escudo", "paves", "Escudo pipa", -10, 16, 0, "", 0, 80, None),
-    ("paves", "🧊", "escudo", "paves", "Pavês de cerco", -10, 25, 0, "for", 2, 320, ("financas", 10)),
-    ("muralha", "🧱", "escudo", "paves", "A Muralha", -10, 40, 0, "con", 3, 0, None),
+    ("kite", "🪁", "escudo", "paves", "Escudo lascado", -10, 16, 0, "", 0, 80, None),
+    ("paves", "🧊", "escudo", "paves", "Pavês", -10, 25, 0, "for", 2, 320, ("financas", 10)),
+    ("muralha", "🧱", "escudo", "paves", "Muralha", -10, 40, 0, "con", 3, 0, None),
     ("caderno", "📓", "escudo", "grimorio", "Caderno de campo", 8, 0, 0, "", 0, 80, None),
-    ("grimorio", "📕", "escudo", "grimorio", "Grimório das teias", 15, 0, 3, "int", 2, 300, ("redes", 10)),
+    ("grimorio", "📕", "escudo", "grimorio", "Códice", 15, 0, 3, "int", 2, 300, ("redes", 10)),
     ("necronomicon", "📖", "escudo", "grimorio", "Necronomicon", 40, 0, 0, "int", 3, 0, None),
     ("vela", "🕯️", "escudo", "lanterna", "Toco de vela", 0, 3, 2, "", 0, 70, None),
-    ("lanterna", "🏮", "escudo", "lanterna", "Lanterna do vigia", 0, 10, 5, "sab", 2, 300, ("organizacao", 10)),
-    ("earendil", "🔦", "escudo", "lanterna", "Luz de Eärendil", 0, 15, 10, "sab", 3, 0, None),
-    ("bola8", "🎱", "escudo", "orbe", "Bola 8 mágica", 5, 0, 2, "", 0, 90, None),
-    ("orbe", "🔮", "escudo", "orbe", "Orbe do vidente", 12, 12, 0, "car", 2, 300, ("meditacao", 10)),
+    ("lanterna", "🏮", "escudo", "lanterna", "Lanterna furta-fogo", 0, 10, 5, "sab", 2, 300, ("organizacao", 10)),
+    ("earendil", "🔦", "escudo", "lanterna", "Eärendil", 0, 15, 10, "sab", 3, 0, None),
+    ("bola8", "🎱", "escudo", "orbe", "Bola 8", 5, 0, 2, "", 0, 90, None),
+    ("orbe", "🔮", "escudo", "orbe", "Orbe de cristal", 12, 12, 0, "car", 2, 300, ("meditacao", 10)),
     ("palantir", "🌐", "escudo", "orbe", "Palantír", 25, 15, 0, "car", 3, 0, None),
     ("gasta", "🧣", "capa", "capa", "Capa surrada", 0, 5, 1, "", 0, 70, None),
-    ("corte", "🦇", "capa", "capa", "Capa do mago da corte", 5, 10, 3, "int", 2, 300, ("idiomas", 10)),
-    ("fenixcapa", "🦚", "capa", "capa", "Manto da Fênix", 10, 15, 8, "car", 3, 0, None),
+    ("corte", "🦇", "capa", "capa", "Tabardo", 5, 10, 3, "int", 2, 300, ("idiomas", 10)),
+    ("fenixcapa", "🦚", "capa", "capa", "Fênix", 10, 15, 8, "car", 3, 0, None),
     ("corda", "➰", "cinto", "cinto", "Corda na cintura", 0, 3, 1, "", 0, 50, None),
-    ("herbalista", "🌱", "cinto", "cinto", "Cinto de herbalista", 0, 5, 6, "sab", 2, 300, ("escrita", 10)),
-    ("campeao", "🥇", "cinto", "cinto", "Cinturão do Campeão", 15, 10, 3, "for", 3, 0, None),
-    ("dente", "🦷", "amuleto", "ataque", "Dente de dragão", 8, 0, 0, "", 0, 80, None),
-    ("medalhao", "🏅", "amuleto", "ataque", "Medalhão do bardo", 10, 0, 3, "car", 2, 300, ("musica", 10)),
-    ("olhoagamotto", "👁️", "amuleto", "ataque", "Olho de Agamotto", 30, 0, 0, "int", 3, 0, None),
+    ("herbalista", "🌱", "cinto", "cinto", "Boldrié", 0, 5, 6, "sab", 2, 300, ("escrita", 10)),
+    ("campeao", "🥇", "cinto", "cinto", "Campeão", 15, 10, 3, "for", 3, 0, None),
+    ("dente", "🦷", "amuleto", "ataque", "Dente de bicho", 8, 0, 0, "", 0, 80, None),
+    ("medalhao", "🏅", "amuleto", "ataque", "Torque", 10, 0, 3, "car", 2, 300, ("musica", 10)),
+    ("olhoagamotto", "👁️", "amuleto", "ataque", "Agamotto", 30, 0, 0, "int", 3, 0, None),
     ("olho", "🧿", "amuleto", "guarda", "Olho grego", 0, 6, 0, "", 0, 90, None),
-    ("terco", "📿", "amuleto", "guarda", "Terço da família", 0, 12, 2, "sab", 2, 300, ("meditacao", 10)),
+    ("terco", "📿", "amuleto", "guarda", "Relicário", 0, 12, 2, "sab", 2, 300, ("meditacao", 10)),
     ("relogio", "⏳", "amuleto", "guarda", "Vira-Tempo", 20, 10, 5, "con", 3, 0, None),
     ("fita", "🎗️", "amuleto", "vigor", "Fita do Bonfim", 0, 0, 3, "", 0, 90, None),
-    ("bonsai", "🪴", "amuleto", "vigor", "Bonsai de bolso", 0, 0, 7, "sab", 2, 300, ("escrita", 10)),
+    ("bonsai", "🪴", "amuleto", "vigor", "Filactério", 0, 0, 7, "sab", 2, 300, ("escrita", 10)),
     ("filosofal", "💎", "amuleto", "vigor", "Pedra Filosofal", 0, 0, 12, "int", 3, 0, None),
     ("cobre", "⭕", "anel", "anel", "Anel de cobre", 4, 2, 0, "", 0, 60, None),
-    ("sinete", "🔘", "anel", "anel", "Sinete do mercador", 10, 5, 0, "car", 2, 300, ("financas", 10)),
+    ("sinete", "🔘", "anel", "anel", "Sinete", 10, 5, 0, "car", 2, 300, ("financas", 10)),
     ("umanel", "💍", "anel", "anel", "O Um Anel", 30, 0, 0, "car", 3, 0, None),
     ("m_lamina", "🩸", "arma", "maldito", "Lâmina Sedenta", 70, -20, 0, "for", 3, 150, None),
     ("m_faminta", "🕷️", "corpo", "maldito", "Armadura Faminta", 0, 45, -8, "con", 3, 150, None),
@@ -579,6 +579,9 @@ MALDITOS = {i for i, tipo in TIPO_DE.items() if tipo == "maldito"}
 for _i in ("m_lamina",):
     TIPO_DE[_i] = "espada"  # a lâmina maldita sangra como espada
 DEFESA_MAXIMA = 60
+# a cor diz como se consegue: só a roxa não se vende (cai de chefes)
+RARIDADES = {"branco": "Branco", "rosa": "Rosa", "verde": "Verde", "azul": "Azul", "roxo": "Roxo",
+             "maldito": "Amaldiçoado"}
 VAZIOS = {"cabeca": "👤", "amuleto": "⭕", "capa": "🧣", "arma": "✊", "corpo": "👕", "escudo": "✋",
           "luvas": "🧤", "cinto": "➰", "anel": "💍", "pes": "👣"}
 # o que vai na bolsa: 2 espaços, cada um se usa uma vez por expedição. id: (ícone, nome, efeito, preço)
@@ -631,8 +634,11 @@ button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
 button.casa { padding: 2px; border-width: 2px; border-color: rgba(245,236,217,0.16); border-radius: 8px;
               background-color: rgba(0,0,0,0.42); }
-button.casa.raro { border-color: #6f93b8; }
-button.casa.lendario { border-color: #e6b84e; }
+button.casa.branco { border-color: #d6cfc0; }
+button.casa.rosa { border-color: #d98ca6; }
+button.casa.verde { border-color: #7fae6a; }
+button.casa.azul { border-color: #6f93b8; }
+button.casa.roxo { border-color: #a97fd0; }
 button.casa.maldito { border-color: #b0473a; }
 button.casa.vestido { background-color: rgba(230,200,138,0.30); }
 button.casa:hover { background-color: rgba(230,200,138,0.22); }
@@ -1127,6 +1133,17 @@ def alertas(j):
     return linhas[:3]
 
 
+def raridade_de(ident):
+    preco, requisito = EQUIPAMENTOS[ident][7:]
+    if ident in MALDITOS:
+        return "maldito"
+    if not preco:
+        return "roxo"
+    if requisito:
+        return "azul" if requisito[1] >= 25 else "verde"
+    return "rosa" if ident.endswith(".rosa") else "branco"
+
+
 def duas_maos(ident):
     return TIPO_DE.get(ident) in DUAS_MAOS
 
@@ -1174,7 +1191,7 @@ def golpe_do_dia(x, chefe, registros, iso):
 
 
 def saques_de_chefe(vitorias):
-    """Cada vitória derruba um item lendário que você ainda não tem (sorteio fixo pela vitória)."""
+    """Cada vitória derruba uma peça roxa que você ainda não tem (sorteio fixo pela vitória)."""
     caidos = []
     for v in vitorias:
         livres = [i for i, p in EQUIPAMENTOS.items() if not p[7] and i not in caidos]
@@ -1586,7 +1603,7 @@ def avancar(x, eventos, historico, loja, hoje):
                 if novos:
                     anotar(x, "eventos", "lendario")
                     r["fatos"].append(f"Caiu um item: {EQUIPAMENTOS[novos[0]][1]}.")
-                    avisos.append(("Item lendário", f"{EQUIPAMENTOS[novos[0]][1]}: {efeitos(novos[0])}"))
+                    avisos.append(("Peça roxa", f"{EQUIPAMENTOS[novos[0]][1]}: {efeitos(novos[0])}"))
         if not x["chefe"]:  # chefe vivo bloqueia a descida
             porta = (x["andar"] // ANDARES_POR_CHEFE + 1) * ANDARES_POR_CHEFE
             x["andar"] = min(porta, x["andar"] + r["andares"])
@@ -1645,7 +1662,7 @@ def avancar(x, eventos, historico, loja, hoje):
             nova["equipado"] = {k: v for k, v in x["equipado"].items() if v not in MALDITOS}  # a morte quebra a maldição
             return {**nova, "pacto_semana": x["pacto_semana"]}, avisos
         if x["andar"] // ANDARES_POR_RELIQUIA + x["baus"] > antes:
-            avisos.append(("Você achou um baú", "Escolha uma relíquia na Expedição (Ctrl+E)."))
+            avisos.append(("Você achou um baú", "Escolha uma bênção na Expedição (Ctrl+E)."))
         if r["dano"] > r["cura"]:
             avisos.append((f"Você levou {r['dano'] - r['cura']} de dano", f"Vida: {x['hp']}/{vida_maxima(x)}."))
         dia += timedelta(days=1)
@@ -2911,9 +2928,9 @@ class Ficha(Gtk.Window):
                    [self.casa(ICONES[i], EQUIPAMENTOS[i][1], self.ficha_do_item(i), self.classes_do_item(i))
                     for i in sorted(meus, key=lambda i: (ordem.index(EQUIPAMENTOS[i][0]), EQUIPAMENTOS[i][1]))],
                    "Nenhuma peça ainda.")
-        prateleira(f"Relíquias · {len(reliquias)} de {len(RELIQUIAS)}",
+        prateleira(f"Bênçãos · {len(reliquias)} de {len(RELIQUIAS)}",
                    [self.casa("✦", nome, f"{nome}: {efeito}") for k, (nome, efeito) in RELIQUIAS.items() if k in reliquias],
-                   "Nenhuma relíquia ainda: elas vêm dos baús.")
+                   "Nenhuma bênção ainda: elas vêm dos baús.")
         prateleira(f"Suprimentos · {len(suprimentos)} de {len(SUPRIMENTOS)}",
                    [self.casa(icone, nome, f"{nome}: {efeito}")
                     for k, (icone, nome, efeito, _) in SUPRIMENTOS.items() if k in suprimentos],
@@ -2978,13 +2995,11 @@ class Ficha(Gtk.Window):
         return botao
 
     def ficha_do_item(self, ident):
-        espaco, nome, *_, preco, requisito = EQUIPAMENTOS[ident]
-        raridade = "Amaldiçoado" if ident in MALDITOS else "Lendário" if not preco else "Raro" if requisito else "Comum"
-        return f"{nome} · {raridade} · {ESPACOS[espaco]}\n" + efeitos(ident).replace(" · ", "\n")
+        espaco, nome = EQUIPAMENTOS[ident][:2]
+        return f"{nome} · {RARIDADES[raridade_de(ident)]} · {ESPACOS[espaco]}\n" + efeitos(ident).replace(" · ", "\n")
 
     def classes_do_item(self, ident):
-        preco, requisito = EQUIPAMENTOS[ident][7:]
-        return ("maldito",) if ident in MALDITOS else ("lendario",) if not preco else ("raro",) if requisito else ()
+        return (raridade_de(ident),)
 
     def peca(self, ident, x):
         """Um item da mochila: clique veste ou tira."""
@@ -3058,7 +3073,7 @@ class Ficha(Gtk.Window):
     def vitrine(self, ident, meus, j):
         """Uma peça à venda: o que faz, quanto custa e o que falta para levar."""
         espaco, nome, *_, preco, requisito = EQUIPAMENTOS[ident]
-        raridade = "Amaldiçoado" if ident in MALDITOS else "Raro" if requisito else "Comum"
+        raridade = RARIDADES[raridade_de(ident)]
         falta = falta_para({"requisito": requisito}, j)
         detalhes = [raridade, ESPACOS[espaco]] + ([falta] if falta and ident not in meus else [])
         linha_ = self.linha_da_loja(
@@ -3073,7 +3088,7 @@ class Ficha(Gtk.Window):
         meus = posses(self.loja, x)
         pagina = self.coluna(f"Mercador de hoje · ◈ {j['moedas']} moedas")
         pagina.pack_start(rotulo("As peças trocam à meia-noite. Passe o mouse para ver o que cada uma faz; "
-                                 "lendários só caem de chefes.", "apagado"), False, False, 0)
+                                 "peças roxas só caem de chefes.", "apagado"), False, False, 0)
         grade = Gtk.Grid(column_spacing=24, row_spacing=10, column_homogeneous=True)
         for n, ident in enumerate(ofertas_do_dia(hoje)):
             grade.attach(self.vitrine(ident, meus, j), n % 2, n // 2, 1, 1)
@@ -3278,7 +3293,7 @@ class Ficha(Gtk.Window):
                          f"{previa['andares']} andar(es).")
         baus = ofertas(x)
         if baus:
-            escrever_(agora, "Baú! Escolha uma relíquia:", "hora", 6)
+            escrever_(agora, "Baú! Escolha uma bênção:", "hora", 6)
             for chave in baus:
                 agora.pack_start(self.carta(*RELIQUIAS[chave], lambda c=chave: self.abrir_bau(c)), False, False, 2)
         else:
