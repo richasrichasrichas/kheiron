@@ -1812,7 +1812,7 @@ class Janela(Gtk.ApplicationWindow):
         self.atualizar()
         return True
 
-    def abrir_ficha(self, aba="grafico"):
+    def abrir_ficha(self, aba="skills"):
         Ficha(self, aba).show_all()
 
     def tecla(self, _, ev):
@@ -1873,7 +1873,7 @@ class Radar(Gtk.DrawingArea):
         ordem = [k for partes in PILARES.values() for k in partes]  # vizinhas do mesmo pilar ficam juntas
         self.dados = [(SUBEIXOS[k], j["skills"][k][1], j["skills"][k][0]) for k in ordem]
         self.teto = teto_do_grafico([n for _, n, _ in self.dados])
-        self.set_size_request(760, 480)
+        self.set_size_request(470, 460)
         self.connect("draw", self.desenhar)
 
     def ponto(self, centro, raio, n):
@@ -1897,7 +1897,7 @@ class Radar(Gtk.DrawingArea):
     def desenhar(self, _, cr):
         largura, altura = self.get_allocated_width(), self.get_allocated_height()
         centro, total = (largura / 2, altura / 2), len(self.dados)
-        maximo = min(altura / 2 - 62, largura / 2 - 150)
+        maximo = min(altura / 2 - 62, largura / 2 - 112)
 
         for anel in range(4, 0, -1):  # teia, de fora para dentro
             self.poligono(cr, centro, [maximo * anel / 4] * total)
@@ -2045,7 +2045,7 @@ class Mapa(Gtk.DrawingArea):
 class Ficha(Gtk.Window):
     """Atributos, eixos de vida, conquistas, loja e mochila."""
 
-    def __init__(self, dona, aba="grafico"):
+    def __init__(self, dona, aba="skills"):
         super().__init__(title="Ficha e loja", transient_for=dona, modal=True)
         self.set_default_size(1000, 660)
         self.dona = dona
@@ -2463,8 +2463,10 @@ class Ficha(Gtk.Window):
             adiante.set_tooltip_text(" → ".join(FORMAS[j["classe"]["base"]]))
             grafico.pack_start(adiante, False, False, 0)
         grafico.pack_start(Radar(j), True, True, 0)
-        self.abas.add_titled(grafico, "grafico", "Gráfico")
-        self.abas.add_titled(self.grade_de_skills(j), "skills", "Skills")
+        skills = Gtk.Box(spacing=12)
+        skills.pack_start(grafico, True, True, 0)
+        skills.pack_start(self.grade_de_skills(j), False, False, 0)
+        self.abas.add_titled(skills, "skills", "Skills")
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
         self.abas.add_titled(self.pagina_expedicao(j), "expedicao", "Expedição")
         self.abas.add_titled(self.pagina_mapa(), "mapa", "Mapa")
