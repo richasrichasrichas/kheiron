@@ -20,16 +20,16 @@ Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e 
 
 Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   !m !d !e           média, difícil, épica (sem nada: fácil) → 10/25/50/100 XP, 5/12/25/50 moedas
-  #redes             skill: programacao redes financas organizacao esportes meditacao
-                     idiomas escrita artes musica
+  #redes             skill: programacao redes financas organizacao esportes meditacao idiomas escrita
+                     artes musica estudos culinaria marcenaria jardinagem costura vendas saude
+                     danca animais eletronica jogos pesca
   @int               atributo (for des con int sab car); sem isso, vem do subeixo
   d                  no item selecionado, troca a dificuldade
   F2                 edita o item selecionado (Enter salva, Esc desiste)
 Sem #skill, o seletor ao lado do campo vale; em "auto", repete a da última tarefa igual ou adivinha por palavras do título (PALAVRAS).
 Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), com patentes nos
-níveis 1, 10, 25, 50 e 99. A classe do personagem vem da intersecção dos pilares em foco
-(físico, mental, espiritual, criativo): físico = Bárbaro, mental = Mago, físico+espiritual = Paladino…
-Cada classe tem 5 formas (níveis 1, 10, 25, 50, 99) e ganha o epíteto da skill que se destaca.
+níveis 1, 10, 25, 50 e 99. Cada skill tem um job (nomes do Final Fantasy XIV) com 5 formas nesses
+níveis; vale o job da skill mais alta, e a Ficha mostra as 8 mais altas (todas em Personagem → Skills).
 Skill sem quest por 7 dias perde 2% do XP por dia, até a metade do máximo alcançado.
 "Dia de descanso" na loja (25 moedas) congela isso e a sequência, e cala a cobrança do dia.
 A loja também vende Poção de foco (dobra o XP de skill do dia), Selo de preservação (14 dias sem
@@ -39,8 +39,8 @@ Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e s
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
-Em Personagem → Equipamento você veste 10 peças e vê a mochila. Compra-se em Loja → Mercador, que troca
-as peças todo dia; as roxas caem de chefes e os amaldiçoados só saem com a morte. Cada família de arma tem uma propriedade (passe o mouse no item).
+Em Personagem → Equipamento você veste 13 peças e vê a mochila. Compra-se em Loja → Mercador, que troca
+as peças todo dia. A cor é a raridade (branco, rosa, verde, azul, roxo); as roxas caem de chefes e os amaldiçoados só saem com a morte. Cada família de arma tem uma propriedade (passe o mouse no item).
 A bolsa leva 2 suprimentos, um uso de cada por expedição.
 Em Personagem → Conquistas (100, em seis categorias), cada uma dá moedas e um título que você pode equipar.
 Ali também ficam o bestiário e a enciclopédia de eventos, objetos, salas e masmorras.
@@ -49,7 +49,7 @@ O chefe fica na Expedição (Ctrl+I também abre): há um a cada 5 andares da ex
 descida. Quest concluída causa dano igual ao XP (em dobro na skill fraca); derrotado, rende moedas.
 Ctrl+E abre a expedição (roguelike): tarefa deixada para trás tira vida, dia zerado cura, cada dia
 com quest é um andar, a cada 3 andares há um baú com bênçãos. Morrer reinicia só a expedição.
-Cada dia sorteia uma porta; a classe dá um poder por semana; um pacto por semana vale um baú
+Cada dia sorteia uma porta; o job dá um poder por semana; um pacto por semana vale um baú
 ou uma maldição. A aba Expedição mostra também o mapa e o diário.
 
 Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é atualizada a cada
