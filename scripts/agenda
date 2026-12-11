@@ -44,6 +44,8 @@ PASSO = 5            # minutos entre execuções do timer
 USO = 120            # minutos de uso entre cobranças
 FOLGA = 15           # minutos mínimos entre dois avisos
 SINAL_BARRA = 10     # "signal" do custom/agenda no waybar
+GOOGLE = os.path.expanduser("~/.local/state/agenda/google.json")  # escrito pelo agenda-google
+ORIGEM = {"aniversario": "♥", "feriado": "⚑", "google": "◇"}
 REPETE = (("", "uma vez"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
@@ -88,6 +90,15 @@ def carregar():
     except (OSError, ValueError):
         # arquivo estragado: guarda uma cópia em vez de sobrescrever
         os.replace(ARQUIVO, ARQUIVO + ".estragado")
+        return []
+
+
+def carregar_google():
+    """Itens do Google: só leitura, e nunca entram no eventos.json."""
+    try:
+        with open(GOOGLE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
         return []
 
 
@@ -190,22 +201,33 @@ def abertas(eventos, hoje):
     return de_hoje, [e["titulo"] for _, e in pendentes(eventos, hoje)]
 
 
-def mensagem(eventos, hoje):
+def novidades(externos, hoje):
+    """Linhas da manhã: aniversários de hoje e amanhã, compromissos de hoje."""
+    linhas = [f"♥ {e['titulo']}" if e.get("origem") == "aniversario"
+              else " ".join(p for p in (ORIGEM.get(e.get("origem"), "◇"), e.get("hora"), e["titulo"]) if p)
+              for e in do_dia(externos, hoje)]
+    linhas += [f"♥ amanhã: {e['titulo']}" for e in do_dia(externos, hoje + timedelta(days=1))
+               if e.get("origem") == "aniversario"]
+    return linhas[:5]
+
+
+def mensagem(eventos, hoje, externos=(), manha=False):
     """(título, corpo) da cobrança, ou None quando não há o que cobrar."""
     de_hoje, atrasadas = abertas(eventos, hoje)
     total = len(de_hoje) + len(atrasadas)
+    extras = novidades(externos, hoje) if manha else []
     if total:
         titulo = "1 tarefa esperando você" if total == 1 else f"{total} tarefas esperando você"
         linhas = [f"• {t}" for t in de_hoje] + [f"• {t} (atrasada)" for t in atrasadas]
         if len(linhas) > 4:
             linhas = linhas[:4] + [f"… e mais {len(linhas) - 4}"]
-        return titulo, "\n".join(linhas + ["Conclua, migre ou cancele."])
+        return titulo, "\n".join(linhas + ["Conclua, migre ou cancele."] + extras)
     if not do_dia(eventos, hoje):
-        return "Seu dia está em branco", "Planeje o dia: escreva ao menos uma tarefa (Super+A)."
-    return None
+        return "Seu dia está em branco", "\n".join(["Planeje o dia: escreva ao menos uma tarefa (Super+A)."] + extras)
+    return ("Hoje na agenda", "\n".join(extras)) if extras else None
 
 
-def decidir(agora, memoria, eventos, travado):
+def decidir(agora, memoria, eventos, travado, externos=()):
     """Chamada a cada PASSO minutos. Devolve (aviso ou None, abrir janela, memória nova)."""
     hoje = agora.date()
     m = dict(memoria)
@@ -221,7 +243,7 @@ def decidir(agora, memoria, eventos, travado):
         return None, False, m  # fica para a próxima volta
     m["faixas"] = m["faixas"] + novas  # horários perdidos saem juntos, num aviso só
     m["minutos"] = 0
-    aviso = mensagem(eventos, hoje)
+    aviso = mensagem(eventos, hoje, externos, FAIXAS[0] in novas)
     if aviso:
         m["ultimo"] = agora.isoformat(timespec="seconds")
     abrir = bool(aviso) and FAIXAS[-1] in novas and any(abertas(eventos, hoje))
@@ -249,20 +271,23 @@ def cobrar():
     except (OSError, ValueError):
         memoria = {}
     travado = subprocess.run(["pgrep", "-x", "hyprlock"], capture_output=True).returncode == 0
-    aviso, abrir, memoria = decidir(datetime.now(), memoria, carregar(), travado)
+    agora = datetime.now()
+    antes = memoria.get("faixas", []) if memoria.get("dia") == agora.date().isoformat() else []
+    aviso, abrir, memoria = decidir(agora, memoria, carregar(), travado, carregar_google())
+    manha = FAIXAS[0] in memoria["faixas"] and FAIXAS[0] not in antes
     os.makedirs(os.path.dirname(MEMORIA), mode=0o700, exist_ok=True)
     with open(MEMORIA, "w", encoding="utf-8") as f:
         json.dump(memoria, f)
     eu = os.path.realpath(__file__)
     if aviso:
-        solto(eu, "--avisar")
+        solto(eu, "--avisar", *(["--manha"] if manha else []))
     if abrir:
         solto(eu)
 
 
-def avisar():
+def avisar(manha=False):
     """Mostra o pop-up e abre a agenda se o botão for clicado."""
-    aviso = mensagem(carregar(), date.today())
+    aviso = mensagem(carregar(), date.today(), carregar_google(), manha)
     if not aviso:
         return
     escolha = subprocess.run(
@@ -291,13 +316,16 @@ def linha(evento, dia, prefixo="", ao_clicar=None):
     situacao = estado(evento, dia)
     caixa = Gtk.Box(spacing=8)
     caixa.pack_start(rotulo("★" if evento.get("prioridade") else " ", "hora", width_chars=2), False, False, 0)
-    sinal = ESTADO.get(situacao) or MARCA[tipo_de(evento)]
-    if ao_clicar:
+    sinal = ESTADO.get(situacao) or ORIGEM.get(evento.get("origem")) or MARCA[tipo_de(evento)]
+    if ao_clicar and not evento.get("externo"):
         marca = Gtk.Button(label=sinal, can_focus=False, tooltip_text="Concluir")
         marca.get_style_context().add_class("marca")
         marca.connect("clicked", lambda *_: ao_clicar(evento))
     else:
         marca = rotulo(sinal, "hora")
+        if ao_clicar:  # alinha com os botões
+            marca.set_size_request(24, -1)
+            marca.set_xalign(0.5)
     caixa.pack_start(marca, False, False, 0)
     quando = " ".join(p for p in (prefixo, evento.get("hora", "")) if p)
     if quando:
@@ -319,6 +347,9 @@ class Janela(Gtk.ApplicationWindow):
         super().__init__(application=app, title="Agenda")
         self.set_default_size(880, 600)
         self.eventos = carregar()
+        self.externos = carregar_google()
+        self.vigia = Gio.File.new_for_path(GOOGLE).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        self.vigia.connect("changed", lambda *_: self.recarregar_google())
 
         raiz = Gtk.Box(spacing=12, margin=14)
         self.add(raiz)
@@ -337,7 +368,8 @@ class Janela(Gtk.ApplicationWindow):
 
         legenda = self.placa(esquerda, expandir=True)
         for sinal, nome in (("•", "tarefa"), ("×", "feita  (Espaço)"), (">", "migrada  (>)"),
-                            ("<s> • </s>", "cancelada  (x)"), ("○", "evento"), ("–", "nota"), ("★", "prioridade  (*)")):
+                            ("<s> • </s>", "cancelada  (x)"), ("○", "evento"), ("–", "nota"), ("★", "prioridade  (*)"),
+                            ("♥", "aniversário"), ("⚑", "feriado"), ("◇", "do Google")):
             par = Gtk.Box(spacing=10)
             marca = rotulo("", "hora", width_chars=2)
             marca.set_markup(sinal)
@@ -413,11 +445,20 @@ class Janela(Gtk.ApplicationWindow):
         self.atualizar()
         self.campo.grab_focus()
 
+    def todos(self):
+        return self.eventos + self.externos
+
+    def recarregar_google(self):
+        novos = carregar_google()
+        if novos != self.externos:
+            self.externos = novos
+            self.atualizar()
+
     def marcar(self):
         ano, mes, _ = self.calendario.get_date()
         self.calendario.clear_marks()
         for d in range(1, calendar.monthrange(ano, mes + 1)[1] + 1):
-            if do_dia(self.eventos, date(ano, mes + 1, d)):
+            if do_dia(self.todos(), date(ano, mes + 1, d)):
                 self.calendario.mark_day(d)
 
     def atualizar(self):
@@ -426,7 +467,7 @@ class Janela(Gtk.ApplicationWindow):
         for lista in (self.lista, self.futuros):
             for filho in lista.get_children():
                 lista.remove(filho)
-        for e in do_dia(self.eventos, dia):
+        for e in do_dia(self.todos(), dia):
             self.lista.add(linha(e, dia, ao_clicar=lambda ev: self.mudar(ev, "feito")))
 
         def curta(d):
@@ -437,7 +478,7 @@ class Janela(Gtk.ApplicationWindow):
             self.futuros.add(linha(e, d, curta(d)))
         for n in range(1, 15):
             d = date.today() + timedelta(days=n)
-            for e in do_dia(self.eventos, d):
+            for e in do_dia(self.todos(), d):
                 if not estado(e, d):
                     self.futuros.add(linha(e, d, curta(d)))
         self.nome_abaixo.set_text(f"{len(atrasadas)} pendente(s) e próximos 14 dias" if atrasadas
@@ -456,6 +497,8 @@ class Janela(Gtk.ApplicationWindow):
 
     def mudar(self, evento, novo):
         """Conclui, cancela, prioriza ou migra o item do dia aberto."""
+        if evento.get("externo"):
+            return
         dia = self.dia()
         if novo == "prioridade":
             evento["prioridade"] = not evento.get("prioridade")
@@ -492,6 +535,8 @@ class Janela(Gtk.ApplicationWindow):
         if escolhido is None:
             return False
         evento = escolhido.evento
+        if evento.get("externo"):
+            return True
         if evento.get("repete"):
             pergunta = Gtk.MessageDialog(transient_for=self, modal=True, buttons=Gtk.ButtonsType.OK_CANCEL,
                                          text=f"Apagar “{evento['titulo']}” e todas as repetições?")
@@ -555,7 +600,7 @@ if __name__ == "__main__":
     if "--cobrar" in sys.argv:
         sys.exit(cobrar())
     if "--avisar" in sys.argv:
-        sys.exit(avisar())
+        sys.exit(avisar("--manha" in sys.argv))
     if "--barra" in sys.argv:
         print(json.dumps(barra(carregar(), date.today()), ensure_ascii=False))
         sys.exit()
