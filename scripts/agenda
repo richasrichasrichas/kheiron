@@ -18,6 +18,9 @@ Alt+← → muda o dia · Ctrl+H hoje · Esc fecha.
 Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e a cada 2h de uso;
 às 22h, se sobrar tarefa, a janela abre sozinha. Opções: --cobrar, --avisar, --barra.
 
+Jogo: tarefa feita vale 10 XP (★ vale 20); dia limpo (3+ feitas e nada aberto) dá +20.
+Sequência = dias seguidos com ao menos uma tarefa feita. Tudo é calculado das tarefas.
+
 Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é atualizada a cada
 gravação e lembra também o que foi apagado. Itens do Google não entram.
 """
@@ -51,6 +54,13 @@ SINAL_BARRA = 10     # "signal" do custom/agenda no waybar
 BANCO = os.path.expanduser("~/.local/share/agenda/agenda.db")
 GOOGLE = os.path.expanduser("~/.local/state/agenda/google.json")  # escrito pelo agenda-google
 ORIGEM = {"aniversario": "♥", "feriado": "⚑", "google": "◇"}
+TITULOS = ("Aprendiz", "Escriba", "Cronista", "Arquivista", "Mestre do diário", "Lenda")
+CONQUISTAS = (("Primeiro traço", "concluir 1 tarefa", lambda j: j["feitas"] >= 1),
+              ("Dia limpo", "zerar um dia com 3 ou mais tarefas", lambda j: j["limpos"] >= 1),
+              ("Semana viva", "7 dias seguidos", lambda j: j["recorde"] >= 7),
+              ("Mês inteiro", "30 dias seguidos", lambda j: j["recorde"] >= 30),
+              ("O que importa", "concluir 10 prioridades", lambda j: j["prioridades"] >= 10),
+              ("Centena", "concluir 100 tarefas", lambda j: j["feitas"] >= 100))
 REPETE = (("", "uma vez"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
@@ -64,6 +74,10 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 .apagado { color: #a8987a; }
 .hora { color: #e6c88a; font-weight: 600; }
 .feito { color: #8a7a60; }
+progressbar trough { min-height: 8px; border-radius: 999px; background-color: rgba(0,0,0,0.35);
+    border: 1px solid rgba(245,236,217,0.07); border-top-color: rgba(245,236,217,0.30); }
+progressbar progress { min-height: 8px; border-radius: 999px; border: none;
+    background-image: linear-gradient(to right, #8f7142, #e6c88a); }
 button.marca { background: transparent; border-color: transparent; padding: 0; min-width: 24px; min-height: 0;
                color: #e6c88a; font-size: 18px; font-weight: 700; }
 calendar { background: transparent; color: #f0e4cc; border: none; padding: 4px; font-size: 15px; }
@@ -166,6 +180,9 @@ def numeros(hoje):
     linhas.append("\nEscritos por mês:")
     linhas += [f"  {mes}  {total}" for mes, total in meses]
     banco.close()
+    j = jogo(carregar(), hoje)
+    linhas.append(f"\nJogo: nível {j['nivel']} ({j['titulo']}), {j['xp']} XP · sequência {j['sequencia']}, "
+                  f"recorde {j['recorde']} · conquistas {len(j['conquistas'])}/{len(CONQUISTAS)}")
     return "\n".join(linhas)
 
 
@@ -275,6 +292,52 @@ def pendentes(eventos, hoje):
     return sorted(((d, e) for d, e in atrasadas if not estado(e, d)), key=lambda par: par[0])
 
 
+def marco(nivel):
+    """XP total para chegar ao nível: 0, 100, 250, 450, 700…"""
+    return 25 * (nivel - 1) * (nivel + 2)
+
+
+def jogo(eventos, hoje):
+    feitos = {}  # dia -> tarefas concluídas
+    for e in eventos:
+        if tipo_de(e) == "tarefa" and e.get("origem") != "aniversario":
+            for dia, situacao in e.get("estados", {}).items():
+                if situacao == "feito":
+                    feitos.setdefault(date.fromisoformat(dia), []).append(e)
+    feitas = sum(len(v) for v in feitos.values())
+    prioridades = sum(1 for v in feitos.values() for e in v if e.get("prioridade"))
+    limpos = sum(1 for d, v in feitos.items() if d <= hoje and len(v) >= 3
+                 and all(estado(e, d) for e in do_dia(eventos, d) if tipo_de(e) == "tarefa"))
+    xp = 10 * feitas + 10 * prioridades + 20 * limpos
+    nivel = 1
+    while xp >= marco(nivel + 1):
+        nivel += 1
+    recorde = corrida = 0
+    anterior = None
+    for d in sorted(d for d in feitos if d <= hoje):
+        corrida = corrida + 1 if anterior and (d - anterior).days == 1 else 1
+        recorde, anterior = max(recorde, corrida), d
+    # a sequência segue viva enquanto o dia de hoje não acaba
+    sequencia = corrida if anterior and (hoje - anterior).days <= 1 else 0
+    j = {"feitas": feitas, "prioridades": prioridades, "limpos": limpos, "xp": xp, "nivel": nivel,
+         "titulo": TITULOS[min(nivel, len(TITULOS)) - 1], "no_nivel": xp - marco(nivel),
+         "do_nivel": marco(nivel + 1) - marco(nivel), "sequencia": sequencia, "recorde": recorde,
+         "hoje": len(feitos.get(hoje, []))}
+    j["conquistas"] = [nome for nome, _, vale in CONQUISTAS if vale(j)]
+    return j
+
+
+def subidas(antes, depois):
+    """Avisos do que foi ganho entre duas fotos do jogo."""
+    avisos = []
+    if depois["nivel"] > antes["nivel"]:
+        avisos.append((f"Nível {depois['nivel']}: {depois['titulo']}", f"{depois['xp']} XP no total."))
+    for nome in depois["conquistas"]:
+        if nome not in antes["conquistas"]:
+            avisos.append((f"Conquista: {nome}", next(d for n, d, _ in CONQUISTAS if n == nome).capitalize() + "."))
+    return avisos
+
+
 def abertas(eventos, hoje):
     """(tarefas de hoje sem solução, tarefas atrasadas), como textos."""
     de_hoje = [e["titulo"] for e in do_dia(eventos, hoje) if tipo_de(e) == "tarefa" and not estado(e, hoje)]
@@ -307,6 +370,9 @@ def mensagem(eventos, hoje, externos=(), manha=False):
         linhas = [f"• {t}" for t in de_hoje] + [f"• {t} (atrasada)" for t in atrasadas]
         if len(linhas) > 4:
             linhas = linhas[:4] + [f"… e mais {len(linhas) - 4}"]
+        j = jogo(eventos, hoje)
+        if j["sequencia"] and not j["hoje"]:
+            linhas.append(f"Sua sequência de {j['sequencia']} dia(s) acaba hoje.")
         return titulo, "\n".join(linhas + ["Conclua, migre ou cancele."] + extras)
     if not [e for e in do_dia(eventos, hoje) if e.get("origem") != "aniversario"]:
         return "Seu dia está em branco", "\n".join(["Planeje o dia: escreva ao menos uma tarefa (Super+A)."] + extras)
@@ -431,7 +497,7 @@ def linha(evento, dia, prefixo="", ao_clicar=None):
 class Janela(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Agenda")
-        self.set_default_size(880, 600)
+        self.set_default_size(880, 610)
         self.eventos = carregar()
         self.externos = carregar_google()
         self.vigia = Gio.File.new_for_path(GOOGLE).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
@@ -452,16 +518,27 @@ class Janela(Gtk.ApplicationWindow):
         hoje.connect("clicked", lambda *_: self.ir(date.today()))
         placa.pack_start(hoje, False, False, 6)
 
+        placar = self.placa(esquerda)
+        self.nivel = rotulo("", "hora")
+        self.barra_xp = Gtk.ProgressBar()
+        self.sequencia = rotulo("", "apagado")
+        self.premios = rotulo("", "apagado")
+        for peca in (self.nivel, self.barra_xp, self.sequencia, self.premios):
+            placar.pack_start(peca, False, False, 3)
+
         legenda = self.placa(esquerda, expandir=True)
-        for sinal, nome in (("•", "tarefa"), ("×", "feita  (Espaço)"), (">", "migrada  (>)"),
-                            ("<s> • </s>", "cancelada  (x)"), ("○", "evento"), ("–", "nota"), ("★", "prioridade  (*)"),
-                            ("♥", "aniversário"), ("⚑", "feriado"), ("◇", "do Google")):
-            par = Gtk.Box(spacing=10)
+        grade = Gtk.Grid(column_spacing=6, row_spacing=2, column_homogeneous=True)
+        legenda.pack_start(grade, False, False, 0)
+        itens = (("•", "tarefa"), ("×", "feita (Espaço)"), (">", "migrada (>)"), ("<s> • </s>", "cancelada (x)"),
+                 ("★", "prioridade (*)"), ("○", "evento"), ("–", "nota"), ("♥", "aniversário"),
+                 ("⚑", "feriado"), ("◇", "do Google"))
+        for n, (sinal, nome) in enumerate(itens):
+            par = Gtk.Box(spacing=4)
             marca = rotulo("", "hora", width_chars=2)
             marca.set_markup(sinal)
             par.pack_start(marca, False, False, 0)
             par.pack_start(rotulo(nome, "apagado"), False, False, 0)
-            legenda.pack_start(par, False, False, 1)
+            grade.attach(par, n % 2, n // 2, 1, 1)
 
         direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         raiz.pack_start(direita, True, True, 0)
@@ -570,6 +647,14 @@ class Janela(Gtk.ApplicationWindow):
         self.nome_abaixo.set_text(f"{len(atrasadas)} pendente(s) e próximos 14 dias" if atrasadas
                                   else "Próximos 14 dias")
         self.trazer.set_visible(bool(atrasadas))
+        j = jogo(self.eventos, date.today())
+        self.nivel.set_text(f"Nível {j['nivel']} · {j['titulo']}")
+        self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
+        self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
+        self.sequencia.set_text(f"Sequência: {j['sequencia']} dia(s) · recorde {j['recorde']}")
+        self.premios.set_text(f"Conquistas: {len(j['conquistas'])}/{len(CONQUISTAS)} · {j['xp']} XP")
+        self.premios.set_tooltip_text("\n".join(f"{'★' if nome in j['conquistas'] else '☆'} {nome}: {como}"
+                                                for nome, como, _ in CONQUISTAS))
         self.lista.show_all()
         self.futuros.show_all()
         self.marcar()
@@ -586,6 +671,7 @@ class Janela(Gtk.ApplicationWindow):
         if evento.get("externo"):
             return
         dia = self.dia()
+        antes = jogo(self.eventos, date.today())
         if novo == "prioridade":
             evento["prioridade"] = not evento.get("prioridade")
         elif novo == "migrado":
@@ -597,6 +683,8 @@ class Janela(Gtk.ApplicationWindow):
         salvar(self.eventos)
         self.atualizar()
         self.selecionar(evento["id"])
+        for titulo, corpo in subidas(antes, jogo(self.eventos, date.today())):
+            subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo])
 
     def migrar_pendentes(self):
         for d, e in pendentes(self.eventos, date.today()):
