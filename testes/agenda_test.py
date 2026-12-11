@@ -527,11 +527,52 @@ class Equipamento(Base):
     def test_chefes_derrubam_lendarios_sem_repetir(self):
         vitorias = [{"skill": "redes", "andar": 5 * n, "dia": dia(n).isoformat()} for n in range(1, 8)]
         caidos = a.saques_de_chefe(vitorias)
-        self.assertEqual((len(caidos), len(set(caidos))), (5, 5))
+        self.assertEqual((len(caidos), len(set(caidos))), (6, 6))
         self.assertEqual(a.saques_de_chefe(vitorias[:3]), caidos[:3])
         self.assertTrue(all(not a.EQUIPAMENTOS[i][7] for i in caidos))
         x = {**a.nova_expedicao(HOJE), "vitorias": vitorias[:1]}
         self.assertEqual(a.posses({"compras": []}, x), set(caidos[:1]))
+
+
+class Bolsa(Base):
+    def test_dois_espacos_um_uso_por_expedicao(self):
+        x = {**a.nova_expedicao(HOJE), "hp": 50}
+        self.assertFalse(a.guardar_na_bolsa(x, "pocao", 39))
+        self.assertTrue(a.guardar_na_bolsa(x, "pocao", 40))
+        self.assertTrue(a.guardar_na_bolsa(x, "corda", 999))
+        self.assertFalse(a.guardar_na_bolsa(x, "chave", 999))  # cheia
+        self.assertEqual(x["ouro"], -110)
+        self.assertTrue(a.usar_da_bolsa(x, 0, [], HOJE))
+        self.assertEqual(x["hp"], 80)
+        self.assertFalse(a.usar_da_bolsa(x, 0, [], HOJE))
+        self.assertFalse(a.devolver_da_bolsa(x, 0))
+        self.assertFalse(a.guardar_na_bolsa(x, "chave", 999))  # o usado continua ocupando
+        self.assertTrue(a.devolver_da_bolsa(x, 1))
+        self.assertEqual((x["ouro"], x["bolsa"][1]), (-40, None))
+
+    def test_nao_gasta_a_toa_e_efeitos(self):
+        x = a.nova_expedicao(HOJE)
+        for n, item in enumerate(("bomba", "antidoto")):
+            a.guardar_na_bolsa(x, item, 999)
+            self.assertFalse(a.usar_da_bolsa(x, n, [], HOJE))
+        x["chefe"] = {"skill": "redes", "andar": 5, "vida": 100, "dano": 0}
+        x["maldicoes"] = ["peso"]
+        self.assertTrue(a.usar_da_bolsa(x, 0, [], HOJE))
+        self.assertTrue(a.chefe_ao_vivo(x, [], HOJE)["derrotado"])
+        self.assertTrue(a.usar_da_bolsa(x, 1, [], HOJE))
+        self.assertEqual(x["maldicoes"], [])
+        x = {**a.nova_expedicao(HOJE), "andar": 4}
+        a.guardar_na_bolsa(x, "corda", 999)
+        a.guardar_na_bolsa(x, "fumaca", 999)
+        self.assertTrue(a.usar_da_bolsa(x, 0, [], HOJE))
+        self.assertEqual((x["andar"], x["chefe"]["andar"]), (5, 5))
+        self.assertTrue(a.usar_da_bolsa(x, 1, [], HOJE))
+        self.assertEqual(a.contas_do_dia(x, HOJE, [], [], set())["dano"], 0)
+
+    def test_morte_renova_a_bolsa(self):
+        x = {**a.nova_expedicao(HOJE), "hp": 1, "bolsa": [{"item": "pocao", "usado": True}, {"item": "chave", "usado": False}]}
+        novo, _ = a.avancar(x, [], [], {"premios": [], "compras": []}, HOJE + timedelta(2))
+        self.assertEqual(novo["bolsa"], [None, {"item": "chave", "usado": False}])
 
 
 if __name__ == "__main__":

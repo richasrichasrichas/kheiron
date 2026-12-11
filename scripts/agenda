@@ -39,7 +39,8 @@ Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e s
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
-Em Personagem → Equipamento você veste 5 itens (golpe, defesa, cura); os lendários caem de chefes.
+Em Personagem → Equipamento você veste 6 itens (golpe, defesa, cura); os lendários caem de chefes.
+A bolsa leva 2 suprimentos, um uso de cada por expedição.
 Em Personagem → Conquistas (100, em seis categorias), cada uma dá moedas e um título que você pode equipar.
 Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
 Ctrl+I abre o chefe: há um a cada 5 andares da expedição, cada vez mais forte, e ele bloqueia a
@@ -353,10 +354,14 @@ CATALOGO = (
 VERSAO_CATALOGO = 3
 RETIRADOS = ("Teclado rúnico", "Grimório das teias", "Botas do corredor", "Anel do sábio", "Ampulheta do arquivista",
              "Pincel encantado", "Alaúde antigo")  # viraram equipamento
-ESPACOS = {"arma": "Arma", "cabeca": "Cabeça", "corpo": "Corpo", "pes": "Pés", "amuleto": "Amuleto"}
+ESPACOS = {"cabeca": "Cabeça", "arma": "Arma", "corpo": "Corpo", "escudo": "Escudo", "pes": "Pés",
+           "amuleto": "Amuleto"}
 # id: (espaço, nome, % golpe no chefe, % menos dano, cura extra, atributo, bônus, preço, requisito)
 # preço 0 = só cai de chefe
 EQUIPAMENTOS = {
+    "tampa": ("escudo", "Tampa de panela", 0, 8, 0, "", 0, 70, None),
+    "ordem": ("escudo", "Escudo da Ordem", 0, 15, 2, "con", 2, 300, ("organizacao", 10)),
+    "egide": ("escudo", "Égide", 0, 30, 0, "car", 3, 0, None),
     "pena": ("arma", "Pena afiada", 10, 0, 0, "", 0, 80, None),
     "teclado": ("arma", "Teclado rúnico", 25, 0, 0, "int", 2, 300, ("programacao", 10)),
     "lamina": ("arma", "Lâmina do Prazo Final", 50, 0, 0, "for", 3, 0, None),
@@ -373,6 +378,18 @@ EQUIPAMENTOS = {
     "medalhao": ("amuleto", "Medalhão do bardo", 10, 0, 3, "car", 2, 300, ("musica", 10)),
     "relogio": ("amuleto", "Vira-Tempo", 20, 10, 5, "con", 3, 0, None)}
 DEFESA_MAXIMA = 60
+ICONES = {"pena": "🪶", "teclado": "⌨️", "lamina": "🗡️", "capuz": "🧢", "tiara": "💠", "coroa": "👑",
+          "colete": "🦺", "manto": "🧥", "armadura": "🥋", "tenis": "👟", "botas": "🥾", "hermes": "👡",
+          "fita": "🎗️", "medalhao": "🏅", "relogio": "⏳", "tampa": "🍳", "ordem": "🛡️", "egide": "🔱"}
+VAZIOS = {"cabeca": "👤", "arma": "✊", "corpo": "👕", "escudo": "✋", "pes": "👣", "amuleto": "⭕"}
+# o que vai na bolsa: 2 espaços, cada um se usa uma vez por expedição. id: (ícone, nome, efeito, preço)
+SUPRIMENTOS = {
+    "pocao": ("🧪", "Poção de cura", "Cura 30 de vida.", 40),
+    "bomba": ("💣", "Bomba", "100 de dano no chefe.", 60),
+    "fumaca": ("🌫️", "Bomba de fumaça", "Hoje nada tira a sua vida.", 50),
+    "corda": ("🪢", "Corda", "Desce um andar agora.", 70),
+    "chave": ("🗝️", "Chave mestra", "Abre um baú agora.", 90),
+    "antidoto": ("🌿", "Antídoto", "Tira uma maldição.", 45)}
 REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
@@ -412,6 +429,13 @@ button:hover { background-color: rgba(230,200,138,0.22); }
 button:disabled, button:disabled label { color: #6f6250; border-top-color: rgba(245,236,217,0.10); }
 button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
+button.casa { padding: 2px; border-width: 2px; border-color: rgba(245,236,217,0.16); border-radius: 8px;
+              background-color: rgba(0,0,0,0.42); }
+button.casa.raro { border-color: #6f93b8; }
+button.casa.lendario { border-color: #e6b84e; }
+button.casa.vestido { background-color: rgba(230,200,138,0.30); }
+button.casa:hover { background-color: rgba(230,200,138,0.22); }
+button.casa.vazio { border-color: rgba(245,236,217,0.09); background-color: rgba(0,0,0,0.20); }
 """
 
 
@@ -947,6 +971,54 @@ def efeitos(ident):
     return " · ".join(partes)
 
 
+def guardar_na_bolsa(x, ident, moedas):
+    """Compra um suprimento e põe no primeiro espaço livre da bolsa."""
+    preco = SUPRIMENTOS[ident][3]
+    if None not in x["bolsa"] or moedas < preco:
+        return False
+    bolsa = list(x["bolsa"])
+    bolsa[bolsa.index(None)] = {"item": ident, "usado": False}
+    x["bolsa"] = bolsa
+    x["ouro"] -= preco
+    return True
+
+
+def devolver_da_bolsa(x, n):
+    """Devolve um item ainda não usado, com o dinheiro de volta."""
+    espaco = x["bolsa"][n]
+    if not espaco or espaco["usado"]:
+        return False
+    x["ouro"] += SUPRIMENTOS[espaco["item"]][3]
+    x["bolsa"] = [None if i == n else e for i, e in enumerate(x["bolsa"])]
+    return True
+
+
+def usar_da_bolsa(x, n, historico, hoje):
+    """Usa o item do espaço n. Devolve False se ele não faria nada agora."""
+    espaco = x["bolsa"][n]
+    if not espaco or espaco["usado"]:
+        return False
+    item = espaco["item"]
+    if item == "pocao" and x["hp"] < vida_maxima(x):
+        x["hp"] = min(vida_maxima(x), x["hp"] + 30)
+    elif item == "bomba" and x["chefe"] and not chefe_ao_vivo(x, historico, hoje)["derrotado"]:
+        x["chefe"] = {**x["chefe"], "dano": x["chefe"]["dano"] + 100}
+    elif item == "fumaca" and x["fumaca"] != hoje.isoformat():
+        x["fumaca"] = hoje.isoformat()
+    elif item == "corda" and not x["chefe"]:
+        x["andar"] += 1
+        if x["andar"] % ANDARES_POR_CHEFE == 0:
+            x["chefe"] = novo_chefe(historico, hoje, x["andar"], x["inicio"])
+    elif item == "chave" and len(x["reliquias"]) < len(RELIQUIAS):
+        x["baus"] += 1
+    elif item == "antidoto" and x["maldicoes"]:
+        x["maldicoes"] = x["maldicoes"][1:]
+    else:
+        return False
+    x["bolsa"] = [{**e, "usado": True} if i == n else e for i, e in enumerate(x["bolsa"])]
+    return True
+
+
 def golpe_em(chefe, registros):
     """Dano que as quests causam: o XP delas, em dobro na skill fraca do chefe."""
     return sum(r["xp"] * (2 if r.get("subeixo") == chefe["skill"] else 1) for r in registros)
@@ -1071,7 +1143,8 @@ def nova_expedicao(hoje, cemiterio=(), vitorias=(), ouro=0, equipado=()):
     return {"inicio": hoje.isoformat(), "fechado": (hoje - timedelta(days=1)).isoformat(), "hp": VIDA, "andar": 0,
             "chefes": 0, "chefe": None, "reliquias": [], "escolhas": 0, "baus": 0, "diario": [], "mercador": "",
             "poder": None, "pacto": None, "pacto_semana": "", "maldicoes": [],
-            "cemiterio": list(cemiterio), "vitorias": list(vitorias), "ouro": ouro, "equipado": dict(equipado)}
+            "cemiterio": list(cemiterio), "vitorias": list(vitorias), "ouro": ouro, "equipado": dict(equipado),
+            "bolsa": [None, None], "fumaca": ""}
 
 
 def vida_maxima(x):
@@ -1129,7 +1202,7 @@ def contas_do_dia(x, dia, eventos, historico, descanso):
         cura += vestido["cura"]
         cura += 5 if "cantil" in tem else 0
         cura -= 5 if "ferida" in mal else 0
-    if poder == "barreira":
+    if poder == "barreira" or x.get("fumaca") == iso:
         dano = 0
     return {"dia": iso, "porta": porta, "dano": dano, "cura": max(0, int(cura)), "andares": andares,
             "golpe": golpe, "vencido": vencido, "ouro": ouro, "baus": baus, "descanso": parado,
@@ -1214,6 +1287,8 @@ def avancar(x, eventos, historico, loja, hoje):
                      "reliquias": x["reliquias"], "morto_por": (x["chefe"] or {}).get("skill")}
             avisos.append(("Você morreu", f"Andar {x['andar']}. Uma nova expedição começa hoje."))
             nova = nova_expedicao(hoje, x["cemiterio"] + [tumba], x["vitorias"], x["ouro"], x["equipado"])
+            # a morte renova os dois espaços; o que não foi usado continua com você
+            nova["bolsa"] = [e if e and not e["usado"] else None for e in x["bolsa"]]
             return {**nova, "pacto_semana": x["pacto_semana"]}, avisos
         if x["andar"] // ANDARES_POR_RELIQUIA + x["baus"] > antes:
             avisos.append(("Você achou um baú", "Escolha uma relíquia na Expedição (Ctrl+E)."))
@@ -2413,50 +2488,129 @@ class Ficha(Gtk.Window):
         if equipar(self.loja, nome, jogo(self.dona.eventos, date.today(), self.loja)):
             self.gravar()
 
+    def casa(self, icone, nome, dica, classes=(), ao_clicar=None, ao_devolver=None, rodape=""):
+        """Um quadrado de inventário: ícone grande, legenda pequena, detalhes ao passar o mouse."""
+        botao = Gtk.Button(tooltip_text=dica, sensitive=True)
+        for classe in ("casa",) + tuple(classes):
+            botao.get_style_context().add_class(classe)
+        dentro = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+        figura = Gtk.Label(use_markup=True, label=f"<span size='19000'>{icone}</span>")
+        figura.set_opacity(0.30 if "vazio" in classes else 1)
+        dentro.pack_start(figura, False, False, 0)
+        dentro.pack_start(Gtk.Label(use_markup=True, label=f"<span size='7800'>{GLib.markup_escape_text(nome)}</span>",
+                                    ellipsize=Pango.EllipsizeMode.END, max_width_chars=13), False, False, 0)
+        if rodape:
+            dentro.pack_start(Gtk.Label(use_markup=True,
+                                        label=f"<span size='7800' foreground='#e6c88a'>{rodape}</span>"), False, False, 0)
+        botao.add(dentro)
+        botao.set_size_request(94, 80)
+        if ao_clicar:
+            botao.connect("clicked", lambda *_: ao_clicar())
+        if ao_devolver:
+            botao.connect("button-press-event", lambda _, ev: ev.button == 3 and (ao_devolver() or True))
+        return botao
+
+    def ficha_do_item(self, ident):
+        _, nome, *_, preco, requisito = EQUIPAMENTOS[ident]
+        raridade = "Lendário" if not preco else "Raro" if requisito else "Comum"
+        return f"{nome} · {raridade} · {ESPACOS[EQUIPAMENTOS[ident][0]]}\n{efeitos(ident)}"
+
+    def classes_do_item(self, ident):
+        preco, requisito = EQUIPAMENTOS[ident][7:]
+        return ("lendario",) if not preco else ("raro",) if requisito else ()
+
     def pagina_equipamento(self, j):
         x = carregar_expedicao(date.today())
         meus, soma = posses(self.loja, x), dos_equipados(x)
-        caixa = self.coluna(f"Equipamento · +{soma['golpe']}% golpe · −{soma['defesa']}% dano · "
-                            f"+{soma['cura']} cura · ◈ {j['moedas']}")
-        grade = Gtk.Grid(column_spacing=14, row_spacing=10, valign=Gtk.Align.START)
-        for linha_, (espaco, nome_do_espaco) in enumerate(ESPACOS.items()):
-            grade.attach(rotulo(nome_do_espaco, "hora", width_chars=8), 0, linha_, 1, 1)
-            itens = [i for i, p in EQUIPAMENTOS.items() if p[0] == espaco]
-            for coluna, ident in enumerate(itens, 1):
-                _, nome, _, _, _, _, _, preco, requisito = EQUIPAMENTOS[ident]
-                vestido, tem = x["equipado"].get(espaco) == ident, ident in meus
+        pagina = Gtk.Box(spacing=12)
+
+        # o boneco: espaços dispostos em volta do corpo, e a bolsa embaixo
+        boneco = self.coluna("Equipado")
+        corpo = Gtk.Grid(column_spacing=6, row_spacing=6, halign=Gtk.Align.CENTER)
+        lugares = {"cabeca": (1, 0), "amuleto": (2, 0), "arma": (0, 1), "corpo": (1, 1), "escudo": (2, 1), "pes": (1, 2)}
+        for espaco, (coluna, linha_) in lugares.items():
+            ident = x["equipado"].get(espaco)
+            if ident:
+                casa = self.casa(ICONES[ident], EQUIPAMENTOS[ident][1], self.ficha_do_item(ident) + "\nClique para tirar.",
+                                 self.classes_do_item(ident), lambda i=ident: self.trajar(i))
+            else:
+                casa = self.casa(VAZIOS[espaco], ESPACOS[espaco], f"{ESPACOS[espaco]}: vazio", ("vazio",))
+            corpo.attach(casa, coluna, linha_, 1, 1)
+        boneco.pack_start(corpo, False, False, 4)
+        boneco.pack_start(rotulo(f"+{soma['golpe']}% golpe · −{soma['defesa']}% dano · +{soma['cura']} cura",
+                                 "hora", halign=Gtk.Align.CENTER), False, False, 4)
+        boneco.pack_start(rotulo("Bolsa · um uso de cada por expedição", "apagado", halign=Gtk.Align.CENTER), False, False, 4)
+        bolsa = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+        for n, guardado in enumerate(x["bolsa"]):
+            if not guardado:
+                casa = self.casa("🎒", "Vazio", "Escolha um suprimento ao lado.", ("vazio",))
+            elif guardado["usado"]:
+                casa = self.casa(SUPRIMENTOS[guardado["item"]][0], "Usado", "Volta na próxima expedição.", ("vazio",))
+            else:
+                icone, nome, efeito, _ = SUPRIMENTOS[guardado["item"]]
+                casa = self.casa(icone, nome, f"{nome}: {efeito}\nClique para usar · botão direito devolve.",
+                                 ("vestido",), lambda i=n: self.sacar(i), lambda i=n: self.devolver(i))
+            bolsa.pack_start(casa, False, False, 0)
+        boneco.pack_start(bolsa, False, False, 0)
+        pagina.pack_start(boneco, False, False, 0)
+
+        arsenal = self.coluna(f"Arsenal · ◈ {j['moedas']}")
+        grade = Gtk.Grid(column_spacing=6, row_spacing=6, halign=Gtk.Align.CENTER)
+        for coluna, espaco in enumerate(ESPACOS):
+            grade.attach(rotulo(ESPACOS[espaco], "apagado", halign=Gtk.Align.CENTER), coluna, 0, 1, 1)
+            pecas = sorted((i for i, p in EQUIPAMENTOS.items() if p[0] == espaco),
+                           key=lambda i: (not EQUIPAMENTOS[i][7], EQUIPAMENTOS[i][7]))  # comum, raro, lendário
+            for linha_, ident in enumerate(pecas, 1):
+                _, nome, *_, preco, requisito = EQUIPAMENTOS[ident]
                 falta = falta_para({"requisito": requisito}, j)
-                if vestido:
-                    acao, pode, ao_clicar = "✓", True, self.trajar
-                elif tem:
-                    acao, pode, ao_clicar = "Vestir", True, self.trajar
+                classes, dica = self.classes_do_item(ident), self.ficha_do_item(ident)
+                if ident in meus:
+                    usando = x["equipado"].get(espaco) == ident
+                    casa = self.casa(ICONES[ident], nome, dica + ("\nClique para tirar." if usando else "\nClique para vestir."),
+                                     classes + (("vestido",) if usando else ()), lambda i=ident: self.trajar(i),
+                                     rodape="vestido" if usando else "seu")
+                elif not preco:
+                    casa = self.casa("❔", "Lendário", "Um item lendário. Derrote chefes para achá-lo.",
+                                     classes + ("vazio",), rodape="chefe")
                 else:
-                    acao, pode, ao_clicar = (f"◈ {preco}" if preco else "chefe"), bool(preco) and not falta \
-                        and j["moedas"] >= preco, self.adquirir
-                nota = "só cai de chefe" if not preco and not tem else "" if tem else falta or ""
-                carta = Gtk.Box(spacing=6, hexpand=True)
-                textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
-                textos.pack_start(rotulo(("★ " if vestido else "") + nome, "hora" if vestido else None,
-                                         ellipsize=Pango.EllipsizeMode.END, max_width_chars=22), False, False, 0)
-                for texto in (efeitos(ident), nota):
-                    textos.pack_start(rotulo(texto, "apagado", wrap=True, max_width_chars=26), False, False, 0)
-                carta.pack_start(textos, True, True, 0)
-                botao = Gtk.Button(label=acao, sensitive=pode, valign=Gtk.Align.CENTER)
-                botao.connect("clicked", lambda _, i=ident, f=ao_clicar: f(i))
-                carta.pack_end(botao, False, False, 0)
-                grade.attach(carta, coluna, linha_, 1, 1)
-        caixa.pack_start(grade, False, False, 6)
-        caixa.pack_start(rotulo("Só o que está vestido vale. Chefes derrubam os itens lendários.", "apagado"),
-                         False, False, 0)
-        return caixa
+                    pode = not falta and j["moedas"] >= preco
+                    casa = self.casa(ICONES[ident], nome, dica + (f"\n{falta}" if falta else f"\nClique para comprar."),
+                                     classes, (lambda i=ident: self.adquirir(i)) if pode else None,
+                                     rodape=f"◈ {preco}" + (" 🔒" if falta else ""))
+                    casa.set_opacity(1 if pode else 0.55)
+                grade.attach(casa, coluna, linha_, 1, 1)
+        arsenal.pack_start(grade, False, False, 4)
+        arsenal.pack_start(rotulo("Suprimentos (vão para a bolsa)", "hora"), False, False, 6)
+        fileira = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+        for ident, (icone, nome, efeito, preco) in SUPRIMENTOS.items():
+            pode = None in x["bolsa"] and j["moedas"] >= preco
+            casa = self.casa(icone, nome, f"{nome}: {efeito}", (), (lambda i=ident: self.abastecer(i)) if pode else None,
+                             rodape=f"◈ {preco}")
+            casa.set_opacity(1 if pode else 0.55)
+            fileira.pack_start(casa, False, False, 0)
+        arsenal.pack_start(fileira, False, False, 0)
+        pagina.pack_start(arsenal, True, True, 0)
+        return pagina
 
     def adquirir(self, ident):
         x = carregar_expedicao(date.today())
         if comprar_equipamento(self.dona.eventos, self.loja, x, ident, date.today()):
+            if EQUIPAMENTOS[ident][0] not in x["equipado"] and vestir_equipamento(x, self.loja, ident):
+                salvar_expedicao(x)  # espaço livre: já sai vestindo
             self.gravar()
 
     def trajar(self, ident):
         self.mexer(lambda x: vestir_equipamento(x, self.loja, ident))
+
+    def abastecer(self, ident):
+        moedas = jogo(self.dona.eventos, date.today(), self.loja)["moedas"]
+        self.mexer(lambda x: guardar_na_bolsa(x, ident, moedas))
+
+    def sacar(self, n):
+        self.mexer(lambda x: usar_da_bolsa(x, n, carregar_historico(), date.today()))
+
+    def devolver(self, n):
+        self.mexer(lambda x: devolver_da_bolsa(x, n))
 
     def linha_da_loja(self, nome, detalhe, preco, pode, ao_comprar, extra=None):
         linha_ = Gtk.Box(spacing=6)
