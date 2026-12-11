@@ -39,7 +39,7 @@ Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e s
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
-Na aba Conquistas (100, em seis categorias), cada uma dá moedas e um título que você pode equipar.
+Em Personagem → Conquistas (100, em seis categorias), cada uma dá moedas e um título que você pode equipar.
 Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
 Ctrl+I abre o chefe: há um a cada 5 andares da expedição, cada vez mais forte, e ele bloqueia a
 descida. Quest concluída causa dano igual ao XP (em dobro na skill fraca); derrotado, rende moedas.
@@ -2199,6 +2199,7 @@ class Ficha(Gtk.Window):
         self.categoria = "todos"
         self.selada = None
         self.grupo = "Quests"
+        self.secao = "ficha"
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.close() or True))
         self.montar()
 
@@ -2296,7 +2297,7 @@ class Ficha(Gtk.Window):
         caixa = self.coluna(f"{len(j['conquistas'])} de {total} conquistas · ◈ {j['recompensas']} ganhas em recompensas")
         self.grupos = Gtk.Stack()
         for categoria, grupo in CATEGORIAS.items():
-            grade = Gtk.Grid(column_spacing=14, row_spacing=14, column_homogeneous=True, valign=Gtk.Align.START)
+            grade = Gtk.Grid(column_spacing=14, row_spacing=7, column_homogeneous=True, valign=Gtk.Align.START)
             for n, (nome, como, medida, meta, moedas, titulo) in enumerate(grupo):
                 tem = nome in j["conquistas"]
                 carta = Gtk.Box(spacing=6)
@@ -2318,12 +2319,8 @@ class Ficha(Gtk.Window):
             ganhas = sum(c[0] in j["conquistas"] for c in grupo)
             self.grupos.add_titled(grade, categoria, f"{categoria} {ganhas}/{len(grupo)}")
         caixa.pack_start(Gtk.StackSwitcher(stack=self.grupos, halign=Gtk.Align.CENTER), False, False, 4)
-        caixa.pack_start(self.grupos, True, True, 8)
+        caixa.pack_start(self.grupos, True, True, 2)
         return caixa
-
-    def lembrar_grupo(self, pilha, _):
-        if not pilha.in_destruction() and pilha.get_visible_child_name():
-            self.grupo = pilha.get_visible_child_name()
 
     def vestir(self, nome):
         if equipar(self.loja, nome, jogo(self.dona.eventos, date.today(), self.loja)):
@@ -2624,21 +2621,23 @@ class Ficha(Gtk.Window):
         self.dona.mudar(evento, "feito", date.today())
         GLib.idle_add(self.montar)
 
-    def lembrar_aba(self, pilha, _):
-        # ao destruir a pilha o GTK também avisa; aí o nome vem vazio ou volta à primeira
-        if pilha.get_visible_child_name() and not pilha.in_destruction():
-            self.aba = pilha.get_visible_child_name()
-
     def montar(self):
-        aberta = self.aba
-        if self.raiz:
+        if self.raiz:  # guarda onde você está antes de redesenhar
+            self.aba = self.abas.get_visible_child_name()
+            self.secao = self.secoes.get_visible_child_name()
+            self.grupo = self.grupos.get_visible_child_name()
             self.raiz.destroy()
         j = jogo(self.dona.eventos, date.today(), self.loja)
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
         self.add(self.raiz)
         self.abas = Gtk.Stack()
-        self.abas.add_titled(self.personagem(j), "personagem", "Personagem")
-        self.abas.add_titled(self.pagina_conquistas(j), "conquistas", "Conquistas")
+        self.secoes = Gtk.Stack()
+        self.secoes.add_titled(self.personagem(j), "ficha", "Ficha")
+        self.secoes.add_titled(self.pagina_conquistas(j), "conquistas", "Conquistas")
+        personagem = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        personagem.pack_start(Gtk.StackSwitcher(stack=self.secoes, halign=Gtk.Align.CENTER), False, False, 0)
+        personagem.pack_start(self.secoes, True, True, 0)
+        self.abas.add_titled(personagem, "personagem", "Personagem")
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
         self.abas.add_titled(self.pagina_expedicao(j), "expedicao", "Expedição")
         self.abas.add_titled(self.pagina_inimigos(j), "inimigos", "Chefe")
@@ -2647,10 +2646,9 @@ class Ficha(Gtk.Window):
         self.raiz.pack_start(seletor, False, False, 0)
         self.raiz.pack_start(self.abas, True, True, 0)
         self.raiz.show_all()
-        self.abas.set_visible_child_name(aberta)
+        self.abas.set_visible_child_name(self.aba)
+        self.secoes.set_visible_child_name(self.secao)
         self.grupos.set_visible_child_name(self.grupo)
-        self.grupos.connect("notify::visible-child-name", self.lembrar_grupo)
-        self.abas.connect("notify::visible-child-name", self.lembrar_aba)
 
     def gravar(self):
         salvar_loja(self.loja)
