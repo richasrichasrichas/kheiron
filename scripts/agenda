@@ -43,8 +43,9 @@ Em Personagem → Equipamento você veste 10 peças e vê a mochila. Compra-se e
 as peças todo dia; os lendários caem de chefes e os amaldiçoados só saem com a morte. Cada família de arma tem uma propriedade (passe o mouse no item).
 A bolsa leva 2 suprimentos, um uso de cada por expedição.
 Em Personagem → Conquistas (100, em seis categorias), cada uma dá moedas e um título que você pode equipar.
+Ali também ficam o bestiário e a enciclopédia de eventos, objetos, salas e masmorras.
 Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
-Ctrl+I abre o chefe: há um a cada 5 andares da expedição, cada vez mais forte, e ele bloqueia a
+O chefe fica na Expedição (Ctrl+I também abre): há um a cada 5 andares da expedição, cada vez mais forte, e ele bloqueia a
 descida. Quest concluída causa dano igual ao XP (em dobro na skill fraca); derrotado, rende moedas.
 Ctrl+E abre a expedição (roguelike): tarefa deixada para trás tira vida, dia zerado cura, cada dia
 com quest é um andar, a cada 3 andares há um baú com relíquias. Morrer reinicia só a expedição.
@@ -311,6 +312,29 @@ SALAS = {  # a porta de cada dia é sorteada pela data
     "mercador": ("Mercador", "Hoje dá para comprar um baú por ◈ 40."),
     "arena": ("Arena", "Golpes no chefe em dobro; dia sem quest machuca em dobro.")}
 PRECO_DO_MERCADOR, OURO_DO_TESOURO = 40, 15
+# cada trecho de 5 andares, entre um chefe e outro, é uma masmorra; depois da última, recomeçam
+MASMORRAS = (("Porão da Procrastinação", "Caixas por abrir e promessas para amanhã."),
+             ("Esgotos da Rotina", "O mesmo cano, a mesma curva, todo dia."),
+             ("Biblioteca Submersa", "Livros começados boiam pelo caminho."),
+             ("Minas do Esforço", "Cada passo é cavado na pedra."),
+             ("Jardim Petrificado", "Tudo o que você deixou de regar virou pedra."),
+             ("Torre dos Prazos", "Os relógios aqui andam mais depressa."),
+             ("Catacumbas dos Projetos", "Onde descansam as ideias abandonadas."),
+             ("Salão do Hábito", "O que era difícil agora acontece sozinho."))
+# o que pode acontecer numa expedição, para a enciclopédia
+EVENTOS = {"limpa": ("Sala limpa", "Um dia com quest e nada deixado para trás."),
+           "avanco": ("Passos apressados", "Você avançou, mas deixou tarefa aberta."),
+           "escuro": ("Noite no escuro", "Um dia sem nenhuma quest."),
+           "fogueira": ("Fogueira", "Um dia de descanso."),
+           "surgiu": ("O chefe desperta", "Um chefe fechou o caminho."),
+           "ataque": ("Emboscada", "O chefe atacou num dia sem golpe."),
+           "vitoria": ("Chefe derrubado", "Você venceu um chefe."),
+           "lendario": ("Relíquia do vencido", "Um chefe deixou um item lendário."),
+           "bau": ("Baú", "Você achou um baú."),
+           "pacto": ("Pacto cumprido", "Você honrou a palavra."),
+           "maldicao": ("Pacto quebrado", "A palavra não cumprida virou maldição."),
+           "fenix": ("Renascimento", "A pena de fênix trouxe você de volta."),
+           "morte": ("Morte", "Fim de uma expedição.")}
 PODERES = {"furia": ("Fúria", "Golpes no chefe em dobro hoje."),
            "barreira": ("Barreira", "Hoje nada tira a sua vida."),
            "prece": ("Prece", "Cura 25 agora."),
@@ -1268,6 +1292,7 @@ def usar_da_bolsa(x, n, historico, hoje):
     else:
         return False
     x["bolsa"] = [{**e, "usado": True} if i == n else e for i, e in enumerate(x["bolsa"])]
+    anotar(x, "suprimentos", item)
     return True
 
 
@@ -1389,12 +1414,44 @@ def aceitar_pacto(x, p, hoje):
     return True
 
 
-def nova_expedicao(hoje, cemiterio=(), vitorias=(), ouro=0, equipado=()):
+def novo_codex():
+    """O que a enciclopédia lembra: atravessa todas as mortes."""
+    return {"salas": {}, "eventos": {}, "reliquias": [], "suprimentos": [], "fundo": 0}
+
+
+def anotar(x, grupo, chave):
+    """Conta uma sala ou evento, ou guarda um objeto visto pela primeira vez."""
+    onde = x["codex"][grupo]
+    if isinstance(onde, dict):
+        onde[chave] = onde.get(chave, 0) + 1
+    elif chave not in onde:
+        onde.append(chave)
+
+
+def masmorra_do_andar(andar):
+    volta, n = divmod(max(0, andar - 1) // ANDARES_POR_CHEFE, len(MASMORRAS))
+    nome, texto = MASMORRAS[n]
+    return (f"{nome} {volta + 1}" if volta else nome), texto
+
+
+def andar_mais_fundo(x):
+    return max([x["codex"]["fundo"], x["andar"]] + [t["andar"] for t in x["cemiterio"]])
+
+
+def reliquias_ja_vistas(x):
+    return set(x["codex"]["reliquias"]) | set(x["reliquias"]) | {r for t in x["cemiterio"] for r in t.get("reliquias", [])}
+
+
+def suprimentos_ja_vistos(x):
+    return set(x["codex"]["suprimentos"]) | {e["item"] for e in x["bolsa"] if e}
+
+
+def nova_expedicao(hoje, cemiterio=(), vitorias=(), ouro=0, equipado=(), codex=None):
     return {"inicio": hoje.isoformat(), "fechado": (hoje - timedelta(days=1)).isoformat(), "hp": VIDA, "andar": 0,
             "chefes": 0, "chefe": None, "reliquias": [], "escolhas": 0, "baus": 0, "diario": [], "mercador": "",
             "poder": None, "pacto": None, "pacto_semana": "", "maldicoes": [],
             "cemiterio": list(cemiterio), "vitorias": list(vitorias), "ouro": ouro, "equipado": dict(equipado),
-            "bolsa": [None, None], "fumaca": "", "amolada": ""}
+            "bolsa": [None, None], "fumaca": "", "amolada": "", "codex": codex or novo_codex()}
 
 
 def vida_maxima(x):
@@ -1501,6 +1558,7 @@ def avancar(x, eventos, historico, loja, hoje):
                 x["chefe"] = None
                 novos = saques_de_chefe(x["vitorias"])[len(saques_de_chefe(x["vitorias"][:-1])):]
                 if novos:
+                    anotar(x, "eventos", "lendario")
                     r["fatos"].append(f"Caiu um item: {EQUIPAMENTOS[novos[0]][1]}.")
                     avisos.append(("Item lendário", f"{EQUIPAMENTOS[novos[0]][1]}: {efeitos(novos[0])}"))
         if not x["chefe"]:  # chefe vivo bloqueia a descida
@@ -1509,6 +1567,7 @@ def avancar(x, eventos, historico, loja, hoje):
             if x["andar"] == porta:
                 x["chefe"] = novo_chefe(historico, dia, porta, x["inicio"])
                 nome = INIMIGOS[x["chefe"]["skill"]][0]
+                anotar(x, "eventos", "surgiu")
                 r["fatos"].append(f"{nome} surgiu no andar {porta}.")
                 avisos.append((f"Chefe do andar {porta}: {nome}",
                                f"{x['chefe']['vida']} de vida, fraco contra {SUBEIXOS[x['chefe']['skill']]}."))
@@ -1517,6 +1576,7 @@ def avancar(x, eventos, historico, loja, hoje):
             if progresso_do_pacto(p, eventos, historico, dia) >= p["meta"]:
                 x["baus"] += 1
                 x["pacto"] = None
+                anotar(x, "eventos", "pacto")
                 r["fatos"].append("O pacto foi cumprido.")
                 avisos.append(("Pacto cumprido", "Um baú espera na Expedição (Ctrl+E)."))
             elif dia.isoformat() >= p["fim"]:
@@ -1525,19 +1585,35 @@ def avancar(x, eventos, historico, loja, hoje):
                 if livres:
                     maldicao = random.Random(f"maldicao:{p['de']}").choice(livres)
                     x["maldicoes"] = x["maldicoes"] + [maldicao]
+                    anotar(x, "eventos", "maldicao")
                     r["fatos"].append(f"Pacto quebrado: {MALDICOES[maldicao][0]}.")
                     avisos.append((f"Maldição: {MALDICOES[maldicao][0]}", MALDICOES[maldicao][1]))
         if x["hp"] <= 0 and "fenix" in x["reliquias"]:
+            anotar(x, "reliquias", "fenix")
+            anotar(x, "eventos", "fenix")
             x["reliquias"].remove("fenix")
             x["hp"] = 30
             r["fatos"].append("A fênix trouxe você de volta.")
             avisos.append(("A pena de fênix queimou", "Você voltou com 30 de vida."))
         x["diario"] = (x["diario"] + [{**r, "andar": x["andar"], "hp": max(0, x["hp"])}])[-30:]
+        anotar(x, "salas", r["porta"])
+        anotar(x, "eventos", "fogueira" if r["descanso"] else "escuro" if not r["feitas"]
+               else "avanco" if r["abertas"] else "limpa")
+        if r["chefe"] and not r["golpe"] and not r["vencido"] and not r["descanso"]:
+            anotar(x, "eventos", "ataque")
+        if r["vencido"]:
+            anotar(x, "eventos", "vitoria")
+        x["codex"]["fundo"] = max(x["codex"]["fundo"], x["andar"])
+        if x["andar"] // ANDARES_POR_RELIQUIA + x["baus"] > antes:
+            anotar(x, "eventos", "bau")
         if x["hp"] <= 0:
+            anotar(x, "eventos", "morte")
             tumba = {"inicio": x["inicio"], "fim": dia.isoformat(), "andar": x["andar"], "chefes": x["chefes"],
                      "reliquias": x["reliquias"], "morto_por": (x["chefe"] or {}).get("skill")}
             avisos.append(("Você morreu", f"Andar {x['andar']}. Uma nova expedição começa hoje."))
-            nova = nova_expedicao(hoje, x["cemiterio"] + [tumba], x["vitorias"], x["ouro"], x["equipado"])
+            for chave in x["reliquias"]:
+                anotar(x, "reliquias", chave)
+            nova = nova_expedicao(hoje, x["cemiterio"] + [tumba], x["vitorias"], x["ouro"], x["equipado"], x["codex"])
             # a morte renova os dois espaços; o que não foi usado continua com você
             nova["bolsa"] = [e if e and not e["usado"] else None for e in x["bolsa"]]
             nova["equipado"] = {k: v for k, v in x["equipado"].items() if v not in MALDITOS}  # a morte quebra a maldição
@@ -1555,6 +1631,7 @@ def carregar_expedicao(hoje):
         with open(EXPEDICAO, encoding="utf-8") as f:
             x = {**nova_expedicao(hoje), **json.load(f)}
             x["equipado"] = {k: v for k, v in x["equipado"].items() if v in EQUIPAMENTOS}
+            x["codex"] = {**novo_codex(), **x["codex"]}
             return x
     except FileNotFoundError:
         pass
@@ -2255,7 +2332,7 @@ class Janela(Gtk.ApplicationWindow):
         self.rival.set_text(f"♥ {x['hp']} · andar {x['andar']} · {chefe}{bau}")
         nome, efeito = SALAS[porta_do_dia(date.today())]
         quem = f"\n{r['nome']}, fraco contra {SUBEIXOS[r['skill']]}" if r else ""
-        self.rival.set_tooltip_text(f"Porta de hoje: {nome}. {efeito}{quem}\nCtrl+E expedição · Ctrl+I chefe")
+        self.rival.set_tooltip_text(f"Porta de hoje: {nome}. {efeito}{quem}\nCtrl+E expedição e chefe")
         self.lista.show_all()
         self.futuros.show_all()
         self.marcar()
@@ -2406,7 +2483,7 @@ class Janela(Gtk.ApplicationWindow):
         elif ctrl and ev.keyval == Gdk.KEY_e:
             self.abrir_ficha("expedicao")
         elif ctrl and ev.keyval == Gdk.KEY_i:
-            self.abrir_ficha("inimigos")
+            self.abrir_ficha("expedicao")
         elif ctrl and ev.keyval == Gdk.KEY_b:
             self.abrir_ficha("habitos")
         elif ctrl and ev.keyval == Gdk.KEY_h:
@@ -2615,6 +2692,7 @@ class Ficha(Gtk.Window):
         self.categoria = "todos"
         self.selada = None
         self.grupo = "Quests"
+        self.livro = "conquistas"
         self.secao = "ficha"
         self.balcao = "mercador"
         self.confirmar = None
@@ -2709,6 +2787,111 @@ class Ficha(Gtk.Window):
         direita.set_size_request(320, -1)
         pagina.pack_start(direita, False, False, 0)
         return pagina
+
+    def pagina_enciclopedia(self, j):
+        """Conquistas e, ao lado delas, o que você já encontrou."""
+        x = carregar_expedicao(date.today())
+        self.livros = Gtk.Stack()
+        for chave, titulo, pagina in (("conquistas", "Conquistas", self.pagina_conquistas(j)),
+                                      ("bestiario", "Bestiário", self.livro_de_chefes(j, x)),
+                                      ("eventos", "Eventos", self.livro_de_eventos(x)),
+                                      ("objetos", "Objetos", self.livro_de_objetos(x)),
+                                      ("lugares", "Salas e masmorras", self.livro_de_lugares(x))):
+            self.livros.add_titled(pagina, chave, titulo)
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        caixa.pack_start(Gtk.StackSwitcher(stack=self.livros, halign=Gtk.Align.CENTER), False, False, 0)
+        caixa.pack_start(self.livros, True, True, 0)
+        return caixa
+
+    def verbete(self, nome, texto, marca=""):
+        """Uma entrada da enciclopédia; sem nome, ainda não foi descoberta."""
+        entrada = Gtk.Box(spacing=8)
+        textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        textos.pack_start(rotulo(nome or "???", None if nome else "apagado"), False, False, 0)
+        textos.pack_start(rotulo(texto if nome else "Ainda não descoberto.", "apagado", wrap=True,
+                                 max_width_chars=48), False, False, 0)
+        entrada.pack_start(textos, True, True, 0)
+        entrada.pack_end(rotulo(marca, "hora", valign=Gtk.Align.CENTER), False, False, 0)
+        return entrada
+
+    def pagina_de_verbetes(self, titulo, verbetes):
+        caixa = self.coluna(titulo)
+        grade = Gtk.Grid(column_spacing=28, row_spacing=8, column_homogeneous=True, valign=Gtk.Align.START)
+        for n, entrada in enumerate(verbetes):
+            grade.attach(entrada, n % 2, n // 2, 1, 1)
+        caixa.pack_start(self.dona.rolagem(grade), True, True, 4)
+        return caixa
+
+    def livro_de_chefes(self, j, x):
+        entradas, vistos = [], 0
+        for skill, (nome, fala) in INIMIGOS.items():
+            vitorias = sum(v["skill"] == skill for v in x["vitorias"])
+            mortes = sum(t.get("morto_por") == skill for t in x["cemiterio"])
+            visto = vitorias or mortes or (j["chefe"] and j["chefe"]["skill"] == skill)
+            vistos += bool(visto)
+            entrada = self.verbete(nome if visto else "", f"“{fala}” Fraco contra {SUBEIXOS[skill]}.",
+                                   f"{vitorias} × · {mortes} †" if visto else SUBEIXOS[skill])
+            entrada.set_tooltip_text("× derrotado · † matou você")
+            entradas.append(entrada)
+        return self.pagina_de_verbetes(f"{vistos} de {len(INIMIGOS)} chefes · {j['vitorias']} derrotados", entradas)
+
+    def livro_de_eventos(self, x):
+        vezes = x["codex"]["eventos"]
+        entradas = [self.verbete(nome if vezes.get(chave) else "", texto, f"{vezes[chave]}×" if vezes.get(chave) else "")
+                    for chave, (nome, texto) in EVENTOS.items()]
+        return self.pagina_de_verbetes(f"{sum(k in vezes for k in EVENTOS)} de {len(EVENTOS)} eventos · "
+                                       "um dia entra aqui dois dias depois", entradas)
+
+    def livro_de_lugares(self, x):
+        hoje, vezes, fundo = porta_do_dia(date.today()), x["codex"]["salas"], andar_mais_fundo(x)
+        caixa = Gtk.Box(spacing=12)
+        salas = self.coluna(f"Salas · {len(set(vezes) | {hoje})} de {len(SALAS)}")
+        for chave, (nome, efeito) in SALAS.items():
+            n = vezes.get(chave, 0)
+            marca = " · ".join(([f"{n}×"] if n else []) + (["hoje"] if chave == hoje else []))
+            salas.pack_start(self.verbete(nome if marca else "", efeito, marca), False, False, 1)
+        # na entrada (andar 0) você já está na primeira masmorra
+        abertas = min(len(MASMORRAS), max(0, fundo - 1) // ANDARES_POR_CHEFE + 1)
+        masmorras = self.coluna(f"Masmorras · {abertas} de {len(MASMORRAS)}")
+        for n, (nome, texto) in enumerate(MASMORRAS):
+            primeiro = n * ANDARES_POR_CHEFE + 1
+            masmorras.pack_start(self.verbete(nome if n < abertas else "", texto,
+                                              f"{primeiro}–{primeiro + ANDARES_POR_CHEFE - 1}"), False, False, 1)
+        for coluna in (salas, masmorras):
+            caixa.pack_start(self.dona.rolagem(coluna), True, True, 0)
+        return caixa
+
+    def livro_de_objetos(self, x):
+        meus = posses(self.loja, x)
+        reliquias, suprimentos = reliquias_ja_vistas(x), suprimentos_ja_vistos(x)
+        caixa = self.coluna(f"Objetos obtidos · {len(meus)} de {len(EQUIPAMENTOS)} peças")
+        dentro = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+
+        def prateleira(titulo, casas, vazio):
+            dentro.pack_start(rotulo(titulo, "hora"), False, False, 4)
+            if not casas:
+                dentro.pack_start(rotulo(vazio, "apagado"), False, False, 0)
+                return
+            grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=2, row_spacing=2,
+                                min_children_per_line=6, max_children_per_line=9, valign=Gtk.Align.START)
+            for casa in casas:
+                grade.add(casa)
+            dentro.pack_start(grade, False, False, 0)
+
+        ordem = ("arma", "escudo", "cabeca", "corpo", "luvas", "pes", "capa", "cinto", "amuleto", "anel")
+        prateleira(f"Equipamento · {len(meus)}",
+                   [self.casa(ICONES[i], EQUIPAMENTOS[i][1], self.ficha_do_item(i), self.classes_do_item(i))
+                    for i in sorted(meus, key=lambda i: (ordem.index(EQUIPAMENTOS[i][0]), EQUIPAMENTOS[i][1]))],
+                   "Nenhuma peça ainda.")
+        prateleira(f"Relíquias · {len(reliquias)} de {len(RELIQUIAS)}",
+                   [self.casa("✦", nome, f"{nome}: {efeito}") for k, (nome, efeito) in RELIQUIAS.items() if k in reliquias],
+                   "Nenhuma relíquia ainda: elas vêm dos baús.")
+        prateleira(f"Suprimentos · {len(suprimentos)} de {len(SUPRIMENTOS)}",
+                   [self.casa(icone, nome, f"{nome}: {efeito}")
+                    for k, (icone, nome, efeito, _) in SUPRIMENTOS.items() if k in suprimentos],
+                   "Nenhum suprimento ainda.")
+        caixa.pack_start(self.dona.rolagem(dentro), True, True, 0)
+        return caixa
 
     def pagina_conquistas(self, j):
         total = len(CONQUISTAS)
@@ -3054,10 +3237,12 @@ class Ficha(Gtk.Window):
         iso, cheia = hoje.isoformat(), vida_maxima(x)
 
         def escrever_(caixa, texto, classe=None, folga=2):
-            caixa.pack_start(rotulo(texto, classe, wrap=True, max_width_chars=36 if caixa is agora else 48),
+            caixa.pack_start(rotulo(texto, classe, wrap=True, max_width_chars=30 if caixa is agora else 40),
                              False, False, folga)
 
         agora = self.coluna(f"Expedição {len(x['cemiterio']) + 1} · andar {x['andar']}")
+        agora.pack_start(rotulo(masmorra_do_andar(x["andar"])[0], "apagado", wrap=True, max_width_chars=30),
+                         False, False, 0)
         agora.pack_start(rotulo(f"♥ {x['hp']} de {cheia}", "titulo"), False, False, 4)
         agora.pack_start(Gtk.ProgressBar(fraction=max(0, x["hp"]) / cheia), False, False, 4)
         previa = contas_do_dia(x, hoje, self.dona.eventos, historico, folgas(self.loja))
@@ -3076,8 +3261,9 @@ class Ficha(Gtk.Window):
                 escrever_(agora, f"✦ {RELIQUIAS[chave][0]}: {RELIQUIAS[chave][1]}")
             for chave in x["maldicoes"]:
                 escrever_(agora, f"☠ {MALDICOES[chave][0]}: {MALDICOES[chave][1]}", "apagado")
-        agora.set_size_request(330, -1)
+        agora.set_size_request(290, -1)
         baixo.pack_start(self.dona.rolagem(agora), False, False, 0)
+        baixo.pack_start(self.dona.rolagem(self.painel_do_chefe(j, x)), False, False, 0)
 
         jogadas = self.coluna("Jogadas e diário")
         itens = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -3151,14 +3337,17 @@ class Ficha(Gtk.Window):
     def pactuar(self, p):
         self.mexer(lambda x: aceitar_pacto(x, p, date.today()))
 
-    def pagina_inimigos(self, j):
-        pagina = Gtk.Box(spacing=12)
-        x, r = carregar_expedicao(date.today()), j["chefe"]
+    def painel_do_chefe(self, j, x):
+        r = j["chefe"]
         atual = self.coluna("Chefe do andar")
+
+        def linha_(texto, classe=None, folga=2):
+            atual.pack_start(rotulo(texto, classe, wrap=True, max_width_chars=30), False, False, folga)
+
         if r:
-            atual.pack_start(rotulo(r["nome"], "titulo", wrap=True, max_width_chars=26), False, False, 4)
-            atual.pack_start(rotulo(f"“{INIMIGOS[r['skill']][1]}”", "apagado", wrap=True, max_width_chars=34), False, False, 0)
-            atual.pack_start(Gtk.ProgressBar(fraction=r["resta"] / r["vida"]), False, False, 10)
+            linha_(r["nome"], "titulo", 4)
+            linha_(f"“{INIMIGOS[r['skill']][1]}”", "apagado", 0)
+            atual.pack_start(Gtk.ProgressBar(fraction=r["resta"] / r["vida"]), False, False, 8)
             linhas = ["Caído! O saque já está na bolsa; o caminho abre quando o dia fechar." if r["derrotado"]
                       else f"Vida: {r['resta']} de {r['vida']}. Ele bloqueia o andar {r['andar']}.",
                       f"Fraqueza: {SUBEIXOS[r['skill']]} (dano em dobro).", f"Saque: ◈ {r['saque']} e +{CHEFE} de vida.",
@@ -3169,22 +3358,9 @@ class Ficha(Gtk.Window):
             linhas = ["Caminho livre.", f"O próximo chefe espera no andar {porta}. Você está no {x['andar']}.",
                       f"Há um a cada {ANDARES_POR_CHEFE} andares, cada um com +{VIDA_DO_CHEFE} de vida."]
         for texto in linhas:
-            atual.pack_start(rotulo(texto, wrap=True, max_width_chars=34), False, False, 2)
-        atual.set_size_request(330, -1)
-        pagina.pack_start(atual, False, False, 0)
-
-        livro = self.coluna(f"Bestiário · {j['vitorias']} derrotados")
-        itens = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        for skill, (nome, _fala) in INIMIGOS.items():
-            vitorias = sum(v["skill"] == skill for v in x.get("vitorias", []))
-            mortes = sum(t.get("morto_por") == skill for t in x["cemiterio"])
-            visto = vitorias or mortes or (r and r["skill"] == skill)
-            item = self.par(nome if visto else "???", f"{vitorias} × · {mortes} †" if visto else SUBEIXOS[skill])
-            item.set_tooltip_text(f"Fraco contra {SUBEIXOS[skill]} · × derrotado, † matou você")
-            itens.pack_start(item, False, False, 0)
-        livro.pack_start(self.dona.rolagem(itens), True, True, 4)
-        pagina.pack_start(livro, True, True, 0)
-        return pagina
+            linha_(texto)
+        atual.set_size_request(280, -1)
+        return atual
 
     def pagina_habitos(self):
         caixa = self.coluna("Hábitos · últimos 30 dias")
@@ -3216,6 +3392,7 @@ class Ficha(Gtk.Window):
             self.aba = self.abas.get_visible_child_name()
             self.secao = self.secoes.get_visible_child_name()
             self.grupo = self.grupos.get_visible_child_name()
+            self.livro = self.livros.get_visible_child_name()
             self.balcao = self.balcoes.get_visible_child_name()
             self.raiz.destroy()
         j = jogo(self.dona.eventos, date.today(), self.loja)
@@ -3225,14 +3402,13 @@ class Ficha(Gtk.Window):
         self.secoes = Gtk.Stack()
         self.secoes.add_titled(self.personagem(j), "ficha", "Ficha")
         self.secoes.add_titled(self.pagina_equipamento(j), "equipamento", "Equipamento")
-        self.secoes.add_titled(self.pagina_conquistas(j), "conquistas", "Conquistas")
+        self.secoes.add_titled(self.pagina_enciclopedia(j), "conquistas", "Conquistas")
         personagem = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         personagem.pack_start(Gtk.StackSwitcher(stack=self.secoes, halign=Gtk.Align.CENTER), False, False, 0)
         personagem.pack_start(self.secoes, True, True, 0)
         self.abas.add_titled(personagem, "personagem", "Personagem")
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
         self.abas.add_titled(self.pagina_expedicao(j), "expedicao", "Expedição")
-        self.abas.add_titled(self.pagina_inimigos(j), "inimigos", "Chefe")
         self.abas.add_titled(self.pagina_loja(j), "loja", "Loja")
         seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
         self.raiz.pack_start(seletor, False, False, 0)
@@ -3241,6 +3417,7 @@ class Ficha(Gtk.Window):
         self.abas.set_visible_child_name(self.aba)
         self.secoes.set_visible_child_name(self.secao)
         self.grupos.set_visible_child_name(self.grupo)
+        self.livros.set_visible_child_name(self.livro)
         self.balcoes.set_visible_child_name(self.balcao)
 
     def gravar(self):

@@ -626,6 +626,36 @@ class Equipamento(Base):
         self.assertEqual(a.posses(self.loja("pena"), a.nova_expedicao(HOJE)), set())
 
 
+class Enciclopedia(Base):
+    def test_dias_fechados_viram_verbetes(self):
+        inicio = HOJE - timedelta(5)
+        x, _ = a.avancar(a.nova_expedicao(inicio), [], [], {"premios": [], "compras": []}, HOJE)
+        self.assertEqual(sum(x["codex"]["salas"].values()), 4)
+        self.assertEqual(x["codex"]["eventos"], {"escuro": 4})
+
+    def test_sobrevive_a_morte(self):
+        d = HOJE - timedelta(2)
+        x = {**a.nova_expedicao(d), "hp": 1, "andar": 7, "reliquias": ["pao"], "bolsa": [{"item": "pocao", "usado": False}, None]}
+        a.usar_da_bolsa(x, 0, [], d)
+        x["hp"] = 1
+        morto, _ = a.avancar(x, [], [], {"premios": [], "compras": []}, HOJE)
+        self.assertEqual((morto["andar"], morto["reliquias"]), (0, []))
+        self.assertEqual(morto["codex"]["eventos"]["morte"], 1)
+        self.assertEqual(a.reliquias_ja_vistas(morto), {"pao"})
+        self.assertEqual(a.suprimentos_ja_vistos(morto), {"pocao"})
+        self.assertEqual(a.andar_mais_fundo(morto), 7)
+
+    def test_arquivo_antigo_ganha_o_registro(self):
+        antigo = a.nova_expedicao(HOJE)
+        del antigo["codex"]
+        a.salvar_expedicao(antigo)
+        self.assertEqual(a.carregar_expedicao(HOJE)["codex"], a.novo_codex())
+
+    def test_masmorra_a_cada_cinco_andares(self):
+        nomes = [a.masmorra_do_andar(n)[0] for n in (0, 1, 5, 6, 41)]
+        self.assertEqual(nomes, [a.MASMORRAS[0][0]] * 3 + [a.MASMORRAS[1][0], a.MASMORRAS[0][0] + " 2"])
+
+
 class Bolsa(Base):
     def test_dois_espacos_um_uso_por_expedicao(self):
         x = {**a.nova_expedicao(HOJE), "hp": 50}
