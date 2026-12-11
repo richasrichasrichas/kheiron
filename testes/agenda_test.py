@@ -14,7 +14,7 @@ from importlib.machinery import SourceFileLoader
 CASA = tempfile.mkdtemp(prefix="agenda-teste-")
 os.environ["HOME"] = CASA
 sys.dont_write_bytecode = True
-_carregador = SourceFileLoader("agenda", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../scripts/agenda"))
+_carregador = SourceFileLoader("agenda", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../bin/agenda"))
 a = importlib.util.module_from_spec(importlib.util.spec_from_loader("agenda", _carregador))
 _carregador.exec_module(a)
 a.subprocess.run = lambda *x, **k: None  # não mexe na barra nem manda aviso
