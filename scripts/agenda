@@ -24,8 +24,9 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
                      idiomas escrita artes musica
   @int               atributo (for des con int sab car); sem isso, vem do subeixo
   d                  no item selecionado, troca a dificuldade
-Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), cada uma com sua
-classe (níveis 1, 10, 25, 50 e capa no 99). A classe principal é a da skill com mais XP.
+Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), com patentes nos
+níveis 1, 10, 25, 50 e 99. A classe do personagem vem da intersecção dos pilares em foco
+(físico, mental, espiritual, criativo): físico = Bárbaro, mental = Mago, físico+espiritual = Paladino…
 Skill sem quest por 7 dias perde 2% do XP por dia, até a metade do máximo alcançado.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
@@ -67,20 +68,23 @@ SINAL_BARRA = 10     # "signal" do custom/agenda no waybar
 BANCO = os.path.expanduser("~/.local/share/agenda/agenda.db")
 GOOGLE = os.path.expanduser("~/.local/state/agenda/google.json")  # escrito pelo agenda-google
 ORIGEM = {"aniversario": "♥", "feriado": "⚑", "google": "◇"}
-# Skills como no RuneScape: níveis 1–99 com a mesma curva de XP. Cada uma tem sua classe,
-# promovida nos níveis 1, 10, 25 e 50, e ganha a capa no 99.
+# Skills como no RuneScape: níveis 1–99 com a mesma curva de XP, e uma patente que muda
+# nos níveis 1, 10, 25, 50 e 99 (a capa).
 DEGRAUS = (1, 10, 25, 50, 99)
-CLASSES = {
-    "programacao": ("Aprendiz arcano", "Mago", "Feiticeiro", "Arquimago"),
-    "redes": ("Batedor", "Rastreador", "Guardião dos portais", "Senhor das teias"),
-    "financas": ("Cambista", "Contador", "Tesoureiro", "Banqueiro real"),
-    "organizacao": ("Escrevente", "Arquivista", "Intendente", "Chanceler"),
-    "esportes": ("Recruta", "Guerreiro", "Campeão", "Herói lendário"),
-    "meditacao": ("Noviço", "Monge", "Mestre zen", "Iluminado"),
-    "idiomas": ("Viajante", "Intérprete", "Poliglota", "Voz de Babel"),
-    "escrita": ("Copista", "Escriba", "Cronista", "Sábio das letras"),
-    "criativas": ("Aprendiz de ateliê", "Artista", "Mestre pintor", "Visionário"),
-    "musica": ("Menestrel", "Bardo", "Maestro", "Lenda das canções")}
+PATENTES = ("Iniciante", "Adepto", "Veterano", "Mestre", "Capa")
+# A classe do personagem vem de onde está o esforço: cada skill pertence a um pilar.
+PILARES = {"Físico": ("esportes",),
+           "Mental": ("programacao", "redes", "financas", "organizacao", "idiomas"),
+           "Espiritual": ("meditacao",),
+           "Criativo": ("escrita", "criativas", "musica")}
+FOCO_MINIMO, FOCO_RELATIVO = 0.15, 0.5  # um pilar conta se tiver 15% do XP e metade do maior
+CLASSE_DO_FOCO = {frozenset(pilares.split()): nome for pilares, nome in (
+    ("Físico", "Bárbaro"), ("Mental", "Mago"), ("Espiritual", "Clérigo"), ("Criativo", "Bardo"),
+    ("Físico Espiritual", "Paladino"), ("Físico Mental", "Cavaleiro arcano"), ("Físico Criativo", "Duelista"),
+    ("Mental Espiritual", "Oráculo"), ("Mental Criativo", "Ilusionista"), ("Espiritual Criativo", "Druida"),
+    ("Físico Mental Espiritual", "Monge"), ("Físico Mental Criativo", "Ladino"),
+    ("Físico Espiritual Criativo", "Patrulheiro"), ("Mental Espiritual Criativo", "Xamã"),
+    ("Físico Mental Espiritual Criativo", "Avatar"))}
 # XP total para cada nível (fórmula do RuneScape): nível 2 = 83, 10 = 1154, 99 = 13.034.431
 TABELA_XP = [0]
 _soma = 0
@@ -248,8 +252,9 @@ def numeros(hoje):
     linhas += [f"  {mes}  {total}" for mes, total in meses]
     banco.close()
     j = jogo(carregar(), hoje, carregar_loja())
-    ativas = ", ".join(f"{SUBEIXOS[k]}: {t} ({n})" for k, (t, n, d) in j["classes"].items() if d)
-    linhas.append(f"\nClasses: {ativas or 'nenhuma ainda (use #skill nas tarefas)'}")
+    ativas = ", ".join(f"{SUBEIXOS[k]} {n} ({t})" for k, (t, n, d) in j["skills"].items() if d)
+    linhas.append(f"\nSkills: {ativas or 'nenhuma ainda (use #skill nas tarefas)'}")
+    linhas.append(f"Classe: {j['titulo']} — {resumo_pilares(j['pilares'])}")
     linhas.append(f"\nJogo: nível {j['nivel']} ({j['titulo']}), {j['xp']} XP, {j['moedas']} moedas · "
                   f"sequência {j['sequencia']}, "
                   f"recorde {j['recorde']} · conquistas {len(j['conquistas'])}/{len(CONQUISTAS)}")
@@ -401,13 +406,23 @@ def nivel_skill(xp):
     return bisect.bisect_right(TABELA_XP, xp)
 
 
-def classe(subeixo, xp):
-    """(título, nível da skill, degrau 0–5). Sem XP ainda não há classe."""
+def patente(xp):
+    """(patente, nível da skill, degrau 0–5). Sem XP ainda não há patente."""
     nivel = nivel_skill(xp)
     degrau = sum(nivel >= n for n in DEGRAUS) if xp else 0
-    if degrau == len(DEGRAUS):
-        return f"Capa de {SUBEIXOS[subeixo]}", nivel, degrau
-    return (CLASSES[subeixo][degrau - 1] if degrau else "—"), nivel, degrau
+    return (PATENTES[degrau - 1] if degrau else "—"), nivel, degrau
+
+
+def classe_do_conjunto(xp_por_skill):
+    """(classe, {pilar: fração do XP}) — a intersecção dos pilares em foco."""
+    somas = {pilar: sum(xp_por_skill.get(k, 0) for k in partes) for pilar, partes in PILARES.items()}
+    total = sum(somas.values())
+    if not total:
+        return "Aventureiro", dict.fromkeys(PILARES, 0.0)
+    fracoes = {pilar: soma / total for pilar, soma in somas.items()}
+    maior = max(fracoes.values())
+    foco = frozenset(p for p, f in fracoes.items() if f >= max(FOCO_MINIMO, maior * FOCO_RELATIVO))
+    return CLASSE_DO_FOCO[foco], fracoes
 
 
 def treinar(ganhos, hoje):
@@ -484,13 +499,11 @@ def jogo(eventos, hoje, loja=None):
     sequencia = corrida if anterior and (hoje - anterior).days <= 1 else 0
     j = {"feitas": feitas, "epicas": epicas, "limpos": limpos, "xp": xp, "nivel": nivel,
          "moedas": moedas - sum(c["custo"] for c in compras), "subeixos": subeixos, "atributos": atributos,
-         "ferrugem": ferrugem, "classes": {k: classe(k, v) for k, v in subeixos.items()}, "no_nivel": xp - marco(nivel),
+         "ferrugem": ferrugem, "skills": {k: patente(v) for k, v in subeixos.items()}, "no_nivel": xp - marco(nivel),
          "do_nivel": marco(nivel + 1) - marco(nivel), "sequencia": sequencia, "recorde": recorde,
          "hoje": len(feitos.get(hoje, []))}
-    # classe principal: a da skill com mais XP
-    principal = max(subeixos, key=subeixos.get)
-    j["titulo"] = j["classes"][principal][0] if subeixos[principal] else "Aventureiro"
-    j["total"] = sum(n for _, n, _ in j["classes"].values())
+    j["titulo"], j["pilares"] = classe_do_conjunto(subeixos)
+    j["total"] = sum(n for _, n, _ in j["skills"].values())
     j["conquistas"] = [nome for nome, _, vale in CONQUISTAS if vale(j)]
     return j
 
@@ -523,16 +536,23 @@ def comprar(eventos, loja, item, hoje):
     return True
 
 
+def resumo_pilares(pilares):
+    partes = sorted(pilares.items(), key=lambda par: -par[1])
+    return " · ".join(f"{nome} {round(100 * f)}%" for nome, f in partes if f) or "sem treino ainda"
+
+
 def subidas(antes, depois):
     """Avisos do que foi ganho entre duas fotos do jogo."""
     avisos = []
     if depois["nivel"] > antes["nivel"]:
         avisos.append((f"Nível {depois['nivel']}: {depois['titulo']}", f"{depois['xp']} XP no total."))
-    for skill, (titulo, nivel, degrau) in depois["classes"].items():
-        _, antigo, degrau_antigo = antes["classes"][skill]
+    if depois["titulo"] != antes["titulo"]:
+        avisos.append((f"Nova classe: {depois['titulo']}", resumo_pilares(depois["pilares"])))
+    for skill, (nome, nivel, degrau) in depois["skills"].items():
+        _, antigo, degrau_antigo = antes["skills"][skill]
         if nivel > antigo or degrau > degrau_antigo:
-            classe_nova = f" Nova classe: {titulo}." if degrau > degrau_antigo else ""
-            avisos.append((f"Parabéns! {SUBEIXOS[skill]} nível {nivel}", f"Você avançou de nível.{classe_nova}"))
+            promocao = f" Nova patente: {nome}." if degrau > degrau_antigo else ""
+            avisos.append((f"Parabéns! {SUBEIXOS[skill]} nível {nivel}", f"Você avançou de nível.{promocao}"))
     for nome in depois["conquistas"]:
         if nome not in antes["conquistas"]:
             avisos.append((f"Conquista: {nome}", next(d for n, d, _ in CONQUISTAS if n == nome).capitalize() + "."))
@@ -977,7 +997,8 @@ class Radar(Gtk.DrawingArea):
 
     def __init__(self, j):
         super().__init__()
-        self.dados = [(SUBEIXOS[k], j["classes"][k][1], j["classes"][k][0]) for k in SUBEIXOS]
+        ordem = [k for partes in PILARES.values() for k in partes]  # vizinhas do mesmo pilar ficam juntas
+        self.dados = [(SUBEIXOS[k], j["skills"][k][1], j["skills"][k][0]) for k in ordem]
         self.teto = teto_do_grafico([n for _, n, _ in self.dados])
         self.set_size_request(760, 500)
         self.connect("draw", self.desenhar)
@@ -1083,7 +1104,7 @@ class Ficha(Gtk.Window):
             grade.attach(rotulo(eixo, "apagado"), coluna, 0, 1, 1)
             for n, parte in enumerate(partes):
                 xp = j["subeixos"][parte]
-                titulo, nivel, degrau = j["classes"][parte]
+                titulo, nivel, degrau = j["skills"][parte]
                 celula = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
                 celula.get_style_context().add_class("placa")
                 celula.pack_start(self.par(SUBEIXOS[parte], f"{nivel}/99"), False, False, 0)
@@ -1097,8 +1118,7 @@ class Ficha(Gtk.Window):
                 else:
                     fracao, dica = 1.0, f"{xp} XP · nível máximo"
                 if degrau < len(DEGRAUS):
-                    nome = CLASSES[parte][degrau] if degrau < 4 else f"Capa de {SUBEIXOS[parte]}"
-                    dica += f"\nPróxima classe: {nome} no nível {DEGRAUS[degrau]}"
+                    dica += f"\nPróxima patente: {PATENTES[degrau]} no nível {DEGRAUS[degrau]}"
                 celula.pack_start(Gtk.ProgressBar(fraction=fracao), False, False, 0)
                 if parte in j["ferrugem"]:
                     dica += f"\n{titulo} · último treino há {parado} dia(s)"
@@ -1188,7 +1208,11 @@ class Ficha(Gtk.Window):
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
         self.add(self.raiz)
         self.abas = Gtk.Stack()
-        grafico = self.coluna("Como as habilidades se espalham")
+        grafico = self.coluna(f"{j['titulo']} · nível {j['nivel']}")
+        foco = rotulo(resumo_pilares(j["pilares"]), "apagado")
+        foco.set_tooltip_text("\n".join(f"{' + '.join(p for p in PILARES if p in pilares)}: {nome}"
+                                        for pilares, nome in CLASSE_DO_FOCO.items()))
+        grafico.pack_start(foco, False, False, 0)
         grafico.pack_start(Radar(j), True, True, 0)
         self.abas.add_titled(grafico, "grafico", "Gráfico")
         self.abas.add_titled(self.grade_de_skills(j), "skills", "Skills")
