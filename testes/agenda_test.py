@@ -263,53 +263,68 @@ class Loja(Base):
         self.assertEqual(a.selados(loja, "musica"), set())
 
 
-class Inimigos(Base):
-    SEGUNDA = date(2026, 12, 7)
+class Chefes(Base):
+    LOJA = {"premios": [], "compras": []}
 
     def golpe(self, d, xp=25, skill=None):
-        return {"dia": d.isoformat(), "xp": xp, "subeixo": skill}
+        return {"dia": d.isoformat(), "xp": xp, "moedas": 0, "subeixo": skill, "dificuldade": "media"}
+
+    def andar(self, x, historico, dias):
+        return a.avancar(x, [], historico, self.LOJA, HOJE + timedelta(dias + 1))
 
     def test_um_por_skill(self):
         self.assertEqual(set(a.INIMIGOS), set(a.SUBEIXOS))
 
-    def test_dano_fraqueza_e_saque(self):
-        r = a.cacadas([], set(), HOJE)[-1]
-        self.assertEqual((r["inicio"], r["vida"], r["dano"], r["derrotado"], r["saque"]), (self.SEGUNDA, 100, 0, False, 0))
-        fraca = r["skill"]
-        r = a.cacadas([self.golpe(HOJE, 50, fraca)], set(), HOJE)[-1]
-        self.assertEqual((r["dano"], r["derrotado"], r["saque"]), (100, True, 20))
-        r = a.cacadas([self.golpe(HOJE, 50), self.golpe(HOJE + timedelta(1), 100)], set(), HOJE)[-1]
-        self.assertEqual((r["dano"], r["derrotado"]), (50, False))  # quest no futuro não conta
+    def test_aparece_no_andar_5_e_bloqueia(self):
+        historico = [self.golpe(HOJE + timedelta(n), 10) for n in range(8)]
+        x, avisos = self.andar({**a.nova_expedicao(HOJE), "andar": 3}, historico, 2)
+        self.assertEqual((x["andar"], x["chefe"]["vida"]), (5, 100))
+        self.assertTrue(any(t.startswith("Chefe do andar 5") for t, _ in avisos))
+        x, _ = self.andar(x, historico, 4)
+        self.assertEqual((x["andar"], x["chefe"]["dano"] > 0), (5, True))
 
-    def test_fuga_enfurece_e_descanso_enfraquece(self):
-        skill = a.cacadas([], set(), HOJE)[-1]["skill"]
-        daqui = HOJE + timedelta(70)  # a mesma skill volta 10 semanas depois
-        semanas = a.cacadas([self.golpe(HOJE, 10)], set(), daqui)
-        self.assertEqual(len(semanas), 11)
-        self.assertTrue(semanas[0]["fugiu"])
-        self.assertEqual((semanas[-1]["skill"], semanas[-1]["furia"], semanas[-1]["vida"]), (skill, 1, 130))
-        self.assertFalse(semanas[-1]["fugiu"])  # a semana atual ainda não acabou
-        parado = {self.SEGUNDA + timedelta(n) for n in range(7)}
-        self.assertFalse(a.cacadas([self.golpe(HOJE, 10)], parado, daqui)[0]["fugiu"])
-        self.assertEqual(a.cacadas([], {self.SEGUNDA, self.SEGUNDA + timedelta(1)}, HOJE)[-1]["vida"], 70)
+    def test_golpes_derrubam_e_o_caminho_abre(self):
+        x = {**a.nova_expedicao(HOJE), "andar": 5, "hp": 50,
+             "chefe": {"skill": "redes", "andar": 5, "vida": 100, "dano": 0}}
+        historico = [self.golpe(HOJE, 50, "redes")]
+        self.assertTrue(a.chefe_ao_vivo(x, historico, HOJE)["derrotado"])
+        self.assertEqual(a.chefe_ao_vivo(x, [], HOJE)["resta"], 100)  # desfeita a quest, ele levanta
+        x, _ = self.andar(x, historico, 1)
+        self.assertIsNone(x["chefe"])
+        self.assertEqual((x["andar"] >= 6, x["chefes"], x["vitorias"][0]["saque"]), (True, 1, 20))
+        self.assertGreater(x["hp"], 50)
 
-    def test_vida_segue_o_ritmo_e_nasce_do_esquecido(self):
-        antes = self.SEGUNDA - timedelta(7)
-        historico = [self.golpe(antes, 100, "musica"), self.golpe(antes + timedelta(2), 100, "redes"),
-                     self.golpe(antes + timedelta(3), 200, "idiomas")]
-        r = a.cacadas(historico, set(), HOJE)[-1]
-        self.assertEqual((r["skill"], r["vida"]), ("musica", 440))
+    def test_ataca_quem_nao_golpeia(self):
+        x = {**a.nova_expedicao(HOJE), "andar": 5, "chefe": {"skill": "redes", "andar": 5, "vida": 100, "dano": 0}}
+        base = a.contas_do_dia({**x, "chefe": None}, HOJE, [], [], set())["dano"]
+        self.assertEqual(a.contas_do_dia(x, HOJE, [], [], set())["dano"], base + 5)
+        self.assertEqual(a.contas_do_dia(x, HOJE, [], [], {HOJE})["dano"], 0)
 
-    def test_saque_entra_nas_moedas_e_avisa(self):
-        vazio = a.jogo([], HOJE)
-        e = quest("golpe")
+    def test_morte_leva_o_chefe_mas_nao_as_vitorias(self):
+        x = {**a.nova_expedicao(HOJE), "hp": 5, "andar": 10, "vitorias": [{"skill": "redes", "saque": 20}],
+             "chefe": {"skill": "musica", "andar": 10, "vida": 200, "dano": 0}}
+        x, _ = self.andar(x, [], 1)
+        self.assertEqual((x["chefe"], x["andar"], len(x["vitorias"])), (None, 0, 1))
+        self.assertEqual(x["cemiterio"][-1]["morto_por"], "musica")
+
+    def test_nasce_do_esquecido(self):
+        historico = [self.golpe(dia(9), 10, "musica"), self.golpe(dia(5), 10, "redes"),
+                     self.golpe(dia(2), 10, "idiomas")]
+        self.assertEqual(a.novo_chefe(historico, HOJE, 10, "x")["skill"], "musica")
+        self.assertEqual(a.novo_chefe(historico, HOJE, 10, "x")["vida"], 200)
+
+    def test_saque_na_hora_e_aviso(self):
+        a.salvar_expedicao({**a.nova_expedicao(HOJE), "andar": 5,
+                            "chefe": {"skill": "redes", "andar": 5, "vida": 100, "dano": 0}})
+        antes = a.jogo([], HOJE)
+        self.assertIn("⚔", a.mensagem([], HOJE, manha=True)[1])
+        e = quest("golpe", skill="redes")
         a.salvar([e])
         a.atualizar_historico(e, HOJE)
         j = a.jogo([e], HOJE)
         self.assertEqual((j["moedas"], j["vitorias"]), (50 + 20, 1))
         self.assertIn("Primeira caçada", j["conquistas"])
-        self.assertTrue(any(t.startswith("Inimigo derrotado") for t, _ in a.subidas(vazio, j)))
-        self.assertIn("⚔", a.mensagem([], HOJE + timedelta(7), manha=True)[1])
+        self.assertTrue(any(t.startswith("Chefe derrotado") for t, _ in a.subidas(antes, j)))
 
 
 class Expedicao(Base):
