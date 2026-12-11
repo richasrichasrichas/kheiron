@@ -220,14 +220,15 @@ def mensagem(eventos, hoje, externos=(), manha=False):
     """(título, corpo) da cobrança, ou None quando não há o que cobrar."""
     de_hoje, atrasadas = abertas(eventos, hoje)
     total = len(de_hoje) + len(atrasadas)
-    extras = novidades(externos, hoje) if manha else []
+    aniversarios = [e for e in eventos if e.get("origem") == "aniversario"]  # anotados à mão
+    extras = novidades(list(externos) + aniversarios, hoje) if manha else []
     if total:
         titulo = "1 tarefa esperando você" if total == 1 else f"{total} tarefas esperando você"
         linhas = [f"• {t}" for t in de_hoje] + [f"• {t} (atrasada)" for t in atrasadas]
         if len(linhas) > 4:
             linhas = linhas[:4] + [f"… e mais {len(linhas) - 4}"]
         return titulo, "\n".join(linhas + ["Conclua, migre ou cancele."] + extras)
-    if not do_dia(eventos, hoje):
+    if not [e for e in do_dia(eventos, hoje) if e.get("origem") != "aniversario"]:
         return "Seu dia está em branco", "\n".join(["Planeje o dia: escreva ao menos uma tarefa (Super+A)."] + extras)
     return ("Hoje na agenda", "\n".join(extras)) if extras else None
 
