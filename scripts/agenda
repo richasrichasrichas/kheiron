@@ -1860,7 +1860,7 @@ class Radar(Gtk.DrawingArea):
         ordem = [k for partes in PILARES.values() for k in partes]  # vizinhas do mesmo pilar ficam juntas
         self.dados = [(SUBEIXOS[k], j["skills"][k][1], j["skills"][k][0]) for k in ordem]
         self.teto = teto_do_grafico([n for _, n, _ in self.dados])
-        self.set_size_request(470, 460)
+        self.set_size_request(440, 340)
         self.connect("draw", self.desenhar)
 
     def ponto(self, centro, raio, n):
@@ -1884,7 +1884,7 @@ class Radar(Gtk.DrawingArea):
     def desenhar(self, _, cr):
         largura, altura = self.get_allocated_width(), self.get_allocated_height()
         centro, total = (largura / 2, altura / 2), len(self.dados)
-        maximo = min(altura / 2 - 62, largura / 2 - 112)
+        maximo = min(altura / 2 - 50, largura / 2 - 112)
 
         for anel in range(4, 0, -1):  # teia, de fora para dentro
             self.poligono(cr, centro, [maximo * anel / 4] * total)
@@ -2038,7 +2038,6 @@ class Ficha(Gtk.Window):
         self.dona = dona
         self.loja = carregar_loja()
         self.raiz = None
-        self.altura = 0
         self.aba = aba
         self.categoria = "todos"
         self.selada = None
@@ -2059,19 +2058,16 @@ class Ficha(Gtk.Window):
 
     def grade_de_skills(self, j):
         caixa = self.coluna(f"Nível total {j['total']} / {99 * len(SUBEIXOS)}")
-        grade = Gtk.Grid(column_spacing=10, row_spacing=8, column_homogeneous=True)
-        for coluna, (eixo, partes) in enumerate(EIXOS.items()):
-            grade.attach(rotulo(eixo, "apagado"), coluna, 0, 1, 1)
-            for n, parte in enumerate(partes):
+        for eixo, partes in EIXOS.items():
+            caixa.pack_start(rotulo(eixo, "apagado"), False, False, 4)
+            for parte in partes:
                 xp = j["subeixos"][parte]
                 titulo, nivel, degrau = j["skills"][parte]
-                celula = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-                celula.get_style_context().add_class("placa")
-                celula.pack_start(self.par(SUBEIXOS[parte], f"{nivel}/99"), False, False, 0)
+                celula = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
                 parado, perdido = j["ferrugem"].get(parte, (0, 0))
                 enferrujando = parado > CARENCIA and perdido
-                estado_ = rotulo(f"⚠ −{perdido} XP" if enferrujando else titulo, "ferrugem" if enferrujando else "apagado")
-                celula.pack_start(estado_, False, False, 0)
+                nome = f"⚠ {SUBEIXOS[parte]}" if enferrujando else SUBEIXOS[parte]
+                celula.pack_start(self.par(nome, f"{nivel}/99"), False, False, 0)
                 if nivel < 99:
                     base, alvo = TABELA_XP[nivel - 1], TABELA_XP[nivel]
                     fracao, dica = (xp - base) / (alvo - base), f"{xp} XP · faltam {alvo - xp} para o nível {nivel + 1}"
@@ -2084,32 +2080,50 @@ class Ficha(Gtk.Window):
                     dica += f"\n{titulo} · último treino há {parado} dia(s)"
                     if parado <= CARENCIA:
                         dica += f" · enferruja em {CARENCIA - parado + 1}"
+                if enferrujando:
+                    dica += f"\nEnferrujando: −{perdido} XP"
                 celula.set_tooltip_text(f"#{parte}\n{dica}")
-                grade.attach(celula, coluna, n + 1, 1, 1)
-        caixa.pack_start(grade, False, False, 0)
+                caixa.pack_start(celula, False, False, 1)
+        caixa.set_size_request(230, -1)
         return caixa
 
     def personagem(self, j):
         pagina = Gtk.Box(spacing=12)
-        atributos = self.coluna("Atributos")
-        for chave, nome in ATRIBUTOS.items():
-            atributos.pack_start(self.par(nome, str(j["atributos"][chave])), False, False, 0)
+        grafico = self.coluna(f"{j['titulo']} · nível {j['nivel']}")
+        linha_ = "" if j["classe"]["base"] == "Aventureiro" else f"Linha {j['classe']['base']} · "
+        foco = rotulo(linha_ + resumo_pilares(j["pilares"]), "apagado", wrap=True, max_width_chars=48)
+        foco.set_tooltip_text("\n".join(f"{' + '.join(p for p in PILARES if p in pilares)}: {nome}"
+                                        for pilares, nome in CLASSE_DO_FOCO.items()))
+        grafico.pack_start(foco, False, False, 0)
+        if j["classe"]["proxima"]:
+            adiante = rotulo(f"Próxima forma: {j['classe']['proxima']}", "apagado", wrap=True, max_width_chars=48)
+            adiante.set_tooltip_text(" → ".join(FORMAS[j["classe"]["base"]]))
+            grafico.pack_start(adiante, False, False, 0)
+        grafico.pack_start(Radar(j), True, True, 0)
+        atributos = Gtk.Grid(column_spacing=18, row_spacing=2, column_homogeneous=True)
+        for n, (chave, nome) in enumerate(ATRIBUTOS.items()):
+            atributos.attach(self.par(nome, str(j["atributos"][chave])), n % 2, n // 2, 1, 1)
+        grafico.pack_start(atributos, False, False, 4)
+        pagina.pack_start(grafico, True, True, 0)
+        pagina.pack_start(self.grade_de_skills(j), False, False, 0)
+
+        direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         conquistas = self.coluna("Conquistas")
-        for nome, como, _ in CONQUISTAS:
+        grade = Gtk.Grid(column_spacing=12, row_spacing=2)
+        for n, (nome, como, _) in enumerate(CONQUISTAS):
             item = rotulo(f"{'★' if nome in j['conquistas'] else '☆'} {nome}",
                           None if nome in j["conquistas"] else "apagado")
             item.set_tooltip_text(como)
-            conquistas.pack_start(item, False, False, 0)
-        for caixa in (atributos, conquistas):
-            caixa.set_size_request(220, -1)
-            pagina.pack_start(caixa, False, False, 0)
+            grade.attach(item, n % 2, n // 2, 1, 1)
+        conquistas.pack_start(grade, False, False, 0)
+        direita.pack_start(conquistas, False, False, 0)
 
         bolsa = self.coluna("Mochila")
         guardados, permanentes = mochila(self.loja)
         itens = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         for titulo, (_id, quantos) in guardados.items():
             linha_ = Gtk.Box(spacing=8)
-            linha_.pack_start(rotulo(f"{titulo} ×{quantos}", wrap=True), True, True, 0)
+            linha_.pack_start(rotulo(f"{titulo} ×{quantos}", wrap=True, max_width_chars=24), True, True, 0)
             botao = Gtk.Button(label="Usar")
             botao.connect("clicked", lambda _, t=titulo: self.usar(t))
             linha_.pack_end(botao, False, False, 0)
@@ -2119,11 +2133,14 @@ class Ficha(Gtk.Window):
         itens.pack_start(rotulo("Relíquias e troféus", "hora"), False, False, 8)
         for c in permanentes:
             bonus = f"  +{c['bonus']} {ATRIBUTOS[c['atributo']]}" if c.get("bonus") else ""
-            itens.pack_start(rotulo(f"★ {c['titulo']}{bonus}"), False, False, 0)
+            itens.pack_start(rotulo(f"★ {c['titulo']}{bonus}", wrap=True, max_width_chars=34), False, False, 0)
         if not permanentes:
-            itens.pack_start(rotulo("Nenhum ainda: veja os requisitos na loja.", "apagado"), False, False, 0)
-        bolsa.pack_start(itens, False, False, 0)
-        pagina.pack_start(bolsa, True, True, 0)
+            itens.pack_start(rotulo("Nenhum ainda: veja os requisitos na loja.", "apagado", wrap=True,
+                                    max_width_chars=34), False, False, 0)
+        bolsa.pack_start(self.dona.rolagem(itens), True, True, 0)  # só rola se a mochila encher
+        direita.pack_start(bolsa, True, True, 0)
+        direita.set_size_request(320, -1)
+        pagina.pack_start(direita, False, False, 0)
         return pagina
 
     def linha_da_loja(self, nome, detalhe, preco, pode, ao_comprar, extra=None):
@@ -2429,31 +2446,12 @@ class Ficha(Gtk.Window):
     def montar(self):
         aberta = self.aba
         if self.raiz:
-            self.altura = self.ficha_rolada.get_vadjustment().get_value()  # volta ao mesmo ponto depois
             self.raiz.destroy()
         j = jogo(self.dona.eventos, date.today(), self.loja)
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
         self.add(self.raiz)
         self.abas = Gtk.Stack()
-        grafico = self.coluna(f"{j['titulo']} · nível {j['nivel']}")
-        linha_ = "" if j["classe"]["base"] == "Aventureiro" else f"Linha {j['classe']['base']} · "
-        foco = rotulo(linha_ + resumo_pilares(j["pilares"]), "apagado")
-        foco.set_tooltip_text("\n".join(f"{' + '.join(p for p in PILARES if p in pilares)}: {nome}"
-                                        for pilares, nome in CLASSE_DO_FOCO.items()))
-        grafico.pack_start(foco, False, False, 0)
-        if j["classe"]["proxima"]:
-            adiante = rotulo(f"Próxima forma: {j['classe']['proxima']}", "apagado")
-            adiante.set_tooltip_text(" → ".join(FORMAS[j["classe"]["base"]]))
-            grafico.pack_start(adiante, False, False, 0)
-        grafico.pack_start(Radar(j), True, True, 0)
-        skills = Gtk.Box(spacing=12)
-        skills.pack_start(grafico, True, True, 0)
-        skills.pack_start(self.grade_de_skills(j), False, False, 0)
-        ficha = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        ficha.pack_start(skills, False, False, 0)
-        ficha.pack_start(self.personagem(j), False, False, 0)
-        self.ficha_rolada = self.dona.rolagem(ficha)
-        self.abas.add_titled(self.ficha_rolada, "personagem", "Personagem")
+        self.abas.add_titled(self.personagem(j), "personagem", "Personagem")
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
         self.abas.add_titled(self.pagina_expedicao(j), "expedicao", "Expedição")
         self.abas.add_titled(self.pagina_inimigos(j), "inimigos", "Chefe")
@@ -2464,8 +2462,6 @@ class Ficha(Gtk.Window):
         self.raiz.show_all()
         self.abas.set_visible_child_name(aberta)
         self.abas.connect("notify::visible-child-name", self.lembrar_aba)
-        ajuste = self.ficha_rolada.get_vadjustment()
-        GLib.idle_add(lambda: ajuste.set_value(self.altura))
 
     def gravar(self):
         salvar_loja(self.loja)
