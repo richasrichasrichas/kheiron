@@ -4,7 +4,8 @@ Abre no login e com Super+A. Os registros ficam em ~/.local/share/agenda/eventos
 
 Escrever (Enter adiciona):
   comprar pão        • tarefa
-  14:30 dentista     ○ evento (tem horário)
+  14:30 dentista     ○ evento (tem horário; 1430 também vale)
+  "2026" metas       entre aspas, 4 números são texto
   o festa            ○ evento
   - senha trocada    – nota
   * entregar lab     prioridade (vale com qualquer um)
@@ -108,11 +109,16 @@ def do_dia(eventos, dia):
 
 
 def separar(texto):
-    """'14h30 dentista' -> ('14:30', 'dentista'); sem horário -> ('', texto)."""
-    m = re.match(r"^\s*([01]?\d|2[0-3])(?:[:h]([0-5]\d)|h)\s+(.+)$", texto)
-    if not m:
-        return "", texto.strip()
-    return f"{int(m.group(1)):02d}:{m.group(2) or '00'}", m.group(3).strip()
+    """'14h30 dentista' ou '1430 dentista' -> ('14:30', 'dentista'); sem horário -> ('', texto).
+    Quatro números entre aspas são texto: '"1430" páginas' não vira horário."""
+    m = re.match(r"^\s*(?:([01]?\d|2[0-3])(?:[:h]([0-5]\d)|h)|([01]\d|2[0-3])([0-5]\d))\s+(.+)$", texto)
+    if m:
+        hora = f"{int(m.group(1) or m.group(3)):02d}:{m.group(2) or m.group(4) or '00'}"
+        titulo = m.group(5)
+    else:
+        hora, titulo = "", texto
+    titulo = re.sub(r"""["“”'](\d{4})["“”']""", r"\1", titulo)  # as aspas só protegem o número
+    return hora, titulo.strip()
 
 
 def interpretar(texto):
