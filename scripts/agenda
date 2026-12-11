@@ -23,8 +23,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   #redes             skill: programacao redes financas organizacao esportes meditacao idiomas escrita
                      artes musica estudos culinaria marcenaria jardinagem costura vendas saude
                      danca animais eletronica jogos pesca; de estudo: estudos matematica fisica
-                     estatistica engenharia quimica biologia astronomia geologia historia geografia
-                     filosofia sociologia psicologia
+                     estatistica quimica biologia historia geografia filosofia linguistica literatura
   @int               atributo (for des con int sab car); sem isso, vem do subeixo
   d                  no item selecionado, troca a dificuldade
   F2                 edita o item selecionado (Enter salva, Esc desiste)
@@ -100,10 +99,10 @@ PATENTES = ("Iniciante", "Adepto", "Veterano", "Mestre", "Capa")
 # o gráfico de pilares: cada skill pertence a um
 PILARES = {"Físico": ("esportes", "saude", "danca", "pesca", "marcenaria"),
            "Mental": ("programacao", "redes", "financas", "organizacao", "idiomas", "estudos", "eletronica",
-                      "vendas", "jogos", "matematica", "fisica", "estatistica", "engenharia", "quimica",
-                      "biologia", "astronomia", "geologia", "historia", "geografia", "sociologia", "psicologia"),
+                      "vendas", "jogos", "matematica", "fisica", "estatistica", "quimica",
+                      "biologia", "historia", "geografia", "linguistica"),
            "Espiritual": ("meditacao", "jardinagem", "animais", "filosofia"),
-           "Criativo": ("escrita", "criativas", "musica", "culinaria", "costura")}
+           "Criativo": ("escrita", "criativas", "musica", "culinaria", "costura", "literatura")}
 # jobs (nomes do Final Fantasy XIV): skill -> (formas nos níveis 1, 10, 25, 50 e 99, poder semanal)
 JOBS = {
     "organizacao": (("Recruta", "Gladiador", "Paladino", "Cavaleiro Sagrado", "Bastião"), "barreira"),
@@ -136,20 +135,16 @@ JOBS = {
                "furia"),
     "estatistica": (("Contador de Dados", "Amostrador", "Oráculo", "Mestre das Probabilidades", "Domador do Acaso"),
                     "improviso"),
-    "engenharia": (("Desenhista", "Projetista", "Construtor", "Mestre Construtor", "Arquiteto de Cidades"),
-                   "barreira"),
     "quimica": (("Aprendiz de Laboratório", "Boticário", "Químico", "Mestre dos Elementos", "Transmutador"),
                 "furia"),
     "biologia": (("Coletor", "Naturalista", "Biomante", "Mestre da Vida", "Guardião das Espécies"), "prece"),
-    "astronomia": (("Vigia Noturno", "Mapeador de Estrelas", "Astrônomo", "Navegador Celeste",
-                    "Senhor das Constelações"), "improviso"),
-    "geologia": (("Catador de Pedras", "Minerador", "Geomante", "Mestre das Rochas", "Titã da Terra"), "barreira"),
     "historia": (("Curioso do Passado", "Escavador", "Cronista", "Historiador", "Guardião das Eras"), "prece"),
     "geografia": (("Andarilho", "Explorador", "Cartógrafo", "Grande Navegador", "Senhor dos Mapas"), "improviso"),
     "filosofia": (("Perguntador", "Discípulo do Pórtico", "Filósofo", "Mestre da Dialética", "Rei-Filósofo"),
                   "prece"),
-    "sociologia": (("Ouvinte", "Etnógrafo", "Sociólogo", "Mestre dos Povos", "Voz da Ágora"), "improviso"),
-    "psicologia": (("Confidente", "Analista", "Mentalista", "Mestre da Mente", "Senhor dos Sonhos"), "prece")}
+    "linguistica": (("Soletrador", "Gramático", "Filólogo", "Mestre das Línguas", "Guardião do Verbo"), "barreira"),
+    "literatura": (("Leitor", "Resenhista", "Crítico Literário", "Mestre das Letras", "Imortal da Academia"),
+                   "improviso")}
 # XP total para cada nível (fórmula do RuneScape): nível 2 = 83, 10 = 1154, 99 = 13.034.431
 TABELA_XP = [0]
 _soma = 0
@@ -311,16 +306,13 @@ INIMIGOS = {
     "matematica": ("Quimera das Integrais", "A demonstração fica a cargo do leitor."),
     "fisica": ("Demônio de Maxwell", "Despreze o atrito. E o prazo."),
     "estatistica": ("Duende do Viés", "Dois casos já são uma tendência."),
-    "engenharia": ("Gárgula da Gambiarra", "Com fita isso aguenta."),
     "quimica": ("Gosma Instável", "Agita sem ler o rótulo."),
     "biologia": ("Ameba Colossal", "Para que sair do lugar?"),
-    "astronomia": ("Devorador de Estrelas", "Está nublado. Sempre está."),
-    "geologia": ("Golem de Basalto", "Daqui a um milhão de anos você vê."),
     "historia": ("Múmia da Decoreba", "Só a data importa."),
     "geografia": ("Kraken sem Mapa", "Fica por ali, em algum lugar."),
     "filosofia": ("Sofista", "Tudo é relativo, inclusive estudar."),
-    "sociologia": ("Legião do Senso Comum", "Todo mundo sabe que é assim."),
-    "psicologia": ("Duplo da Autossabotagem", "Você sabe que vai desistir.")}
+    "linguistica": ("Corvo da Crase", "Tanto faz, deu para entender."),
+    "literatura": ("Fantasma do Marcador", "Parou na página 12, lembra?")}
 ANDARES_POR_CHEFE, VIDA_DO_CHEFE, ATAQUE_DO_CHEFE = 5, 100, 5  # o n-ésimo chefe tem n × 100 de vida
 # dificuldade: (nome, marca na lista, XP, moedas)
 DIFICULDADES = {"facil": ("Fácil", "", 10, 5), "media": ("Média", "◆", 25, 12),
@@ -330,19 +322,19 @@ EIXOS = {"Ofício": ("programacao", "redes", "financas", "organizacao", "vendas"
          "Corpo e mente": ("esportes", "meditacao", "saude", "culinaria", "jardinagem", "animais", "pesca"),
          "Expressão": ("idiomas", "escrita", "criativas", "musica", "danca", "costura", "jogos")}
 # as frentes de estudo têm aba própria; "estudos" é o geral
-ESTUDOS = {"Exatas": ("matematica", "fisica", "estatistica", "engenharia"),
-           "Natureza": ("quimica", "biologia", "astronomia", "geologia"),
-           "Humanas": ("historia", "geografia", "filosofia", "sociologia", "psicologia")}
+ESTUDOS = {"Exatas": ("matematica", "fisica", "estatistica"),
+           "Natureza": ("quimica", "biologia"),
+           "Humanas": ("historia", "geografia", "filosofia", "linguistica", "literatura")}
 SUBEIXOS = {"programacao": "Programação", "redes": "Redes", "financas": "Finanças",
             "organizacao": "Organização", "esportes": "Esportes", "meditacao": "Meditação",
             "idiomas": "Idiomas", "escrita": "Escrita", "criativas": "Artes", "musica": "Música",
             "estudos": "Estudos", "culinaria": "Culinária", "marcenaria": "Marcenaria",
             "jardinagem": "Jardinagem", "costura": "Costura", "vendas": "Vendas", "saude": "Saúde e sono",
             "danca": "Dança", "animais": "Animais", "eletronica": "Eletrônica", "jogos": "Jogos", "pesca": "Pesca",
-            "matematica": "Matemática", "fisica": "Física", "estatistica": "Estatística", "engenharia": "Engenharia",
-            "quimica": "Química", "biologia": "Biologia", "astronomia": "Astronomia", "geologia": "Geologia",
+            "matematica": "Matemática", "fisica": "Física", "estatistica": "Estatística",
+            "quimica": "Química", "biologia": "Biologia",
             "historia": "História", "geografia": "Geografia", "filosofia": "Filosofia",
-            "sociologia": "Sociologia", "psicologia": "Psicologia"}
+            "linguistica": "Linguística", "literatura": "Literatura"}
 APELIDOS = {"artes": "criativas", "marciais": "esportes", "mental": "meditacao",
             "leitura": "estudos", "cozinha": "culinaria", "consertos": "marcenaria",
             "jardim": "jardinagem", "venda": "vendas", "sono": "saude", "pets": "animais",
@@ -354,10 +346,10 @@ ATRIBUTO_DO_SUBEIXO = {"programacao": "int", "redes": "int", "financas": "int", 
                        "criativas": "des", "musica": "car", "estudos": "int", "culinaria": "con",
                        "marcenaria": "for", "jardinagem": "sab", "costura": "des", "vendas": "car", "saude": "con",
                        "danca": "des", "animais": "sab", "eletronica": "int", "jogos": "des", "pesca": "con",
-                       "matematica": "int", "fisica": "int", "estatistica": "int", "engenharia": "int",
-                       "quimica": "int", "biologia": "sab", "astronomia": "sab", "geologia": "con",
-                       "historia": "int", "geografia": "sab", "filosofia": "sab", "sociologia": "car",
-                       "psicologia": "car"}
+                       "matematica": "int", "fisica": "int", "estatistica": "int",
+                       "quimica": "int", "biologia": "sab",
+                       "historia": "int", "geografia": "sab", "filosofia": "sab", "linguistica": "int",
+                       "literatura": "car"}
 TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipamento": "Equipamento",
                 "colecionavel": "Colecionável"}
 LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
@@ -1174,16 +1166,13 @@ PALAVRAS = {
     "matematica": "matematica calculo algebra geometria trigonometria derivada derivadas integral integrais",
     "fisica": "fisica termodinamica eletromagnetismo optica quantica",
     "estatistica": "estatistica probabilidade amostragem regressao",
-    "engenharia": "engenharia hidraulica autocad",
     "quimica": "quimica experimento molecula estequiometria",
     "biologia": "biologia genetica anatomia celula ecologia botanica",
-    "astronomia": "astronomia astrofisica telescopio constelacao",
-    "geologia": "geologia mineralogia rochas tectonica",
     "historia": "historia arqueologia",
     "geografia": "geografia cartografia geopolitica",
     "filosofia": "filosofia etica platao aristoteles",
-    "sociologia": "sociologia antropologia politica",
-    "psicologia": "psicologia psicanalise neurociencia freud jung"}
+    "linguistica": "linguistica gramatica fonetica sintaxe semantica etimologia",
+    "literatura": "literatura romance poesia poema"}
 # só valem se o título não trouxer nada mais específico ("estudar inglês" é idiomas; "jogar futebol", esportes)
 PALAVRAS_FRACAS = {"estudar", "estudo", "estudos", "aula", "prova", "ler", "leitura", "livro", "revisar", "jogar"}
 SKILL_DA_PALAVRA = {palavra: skill for skill, lista in PALAVRAS.items() for palavra in lista.split()}

@@ -145,7 +145,7 @@ class Atrito(Base):
 
     def test_toda_skill_esta_completa(self):
         todas = set(a.SUBEIXOS)
-        self.assertEqual(len(todas), 35)
+        self.assertEqual(len(todas), 32)
         for tabela in (a.ATRIBUTO_DO_SUBEIXO, a.PALAVRAS, a.INIMIGOS, a.JOBS):
             self.assertEqual(set(tabela), todas)
         for grupos in ({**a.EIXOS, **a.ESTUDOS, "Geral": ("estudos",)}, a.PILARES):
@@ -156,6 +156,8 @@ class Atrito(Base):
         self.assertEqual(a.adivinhar("estudar para a prova"), "estudos")
         self.assertEqual(a.adivinhar("ler livro de história"), "historia")
         self.assertEqual(a.adivinhar("lista de cálculo"), "matematica")
+        self.assertEqual(a.adivinhar("ler um romance"), "literatura")
+        self.assertEqual(a.adivinhar("revisar gramática"), "linguistica")
         self.assertEqual(a.interpretar("revisar #física")["subeixo"], "fisica")
         self.assertEqual(a.adivinhar("regar as plantas"), "jardinagem")
         grafico = a.skills_do_grafico({"pesca": 900, "vendas": 100})
