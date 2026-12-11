@@ -96,10 +96,11 @@ ORIGEM = {"aniversario": "♥", "feriado": "⚑", "google": "◇"}
 DEGRAUS = (1, 10, 25, 50, 99)
 PATENTES = ("Iniciante", "Adepto", "Veterano", "Mestre", "Capa")
 # o gráfico de pilares: cada skill pertence a um
-PILARES = {"Físico": ("esportes",),
-           "Mental": ("programacao", "redes", "financas", "organizacao", "idiomas"),
-           "Espiritual": ("meditacao",),
-           "Criativo": ("escrita", "criativas", "musica")}
+PILARES = {"Físico": ("esportes", "saude", "danca", "pesca", "marcenaria"),
+           "Mental": ("programacao", "redes", "financas", "organizacao", "idiomas", "estudos", "eletronica",
+                      "vendas", "jogos"),
+           "Espiritual": ("meditacao", "jardinagem", "animais"),
+           "Criativo": ("escrita", "criativas", "musica", "culinaria", "costura")}
 # jobs (nomes do Final Fantasy XIV): skill -> (formas nos níveis 1, 10, 25, 50 e 99, poder semanal)
 JOBS = {
     "organizacao": (("Recruta", "Gladiador", "Paladino", "Cavaleiro Sagrado", "Bastião"), "barreira"),
@@ -112,7 +113,21 @@ JOBS = {
     "musica": (("Menestrel", "Arqueiro", "Bardo", "Trovador", "Maestro"), "improviso"),
     "escrita": (("Escriba", "Arcanista", "Invocador", "Grande Invocador", "Senhor dos Eidolons"), "furia"),
     "criativas": (("Aprendiz de Ateliê", "Pintor", "Pictomante", "Mestre das Cores", "Criador de Mundos"), "furia"),
-    "idiomas": (("Intérprete", "Emissário", "Diplomata", "Embaixador", "Voz das Nações"), "improviso")}
+    "idiomas": (("Intérprete", "Emissário", "Diplomata", "Embaixador", "Voz das Nações"), "improviso"),
+    "estudos": (("Estudante", "Estudioso", "Alquimista", "Erudito", "Pensador"), "barreira"),
+    "culinaria": (("Ajudante de Cozinha", "Cozinheiro", "Culinarista", "Chef", "Mestre-cuca"), "prece"),
+    "marcenaria": (("Aprendiz de Oficina", "Marceneiro", "Carpinteiro", "Mestre Carpinteiro",
+                    "Arquiteto da Madeira"), "barreira"),
+    "jardinagem": (("Semeador", "Jardineiro", "Botânico", "Mestre Botânico", "Guardião da Floresta"), "prece"),
+    "costura": (("Aprendiz de Linha", "Alfaiate", "Tecelão", "Mestre Tecelão", "Tecelão do Destino"), "improviso"),
+    "vendas": (("Ambulante", "Vendedor", "Mercador", "Mestre Mercador", "Magnata"), "improviso"),
+    "saude": (("Zelador", "Curandeiro", "Sábio", "Grão-Sábio", "Panaceia"), "prece"),
+    "danca": (("Passista", "Pé de Valsa", "Dançarino", "Mestre de Baile", "Estrela do Palco"), "improviso"),
+    "animais": (("Tratador", "Domador", "Mestre das Feras", "Senhor das Feras", "Rei da Selva"), "furia"),
+    "eletronica": (("Curioso dos Fios", "Montador", "Maquinista", "Engenheiro", "Mestre das Máquinas"),
+                   "improviso"),
+    "jogos": (("Novato", "Jogador", "Mago Azul", "Mestre de Jogo", "Lenda do Fliperama"), "furia"),
+    "pesca": (("Aprendiz de Anzol", "Pescador", "Arpoador", "Mestre Pescador", "Senhor dos Mares"), "barreira")}
 # XP total para cada nível (fórmula do RuneScape): nível 2 = 83, 10 = 1154, 99 = 13.034.431
 TABELA_XP = [0]
 _soma = 0
@@ -258,25 +273,45 @@ INIMIGOS = {
     "idiomas": ("Esfinge Muda", "Sorry, what?"),
     "escrita": ("Vazio da Página Branca", "..."),
     "criativas": ("Sombra Cinzenta", "Para que fazer, se não vai ficar bom?"),
-    "musica": ("Sereia do Silêncio", "O instrumento está tão bonito parado.")}
+    "musica": ("Sereia do Silêncio", "O instrumento está tão bonito parado."),
+    "estudos": ("Traça das Estantes", "Esse livro pode esperar mais um ano."),
+    "culinaria": ("Ogro do Delivery", "Pede de novo, só hoje."),
+    "marcenaria": ("Cupim Colossal", "Deixa quebrado, já acostumou."),
+    "jardinagem": ("Erva Daninha Rainha", "Regou semana passada, não regou?"),
+    "costura": ("Traça Tecelã", "É só um furinho."),
+    "vendas": ("Troll do Depois Eu Vejo", "O cliente que espere."),
+    "saude": ("Vampiro da Madrugada", "Só mais um episódio."),
+    "danca": ("Estátua Tímida", "Vão olhar para você."),
+    "animais": ("Fera Esquecida", "O pote está vazio."),
+    "eletronica": ("Gremlin do Curto", "Sobrou um parafuso. Normal."),
+    "jogos": ("Chefe do Save Antigo", "Você nunca me zerou."),
+    "pesca": ("Leviatã da Preguiça", "Hoje o mar não está para peixe.")}
 ANDARES_POR_CHEFE, VIDA_DO_CHEFE, ATAQUE_DO_CHEFE = 5, 100, 5  # o n-ésimo chefe tem n × 100 de vida
 # dificuldade: (nome, marca na lista, XP, moedas)
 DIFICULDADES = {"facil": ("Fácil", "", 10, 5), "media": ("Média", "◆", 25, 12),
                 "dificil": ("Difícil", "◆◆", 50, 25), "epica": ("Épica", "◆◆◆", 100, 50)}
 # só entra o que é habilidade treinável (a profissão não; o que ela exige, sim)
-EIXOS = {"Ofício": ("programacao", "redes", "financas", "organizacao"),
-         "Corpo e mente": ("esportes", "meditacao"),
-         "Expressão": ("idiomas", "escrita", "criativas", "musica")}
+EIXOS = {"Ofício": ("programacao", "redes", "financas", "organizacao", "vendas", "eletronica", "marcenaria",
+                    "estudos"),
+         "Corpo e mente": ("esportes", "meditacao", "saude", "culinaria", "jardinagem", "animais", "pesca"),
+         "Expressão": ("idiomas", "escrita", "criativas", "musica", "danca", "costura", "jogos")}
 SUBEIXOS = {"programacao": "Programação", "redes": "Redes", "financas": "Finanças",
             "organizacao": "Organização", "esportes": "Esportes", "meditacao": "Meditação",
-            "idiomas": "Idiomas", "escrita": "Escrita", "criativas": "Artes", "musica": "Música"}
-APELIDOS = {"artes": "criativas", "marciais": "esportes", "fisica": "esportes",
-            "mental": "meditacao"}  # outras formas de escrever a skill
+            "idiomas": "Idiomas", "escrita": "Escrita", "criativas": "Artes", "musica": "Música",
+            "estudos": "Estudos", "culinaria": "Culinária", "marcenaria": "Marcenaria",
+            "jardinagem": "Jardinagem", "costura": "Costura", "vendas": "Vendas", "saude": "Saúde e sono",
+            "danca": "Dança", "animais": "Animais", "eletronica": "Eletrônica", "jogos": "Jogos", "pesca": "Pesca"}
+APELIDOS = {"artes": "criativas", "marciais": "esportes", "fisica": "esportes", "mental": "meditacao",
+            "leitura": "estudos", "quimica": "estudos", "cozinha": "culinaria", "consertos": "marcenaria",
+            "jardim": "jardinagem", "venda": "vendas", "sono": "saude", "pets": "animais",
+            "hardware": "eletronica", "games": "jogos"}  # outras formas de escrever a skill
 ATRIBUTOS = {"for": "Força", "des": "Destreza", "con": "Constituição", "int": "Inteligência",
              "sab": "Sabedoria", "car": "Carisma"}
 ATRIBUTO_DO_SUBEIXO = {"programacao": "int", "redes": "int", "financas": "int", "organizacao": "con",
                        "esportes": "for", "meditacao": "sab", "idiomas": "car", "escrita": "int",
-                       "criativas": "des", "musica": "car"}
+                       "criativas": "des", "musica": "car", "estudos": "int", "culinaria": "con",
+                       "marcenaria": "for", "jardinagem": "sab", "costura": "des", "vendas": "car", "saude": "con",
+                       "danca": "des", "animais": "sab", "eletronica": "int", "jogos": "des", "pesca": "con"}
 TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipamento": "Equipamento",
                 "colecionavel": "Colecionável"}
 LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
@@ -928,16 +963,30 @@ PALAVRAS = {
     "idiomas": "ingles espanhol frances alemao japones duolingo idioma vocabulario",
     "escrita": "escrever redacao redigir diario",
     "criativas": "desenhar desenho pintar pintura aquarela ilustracao fotografia",
-    "musica": "violao guitarra piano cantar canto ensaio musica partitura"}
+    "musica": "violao guitarra piano cantar canto ensaio musica partitura",
+    "estudos": "estudar estudo estudos aula prova ler leitura livro revisar quimica experimento",
+    "culinaria": "cozinhar cozinha receita assar bolo marmita",
+    "marcenaria": "consertar conserto reparar marcenaria madeira serrar lixar parafusar furadeira",
+    "jardinagem": "regar planta plantas plantar jardim horta podar adubar",
+    "costura": "costurar costura croche trico bordar bordado",
+    "vendas": "vender venda vendas cliente anunciar anuncio",
+    "saude": "dormir sono medico dentista consulta exame remedio agua terapia",
+    "danca": "dancar danca coreografia ballet forro zumba",
+    "animais": "cachorro gato pet racao veterinario aquario",
+    "eletronica": "soldar solda arduino eletronica circuito hardware formatar",
+    "jogos": "jogar jogo game videogame xadrez rpg",
+    "pesca": "pescar pesca pescaria anzol isca"}
+# só valem se o título não trouxer nada mais específico ("estudar inglês" é idiomas; "jogar futebol", esportes)
+PALAVRAS_FRACAS = {"estudar", "estudo", "estudos", "aula", "prova", "ler", "revisar", "jogar"}
 SKILL_DA_PALAVRA = {palavra: skill for skill, lista in PALAVRAS.items() for palavra in lista.split()}
 
 
 def adivinhar(titulo):
-    """Skill pela primeira palavra conhecida do título, ou None."""
-    for palavra in re.findall(r"[a-z0-9-]+", sem_acento(titulo)):
-        if palavra in SKILL_DA_PALAVRA:
-            return SKILL_DA_PALAVRA[palavra]
-    return None
+    """Skill pela primeira palavra conhecida do título (as fracas por último), ou None."""
+    achadas = [p for p in re.findall(r"[a-z0-9-]+", sem_acento(titulo)) if p in SKILL_DA_PALAVRA]
+    if not achadas:
+        return None
+    return SKILL_DA_PALAVRA[next((p for p in achadas if p not in PALAVRAS_FRACAS), achadas[0])]
 
 
 def lembrar(anteriores, titulo):
@@ -2472,12 +2521,18 @@ def raio_relativo(nivel, teto):
     return 0.14 + 0.86 * (nivel - 1) / (teto - 1)  # um miolo mínimo, para o polígono existir no nível 1
 
 
+def skills_do_grafico(xp_por_skill, quantas=8):
+    """As mais treinadas (22 pontas não cabem no desenho), com as do mesmo pilar juntas."""
+    maiores = set(sorted(SUBEIXOS, key=lambda k: -xp_por_skill.get(k, 0))[:quantas])
+    return [k for partes in PILARES.values() for k in partes if k in maiores]
+
+
 class Radar(Gtk.DrawingArea):
     """Gráfico poligonal das skills, no jeito do Persona."""
 
     def __init__(self, j):
         super().__init__()
-        ordem = [k for partes in PILARES.values() for k in partes]  # vizinhas do mesmo pilar ficam juntas
+        ordem = skills_do_grafico(j["subeixos"])
         self.dados = [(SUBEIXOS[k], j["skills"][k][1], j["skills"][k][0]) for k in ordem]
         self.teto = teto_do_grafico([n for _, n, _ in self.dados])
         self.set_size_request(440, 340)
@@ -2681,10 +2736,13 @@ class Ficha(Gtk.Window):
         linha_.pack_end(rotulo(valor, "hora"), False, False, 0)
         return linha_
 
-    def grade_de_skills(self, j):
-        caixa = self.coluna(f"Nível total {j['total']} / {99 * len(SUBEIXOS)}")
+    def pagina_skills(self, j):
+        pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        pagina.pack_start(rotulo(f"Nível total {j['total']} / {99 * len(SUBEIXOS)}", "hora"), False, False, 0)
+        colunas = Gtk.Box(spacing=12, homogeneous=True)
         for eixo, partes in EIXOS.items():
-            caixa.pack_start(rotulo(eixo, "apagado"), False, False, 4)
+            caixa = self.coluna(eixo)
+            colunas.pack_start(caixa, True, True, 0)
             for parte in partes:
                 xp = j["subeixos"][parte]
                 titulo, nivel, degrau = j["skills"][parte]
@@ -2707,10 +2765,10 @@ class Ficha(Gtk.Window):
                         dica += f" · enferruja em {CARENCIA - parado + 1}"
                 if enferrujando:
                     dica += f"\nEnferrujando: −{perdido} XP"
-                celula.set_tooltip_text(f"#{parte}\n{dica}")
+                celula.set_tooltip_text(f"#{parte} · {JOBS[parte][0][2]}\n{dica}")
                 caixa.pack_start(celula, False, False, 1)
-        caixa.set_size_request(230, -1)
-        return caixa
+        pagina.pack_start(colunas, True, True, 0)
+        return pagina
 
     def personagem(self, j):
         pagina = Gtk.Box(spacing=12)
@@ -2731,7 +2789,6 @@ class Ficha(Gtk.Window):
             atributos.attach(self.par(nome, str(j["atributos"][chave])), n % 2, n // 2, 1, 1)
         grafico.pack_start(atributos, False, False, 4)
         pagina.pack_start(grafico, True, True, 0)
-        pagina.pack_start(self.grade_de_skills(j), False, False, 0)
 
         direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         bolsa = self.coluna("Mochila")
@@ -3372,6 +3429,7 @@ class Ficha(Gtk.Window):
         self.abas = Gtk.Stack()
         self.secoes = Gtk.Stack()
         self.secoes.add_titled(self.personagem(j), "ficha", "Ficha")
+        self.secoes.add_titled(self.pagina_skills(j), "skills", "Skills")
         self.secoes.add_titled(self.pagina_equipamento(j), "equipamento", "Equipamento")
         self.secoes.add_titled(self.pagina_enciclopedia(j), "conquistas", "Conquistas")
         personagem = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)

@@ -143,6 +143,22 @@ class Atrito(Base):
         self.assertTrue(set(a.PALAVRAS) <= set(a.SUBEIXOS))
         self.assertEqual(len(a.SKILL_DA_PALAVRA), sum(len(v.split()) for v in a.PALAVRAS.values()))
 
+    def test_toda_skill_esta_completa(self):
+        todas = set(a.SUBEIXOS)
+        self.assertEqual(len(todas), 22)
+        for tabela in (a.ATRIBUTO_DO_SUBEIXO, a.PALAVRAS, a.INIMIGOS, a.JOBS):
+            self.assertEqual(set(tabela), todas)
+        for grupos in (a.EIXOS, a.PILARES):
+            self.assertEqual(sorted(k for partes in grupos.values() for k in partes), sorted(todas))
+        self.assertTrue(set(a.APELIDOS.values()) <= todas)
+        self.assertEqual(a.adivinhar("estudar inglês"), "idiomas")
+        self.assertEqual(a.adivinhar("jogar futebol"), "esportes")
+        self.assertEqual(a.adivinhar("estudar para a prova"), "estudos")
+        self.assertEqual(a.adivinhar("regar as plantas"), "jardinagem")
+        grafico = a.skills_do_grafico({"pesca": 900, "vendas": 100})
+        self.assertEqual(len(grafico), 8)
+        self.assertTrue({"pesca", "vendas"} <= set(grafico))
+
     def test_memoria_pula_a_sem_skill_e_vence_o_palpite(self):
         antigas = [{"titulo": "correr", "subeixo": "meditacao", "dificuldade": "media"}, {"titulo": "Correr"}]
         r = a.montar_entrada("correr", "auto", antigas)
