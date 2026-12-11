@@ -485,10 +485,56 @@ class Conquistas(Base):
 
 
 class Equipamento(Base):
-    def test_tres_por_espaco_e_um_lendario(self):
-        for espaco in a.ESPACOS:
-            pecas = [p for p in a.EQUIPAMENTOS.values() if p[0] == espaco]
-            self.assertEqual((len(pecas), sum(not p[7] for p in pecas)), (3, 1))
+    def test_tres_por_tipo_e_um_lendario(self):
+        self.assertEqual((len(a.EQUIPAMENTOS), len(a._ARSENAL)), (66, 66))
+        self.assertEqual(len({p[1] for p in a.EQUIPAMENTOS.values()}), 66)
+        for espaco, tipos in a.TIPOS_DE_EQUIPAMENTO.items():
+            for tipo in tipos:
+                pecas = [p for i, p in a.EQUIPAMENTOS.items() if p[0] == espaco and a.TIPO_DE[i] == tipo]
+                self.assertEqual([bool(p[7]) for p in pecas], [True, True, False], (espaco, tipo))
+                self.assertEqual([bool(p[8]) for p in pecas], [False, True, False], (espaco, tipo))
+        for p in a.EQUIPAMENTOS.values():
+            self.assertTrue((not p[5] or p[5] in a.ATRIBUTOS) and (not p[8] or p[8][0] in a.SUBEIXOS))
+
+    def test_duas_maos_e_distancia(self):
+        compras = [{"premio": "eq:" + i, "custo": 0} for i in ("pena", "marreta", "tampa", "estilingue", "caderno")]
+        loja, x = {"compras": compras}, a.nova_expedicao(HOJE)
+        a.vestir_equipamento(x, loja, "tampa")
+        a.vestir_equipamento(x, loja, "marreta")
+        self.assertEqual(x["equipado"], {"arma": "marreta"})
+        a.vestir_equipamento(x, loja, "tampa")
+        self.assertEqual(x["equipado"], {"escudo": "tampa"})
+        a.vestir_equipamento(x, loja, "pena")
+        self.assertEqual(x["equipado"], {"escudo": "tampa", "arma": "pena"})
+        x["chefe"] = {"skill": "redes", "andar": 5, "vida": 500, "dano": 0}
+        d = next(HOJE + timedelta(n) for n in range(60) if a.porta_do_dia(HOJE + timedelta(n)) == "corredor")
+        perto = a.contas_do_dia(x, d, [], [], set())["dano"]
+        a.vestir_equipamento(x, loja, "estilingue")  # à distância, de uma mão: o escudo fica
+        self.assertEqual(x["equipado"]["escudo"], "tampa")
+        self.assertEqual(perto - a.contas_do_dia(x, d, [], [], set())["dano"], 2)
+        a.vestir_equipamento(x, loja, "caderno")  # grimório toma o lugar do escudo
+        self.assertEqual(x["equipado"]["escudo"], "caderno")
+        a.vestir_equipamento(x, loja, "marreta")
+        self.assertNotIn("escudo", x["equipado"])
+        self.assertIn("−10% golpe", a.efeitos("papelao"))
+
+    def test_compra_nao_desaloja(self):
+        x = {**a.nova_expedicao(HOJE), "equipado": {"arma": "marreta"}}
+        self.assertFalse(a.cabe_sem_tirar_nada(x, "caderno"))
+        self.assertFalse(a.cabe_sem_tirar_nada(x, "pena"))
+        self.assertTrue(a.cabe_sem_tirar_nada(x, "colete"))
+        x["equipado"] = {"escudo": "tampa"}
+        self.assertFalse(a.cabe_sem_tirar_nada(x, "arco"))
+        self.assertTrue(a.cabe_sem_tirar_nada(x, "pena"))
+
+    def test_pedra_de_amolar(self):
+        x = a.nova_expedicao(HOJE)
+        a.guardar_na_bolsa(x, "pedra", 999)
+        self.assertFalse(a.usar_da_bolsa(x, 0, [], HOJE))  # sem chefe
+        x["chefe"] = {"skill": "redes", "andar": 5, "vida": 500, "dano": 0}
+        base = a.forca_do_golpe(x, HOJE.isoformat())
+        self.assertTrue(a.usar_da_bolsa(x, 0, [], HOJE))
+        self.assertEqual(a.forca_do_golpe(x, HOJE.isoformat()), 2 * base)
 
     def test_compra_veste_e_soma(self):
         eventos = [quest(f"q{n}", skill="redes") for n in range(6)]
@@ -527,7 +573,7 @@ class Equipamento(Base):
     def test_chefes_derrubam_lendarios_sem_repetir(self):
         vitorias = [{"skill": "redes", "andar": 5 * n, "dia": dia(n).isoformat()} for n in range(1, 8)]
         caidos = a.saques_de_chefe(vitorias)
-        self.assertEqual((len(caidos), len(set(caidos))), (6, 6))
+        self.assertEqual((len(caidos), len(set(caidos))), (7, 7))
         self.assertEqual(a.saques_de_chefe(vitorias[:3]), caidos[:3])
         self.assertTrue(all(not a.EQUIPAMENTOS[i][7] for i in caidos))
         x = {**a.nova_expedicao(HOJE), "vitorias": vitorias[:1]}
