@@ -20,8 +20,8 @@ Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e 
 
 Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   !m !d !e           média, difícil, épica (sem nada: fácil) → 10/25/50/100 XP, 5/12/25/50 moedas
-  #estudos           skill: trabalho estudos metas financas organizacao fisica mental espiritual
-                     esportes materiais artes musica escrita lazer
+  #redes             skill: programacao redes financas organizacao esportes meditacao
+                     idiomas escrita artes musica
   @int               atributo (for des con int sab car); sem isso, vem do subeixo
   d                  no item selecionado, troca a dificuldade
 Skills vão de 1 a 99 com a curva de XP do RuneScape (ganham 4× o XP da quest), cada uma com sua
@@ -69,20 +69,16 @@ ORIGEM = {"aniversario": "♥", "feriado": "⚑", "google": "◇"}
 # promovida nos níveis 1, 10, 25 e 50, e ganha a capa no 99.
 DEGRAUS = (1, 10, 25, 50, 99)
 CLASSES = {
-    "trabalho": ("Aprendiz de ofício", "Artífice", "Mestre artífice", "Grão-mestre da forja"),
-    "estudos": ("Aprendiz arcano", "Mago", "Feiticeiro", "Arquimago"),
-    "metas": ("Batedor", "Estrategista", "Comandante", "Senhor da guerra"),
+    "programacao": ("Aprendiz arcano", "Mago", "Feiticeiro", "Arquimago"),
+    "redes": ("Batedor", "Rastreador", "Guardião dos portais", "Senhor das teias"),
     "financas": ("Cambista", "Contador", "Tesoureiro", "Banqueiro real"),
     "organizacao": ("Escrevente", "Arquivista", "Intendente", "Chanceler"),
-    "fisica": ("Recruta", "Guerreiro", "Campeão", "Herói lendário"),
-    "mental": ("Noviço", "Monge", "Mestre zen", "Iluminado"),
-    "espiritual": ("Acólito", "Clérigo", "Sumo sacerdote", "Santo"),
-    "esportes": ("Corredor", "Atleta", "Gladiador", "Olimpiano"),
-    "materiais": ("Mascate", "Mercador", "Magnata", "Rei do ouro"),
-    "criativas": ("Aprendiz de ateliê", "Artista", "Mestre pintor", "Visionário"),
-    "musica": ("Menestrel", "Bardo", "Maestro", "Lenda das canções"),
+    "esportes": ("Recruta", "Guerreiro", "Campeão", "Herói lendário"),
+    "meditacao": ("Noviço", "Monge", "Mestre zen", "Iluminado"),
+    "idiomas": ("Viajante", "Intérprete", "Poliglota", "Voz de Babel"),
     "escrita": ("Copista", "Escriba", "Cronista", "Sábio das letras"),
-    "lazer": ("Viajante", "Andarilho", "Explorador", "Desbravador de mundos")}
+    "criativas": ("Aprendiz de ateliê", "Artista", "Mestre pintor", "Visionário"),
+    "musica": ("Menestrel", "Bardo", "Maestro", "Lenda das canções")}
 # XP total para cada nível (fórmula do RuneScape): nível 2 = 83, 10 = 1154, 99 = 13.034.431
 TABELA_XP = [0]
 _soma = 0
@@ -102,20 +98,20 @@ CONQUISTAS = (("Primeiro traço", "concluir 1 quest", lambda j: j["feitas"] >= 1
 # dificuldade: (nome, marca na lista, XP, moedas)
 DIFICULDADES = {"facil": ("Fácil", "", 10, 5), "media": ("Média", "◆", 25, 12),
                 "dificil": ("Difícil", "◆◆", 50, 25), "epica": ("Épica", "◆◆◆", 100, 50)}
-EIXOS = {"Financeiro": ("trabalho", "estudos", "metas", "financas", "organizacao"),
-         "Saúde": ("fisica", "mental", "espiritual", "esportes"),
-         "Paixões": ("materiais", "criativas", "musica", "escrita", "lazer")}
-SUBEIXOS = {"trabalho": "Trabalho", "estudos": "Estudos", "metas": "Metas", "financas": "Finanças",
-            "organizacao": "Organização", "fisica": "Física", "mental": "Mental", "espiritual": "Espiritual",
-            "esportes": "Esportes", "materiais": "Materiais", "criativas": "Artes",
-            "musica": "Música", "escrita": "Escrita", "lazer": "Lazer"}
-APELIDOS = {"artes": "criativas", "marciais": "esportes"}  # outras formas de escrever a skill
+# só entra o que é habilidade treinável (a profissão não; o que ela exige, sim)
+EIXOS = {"Ofício": ("programacao", "redes", "financas", "organizacao"),
+         "Corpo e mente": ("esportes", "meditacao"),
+         "Expressão": ("idiomas", "escrita", "criativas", "musica")}
+SUBEIXOS = {"programacao": "Programação", "redes": "Redes", "financas": "Finanças",
+            "organizacao": "Organização", "esportes": "Esportes", "meditacao": "Meditação",
+            "idiomas": "Idiomas", "escrita": "Escrita", "criativas": "Artes", "musica": "Música"}
+APELIDOS = {"artes": "criativas", "marciais": "esportes", "fisica": "esportes",
+            "mental": "meditacao"}  # outras formas de escrever a skill
 ATRIBUTOS = {"for": "Força", "des": "Destreza", "con": "Constituição", "int": "Inteligência",
              "sab": "Sabedoria", "car": "Carisma"}
-ATRIBUTO_DO_SUBEIXO = {"trabalho": "con", "estudos": "int", "metas": "sab", "fisica": "for", "mental": "sab",
-                       "espiritual": "sab", "materiais": "des", "criativas": "car", "lazer": "car",
-                       "financas": "int", "organizacao": "sab", "esportes": "con",
-                       "musica": "car", "escrita": "int"}
+ATRIBUTO_DO_SUBEIXO = {"programacao": "int", "redes": "int", "financas": "int", "organizacao": "con",
+                       "esportes": "for", "meditacao": "sab", "idiomas": "car", "escrita": "int",
+                       "criativas": "des", "musica": "car"}
 TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipamento": "Equipamento",
                 "colecionavel": "Colecionável"}
 LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
@@ -771,7 +767,7 @@ class Janela(Gtk.ApplicationWindow):
         novo.pack_start(self.campo, True, True, 0)
         novo.pack_start(self.repete, False, False, 0)
         do_dia_placa.pack_start(novo, False, False, 0)
-        dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · #estudos · ↓", "apagado")
+        dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · #redes · ↓", "apagado")
         do_dia_placa.pack_start(dica, False, False, 6)
 
         abaixo = self.placa(direita)
