@@ -312,6 +312,69 @@ class Inimigos(Base):
         self.assertIn("⚔", a.mensagem([], HOJE + timedelta(7), manha=True)[1])
 
 
+class Expedicao(Base):
+    def dia_sem(self, sala):
+        return next(dia(n) for n in range(1, 400) if a.sala_do_dia(dia(n)) == sala)
+
+    def contas(self, d, eventos=(), historico=(), reliquias=(), descanso=frozenset()):
+        x = {**a.nova_expedicao(d), "reliquias": list(reliquias)}
+        r = a.contas_do_dia(x, d, list(eventos), list(historico), descanso)
+        return r["dano"], r["cura"], r["andares"]
+
+    def test_dano_e_cura_do_dia(self):
+        d = self.dia_sem("corredor")
+        if d.weekday() == 6:
+            self.skipTest("domingo")
+        aberta = quest("a", feita=False, data=d.isoformat())
+        feito = [{"dia": d.isoformat(), "dificuldade": "epica"}]
+        self.assertEqual(self.contas(d), (10, 0, 0))
+        self.assertEqual(self.contas(d, [aberta]), (18, 0, 0))
+        self.assertEqual(self.contas(d, [aberta] * 9), (30, 0, 0))
+        self.assertEqual(self.contas(d, [aberta], feito), (8, 0, 1))
+        self.assertEqual(self.contas(d, historico=feito), (0, 10, 1))
+        self.assertEqual(self.contas(d, historico=feito, reliquias=["botas", "presas", "cantil"]), (0, 25, 2))
+        self.assertEqual(self.contas(d, [aberta], reliquias=["escudo", "pao"]), (9, 0, 0))
+        self.assertEqual(self.contas(d, [aberta], descanso={d}), (0, 15, 0))
+
+    def test_so_fecha_o_que_nao_muda_mais(self):
+        x = a.nova_expedicao(HOJE)
+        loja = {"premios": [], "compras": []}
+        x, _ = a.avancar(x, [], [], loja, HOJE + timedelta(1))
+        self.assertEqual((x["hp"], x["diario"]), (100, []))
+        x, avisos = a.avancar(x, [], [], loja, HOJE + timedelta(2))
+        self.assertLess(x["hp"], 100)
+        self.assertEqual(len(x["diario"]), 1)
+        self.assertTrue(avisos)
+        hp = x["hp"]
+        self.assertEqual(a.avancar(x, [], [], loja, HOJE + timedelta(2))[0]["hp"], hp)  # não cobra duas vezes
+
+    def test_morte_zera_so_a_expedicao_e_uma_vez(self):
+        x = {**a.nova_expedicao(HOJE), "reliquias": ["fenix"], "andar": 7}
+        volta = HOJE + timedelta(60)
+        x, avisos = a.avancar(x, [], [], {"premios": [], "compras": []}, volta)
+        self.assertEqual((x["hp"], x["andar"], x["reliquias"], x["inicio"]), (100, 0, [], volta.isoformat()))
+        self.assertEqual([t["andar"] for t in x["cemiterio"]], [7])
+        self.assertIn("Você morreu", [t for t, _ in avisos])
+        self.assertIn("A pena de fênix queimou", [t for t, _ in avisos])
+
+    def test_bau(self):
+        x = a.nova_expedicao(HOJE)
+        self.assertEqual(a.ofertas(x), [])
+        x["andar"] = 3
+        tres = a.ofertas(x)
+        self.assertEqual((len(set(tres)), a.ofertas(x)), (3, tres))
+        self.assertTrue(a.escolher_reliquia(x, tres[0]))
+        self.assertEqual(a.ofertas(x), [])
+        self.assertFalse(a.escolher_reliquia(x, tres[1]))
+
+    def test_grava_e_entra_no_backup(self):
+        a.salvar([quest("x")])
+        self.assertEqual(a.fechar_dias([], HOJE), [])
+        self.assertEqual(a.carregar_expedicao(HOJE + timedelta(9))["inicio"], HOJE.isoformat())
+        a.fazer_backup(HOJE)
+        self.assertTrue(os.path.exists(os.path.join(a.BACKUPS, HOJE.isoformat(), "expedicao.json")))
+
+
 if __name__ == "__main__":
     try:
         unittest.main()

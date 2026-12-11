@@ -42,6 +42,8 @@ Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
 Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
 Ctrl+I abre o inimigo da semana: quest concluída causa dano igual ao XP (em dobro na skill fraca).
 Derrotado, rende moedas; se fugir, volta com mais vida.
+Ctrl+E abre a expedição (roguelike): tarefa deixada para trás tira vida, dia zerado cura, cada dia
+com quest é um andar, a cada 3 andares há um baú com relíquias. Morrer reinicia só a expedição.
 
 Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é atualizada a cada
 gravação e lembra também o que foi apagado. Itens do Google não entram.
@@ -51,6 +53,7 @@ import calendar
 import json
 import math
 import os
+import random
 import re
 import shutil
 import sqlite3
@@ -172,6 +175,28 @@ TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipament
                 "colecionavel": "Colecionável"}
 LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
 BACKUPS = os.path.expanduser("~/.local/share/agenda-backups")
+EXPEDICAO = os.path.expanduser("~/.local/share/agenda/expedicao.json")
+# o roguelike: dano e cura aplicados quando um dia fecha (dois dias depois, quando já não dá para concluir)
+VIDA, DANO_ABERTA, DANO_FUGA, DANO_VAZIO, DANO_MAXIMO = 100, 8, 2, 10, 30
+CURA_LIMPO, CURA_DESCANSO, CHEFE, ANDARES_POR_RELIQUIA = 10, 15, 20, 3
+SALAS = {  # sorteada por data
+    "corredor": ("Corredor", "Nada de especial."),
+    "armadilha": ("Armadilha", "Tarefa deixada aberta machuca 50% a mais."),
+    "santuario": ("Santuário", "Tarefa deixada aberta não machuca."),
+    "fonte": ("Fonte", "Zerar o dia cura em dobro."),
+    "silencio": ("Sala do silêncio", "Terminar o dia sem nenhuma quest machuca em dobro."),
+    "tesouro": ("Câmara do tesouro", "Zerar o dia vale um andar a mais.")}
+RELIQUIAS = {  # valem só até a morte
+    "coracao": ("Coração de pedra", "+25 de vida máxima."),
+    "escudo": ("Escudo rachado", "Tarefa aberta machuca a metade."),
+    "cantil": ("Cantil sem fundo", "Toda cura rende +5."),
+    "pao": ("Pão de viagem", "Dia sem quest machuca a metade."),
+    "fenix": ("Pena de fênix", "Ao morrer, volta com 30 de vida (uma vez)."),
+    "pergaminho": ("Pergaminho de fuga", "Chefe que escapa machuca a metade."),
+    "presas": ("Presas do caçador", "Dia com quest difícil ou épica cura 10."),
+    "botas": ("Botas de sete léguas", "Zerar o dia vale um andar a mais."),
+    "manto": ("Manto cinzento", "Um dia nunca tira mais que 15."),
+    "isqueiro": ("Isqueiro élfico", "Dia de descanso cura o dobro.")}
 PRECO_DESCANSO, PRECO_POCAO, PRECO_SELO, DIAS_DO_SELO = 25, 60, 80, 14
 # (título, custo, tipo, atributo, bônus, único, requisito). Requisito: ("nivel", n) ou (skill, n).
 CATALOGO = (
@@ -342,7 +367,7 @@ def fazer_backup(hoje):
     provisorio = destino + ".tmp"
     shutil.rmtree(provisorio, ignore_errors=True)
     os.makedirs(provisorio, mode=0o700)
-    for caminho in (ARQUIVO, LOJA):
+    for caminho in (ARQUIVO, LOJA, EXPEDICAO):
         if os.path.exists(caminho):
             shutil.copy2(caminho, provisorio)
     origem, copia = abrir_banco(), sqlite3.connect(os.path.join(provisorio, "agenda.db"))
@@ -766,6 +791,126 @@ def aviso_de_inimigo(inimigo):
             f"fraco contra {SUBEIXOS[inimigo['skill']]}."]
 
 
+def sala_do_dia(dia):
+    return random.Random(f"sala:{dia.isoformat()}").choice(list(SALAS))
+
+
+def nova_expedicao(hoje, cemiterio=()):
+    return {"inicio": hoje.isoformat(), "fechado": (hoje - timedelta(days=1)).isoformat(), "hp": VIDA, "andar": 0,
+            "chefes": 0, "reliquias": [], "escolhas": 0, "diario": [], "cemiterio": list(cemiterio)}
+
+
+def vida_maxima(x):
+    return VIDA + (25 if "coracao" in x["reliquias"] else 0)
+
+
+def contas_do_dia(x, dia, eventos, historico, descanso, semanas=()):
+    """Dano, cura e andares que o dia rende como ele está agora."""
+    tem, sala = set(x["reliquias"]), sala_do_dia(dia)
+    feitas = [r for r in historico if r["dia"] == dia.isoformat()]
+    estados = [estado(e, dia) for e in do_dia(eventos, dia) if tipo_de(e) == "tarefa"]
+    abertas_, fugas = estados.count(""), estados.count("migrado") + estados.count("cancelado")
+    dano = cura = andares = chefes = 0
+    if dia in descanso:
+        cura = CURA_DESCANSO * (2 if "isqueiro" in tem else 1)
+    else:
+        peso = (0 if sala == "santuario" else 1.5 if sala == "armadilha" else 1) * (0.5 if "escudo" in tem else 1)
+        dano = abertas_ * DANO_ABERTA * peso + fugas * DANO_FUGA
+        if not feitas:
+            dano += DANO_VAZIO * (2 if sala == "silencio" else 1) * (0.5 if "pao" in tem else 1)
+        dano = int(min(dano, DANO_MAXIMO / 2 if "manto" in tem else DANO_MAXIMO))
+    if feitas:
+        andares = 1
+        if not abertas_:
+            cura += CURA_LIMPO * (2 if sala == "fonte" else 1)
+            andares += ("botas" in tem) + (sala == "tesouro")
+        if "presas" in tem and any(r.get("dificuldade") in ("dificil", "epica") for r in feitas):
+            cura += 10
+    if dia.weekday() == 6:  # domingo: acerto de contas com o chefe da semana
+        for s in semanas:
+            if s["inicio"] == dia - timedelta(days=6):
+                if s["derrotado"]:
+                    cura, chefes = cura + CHEFE, 1
+                elif s["fugiu"]:
+                    dano += CHEFE // 2 if "pergaminho" in tem else CHEFE
+    if cura and "cantil" in tem:
+        cura += 5
+    return {"dia": dia.isoformat(), "sala": sala, "dano": dano, "cura": int(cura), "andares": andares,
+            "chefes": chefes}
+
+
+def avancar(x, eventos, historico, loja, hoje):
+    """Fecha os dias que já não podem mudar. Devolve (expedição, avisos)."""
+    avisos, descanso = [], folgas(loja)
+    semanas = cacadas(historico, descanso, hoje)
+    dia = date.fromisoformat(x["fechado"]) + timedelta(days=1)
+    while dia <= hoje - timedelta(days=2):
+        r = contas_do_dia(x, dia, eventos, historico, descanso, semanas)
+        antes = x["andar"] // ANDARES_POR_RELIQUIA
+        x["hp"] = min(vida_maxima(x), x["hp"] + r["cura"] - r["dano"])
+        x["andar"] += r["andares"]
+        x["chefes"] += r["chefes"]
+        x["fechado"] = dia.isoformat()
+        if x["hp"] <= 0 and "fenix" in x["reliquias"]:
+            x["reliquias"].remove("fenix")
+            x["hp"] = 30
+            avisos.append(("A pena de fênix queimou", "Você voltou com 30 de vida."))
+        x["diario"] = (x["diario"] + [{**r, "hp": max(0, x["hp"])}])[-14:]
+        if x["hp"] <= 0:
+            tumba = {"inicio": x["inicio"], "fim": dia.isoformat(), "andar": x["andar"], "chefes": x["chefes"],
+                     "reliquias": x["reliquias"]}
+            avisos.append(("Você morreu", f"Andar {x['andar']}. Uma nova expedição começa hoje."))
+            return nova_expedicao(hoje, x["cemiterio"] + [tumba]), avisos
+        if x["andar"] // ANDARES_POR_RELIQUIA > antes:
+            avisos.append(("Você achou um baú", "Escolha uma relíquia na Expedição (Ctrl+E)."))
+        if r["dano"] > r["cura"]:
+            avisos.append((f"Você levou {r['dano'] - r['cura']} de dano", f"Vida: {x['hp']}/{vida_maxima(x)}."))
+        dia += timedelta(days=1)
+    return x, avisos
+
+
+def carregar_expedicao(hoje):
+    try:
+        with open(EXPEDICAO, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError):
+        os.replace(EXPEDICAO, EXPEDICAO + ".estragado")
+    return nova_expedicao(hoje)
+
+
+def salvar_expedicao(x):
+    os.makedirs(os.path.dirname(EXPEDICAO), exist_ok=True)
+    with open(EXPEDICAO + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(x, f, ensure_ascii=False, indent=1)
+    os.replace(EXPEDICAO + ".tmp", EXPEDICAO)
+
+
+def fechar_dias(eventos, hoje):
+    x, avisos = avancar(carregar_expedicao(hoje), eventos, carregar_historico(), carregar_loja(), hoje)
+    salvar_expedicao(x)
+    return avisos
+
+
+def ofertas(x):
+    """Três relíquias do baú atual, ou nada se não houver baú fechado."""
+    if x["andar"] // ANDARES_POR_RELIQUIA <= x["escolhas"]:
+        return []
+    livres = [k for k in RELIQUIAS if k not in x["reliquias"]]
+    return random.Random(f"bau:{x['inicio']}:{x['escolhas']}").sample(livres, min(3, len(livres)))
+
+
+def escolher_reliquia(x, chave):
+    if chave not in ofertas(x):
+        return False
+    x["reliquias"].append(chave)
+    x["escolhas"] += 1
+    if chave == "coracao":
+        x["hp"] += 25
+    return True
+
+
 def selados(loja, skill):
     """Dias em que o selo protege a skill."""
     return {date.fromisoformat(s["de"]) + timedelta(n) for s in loja.get("selos", []) if s["skill"] == skill
@@ -1118,6 +1263,11 @@ def cobrar():
             memoria = json.load(f)
     except (OSError, ValueError):
         memoria = {}
+    try:
+        for titulo, corpo in fechar_dias(carregar(), date.today()):
+            solto("notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo)
+    except (OSError, ValueError, sqlite3.Error) as erro:
+        print(f"agenda: expedição falhou: {erro}", file=sys.stderr)
     travado = subprocess.run(["pgrep", "-x", "hyprlock"], capture_output=True).returncode == 0
     agora = datetime.now()
     antes = memoria.get("faixas", []) if memoria.get("dia") == agora.date().isoformat() else []
@@ -1368,8 +1518,13 @@ class Janela(Gtk.ApplicationWindow):
         self.sequencia.set_text(f"◈ {j['moedas']} · total {j['total']} · sequência {j['sequencia']}")
         self.sequencia.set_tooltip_text("moedas · soma dos níveis das skills · dias seguidos")
         r = j["inimigo"]
-        self.rival.set_text(f"⚔ {r['nome']}: " + ("derrotado" if r["derrotado"] else f"{r['vida'] - r['dano']}/{r['vida']}"))
-        self.rival.set_tooltip_text(f"Inimigo da semana, fraco contra {SUBEIXOS[r['skill']]} (Ctrl+I)")
+        x = carregar_expedicao(date.today())
+        chefe = "derrotado" if r["derrotado"] else f"{r['vida'] - r['dano']}/{r['vida']}"
+        bau = " · baú!" if ofertas(x) else ""
+        self.rival.set_text(f"♥ {x['hp']} · andar {x['andar']} · ⚔ {chefe}{bau}")
+        nome, efeito = SALAS[sala_do_dia(date.today())]
+        self.rival.set_tooltip_text(f"Sala de hoje: {nome}. {efeito}\n{r['nome']}, fraco contra "
+                                    f"{SUBEIXOS[r['skill']]}\nCtrl+E expedição · Ctrl+I inimigo")
         self.lista.show_all()
         self.futuros.show_all()
         self.marcar()
@@ -1517,6 +1672,8 @@ class Janela(Gtk.ApplicationWindow):
             self.ir(self.dia() + timedelta(days=-1 if ev.keyval == Gdk.KEY_Left else 1))
         elif ctrl and ev.keyval == Gdk.KEY_f:
             self.abrir_ficha()
+        elif ctrl and ev.keyval == Gdk.KEY_e:
+            self.abrir_ficha("expedicao")
         elif ctrl and ev.keyval == Gdk.KEY_i:
             self.abrir_ficha("inimigos")
         elif ctrl and ev.keyval == Gdk.KEY_b:
@@ -1864,6 +2021,67 @@ class Ficha(Gtk.Window):
         if usar(self.loja, titulo, date.today()):
             self.gravar()
 
+    def pagina_expedicao(self):
+        pagina = Gtk.Box(spacing=12)
+        hoje, x = date.today(), carregar_expedicao(date.today())
+        cheia = vida_maxima(x)
+
+        agora = self.coluna(f"Expedição {len(x['cemiterio']) + 1} · andar {x['andar']}")
+        agora.pack_start(rotulo(f"♥ {x['hp']} de {cheia}", "titulo"), False, False, 4)
+        agora.pack_start(Gtk.ProgressBar(fraction=max(0, x["hp"]) / cheia), False, False, 4)
+        nome, efeito = SALAS[sala_do_dia(hoje)]
+        previa = contas_do_dia(x, hoje, self.dona.eventos, carregar_historico(), folgas(self.loja),
+                               cacadas(carregar_historico(), folgas(self.loja), hoje))
+        for texto, classe in ((f"Sala de hoje: {nome}", "hora"), (efeito, "apagado"),
+                              (f"Se o dia acabasse agora: −{previa['dano']} / +{previa['cura']} de vida, "
+                               f"{previa['andares']} andar(es).", None)):
+            agora.pack_start(rotulo(texto, classe, wrap=True, max_width_chars=36), False, False, 2)
+        baus = ofertas(x)
+        if baus:
+            agora.pack_start(rotulo("Baú! Escolha uma relíquia:", "hora"), False, False, 6)
+            for chave in baus:
+                botao = Gtk.Button()
+                texto = rotulo(f"{RELIQUIAS[chave][0]}\n{RELIQUIAS[chave][1]}", wrap=True, max_width_chars=34)
+                botao.add(texto)
+                botao.connect("clicked", lambda _, c=chave: self.abrir_bau(c))
+                agora.pack_start(botao, False, False, 2)
+        else:
+            falta = ANDARES_POR_RELIQUIA - x["andar"] % ANDARES_POR_RELIQUIA
+            agora.pack_start(rotulo(f"Próximo baú em {falta} andar(es).", "apagado"), False, False, 6)
+        agora.set_size_request(340, -1)
+        pagina.pack_start(agora, False, False, 0)
+
+        diario = self.coluna("Diário")
+        itens = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+
+        def secao(titulo, linhas, vazio):
+            itens.pack_start(rotulo(titulo, "hora"), False, False, 6)
+            for texto in linhas or [vazio]:
+                itens.pack_start(rotulo(texto, None if linhas else "apagado", wrap=True, max_width_chars=44),
+                                 False, False, 0)
+
+        def curta(iso):
+            return f"{iso[8:10]}/{iso[5:7]}"
+
+        secao("Relíquias", [f"✦ {RELIQUIAS[c][0]}: {RELIQUIAS[c][1]}" for c in x["reliquias"]], "Nenhuma ainda.")
+        secao("Últimos dias", [f"{curta(r['dia'])} · {SALAS[r['sala']][0]} · −{r['dano']} +{r['cura']} · ♥ {r['hp']}"
+                               for r in reversed(x["diario"])],
+              "Um dia fecha dois dias depois, quando já não dá para concluir nada nele.")
+        secao("Cemitério", [f"† {curta(t['inicio'])}–{curta(t['fim'])} · andar {t['andar']} · {t['chefes']} chefe(s)"
+                            for t in reversed(x["cemiterio"])], "Você ainda não morreu.")
+        recorde = max([x["andar"]] + [t["andar"] for t in x["cemiterio"]])
+        secao("Recorde", [f"Andar {recorde}"], "")
+        diario.pack_start(self.dona.rolagem(itens), True, True, 0)
+        pagina.pack_start(diario, True, True, 0)
+        return pagina
+
+    def abrir_bau(self, chave):
+        x = carregar_expedicao(date.today())
+        if escolher_reliquia(x, chave):
+            salvar_expedicao(x)
+            self.dona.atualizar()
+            GLib.idle_add(self.montar)
+
     def pagina_inimigos(self, j):
         pagina = Gtk.Box(spacing=12)
         r, hoje = j["inimigo"], date.today()
@@ -1949,6 +2167,7 @@ class Ficha(Gtk.Window):
         self.abas.add_titled(grafico, "grafico", "Gráfico")
         self.abas.add_titled(self.grade_de_skills(j), "skills", "Skills")
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
+        self.abas.add_titled(self.pagina_expedicao(), "expedicao", "Expedição")
         self.abas.add_titled(self.pagina_inimigos(j), "inimigos", "Inimigos")
         self.abas.add_titled(self.personagem(j), "personagem", "Personagem")
         self.abas.add_titled(self.pagina_loja(j), "loja", "Loja")
