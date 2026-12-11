@@ -39,7 +39,7 @@ Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e s
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
-Na aba Conquistas (50, em cinco categorias), cada uma dá moedas e um título que você pode equipar.
+Na aba Conquistas (100, em seis categorias), cada uma dá moedas e um título que você pode equipar.
 Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
 Ctrl+I abre o chefe: há um a cada 5 andares da expedição, cada vez mais forte, e ele bloqueia a
 descida. Quest concluída causa dano igual ao XP (em dobro na skill fraca); derrotado, rende moedas.
@@ -161,7 +161,15 @@ CATEGORIAS = {
         ("Matador de gigantes", "Concluir uma quest épica", quanto("epicas"), 1, 30, "Shadow of the Colossus"),
         ("Titã", "Concluir 25 quests épicas", quanto("epicas"), 25, 300, "Rip and Tear"),
         ("Dia de fúria", "Concluir 5 quests num dia", quanto("melhor_dia"), 5, 40, "Café na Veia"),
-        ("Herói", "Chegar ao nível 10 de personagem", quanto("nivel"), 10, 150, "Jornada do Herói")),
+        ("Herói", "Chegar ao nível 10 de personagem", quanto("nivel"), 10, 150, "Jornada do Herói"),
+        ("Aquecimento", "Concluir 25 quests", quanto("feitas"), 25, 30, "Hello, World"),
+        ("Máquina", "Concluir 250 quests", quanto("feitas"), 250, 200, "Modo Turbo"),
+        ("Cinco épicas", "Concluir 5 quests épicas", quanto("epicas"), 5, 80, "Chefão de Fase"),
+        ("Lenda épica", "Concluir 100 quests épicas", quanto("epicas"), 100, 1000, "Um Anel Para Todas"),
+        ("Casca grossa", "Concluir 10 quests difíceis", quanto("dificeis"), 10, 60, "Modo Difícil"),
+        ("Pedreira", "Concluir 100 quests difíceis", quanto("dificeis"), 100, 500, "Dark Souls da Vida"),
+        ("Modo berserk", "Concluir 10 quests num dia", quanto("melhor_dia"), 10, 150, "O Flash Que Se Cuide"),
+        ("Experiência", "Juntar 10.000 XP", quanto("xp"), 10000, 600, "Over 9000!")),
     "Constância": (
         ("Fagulha", "3 dias seguidos", quanto("recorde"), 3, 15, "Só Mais Um Dia"),
         ("Semana viva", "7 dias seguidos", quanto("recorde"), 7, 40, "Sextou com Mérito"),
@@ -172,7 +180,15 @@ CATEGORIAS = {
         ("Casa em ordem", "Zerar 30 dias com 3+ quests", quanto("limpos"), 30, 200, "Marie Kondo Aprova"),
         ("Presença", "Quests em 100 dias diferentes", quanto("dias_ativos"), 100, 250, "Aqui e Agora"),
         ("Alvorada", "Concluir uma quest antes das 7h", quanto("madrugou"), 1, 25, "Acorda, Samurai"),
-        ("Coruja", "Concluir uma quest depois das 23h", quanto("corujou"), 1, 25, "Dormir é Para os Fracos")),
+        ("Coruja", "Concluir uma quest depois das 23h", quanto("corujou"), 1, 25, "Dormir é Para os Fracos"),
+        ("Duas semanas", "14 dias seguidos", quanto("recorde"), 14, 80, "Hábito em Formação"),
+        ("Dois meses", "60 dias seguidos", quanto("recorde"), 60, 350, "Água Mole, Pedra Furada"),
+        ("Duzentos dias", "200 dias seguidos", quanto("recorde"), 200, 1500, "Sísifo Feliz"),
+        ("Semana limpa", "Zerar 7 dias com 3+ quests", quanto("limpos"), 7, 60, "Caixa de Entrada Zero"),
+        ("Cem dias limpos", "Zerar 100 dias com 3+ quests", quanto("limpos"), 100, 800, "Perfeitamente Equilibrado"),
+        ("Dez dias", "Quests em 10 dias diferentes", quanto("dias_ativos"), 10, 30, "Voltei!"),
+        ("Um ano de presença", "Quests em 365 dias diferentes", quanto("dias_ativos"), 365, 2000, "Ano Bissexto Não Conta"),
+        ("Sem folga", "Quests em 10 dias de fim de semana", quanto("fins_de_semana"), 10, 80, "Sábado Também é Dia")),
     "Skills": (
         ("Adepto", "Uma skill no nível 10", maior_nivel, 10, 50, "Padawan"),
         ("Veterano", "Uma skill no nível 25", maior_nivel, 25, 200, "Joelho Flechado"),
@@ -190,7 +206,20 @@ CATEGORIAS = {
         ("Outra língua", "Idiomas no nível 10", nivel_de("idiomas"), 10, 50, "Poliglota de Duolingo"),
         ("Tinta fresca", "Escrita no nível 10", nivel_de("escrita"), 10, 50, "Mais Rápido que o Martin"),
         ("Mão de artista", "Artes no nível 10", nivel_de("criativas"), 10, 50, "Árvores Felizes"),
-        ("De ouvido", "Música no nível 10", nivel_de("musica"), 10, 50, "Toca Raul")),
+        ("De ouvido", "Música no nível 10", nivel_de("musica"), 10, 50, "Toca Raul"),
+        ("Nível cem", "Somar 100 níveis de skill", quanto("soma_niveis"), 100, 150, "Canivete Suíço"),
+        ("Nível trezentos", "Somar 300 níveis de skill", quanto("soma_niveis"), 300, 900, "Renascença Ambulante")),
+    "Mestria": (
+        ("Arquitetura", "Programação no nível 25", nivel_de("programacao"), 25, 200, "Eu Sou o Escolhido"),
+        ("Backbone", "Redes no nível 25", nivel_de("redes"), 25, 200, "Ping de 1ms"),
+        ("Investimento", "Finanças no nível 25", nivel_de("financas"), 25, 200, "Lobo de Wall Street"),
+        ("Sistema", "Organização no nível 25", nivel_de("organizacao"), 25, 200, "Tudo Tem Seu Lugar"),
+        ("Atleta", "Esportes no nível 25", nivel_de("esportes"), 25, 200, "Treino Saitama"),
+        ("Contemplação", "Meditação no nível 25", nivel_de("meditacao"), 25, 200, "Seja Água, Meu Amigo"),
+        ("Fluência", "Idiomas no nível 25", nivel_de("idiomas"), 25, 200, "Mellon, Amigo"),
+        ("Autoria", "Escrita no nível 25", nivel_de("escrita"), 25, 200, "A Pena e a Espada"),
+        ("Ateliê", "Artes no nível 25", nivel_de("criativas"), 25, 200, "Isto Não é um Bug"),
+        ("Virtuose", "Música no nível 25", nivel_de("musica"), 25, 200, "Free Bird!")),
     "Aventura": (
         ("Primeira caçada", "Derrotar um chefe", quanto("vitorias"), 1, 30, "Um Bom Dia para Caçar"),
         ("Caçador", "Derrotar 10 chefes", quanto("vitorias"), 10, 250, "Bruxo de Rívia"),
@@ -199,14 +228,36 @@ CATEGORIAS = {
         ("Abismo", "Chegar ao andar 30", quanto("fundo"), 30, 300, "O Abismo Olha de Volta"),
         ("Fim do mundo", "Chegar ao andar 50", quanto("fundo"), 50, 800, "Fim da Linha, Parceiro"),
         ("Memento mori", "Morrer numa expedição", quanto("mortes"), 1, 20, "YOU DIED"),
-        ("Teimosia", "Morrer 5 vezes e seguir", quanto("mortes"), 5, 100, "Hoje Não, Morte")),
+        ("Teimosia", "Morrer 5 vezes e seguir", quanto("mortes"), 5, 100, "Hoje Não, Morte"),
+        ("Matilha", "Derrotar 5 chefes", quanto("vitorias"), 5, 100, "Monster Hunter"),
+        ("Panteão", "Derrotar 50 chefes", quanto("vitorias"), 50, 1500, "God of War"),
+        ("Escadaria", "Chegar ao andar 5", quanto("fundo"), 5, 20, "Tutorial Concluído"),
+        ("Porão", "Chegar ao andar 20", quanto("fundo"), 20, 150, "Delved Too Deep"),
+        ("Núcleo", "Chegar ao andar 75", quanto("fundo"), 75, 1500, "Viagem ao Centro"),
+        ("Cem andares", "Chegar ao andar 100", quanto("fundo"), 100, 3000, "Plus Dungeon Ultra"),
+        ("Dez vidas", "Morrer 10 vezes e seguir", quanto("mortes"), 10, 200, "Roguelike é Isso"),
+        ("Numa tacada só", "3 chefes numa mesma expedição", quanto("chefes_na_run"), 3, 200, "Speedrun Any%"),
+        ("Naturalista", "Derrotar 5 chefes diferentes", quanto("especies"), 5, 200, "Pokédex pela Metade"),
+        ("Bestiário", "Derrotar os 10 chefes diferentes", quanto("especies"), 10, 1000, "O Último Chefe Sou Eu")),
     "Fortuna": (
         ("Primeira compra", "Comprar algo na loja", quanto("compras"), 1, 10, "Cliente Novo"),
         ("Freguesia", "Fazer 25 compras", quanto("compras"), 25, 150, "Põe na Conta"),
         ("Mão aberta", "Gastar 1000 moedas", quanto("gastos"), 1000, 200, "Stonks"),
         ("Colecionador", "Ter 3 relíquias ou troféus da loja", quanto("colecao"), 3, 100, "Temos que Pegar Todos"),
         ("Museu", "Ter 8 relíquias ou troféus da loja", quanto("colecao"), 8, 500, "Isso Vai Pro Museu"),
-        ("Fogueira", "Comprar um dia de descanso", quanto("descansos"), 1, 15, "Praise the Sun"))}
+        ("Fogueira", "Comprar um dia de descanso", quanto("descansos"), 1, 15, "Praise the Sun"),
+        ("Atacado", "Fazer 100 compras", quanto("compras"), 100, 600, "Shut Up and Take My Money"),
+        ("Troco", "Gastar 100 moedas", quanto("gastos"), 100, 20, "Só Uma Coisinha"),
+        ("Esbanjo", "Gastar 5000 moedas", quanto("gastos"), 5000, 800, "Cartão Estourado"),
+        ("Fortuna gasta", "Gastar 20.000 moedas", quanto("gastos"), 20000, 2000, "Gatsby"),
+        ("Primeiro item", "Ter uma relíquia ou troféu", quanto("colecao"), 1, 30, "My Precious"),
+        ("Salário", "Ganhar 1000 moedas em quests", quanto("ganhas"), 1000, 100, "CLT da Aventura"),
+        ("Tesouro real", "Ganhar 10 mil em quests", quanto("ganhas"), 10000, 1000, "Mergulho no Cofre"),
+        ("Férias", "Comprar 10 dias de descanso", quanto("descansos"), 10, 100, "Hakuna Matata"),
+        ("Alquimia", "Beber uma poção de foco", quanto("pocoes"), 1, 15, "Poção do Panoramix"),
+        ("Laboratório", "Beber 10 poções de foco", quanto("pocoes"), 10, 150, "Jesse, Precisamos Estudar"),
+        ("Lacre", "Usar um selo de preservação", quanto("selos_usados"), 1, 20, "Você Não Vai Passar"),
+        ("Merecido", "Aproveitar 10 recompensas", quanto("usos"), 10, 80, "Eu Mereço"))}
 CONQUISTAS = tuple(c for grupo in CATEGORIAS.values() for c in grupo)
 
 # um por skill: (nome, o que ele diz). Quest da skill dele causa o dobro de dano.
@@ -1198,6 +1249,14 @@ def jogo(eventos, hoje, loja=None, historico=None):
     horas = [int(r["registrado_em"][11:13]) for r in historico  # só o que foi marcado no próprio dia
              if r.get("registrado_em", "")[:10] == r["dia"]]
     j["madrugou"], j["corujou"] = sum(h < 7 for h in horas), sum(h >= 23 for h in horas)
+    j["dificeis"] = sum(e.get("dificuldade") == "dificil" for v in feitos.values() for e in v)
+    j["ganhas"] = sum(e["moedas"] for v in feitos.values() for e in v)
+    j["fins_de_semana"] = sum(d.weekday() >= 5 for d in feitos)
+    j["soma_niveis"] = sum(j["niveis"].values())
+    j["chefes_na_run"] = max([x.get("chefes", 0)] + [t.get("chefes", 0) for t in x["cemiterio"]])
+    j["especies"] = len({v["skill"] for v in x.get("vitorias", []) + caido})
+    j["pocoes"], j["selos_usados"] = len(loja.get("focos", [])), len(loja.get("selos", []))
+    j["usos"] = sum(bool(c.get("usado_em")) and c.get("premio") not in ("descanso", "pocao", "selo") for c in compras)
     j["conquistas"] = [nome for nome, _, medida, meta, _, _ in CONQUISTAS if medida(j) >= meta]
     j["recompensas"] = sum(c[4] for c in CONQUISTAS if c[0] in j["conquistas"])
     j["moedas"] += j["recompensas"]

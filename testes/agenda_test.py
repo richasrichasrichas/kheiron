@@ -445,10 +445,11 @@ class Expedicao(Base):
 
 
 class Conquistas(Base):
-    def test_sao_50_com_nome_e_titulo_unicos(self):
-        self.assertEqual(len(a.CONQUISTAS), 50)
-        self.assertEqual(len({c[0] for c in a.CONQUISTAS}), 50)
-        self.assertEqual(len({c[5] for c in a.CONQUISTAS}), 50)
+    def test_sao_100_com_nome_e_titulo_unicos(self):
+        self.assertEqual(len(a.CONQUISTAS), 100)
+        self.assertEqual(len({c[0] for c in a.CONQUISTAS}), 100)
+        self.assertEqual(len({c[5] for c in a.CONQUISTAS}), 100)
+        self.assertLessEqual(max(len(c[5]) for c in a.CONQUISTAS), 26)
         self.assertLessEqual(max(map(len, a.CATEGORIAS.values())), 18)  # cabe sem rolar
         vazio = a.jogo([], HOJE)
         self.assertEqual((vazio["conquistas"], vazio["recompensas"], vazio["moedas"]), ([], 0, 0))
@@ -464,7 +465,7 @@ class Conquistas(Base):
         self.assertNotIn("Alvorada", a.jogo([], HOJE, historico=[tarde])["conquistas"])
         loja = {"premios": [], "compras": [{"custo": 1000}], "descansos": [HOJE.isoformat()]}
         ganhas = a.jogo([], HOJE, loja, [])["conquistas"]
-        self.assertEqual(ganhas, ["Primeira compra", "Mão aberta", "Fogueira"])
+        self.assertEqual(ganhas, ["Primeira compra", "Mão aberta", "Fogueira", "Troco"])
 
     def test_recompensa_e_titulo(self):
         e = quest("x", skill="redes")
