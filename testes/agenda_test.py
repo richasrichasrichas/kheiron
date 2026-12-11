@@ -102,8 +102,16 @@ class Regras(Base):
 
     def test_curva_e_classes(self):
         self.assertEqual([a.TABELA_XP[n - 1] for n in (2, 10, 99)], [83, 1154, 13034431])
-        self.assertEqual(a.classe_do_conjunto({"esportes": 500, "meditacao": 450})[0], "Paladino")
-        self.assertEqual(a.forma_da_classe({"esportes": a.TABELA_XP[9]})["nome"], "Bárbaro de ferro")
+
+    def test_job_da_skill_mais_alta_em_5_formas(self):
+        self.assertEqual(a.forma_da_classe({})["nome"], "Aventureiro")
+        classe = a.forma_da_classe({"esportes": 500, "meditacao": 450})
+        self.assertEqual((classe["base"], classe["skill"]), ("Monge", "esportes"))
+        nomes = [a.forma_da_classe({"organizacao": a.TABELA_XP[n - 1] or 1})["nome"] for n in (1, 10, 25, 50, 99)]
+        self.assertEqual(nomes, ["Recruta", "Gladiador", "Paladino", "Cavaleiro Sagrado", "Bastião"])
+        self.assertEqual(set(a.JOBS), set(a.SUBEIXOS))
+        formas = [f for tiers, _ in a.JOBS.values() for f in tiers]
+        self.assertEqual((len(formas), len(set(formas))), (5 * len(a.SUBEIXOS),) * 2)
 
     def test_cobranca(self):
         eventos = [quest("estudar", feita=False)]
@@ -376,7 +384,7 @@ class Expedicao(Base):
 
     def test_poder_um_por_semana(self):
         self.assertEqual(a.poderes_da_classe("Aventureiro"), ["folego"])
-        for base in a.CLASSE_DO_FOCO.values():
+        for base in (tiers[2] for tiers, _ in a.JOBS.values()):
             self.assertTrue(set(a.poderes_da_classe(base)) <= set(a.PODERES) - {"folego"})
         x = {**a.nova_expedicao(HOJE), "hp": 50}
         self.assertTrue(a.usar_poder(x, "folego", "Aventureiro", HOJE))

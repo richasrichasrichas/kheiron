@@ -95,41 +95,24 @@ ORIGEM = {"aniversario": "♥", "feriado": "⚑", "google": "◇"}
 # nos níveis 1, 10, 25, 50 e 99 (a capa).
 DEGRAUS = (1, 10, 25, 50, 99)
 PATENTES = ("Iniciante", "Adepto", "Veterano", "Mestre", "Capa")
-# A classe do personagem vem de onde está o esforço: cada skill pertence a um pilar.
+# o gráfico de pilares: cada skill pertence a um
 PILARES = {"Físico": ("esportes",),
            "Mental": ("programacao", "redes", "financas", "organizacao", "idiomas"),
            "Espiritual": ("meditacao",),
            "Criativo": ("escrita", "criativas", "musica")}
-FOCO_MINIMO, FOCO_RELATIVO = 0.15, 0.5  # um pilar conta se tiver 15% do XP e metade do maior
-CLASSE_DO_FOCO = {frozenset(pilares.split()): nome for pilares, nome in (
-    ("Físico", "Bárbaro"), ("Mental", "Mago"), ("Espiritual", "Clérigo"), ("Criativo", "Bardo"),
-    ("Físico Espiritual", "Paladino"), ("Físico Mental", "Cavaleiro arcano"), ("Físico Criativo", "Duelista"),
-    ("Mental Espiritual", "Oráculo"), ("Mental Criativo", "Ilusionista"), ("Espiritual Criativo", "Druida"),
-    ("Físico Mental Espiritual", "Monge"), ("Físico Mental Criativo", "Ladino"),
-    ("Físico Espiritual Criativo", "Patrulheiro"), ("Mental Espiritual Criativo", "Xamã"),
-    ("Físico Mental Espiritual Criativo", "Avatar"))}
-# Formas de cada classe, nos níveis 1, 10, 25, 50 e 99. Vale o pilar em foco mais atrasado.
-FORMAS = {
-    "Bárbaro": ("Brigão", "Bárbaro", "Berserker", "Senhor da guerra", "Titã"),
-    "Mago": ("Aprendiz arcano", "Mago", "Feiticeiro", "Arquimago", "Mago supremo"),
-    "Clérigo": ("Acólito", "Clérigo", "Sacerdote", "Sumo sacerdote", "Santo"),
-    "Bardo": ("Menestrel", "Bardo", "Trovador", "Maestro", "Lenda viva"),
-    "Paladino": ("Escudeiro", "Paladino", "Cruzado", "Paladino sagrado", "Arauto da luz"),
-    "Cavaleiro arcano": ("Aprendiz de armas", "Cavaleiro arcano", "Lâmina arcana", "Magocavaleiro", "Arconte"),
-    "Duelista": ("Esgrimista", "Duelista", "Dançarino de lâminas", "Mestre de armas", "Vendaval"),
-    "Oráculo": ("Vidente", "Oráculo", "Sábio", "Grande sábio", "Voz do destino"),
-    "Ilusionista": ("Prestidigitador", "Ilusionista", "Encantador", "Tecelão de sonhos", "Senhor das ilusões"),
-    "Druida": ("Aprendiz do bosque", "Druida", "Guardião do bosque", "Arquidruida", "Espírito da floresta"),
-    "Monge": ("Noviço", "Monge", "Mestre do templo", "Grão-mestre", "Iluminado"),
-    "Ladino": ("Batedor", "Ladino", "Espião", "Mestre das sombras", "Fantasma"),
-    "Patrulheiro": ("Rastreador", "Patrulheiro", "Caçador", "Guardião", "Senhor dos caminhos"),
-    "Xamã": ("Iniciado", "Xamã", "Místico", "Ancião", "Voz dos espíritos"),
-    "Avatar": ("Versátil", "Polímata", "Herói", "Lenda", "Avatar")}
-# Epíteto da habilidade que puxa o conjunto (só quando ela está claramente à frente).
-EPITETOS = {"programacao": "dos códigos", "redes": "das teias", "financas": "do ouro",
-            "organizacao": "da ordem", "esportes": "de ferro", "meditacao": "da serenidade",
-            "idiomas": "das línguas", "escrita": "das letras", "criativas": "das cores", "musica": "das canções"}
-EQUILIBRIO = 0.8  # com a segunda skill acima de 80% da primeira, não há epíteto
+# jobs (nomes do Final Fantasy XIV): skill -> (formas nos níveis 1, 10, 25, 50 e 99, poder semanal)
+JOBS = {
+    "organizacao": (("Recruta", "Gladiador", "Paladino", "Cavaleiro Sagrado", "Bastião"), "barreira"),
+    "meditacao": (("Noviço", "Conjurador", "Mago Branco", "Sábio Branco", "Santo Elemental"), "prece"),
+    "financas": (("Observador", "Cartomante", "Astrólogo", "Grande Astrólogo", "Senhor do Destino"), "prece"),
+    "esportes": (("Brigão", "Pugilista", "Monge", "Mestre do Punho", "Punho Celestial"), "furia"),
+    "redes": (("Batedor", "Ladino", "Ninja", "Mestre das Sombras", "Kage"), "furia"),
+    "programacao": (("Aprendiz de Runas", "Gravador", "Criador de Runas", "Mestre Rúnico", "Arquiteto das Runas"),
+                    "barreira"),
+    "musica": (("Menestrel", "Arqueiro", "Bardo", "Trovador", "Maestro"), "improviso"),
+    "escrita": (("Escriba", "Arcanista", "Invocador", "Grande Invocador", "Senhor dos Eidolons"), "furia"),
+    "criativas": (("Aprendiz de Ateliê", "Pintor", "Pictomante", "Mestre das Cores", "Criador de Mundos"), "furia"),
+    "idiomas": (("Intérprete", "Emissário", "Diplomata", "Embaixador", "Voz das Nações"), "improviso")}
 # XP total para cada nível (fórmula do RuneScape): nível 2 = 83, 10 = 1154, 99 = 13.034.431
 TABELA_XP = [0]
 _soma = 0
@@ -340,7 +323,6 @@ PODERES = {"furia": ("Fúria", "Golpes no chefe em dobro hoje."),
            "prece": ("Prece", "Cura 25 agora."),
            "improviso": ("Improviso", "Um andar a mais hoje, se concluir algo."),
            "folego": ("Fôlego", "Cura 10 agora.")}
-PODER_DO_PILAR = {"Físico": "furia", "Mental": "barreira", "Espiritual": "prece", "Criativo": "improviso"}
 MALDICOES = {"peso": ("Peso morto", "Tarefa aberta machuca 50% a mais."),
              "ferida": ("Ferida aberta", "Toda cura rende 5 a menos."),
              "azar": ("Marca do caçador", "Ataque de chefe em dobro.")}
@@ -802,7 +784,7 @@ def numeros(hoje):
     j = jogo(carregar(), hoje, carregar_loja())
     ativas = ", ".join(f"{SUBEIXOS[k]} {n} ({t})" for k, (t, n, d) in j["skills"].items() if d)
     linhas.append(f"\nSkills: {ativas or 'nenhuma ainda (use #skill nas tarefas)'}")
-    linha_ = f" (linha {j['classe']['base']})" if j["classe"]["base"] != "Aventureiro" else ""
+    linha_ = f" (job {j['classe']['base']})" if j["classe"]["base"] != "Aventureiro" else ""
     linhas.append(f"Classe: {j['titulo']}{linha_} — {resumo_pilares(j['pilares'])}")
     linhas.append(f"\nJogo: nível {j['nivel']} ({j['titulo']}), {j['xp']} XP, {j['moedas']} moedas · "
                   f"sequência {j['sequencia']}, "
@@ -1034,16 +1016,11 @@ def patente(xp):
     return (PATENTES[degrau - 1] if degrau else "—"), nivel, degrau
 
 
-def classe_do_conjunto(xp_por_skill):
-    """(classe, {pilar: fração do XP}) — a intersecção dos pilares em foco."""
+def fracoes_dos_pilares(xp_por_skill):
+    """{pilar: fração do XP}."""
     somas = {pilar: sum(xp_por_skill.get(k, 0) for k in partes) for pilar, partes in PILARES.items()}
     total = sum(somas.values())
-    if not total:
-        return "Aventureiro", dict.fromkeys(PILARES, 0.0)
-    fracoes = {pilar: soma / total for pilar, soma in somas.items()}
-    maior = max(fracoes.values())
-    foco = frozenset(p for p, f in fracoes.items() if f >= max(FOCO_MINIMO, maior * FOCO_RELATIVO))
-    return CLASSE_DO_FOCO[foco], fracoes
+    return {pilar: soma / total if total else 0.0 for pilar, soma in somas.items()}
 
 
 def folgas(loja):
@@ -1358,8 +1335,8 @@ def comprar_no_mercador(x, hoje, moedas):
 
 
 def poderes_da_classe(base):
-    pilares = next((p for p, nome in CLASSE_DO_FOCO.items() if nome == base), ())
-    return [PODER_DO_PILAR[p] for p in PILARES if p in pilares] or ["folego"]
+    """O poder semanal do job; sem job, só o fôlego."""
+    return [next((poder for formas, poder in JOBS.values() if formas[2] == base), "folego")]
 
 
 def poder_pronto(x, hoje):
@@ -1926,24 +1903,17 @@ def usar(loja, titulo, hoje):
 
 
 def forma_da_classe(xp_por_skill):
-    """A classe do conjunto na forma e com o epíteto que os níveis dão."""
-    base, fracoes = classe_do_conjunto(xp_por_skill)
-    if base == "Aventureiro":
-        return {"nome": base, "base": base, "forma": base, "pilares": fracoes, "proxima": ""}
-    foco = next(pilares for pilares, nome in CLASSE_DO_FOCO.items() if nome == base)
-    # o nível de um pilar é o da sua melhor skill; a forma segue o pilar mais atrasado
-    nivel = min(max(nivel_skill(xp_por_skill.get(k, 0)) for k in PILARES[p]) for p in foco)
-    degrau = sum(nivel >= n for n in DEGRAUS)  # 1 a 5
-    forma = FORMAS[base][degrau - 1]
-    skills = sorted((k for p in foco for k in PILARES[p] if xp_por_skill.get(k)),
-                    key=lambda k: -xp_por_skill[k])
-    destaque = len(skills) == 1 or xp_por_skill[skills[1]] < EQUILIBRIO * xp_por_skill[skills[0]]
-    nome = f"{forma} {EPITETOS[skills[0]]}" if destaque else forma
+    """O job da skill mais alta, na forma que o nível dela dá. "base" é o nome do job."""
+    fracoes = fracoes_dos_pilares(xp_por_skill)
+    skill = max(JOBS, key=lambda k: xp_por_skill.get(k, 0))  # no empate, a primeira da tabela
+    if not xp_por_skill.get(skill):
+        return {"nome": "Aventureiro", "base": "Aventureiro", "skill": None, "pilares": fracoes, "proxima": ""}
+    formas = JOBS[skill][0]
+    degrau = sum(nivel_skill(xp_por_skill[skill]) >= n for n in DEGRAUS)  # 1 a 5
     proxima = ""
     if degrau < len(DEGRAUS):
-        quem = " e ".join(p.lower() for p in PILARES if p in foco)
-        proxima = f"{FORMAS[base][degrau]} com {quem} no nível {DEGRAUS[degrau]}"
-    return {"nome": nome, "base": base, "forma": forma, "pilares": fracoes, "proxima": proxima}
+        proxima = f"{formas[degrau]} com {SUBEIXOS[skill]} no nível {DEGRAUS[degrau]}"
+    return {"nome": formas[degrau - 1], "base": formas[2], "skill": skill, "pilares": fracoes, "proxima": proxima}
 
 
 def resumo_pilares(pilares):
@@ -2745,14 +2715,15 @@ class Ficha(Gtk.Window):
     def personagem(self, j):
         pagina = Gtk.Box(spacing=12)
         grafico = self.coluna(f"{com_titulo(j)} · nível {j['nivel']}")
-        linha_ = "" if j["classe"]["base"] == "Aventureiro" else f"Linha {j['classe']['base']} · "
+        skill = j["classe"]["skill"]
+        linha_ = f"Job {j['classe']['base']} ({SUBEIXOS[skill]}) · " if skill else ""
         foco = rotulo(linha_ + resumo_pilares(j["pilares"]), "apagado", wrap=True, max_width_chars=48)
-        foco.set_tooltip_text("\n".join(f"{' + '.join(p for p in PILARES if p in pilares)}: {nome}"
-                                        for pilares, nome in CLASSE_DO_FOCO.items()))
+        foco.set_tooltip_text("O job é o da sua skill mais alta.\n"
+                              + "\n".join(f"{SUBEIXOS[k]}: {formas[2]}" for k, (formas, _) in JOBS.items()))
         grafico.pack_start(foco, False, False, 0)
         if j["classe"]["proxima"]:
             adiante = rotulo(f"Próxima forma: {j['classe']['proxima']}", "apagado", wrap=True, max_width_chars=48)
-            adiante.set_tooltip_text(" → ".join(FORMAS[j["classe"]["base"]]))
+            adiante.set_tooltip_text(" → ".join(JOBS[skill][0]))
             grafico.pack_start(adiante, False, False, 0)
         grafico.pack_start(Radar(j), True, True, 0)
         atributos = Gtk.Grid(column_spacing=18, row_spacing=2, column_homogeneous=True)
