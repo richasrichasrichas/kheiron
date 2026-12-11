@@ -555,13 +555,26 @@ class Equipamento(Base):
         self.assertEqual(bate("marreta"), (210 + 100) * 122 // 100)
         self.assertEqual(bate("besta"), (210 + 200) * 115 // 100)
         self.assertEqual(a.golpe_do_dia({"equipado": {"arma": "caseira"}}, chefe, [], d), 0)
+        self.assertEqual(bate("milicia"), 210 * 110 // 100)
+        self.assertEqual(bate("mangualpau"), (210 + 20) * 110 // 100)
+        self.assertEqual(bate("campones"), (210 + 50) * 122 // 100)
+        self.assertEqual(bate("macadupla"), (210 + 75) * 122 // 100)
+        self.assertEqual(bate("estoqueferro"), (210 + 6) * 122 // 100)
+        self.assertEqual(bate("canhao"), 210 * 115 // 100)  # só 2 quests
+        quests.append({"xp": 10, "dificuldade": "facil"})
+        self.assertEqual(bate("canhao"), 440 * 115 // 100)
+        del quests[:2]
+        self.assertEqual(bate("picareta"), 40)
+        chefe["dano"] = 500
+        self.assertEqual(bate("acougueiro"), 10 * 125 // 100 * 110 // 100)
+        self.assertEqual(bate("saifduplo"), 10 * 160 // 100 * 122 // 100)
 
     def test_ataque_do_chefe_conforme_a_arma(self):
         d = self.dia_comum()
         base = {**a.nova_expedicao(d), "chefe": {"skill": "redes", "andar": 5, "vida": 999, "dano": 0}}
         dano = {arma: a.contas_do_dia({**base, "equipado": {"arma": arma}}, d, [], [], set())["dano"]
-                for arma in ("caseira", "arco", "forcado")}
-        self.assertEqual(dano, {"caseira": 15, "arco": 12, "forcado": 10})
+                for arma in ("caseira", "arco", "forcado", "milicia", "forquilha")}
+        self.assertEqual(dano, {"caseira": 15, "arco": 12, "forcado": 10, "milicia": 13, "forquilha": 12})
 
     def test_maldito_so_sai_morrendo(self):
         loja, x = self.loja("m_lamina", "caseira", "tampa", "marreta"), a.nova_expedicao(HOJE)

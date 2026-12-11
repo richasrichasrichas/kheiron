@@ -361,10 +361,14 @@ ESPACOS = {"cabeca": "Cabeça", "amuleto": "Amuleto", "capa": "Capa", "arma": "A
 ESTANTES = {
     "mao1": ("Armas 1 mão", {("arma", "espada"): "Espada", ("arma", "machado"): "Machado",
                              ("arma", "maca"): "Maça", ("arma", "adaga"): "Adaga"}),
+    "mao1b": ("1 mão II", {("arma", "lanca"): "Lança", ("arma", "mangual"): "Mangual",
+                           ("arma", "cutelo"): "Cutelo", ("arma", "picareta"): "Picareta"}),
     "mao2": ("Armas 2 mãos", {("arma", "montante"): "Montante", ("arma", "machadao"): "Machadão",
                               ("arma", "martelo"): "Martelo", ("arma", "haste"): "Haste"}),
-    "distancia": ("À distância", {("arma", "arco"): "Arco", ("arma", "besta"): "Besta",
-                                  ("arma", "funda"): "Funda", ("arma", "arremesso"): "Arremesso"}),
+    "mao2b": ("2 mãos II", {("arma", "clava"): "Maça", ("arma", "mangual2"): "Mangual", ("arma", "cutelo2"): "Cutelo",
+                            ("arma", "lanca2"): "Lança", ("arma", "estoque"): "Estoque"}),
+    "distancia": ("À distância", {("arma", "arco"): "Arco", ("arma", "besta"): "Besta", ("arma", "funda"): "Funda",
+                                  ("arma", "arremesso"): "Arremesso", ("arma", "fogo"): "Pólvora"}),
     "secundaria": ("Secundária", {("escudo", "broquel"): "Broquel", ("escudo", "escudo"): "Escudo",
                                   ("escudo", "paves"): "Pavês", ("escudo", "grimorio"): "Grimório",
                                   ("escudo", "lanterna"): "Lanterna", ("escudo", "orbe"): "Orbe"}),
@@ -376,8 +380,11 @@ ESTANTES = {
     "joias": ("Joias", {("amuleto", "ataque"): "Amuleto: ataque", ("amuleto", "guarda"): "Amuleto: guarda",
                         ("amuleto", "vigor"): "Amuleto: vigor", ("anel", "anel"): "Anel"})}
 RARIDADES = ("Comum", "Raro", "Lendário")
-DUAS_MAOS = {"montante", "machadao", "martelo", "haste", "arco", "besta"}
-DE_LONGE = {"arco", "besta", "funda", "arremesso"}
+DUAS_MAOS = {"montante", "machadao", "martelo", "haste", "clava", "mangual2", "cutelo2", "lanca2", "estoque",
+             "arco", "besta", "fogo"}
+DE_LONGE = {"arco", "besta", "funda", "arremesso", "fogo"}
+# quanto do ataque do chefe passa por cada arma (o resto: inteiro)
+ATAQUE_COM = {"haste": 0, "lanca": 0.75, "lanca2": 0.5} | dict.fromkeys(DE_LONGE, 0.5)
 # o que cada família de arma faz além do % de golpe
 FAMILIAS = {"espada": "o chefe sangra: +10 no dia em que apanha",
             "machado": "quest difícil ou épica bate +25%",
@@ -390,9 +397,49 @@ FAMILIAS = {"espada": "o chefe sangra: +10 no dia em que apanha",
             "arco": "o chefe ataca pela metade",
             "besta": "a maior quest do dia bate em dobro · chefe ataca pela metade",
             "funda": "o chefe ataca pela metade",
-            "arremesso": "o chefe ataca pela metade"}
+            "arremesso": "o chefe ataca pela metade",
+            "lanca": "o chefe ataca 25% mais fraco",
+            "mangual": "+10 por quest concluída no dia",
+            "cutelo": "+25% com o chefe abaixo da metade da vida",
+            "picareta": "dia com quest causa pelo menos 40",
+            "clava": "quest épica bate +75%",
+            "mangual2": "+25 por quest concluída no dia",
+            "cutelo2": "+60% com o chefe abaixo da metade da vida",
+            "lanca2": "o chefe ataca pela metade",
+            "estoque": "além da maior quest do dia, as outras batem +60%",
+            "fogo": "3 ou mais quests no dia: golpe em dobro · chefe ataca pela metade"}
 # (id, ícone, espaço, tipo, nome, % golpe, % menos dano, cura, atributo, bônus, preço, requisito); preço 0 = chefe
 _ARSENAL = (
+    ("milicia", "🥢", "arma", "lanca", "Lança de milícia", 10, 0, 0, "", 0, 90, None),
+    ("javali", "🐗", "arma", "lanca", "Lança de javali", 22, 0, 0, "con", 2, 320, ("organizacao", 10)),
+    ("gaebulg", "🦔", "arma", "lanca", "Gáe Bulg", 40, 0, 0, "con", 3, 0, None),
+    ("mangualpau", "🪇", "arma", "mangual", "Mangual de madeira", 10, 0, 0, "", 0, 90, None),
+    ("trescabecas", "☘️", "arma", "mangual", "Mangual de três cabeças", 22, 0, 0, "des", 2, 320, ("musica", 10)),
+    ("eclipse", "🌑", "arma", "mangual", "Mangual do Eclipse", 40, 0, 0, "des", 3, 0, None),
+    ("acougueiro", "🍖", "arma", "cutelo", "Cutelo de açougueiro", 10, 0, 0, "", 0, 90, None),
+    ("khopesh", "🐫", "arma", "cutelo", "Khopesh", 22, 0, 0, "for", 2, 320, ("idiomas", 10)),
+    ("decapitador", "🎃", "arma", "cutelo", "O Decapitador", 40, 0, 0, "for", 3, 0, None),
+    ("picareta", "⛏️", "arma", "picareta", "Picareta de mina", 10, 0, 0, "", 0, 90, None),
+    ("picomilitar", "🦅", "arma", "picareta", "Picareta militar", 22, 0, 0, "con", 2, 320, ("redes", 10)),
+    ("corvo", "🐦‍⬛", "arma", "picareta", "Bico do Corvo", 40, 0, 0, "con", 3, 0, None),
+    ("macadupla", "🌵", "arma", "clava", "Maça de espinhos", 22, 0, 0, "", 0, 130, None),
+    ("flangeada", "❄️", "arma", "clava", "Maça flangeada", 40, 0, 0, "for", 2, 340, ("esportes", 10)),
+    ("hercules", "🦁", "arma", "clava", "Clava de Hércules", 70, 0, 0, "for", 3, 0, None),
+    ("campones", "🌽", "arma", "mangual2", "Mangual de camponês", 22, 0, 0, "", 0, 130, None),
+    ("mangualguerra", "⛓️‍💥", "arma", "mangual2", "Mangual de guerra", 40, 0, 0, "for", 2, 340, ("financas", 10)),
+    ("berserker", "😤", "arma", "mangual2", "Corrente do Berserker", 70, 0, 0, "for", 3, 0, None),
+    ("saifduplo", "🌙", "arma", "cutelo2", "Grande saif", 22, 0, 0, "", 0, 130, None),
+    ("cimitarra", "🏜️", "arma", "cutelo2", "Cimitarra de duas mãos", 40, 0, 0, "for", 2, 340, ("escrita", 10)),
+    ("cripta", "⚰️", "arma", "cutelo2", "Cutelo da Cripta", 70, 0, 0, "for", 3, 0, None),
+    ("forquilha", "🥄", "arma", "lanca2", "Forquilha de guerra", 22, 0, 0, "", 0, 130, None),
+    ("spetum", "🔻", "arma", "lanca2", "Spetum", 40, 0, 0, "sab", 2, 340, ("meditacao", 10)),
+    ("gungnir", "🌩️", "arma", "lanca2", "Gungnir", 70, 0, 0, "sab", 3, 0, None),
+    ("estoqueferro", "🪡", "arma", "estoque", "Estoque de ferro", 22, 0, 0, "", 0, 130, None),
+    ("estoc", "📍", "arma", "estoque", "Estoque de duelo", 40, 0, 0, "des", 2, 340, ("programacao", 10)),
+    ("agulha", "🕊️", "arma", "estoque", "Agulha do Duelista", 70, 0, 0, "des", 3, 0, None),
+    ("canhao", "🧨", "arma", "fogo", "Canhão de mão", 15, 0, 0, "", 0, 130, None),
+    ("bacamarte", "💥", "arma", "fogo", "Bacamarte", 30, 0, 0, "int", 2, 340, ("programacao", 15)),
+    ("trovao", "🎆", "arma", "fogo", "Trovão de Bolso", 55, 0, 0, "int", 3, 0, None),
     ("caseira", "🗡️", "arma", "espada", "Espada caseira", 10, 0, 0, "", 0, 90, None),
     ("cavaleiro", "🤺", "arma", "espada", "Lâmina de cavaleiro", 22, 0, 0, "des", 2, 320, ("escrita", 10)),
     ("radiante", "🌟", "arma", "espada", "Espada Radiante", 40, 0, 0, "des", 3, 0, None),
@@ -445,7 +492,7 @@ _ARSENAL = (
     ("couraca", "🧥", "corpo", "media", "Couraça de soldado", 0, 20, 0, "con", 2, 300, ("redes", 10)),
     ("mithril", "⛓️", "corpo", "media", "Cota de Mithril", 5, 28, 0, "con", 3, 0, None),
     ("escamas", "🐟", "corpo", "pesada", "Armadura de escamas", -10, 18, 0, "", 0, 110, None),
-    ("cavalaria", "🏺", "corpo", "pesada", "Armadura de cavaleiro", -10, 28, 0, "for", 2, 340, ("esportes", 10)),
+    ("cavalaria", "🏺", "corpo", "pesada", "Cota de placas", -10, 28, 0, "for", 2, 340, ("esportes", 10)),
     ("nobre", "🏰", "corpo", "pesada", "Armadura do Nobre", 0, 35, 0, "car", 3, 0, None),
     ("atadura", "🩹", "luvas", "leve", "Ataduras", 3, 0, 0, "", 0, 60, None),
     ("pelica", "🧤", "luvas", "leve", "Luvas de pelica", 8, 0, 2, "des", 2, 300, ("musica", 10)),
@@ -1083,9 +1130,20 @@ def golpe_do_dia(x, chefe, registros, iso):
             total += r["xp"] * (50 if arma == "maca" else 100) // 100
         elif arma == "adaga" and not pesada:
             total += r["xp"] // 2
+        elif arma == "clava" and r.get("dificuldade") == "epica":
+            total += r["xp"] * 75 // 100
+        total += {"mangual": 10, "mangual2": 25}.get(arma, 0)
     if arma == "besta":
         total += max(golpe_em(chefe, [r]) for r in registros)
+    if arma == "estoque":
+        total += (sum(r["xp"] for r in registros) - max(r["xp"] for r in registros)) * 60 // 100
+    if chefe["vida"] - chefe["dano"] <= chefe["vida"] // 2:
+        total = total * {"cutelo": 125, "cutelo2": 160}.get(arma, 100) // 100
+    if arma == "fogo" and len(registros) >= 3:
+        total *= 2
     total = total * (100 + dos_equipados(x)["golpe"]) // 100 * forca_do_golpe(x, iso)
+    if arma == "picareta":
+        total = max(total, 40)
     return total + {"espada": 10, "montante": 25}.get(arma, 0)
 
 
@@ -1393,7 +1451,7 @@ def contas_do_dia(x, dia, eventos, historico, descanso):
             cura += CHEFE
         elif not golpe and not parado:
             dano += int(ATAQUE_DO_CHEFE * (0.5 if "pergaminho" in tem else 1) * (2 if "azar" in mal else 1)
-                        * (0 if arma_de(x) == "haste" else 0.5 if arma_de(x) in DE_LONGE else 1))
+                        * ATAQUE_COM.get(arma_de(x), 1))
     dano = dano * (100 - vestido["defesa"]) // 100
     if cura:
         cura += vestido["cura"]
@@ -2749,12 +2807,12 @@ class Ficha(Gtk.Window):
         return casa
 
     def botoes_das_estantes(self):
-        """São 11 estantes: não cabem numa fileira só, então vão em duas."""
+        """As estantes não cabem numa fileira só, então vão em duas."""
         fileiras = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         nomes = {chave: titulo for chave, (titulo, _) in ESTANTES.items()} | {"malditos": "Amaldiçoados"}
         grupo = None
         for n, (chave, titulo) in enumerate(nomes.items()):
-            if n % 6 == 0:
+            if n % 7 == 0:
                 fileira = Gtk.Box(halign=Gtk.Align.CENTER)
                 fileira.get_style_context().add_class("linked")
                 fileiras.pack_start(fileira, False, False, 0)
