@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Testes das regras da agenda. Roda numa pasta pessoal temporária; não toca nos seus dados."""
+import importlib.util
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from datetime import date, datetime, timedelta
+from importlib.machinery import SourceFileLoader
+
+CASA = tempfile.mkdtemp(prefix="agenda-teste-")
+os.environ["HOME"] = CASA
+sys.dont_write_bytecode = True
+_carregador = SourceFileLoader("agenda", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../scripts/agenda"))
+a = importlib.util.module_from_spec(importlib.util.spec_from_loader("agenda", _carregador))
+_carregador.exec_module(a)
+a.subprocess.run = lambda *x, **k: None  # não mexe na barra nem manda aviso
+
+HOJE = date(2026, 12, 11)
+
+
+def dia(n):
+    """n dias atrás."""
+    return HOJE - timedelta(days=n)
+
+
+def quest(ident, atras=0, feita=True, dificuldade="epica", skill=None, **extra):
+    d = dia(atras).isoformat()
+    e = {"id": ident, "data": d, "titulo": ident, "tipo": "tarefa", "repete": "", "dificuldade": dificuldade,
+         "estados": {d: "feito"} if feita else {}, **extra}
+    if skill:
+        e["subeixo"] = skill
+    return e
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        shutil.rmtree(os.path.join(CASA, ".local"), ignore_errors=True)
+
+    def concluir(self, e, quando=HOJE):
+        a.marcar_estado(e, quando, "feito")
+        a.atualizar_historico(e, quando)
+
+
+class Historico(Base):
+    def test_apagar_e_editar_nao_mudam_o_passado(self):
+        e = quest("correr", feita=False, skill="esportes", repete="dia", data=dia(1).isoformat())
+        a.salvar([e])
+        self.concluir(e, dia(1))
+        self.concluir(e)
+        antes = a.jogo([e], HOJE)
+        self.assertEqual((antes["xp"], antes["moedas"]), (200, 100))
+        e["dificuldade"], e["subeixo"] = "facil", "musica"
+        a.salvar([])
+        depois = a.jogo([], HOJE)
+        self.assertEqual((depois["xp"], depois["subeixos"]["esportes"]), (200, 800))
+
+    def test_desfazer_estorna(self):
+        e = quest("x", feita=False)
+        a.salvar([e])
+        self.concluir(e)
+        self.concluir(e)  # segunda vez desfaz
+        self.assertEqual(a.jogo([e], HOJE)["xp"], 0)
+
+    def test_so_hoje_e_ontem(self):
+        e = quest("x", feita=False)
+        self.assertIsNone(a.recusa(e, HOJE, "feito", HOJE))
+        self.assertIsNone(a.recusa(e, dia(1), "feito", HOJE))
+        self.assertIsNotNone(a.recusa(e, dia(2), "feito", HOJE))
+        self.assertIsNotNone(a.recusa(e, dia(-1), "feito", HOJE))
+        self.assertIsNone(a.recusa(e, dia(9), "cancelado", HOJE))
+        self.assertIsNotNone(a.recusa(quest("y", 9), dia(9), "cancelado", HOJE))
+
+    def test_importa_uma_vez_o_que_ja_estava_feito(self):
+        os.makedirs(os.path.dirname(a.ARQUIVO))
+        with open(a.ARQUIVO, "w") as f:
+            json.dump([quest("velha", 3)], f)
+        self.assertEqual(len(a.carregar_historico()), 1)
+        a.salvar([quest("velha", 3), quest("de fora", 3)])
+        self.assertEqual(len(a.carregar_historico()), 1)
+
+    def test_backup_um_por_dia_com_poda(self):
+        a.salvar([quest("x")])
+        for n in range(70, -1, -1):
+            self.assertTrue(a.fazer_backup(dia(n)))
+        self.assertFalse(a.fazer_backup(HOJE))
+        nomes = sorted(os.listdir(a.BACKUPS))
+        self.assertEqual(len([n for n in nomes if n >= dia(29).isoformat()]), 30)
+        self.assertEqual(nomes[:3], ["2026-10-02", "2026-11-01", dia(29).isoformat()])
+        self.assertTrue(os.path.exists(os.path.join(a.BACKUPS, nomes[-1], "agenda.db")))
+
+
+class Regras(Base):
+    def test_texto(self):
+        self.assertEqual(a.separar("1430 dentista"), ("14:30", "dentista"))
+        self.assertEqual(a.separar('"2026" metas'), ("", "2026 metas"))
+        r = a.interpretar("* ler !d #redes @sab")
+        self.assertEqual((r["titulo"], r["dificuldade"], r["subeixo"], r["prioridade"]), ("ler", "dificil", "redes", True))
+
+    def test_curva_e_classes(self):
+        self.assertEqual([a.TABELA_XP[n - 1] for n in (2, 10, 99)], [83, 1154, 13034431])
+        self.assertEqual(a.classe_do_conjunto({"esportes": 500, "meditacao": 450})[0], "Paladino")
+        self.assertEqual(a.forma_da_classe({"esportes": a.TABELA_XP[9]})["nome"], "Bárbaro de ferro")
+
+    def test_cobranca(self):
+        eventos = [quest("estudar", feita=False)]
+        aviso, abrir, memoria = a.decidir(datetime(2026, 12, 11, 8), {}, eventos, False)
+        self.assertTrue(aviso and not abrir)
+        aviso, abrir, _ = a.decidir(datetime(2026, 12, 11, 22), memoria, eventos, False)
+        self.assertTrue(aviso and abrir)
+        self.assertIsNone(a.decidir(datetime(2026, 12, 11, 22), memoria, eventos, True)[0])
+
+
+if __name__ == "__main__":
+    try:
+        unittest.main()
+    finally:
+        shutil.rmtree(CASA, ignore_errors=True)

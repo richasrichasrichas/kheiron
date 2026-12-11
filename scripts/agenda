@@ -29,6 +29,8 @@ níveis 1, 10, 25, 50 e 99. A classe do personagem vem da intersecção dos pila
 (físico, mental, espiritual, criativo): físico = Bárbaro, mental = Mago, físico+espiritual = Paladino…
 Cada classe tem 5 formas (níveis 1, 10, 25, 50, 99) e ganha o epíteto da skill que se destaca.
 Skill sem quest por 7 dias perde 2% do XP por dia, até a metade do máximo alcançado.
+Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e só vale hoje ou ontem.
+Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
 
@@ -41,6 +43,7 @@ import json
 import math
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -144,6 +147,7 @@ ATRIBUTO_DO_SUBEIXO = {"programacao": "int", "redes": "int", "financas": "int", 
 TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipamento": "Equipamento",
                 "colecionavel": "Colecionável"}
 LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
+BACKUPS = os.path.expanduser("~/.local/share/agenda-backups")
 PREMIOS_INICIAIS = (("Café especial", 30, "consumivel", "", 0), ("Uma hora de jogo", 45, "descanso", "", 0),
                     ("Passeio ao ar livre", 60, "colecionavel", "", 0), ("Livro novo", 90, "equipamento", "int", 1))
 REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
@@ -213,7 +217,89 @@ def abrir_banco():
     for nova in ("dificuldade", "subeixo", "atributo"):
         if nova not in colunas:
             banco.execute(f"ALTER TABLE entradas ADD COLUMN {nova} TEXT")
+    banco.executescript("""
+        CREATE TABLE IF NOT EXISTS historico (
+            id TEXT, dia TEXT, titulo TEXT, dificuldade TEXT, subeixo TEXT, atributo TEXT,
+            xp INTEGER, moedas INTEGER, registrado_em TEXT, PRIMARY KEY (id, dia));
+        CREATE TABLE IF NOT EXISTS meta (chave TEXT PRIMARY KEY, valor TEXT);
+    """)
+    if not banco.execute("SELECT 1 FROM meta WHERE chave = 'historico_importado'").fetchone():
+        with banco:  # uma vez só: o que já estava concluído antes de existir o histórico
+            for e in carregar():
+                if tipo_de(e) == "tarefa" and e.get("origem") != "aniversario":
+                    for dia, situacao in e.get("estados", {}).items():
+                        if situacao == "feito":
+                            inserir_no_historico(banco, e, dia)
+            banco.execute("INSERT INTO meta VALUES ('historico_importado', '1')")
     return banco
+
+
+def inserir_no_historico(banco, e, dia):
+    """Congela o que a quest valia no momento em que foi concluída."""
+    xp, moedas = premio(e)
+    banco.execute("INSERT OR IGNORE INTO historico VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                  (e["id"], dia, e["titulo"], e.get("dificuldade", "facil"), e.get("subeixo"), e.get("atributo"),
+                   xp, moedas, datetime.now().isoformat(timespec="seconds")))
+
+
+def carregar_historico():
+    banco = abrir_banco()
+    banco.row_factory = sqlite3.Row
+    linhas = [dict(linha) for linha in banco.execute("SELECT * FROM historico ORDER BY dia, registrado_em")]
+    banco.close()
+    return linhas
+
+
+def atualizar_historico(e, dia):
+    """Põe ou tira do histórico conforme o estado atual da quest naquele dia."""
+    if tipo_de(e) != "tarefa" or e.get("origem") == "aniversario":
+        return
+    banco = abrir_banco()
+    with banco:
+        if estado(e, dia) == "feito":
+            inserir_no_historico(banco, e, dia.isoformat())
+        else:
+            banco.execute("DELETE FROM historico WHERE id = ? AND dia = ?", (e["id"], dia.isoformat()))
+    banco.close()
+
+
+def recusa(e, dia, novo, hoje):
+    """Motivo para não mudar o estado, ou None. Concluir e desfazer só em hoje ou ontem."""
+    if novo not in ("feito", "cancelado") or tipo_de(e) != "tarefa":
+        return None
+    if novo != "feito" and estado(e, dia) != "feito":
+        return None  # cancelar o que não foi concluído não mexe em XP
+    if dia > hoje:
+        return "Essa quest é de um dia que ainda não chegou."
+    if (hoje - dia).days > 1:
+        return "Só dá para concluir ou desfazer hoje e ontem. Migre com > e conclua hoje."
+    return None
+
+
+def fazer_backup(hoje):
+    """Uma cópia por dia dos dados; guarda os 30 últimos dias e o primeiro de cada mês."""
+    destino = os.path.join(BACKUPS, hoje.isoformat())
+    if os.path.exists(destino) or not os.path.exists(ARQUIVO):
+        return False
+    provisorio = destino + ".tmp"
+    shutil.rmtree(provisorio, ignore_errors=True)
+    os.makedirs(provisorio, mode=0o700)
+    for caminho in (ARQUIVO, LOJA):
+        if os.path.exists(caminho):
+            shutil.copy2(caminho, provisorio)
+    origem, copia = abrir_banco(), sqlite3.connect(os.path.join(provisorio, "agenda.db"))
+    origem.backup(copia)
+    origem.close()
+    copia.close()
+    os.replace(provisorio, destino)
+    dias = sorted(n for n in os.listdir(BACKUPS) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", n))
+    primeiros = {}
+    for nome in dias:
+        primeiros.setdefault(nome[:7], nome)
+    for nome in dias[:-30]:
+        if nome not in primeiros.values():
+            shutil.rmtree(os.path.join(BACKUPS, nome))
+    return True
 
 
 def registrar(eventos):
@@ -261,9 +347,10 @@ def numeros(hoje):
                    "AND NOT EXISTS (SELECT 1 FROM estados s WHERE s.id = e.id)")
     for nome, desde in (("Últimos 7 dias", 6), ("Últimos 30 dias", 29), ("Desde o começo", None)):
         inicio = (hoje - timedelta(days=desde)).isoformat() if desde is not None else ""
-        feitas, canceladas, migradas = (um("SELECT COUNT(*) " + base + " AND s.dia BETWEEN ? AND ?",
-                                           estado, inicio, hoje.isoformat())
-                                        for estado in ("feito", "cancelado", "migrado"))
+        feitas = um("SELECT COUNT(*) FROM historico WHERE dia BETWEEN ? AND ?", inicio, hoje.isoformat())
+        canceladas, migradas = (um("SELECT COUNT(*) " + base + " AND s.dia BETWEEN ? AND ?",
+                                   estado, inicio, hoje.isoformat())
+                                for estado in ("cancelado", "migrado"))
         abertas_n = um(abertas_sql + " AND data BETWEEN ? AND ?", inicio, hoje.isoformat())
         total = feitas + canceladas + abertas_n
         taxa = f"{round(100 * feitas / total)}%" if total else "—"
@@ -481,20 +568,18 @@ def alertas(j):
     return linhas[:3]
 
 
-def jogo(eventos, hoje, loja=None):
-    compras = (loja or {}).get("compras", [])
-    feitos = {}  # dia -> quests concluídas
-    for e in eventos:
-        if tipo_de(e) == "tarefa" and e.get("origem") != "aniversario":
-            for dia, situacao in e.get("estados", {}).items():
-                if situacao == "feito":
-                    feitos.setdefault(date.fromisoformat(dia), []).append(e)
+def jogo(eventos, hoje, loja=None, historico=None):
+    loja = carregar_loja() if loja is None else loja
+    compras = loja.get("compras", [])
+    feitos = {}  # dia -> conclusões (congeladas no histórico)
+    for registro in carregar_historico() if historico is None else historico:
+        feitos.setdefault(date.fromisoformat(registro["dia"]), []).append(registro)
     xp = moedas = feitas = epicas = 0
     treinos = {k: {} for k in SUBEIXOS}  # skill -> {dia: XP}
     pontos = dict.fromkeys(ATRIBUTOS, 0)
     for dia, lista in feitos.items():
         for e in lista:
-            ganho, ouro = premio(e)
+            ganho, ouro = e["xp"], e["moedas"]
             xp, moedas, feitas = xp + ganho, moedas + ouro, feitas + 1
             epicas += e.get("dificuldade") == "epica"
             if e.get("subeixo") in treinos:
@@ -685,6 +770,10 @@ def solto(*comando):
 
 def cobrar():
     try:
+        fazer_backup(date.today())
+    except (OSError, sqlite3.Error) as erro:
+        print(f"agenda: backup falhou: {erro}", file=sys.stderr)
+    try:
         with open(MEMORIA, encoding="utf-8") as f:
             memoria = json.load(f)
     except (OSError, ValueError):
@@ -835,7 +924,7 @@ class Janela(Gtk.ApplicationWindow):
         novo.pack_start(self.campo, True, True, 0)
         novo.pack_start(self.repete, False, False, 0)
         do_dia_placa.pack_start(novo, False, False, 0)
-        dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · #redes · ↓", "apagado")
+        self.dica = dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · #redes · ↓", "apagado")
         do_dia_placa.pack_start(dica, False, False, 6)
 
         abaixo = self.placa(direita)
@@ -944,6 +1033,10 @@ class Janela(Gtk.ApplicationWindow):
         if evento.get("externo"):
             return
         dia = self.dia()
+        motivo = recusa(evento, dia, novo, date.today())
+        if motivo:
+            self.recado(motivo)
+            return
         antes = jogo(self.eventos, date.today())
         if novo == "prioridade":
             evento["prioridade"] = not evento.get("prioridade")
@@ -956,11 +1049,21 @@ class Janela(Gtk.ApplicationWindow):
                 return
         else:
             marcar_estado(evento, dia, novo)
+            atualizar_historico(evento, dia)
         salvar(self.eventos)
         self.atualizar()
         self.selecionar(evento["id"])
         for titulo, corpo in subidas(antes, jogo(self.eventos, date.today())):
             subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo])
+
+    def recado(self, texto):
+        """Mostra um aviso curto no lugar da dica, por 5 segundos."""
+        if not hasattr(self, "dica_original"):
+            self.dica_original = self.dica.get_text()
+        self.dica.set_text(texto)
+        self.dica.set_line_wrap(True)
+        self.dica.set_max_width_chars(60)
+        GLib.timeout_add_seconds(5, lambda: self.dica.set_text(self.dica_original))
 
     def migrar_pendentes(self):
         for d, e in pendentes(self.eventos, date.today()):
