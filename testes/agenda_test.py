@@ -119,9 +119,8 @@ class Regras(Base):
         self.assertEqual(job("claymore", xp={"redes": a.TABELA_XP[50]})["nome"], "Espadachim Iniciante")
 
     def test_36_jobs_cobrem_armas_e_skills(self):
-        self.assertEqual((len(a.JOBS), len({nome for nome, _, _ in a.JOBS.values()})), (36, 36))
-        self.assertEqual({skill for _, skill, _ in a.JOBS.values()}, set(a.SUBEIXOS))
-        self.assertTrue({poder for _, _, poder in a.JOBS.values()} <= set(a.PODERES) - {"folego"})
+        self.assertEqual((len(a.JOBS), len({nome for nome, _ in a.JOBS.values()})), (36, 36))
+        self.assertEqual({skill for _, skill in a.JOBS.values()}, set(a.SUBEIXOS))
         for ident, peca in a.EQUIPAMENTOS.items():
             if peca[0] == "arma":
                 self.assertIsNotNone(a.estilo_da_arma(ident), ident)
@@ -388,8 +387,8 @@ class Expedicao(Base):
         eventos = [quest(f"a{n}", feita=False, data=d.isoformat()) for n in range(abertas)]
         historico = [{"dia": d.isoformat(), "dificuldade": dif, "xp": 10} for dif in feito]
         x = {**a.nova_expedicao(d), "reliquias": list(reliquias), **extra}
-        if "poder" in extra:
-            x["poder"] = {"dia": d.isoformat(), "qual": extra["poder"]}
+        if "habilidade" in extra:
+            x["usadas"] = {d.isoformat(): [extra["habilidade"]]}
         r = a.contas_do_dia(x, d, eventos, historico, {d} if descanso else set())
         return r["dano"], r["cura"], r["andares"]
 
@@ -403,14 +402,13 @@ class Expedicao(Base):
         self.assertEqual(self.contas(abertas=1, reliquias=["escudo", "pao"]), (9, 0, 0))
         self.assertEqual(self.contas(abertas=1, descanso=True), (0, 15, 0))
 
-    def test_portas_e_poderes(self):
+    def test_portas_e_habilidades_do_dia(self):
         self.assertEqual(self.contas("fonte", feito=["facil"]), (0, 20, 1))
         self.assertEqual(self.contas("santuario", feito=["facil"]), (0, 10, 0))
         self.assertEqual(self.contas("armadilha", feito=["facil"]), (0, 10, 2))
         self.assertEqual(self.contas("tesouro", abertas=1, feito=["facil"]), (13, 0, 1))
         self.assertEqual(self.contas("elite", feito=["facil"]), (10, 10, 1))
-        self.assertEqual(self.contas(abertas=1, poder="barreira"), (0, 0, 0))
-        self.assertEqual(self.contas(feito=["facil"], poder="improviso"), (0, 10, 2))
+        self.assertEqual(self.contas(abertas=1, habilidade="Escudo de Gelo"), (0, 0, 0))
         self.assertEqual(self.contas(abertas=1, maldicoes=["peso"]), (22, 0, 0))
 
     def test_porta_sorteada_e_mercador(self):
@@ -425,15 +423,38 @@ class Expedicao(Base):
         self.assertFalse(a.comprar_no_mercador(x, d, 40))
         self.assertEqual((x["ouro"], len(a.ofertas(x))), (-40, 3))
 
-    def test_poder_um_por_semana(self):
-        self.assertEqual(a.poderes_da_classe("Aventureiro"), ["folego"])
-        for base, _, _ in a.JOBS.values():
-            self.assertTrue(set(a.poderes_da_classe(base)) <= set(a.PODERES) - {"folego"})
-        x = {**a.nova_expedicao(HOJE), "hp": 50}
-        self.assertTrue(a.usar_poder(x, "folego", "Aventureiro", HOJE))
-        self.assertEqual(x["hp"], 60)
-        self.assertFalse(a.usar_poder(x, "folego", "Aventureiro", HOJE + timedelta(2)))
-        self.assertTrue(a.poder_pronto(x, HOJE + timedelta(3)))  # segunda-feira
+    def test_habilidades_vem_da_arma_e_do_peito(self):
+        self.assertEqual([(t, n) for t, n, _ in a.habilidades_de({})], [("Q", "Fôlego")])
+        lista = a.habilidades_de({"arma": "claymore", "corpo": "escamas"})
+        self.assertEqual([t for t, _, _ in lista], ["Q", "W", "E", "R"])
+        self.assertEqual((lista[0][1], lista[3][1]), ("Cutilada Heroica", "Muralha de Vento"))
+        self.assertEqual(set(a.HABILIDADES_DA_ARMA), set(a.ESTILOS))
+        nomes = [h[0] for trio in a.HABILIDADES_DA_ARMA.values() for h in trio]
+        nomes += [h[0] for h in a.HABILIDADE_DO_PEITO.values()] + [a.FOLEGO[0]]
+        self.assertEqual((len(nomes), len(set(nomes))), (40, 40))
+        for efeitos_ in a._HABILIDADES.values():
+            self.assertTrue(set(efeitos_) <= set(a.EFEITO_EM_TEXTO))
+
+    def test_energia_das_quests_paga_as_habilidades(self):
+        x = {**a.nova_expedicao(HOJE), "hp": 50, "equipado": {"arma": "claymore"},
+             "chefe": {"skill": "redes", "andar": 5, "vida": 5000, "dano": 0}}
+        quest_ = {"dia": HOJE.isoformat(), "dificuldade": "epica", "xp": 100, "subeixo": None}
+        self.assertEqual(a.recusa_da_habilidade(x, "Q", [], HOJE), "sem energia")
+        tres = [quest_] * 3  # 24 de energia, mas a barra guarda 20
+        self.assertEqual(a.energia(x, tres), 20)
+        self.assertTrue(a.usar_habilidade(x, "E", tres, HOJE))
+        self.assertEqual(a.energia(x, tres), 8)
+        self.assertEqual(a.recusa_da_habilidade(x, "E", tres, HOJE), "já usada hoje")
+        self.assertTrue(a.usar_habilidade(x, "Q", tres, HOJE))
+        self.assertEqual((x["chefe"]["dano"], a.energia(x, tres)), (15, 5))
+        self.assertTrue(a.bonus_do_dia(x, HOJE.isoformat())["golpe_x"])
+
+    def test_habilidade_que_nao_faria_nada_nao_gasta(self):
+        x = {**a.nova_expedicao(HOJE), "equipado": {"arma": "claymore"}}
+        historico = [{"dia": HOJE.isoformat(), "dificuldade": "epica", "xp": 100}] * 3
+        self.assertEqual(a.recusa_da_habilidade(x, "Q", historico, HOJE), "não faria nada agora")  # sem chefe
+        self.assertFalse(a.usar_habilidade(x, "Q", historico, HOJE))
+        self.assertEqual(a.energia(x, historico), 20)
 
     def test_pacto_cumprido_e_quebrado(self):
         loja = {"premios": [], "compras": []}

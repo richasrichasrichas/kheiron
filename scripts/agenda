@@ -52,7 +52,8 @@ O chefe fica na Expedição (Ctrl+I também abre): há um a cada 5 andares da ex
 descida. Quest concluída causa dano igual ao XP (em dobro na skill fraca); derrotado, rende moedas.
 Ctrl+E abre a expedição (roguelike): tarefa deixada para trás tira vida, dia zerado cura, cada dia
 com quest é um andar, a cada 3 andares há um baú com bênçãos. Morrer reinicia só a expedição.
-Cada dia sorteia uma porta; o job dá um poder por semana; um pacto por semana vale um baú
+Cada dia sorteia uma porta; a arma e o peito dão habilidades (Q W E R), pagas com a energia das quests;
+um pacto por semana vale um baú
 ou uma maldição. A aba Expedição mostra também o mapa e o diário.
 
 Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é atualizada a cada
@@ -125,31 +126,31 @@ PESOS = {"leve": "leve", "media": "média", "pesada": "pesada"}
 PESO_DA_FUNCAO = {"f_defensiva": "pesada", "f_golpe": "media", "f_mira": "media", "f_batedor": "leve",
                   "f_conjuracao": "leve", "f_cura": "leve", "maldito": "pesada"}
 GRAUS = ("Iniciante", "Adepto", "Veterano", "Mestre", "Lendário")  # nos níveis de DEGRAUS da skill do job
-# (estilo, peso): (job, skill que dá o grau, poder semanal)
+# (estilo, peso): (job, skill que dá o grau)
 JOBS = {(estilo, peso): job for estilo, trio in {
-    "espada1": (("Duelista", "idiomas", "improviso"), ("Mercenário", "financas", "furia"),
-                ("Paladino", "organizacao", "barreira")),
-    "espada2": (("Espadachim", "esportes", "furia"), ("Samurai", "escrita", "furia"),
-                ("Cavaleiro Negro", "literatura", "barreira")),
-    "machado": (("Lenhador", "jardinagem", "prece"), ("Berserker", "esportes", "furia"),
-                ("Guerreiro", "marcenaria", "barreira")),
-    "maca": (("Frade", "culinaria", "prece"), ("Clérigo", "saude", "prece"), ("Cruzado", "historia", "barreira")),
-    "adaga": (("Ladino", "redes", "improviso"), ("Assassino", "quimica", "furia"),
-              ("Corsário", "vendas", "improviso")),
-    "lanca": (("Arpoador", "pesca", "improviso"), ("Dragoneiro", "animais", "furia"),
-              ("Hoplita", "filosofia", "barreira")),
-    "arco": (("Bardo", "musica", "improviso"), ("Patrulheiro", "geografia", "improviso"),
-             ("Besteiro", "estatistica", "barreira")),
-    "arremesso": (("Dançarino", "danca", "improviso"), ("Caçador", "biologia", "furia"),
-                  ("Granadeiro", "fisica", "furia")),
-    "fogo": (("Pistoleiro", "jogos", "furia"), ("Maquinista", "eletronica", "improviso"),
-             ("Artilheiro", "matematica", "barreira")),
-    "cajado": (("Mago", "linguistica", "furia"), ("Druida", "biologia", "prece"),
-               ("Mago de Guerra", "estudos", "barreira")),
-    "punhos": (("Monge", "meditacao", "prece"), ("Pugilista", "esportes", "furia"),
-               ("Brutamontes", "marcenaria", "barreira")),
-    "ferramenta": (("Artista", "criativas", "improviso"), ("Artesão", "costura", "improviso"),
-                   ("Ferreiro Rúnico", "programacao", "barreira")),
+    "espada1": (("Duelista", "idiomas"), ("Mercenário", "financas"),
+                ("Paladino", "organizacao")),
+    "espada2": (("Espadachim", "esportes"), ("Samurai", "escrita"),
+                ("Cavaleiro Negro", "literatura")),
+    "machado": (("Lenhador", "jardinagem"), ("Berserker", "esportes"),
+                ("Guerreiro", "marcenaria")),
+    "maca": (("Frade", "culinaria"), ("Clérigo", "saude"), ("Cruzado", "historia")),
+    "adaga": (("Ladino", "redes"), ("Assassino", "quimica"),
+              ("Corsário", "vendas")),
+    "lanca": (("Arpoador", "pesca"), ("Dragoneiro", "animais"),
+              ("Hoplita", "filosofia")),
+    "arco": (("Bardo", "musica"), ("Patrulheiro", "geografia"),
+             ("Besteiro", "estatistica")),
+    "arremesso": (("Dançarino", "danca"), ("Caçador", "biologia"),
+                  ("Granadeiro", "fisica")),
+    "fogo": (("Pistoleiro", "jogos"), ("Maquinista", "eletronica"),
+             ("Artilheiro", "matematica")),
+    "cajado": (("Mago", "linguistica"), ("Druida", "biologia"),
+               ("Mago de Guerra", "estudos")),
+    "punhos": (("Monge", "meditacao"), ("Pugilista", "esportes"),
+               ("Brutamontes", "marcenaria")),
+    "ferramenta": (("Artista", "criativas"), ("Artesão", "costura"),
+                   ("Ferreiro Rúnico", "programacao")),
 }.items() for peso, job in zip(PESOS, trio)}
 # XP total para cada nível (fórmula do RuneScape): nível 2 = 83, 10 = 1154, 99 = 13.034.431
 TABELA_XP = [0]
@@ -397,11 +398,44 @@ EVENTOS = {"limpa": ("Sala limpa", "Um dia com quest e nada deixado para trás."
            "maldicao": ("Pacto quebrado", "A palavra não cumprida virou maldição."),
            "fenix": ("Renascimento", "A pena de fênix trouxe você de volta."),
            "morte": ("Morte", "Fim de uma expedição.")}
-PODERES = {"furia": ("Fúria", "Golpes no chefe em dobro hoje."),
-           "barreira": ("Barreira", "Hoje nada tira a sua vida."),
-           "prece": ("Prece", "Cura 25 agora."),
-           "improviso": ("Improviso", "Um andar a mais hoje, se concluir algo."),
-           "folego": ("Fôlego", "Cura 10 agora.")}
+# habilidades (nomes do Albion Online): Q, W e E vêm do estilo da arma; R, do peso da armadura do peito.
+# Gastam energia, que as quests enchem; cada uma vale uma vez por dia.
+ENERGIA_MAXIMA = 20
+ENERGIA_DA_QUEST = {"facil": 1, "media": 2, "dificil": 4, "epica": 8}
+CUSTOS = {"Q": 3, "W": 6, "E": 12, "R": 8}
+HABILIDADES_DA_ARMA = {  # estilo: (nome, {efeito: valor}) para Q, W e E
+    "espada1": (("Golpe Heroico", {"golpe_pct": 25}), ("Vontade de Ferro", {"defesa": 50}),
+                ("Golpe Poderoso", {"dano": 80})),
+    "espada2": (("Cutilada Heroica", {"dano": 15}), ("Ciclone de Lâminas", {"por_quest": 20}),
+                ("Golpe Destemido", {"golpe_x": 1})),
+    "machado": (("Golpe Dilacerante", {"dano": 15}), ("Surto de Adrenalina", {"golpe_pct": 50}),
+                ("Ceifa Sangrenta", {"golpe_pct": 50, "roubo": 20})),
+    "maca": (("Pancada Defensiva", {"defesa": 30}), ("Tremor Sísmico", {"dano": 25, "sem_ataque": 1}),
+             ("Quebra-Terra", {"dano": 60, "sem_ataque": 1})),
+    "adaga": (("Romper Armadura", {"golpe_pct": 25}), ("Lâminas Arremessadas", {"dano": 35}),
+              ("Anel da Morte", {"golpe_x": 1})),
+    "lanca": (("Lança Espiritual", {"golpe_pct": 25}), ("Floresta de Lanças", {"dano": 25, "sem_ataque": 1}),
+              ("Lança Arremessada", {"dano": 80})),
+    "arco": (("Tiro Mortal", {"dano": 15}), ("Raio de Luz", {"cura": 12, "dano": 20}),
+             ("Chuva de Flechas", {"por_quest": 35})),
+    "arremesso": (("Rodopio", {"por_quest": 8}), ("Dança do Vendaval", {"defesa": 50}),
+                  ("Tornado", {"andar": 1, "dano": 30})),
+    "fogo": (("Rajada", {"por_quest": 8}), ("Salva Explosiva", {"dano": 35}), ("Tiro de Precisão", {"dano": 80})),
+    "cajado": (("Cura Generosa", {"cura": 8}), ("Muralha de Chamas", {"dano": 35}), ("Meteoro", {"dano": 90})),
+    "punhos": (("Abrir Brecha", {"golpe_pct": 25}), ("Chute Triplo", {"dano": 35}),
+               ("Cem Punhos", {"por_quest": 35})),
+    "ferramenta": (("Matéria Adaptável", {"cura": 8}), ("Runa de Guarda", {"defesa": 60}),
+                   ("Caminho Etéreo", {"andar": 1, "cura": 15}))}
+HABILIDADE_DO_PEITO = {"leve": ("Escudo de Gelo", {"escudo": 1}), "media": ("Curar Feridas", {"cura": 30}),
+                       "pesada": ("Muralha de Vento", {"defesa": 50, "sem_ataque": 1})}
+FOLEGO = ("Fôlego", {"cura": 6})  # de mãos vazias
+EFEITO_EM_TEXTO = {"cura": "cura {} agora", "dano": "{} de dano no chefe agora", "andar": "desce um andar agora",
+                   "golpe_pct": "+{}% de golpe hoje", "golpe_x": "golpes em dobro hoje",
+                   "por_quest": "+{} de golpe por quest hoje", "defesa": "−{}% de dano recebido hoje",
+                   "escudo": "nada tira a sua vida hoje", "sem_ataque": "o chefe não ataca hoje",
+                   "roubo": "cura {} se golpear o chefe hoje"}
+_HABILIDADES = dict([*(h for trio in HABILIDADES_DA_ARMA.values() for h in trio), *HABILIDADE_DO_PEITO.values(),
+                     FOLEGO])
 MALDICOES = {"peso": ("Peso morto", "Tarefa aberta machuca 50% a mais."),
              "ferida": ("Ferida aberta", "Toda cura rende 5 a menos."),
              "azar": ("Marca do caçador", "Ataque de chefe em dobro.")}
@@ -1401,7 +1435,9 @@ def golpe_do_dia(x, chefe, registros, iso):
         total = total * {"cutelo": 125, "cutelo2": 160}.get(arma, 100) // 100
     if arma == "fogo" and len(registros) >= 3:
         total *= 2
-    total = total * (100 + dos_equipados(x)["golpe"]) // 100 * forca_do_golpe(x, iso)
+    bonus = bonus_do_dia(x, iso)
+    total += bonus.get("por_quest", 0) * len(registros)
+    total = total * (100 + dos_equipados(x)["golpe"] + bonus.get("golpe_pct", 0)) // 100 * forca_do_golpe(x, iso)
     if arma == "picareta":
         total = max(total, 40)
     return total + {"espada": 10, "montante": 25}.get(arma, 0)
@@ -1596,14 +1632,80 @@ def porta_do_dia(dia):
     return random.Random(f"porta:{dia.isoformat()}").choice(list(SALAS))
 
 
-def poder_de(x, iso):
-    uso = x.get("poder")
-    return uso["qual"] if uso and uso["dia"] == iso else None
+def bonus_do_dia(x, iso):
+    """A soma dos efeitos das habilidades usadas no dia."""
+    soma = {}
+    for nome in x.get("usadas", {}).get(iso, []):
+        for efeito, valor in _HABILIDADES.get(nome, {}).items():
+            soma[efeito] = soma.get(efeito, 0) + valor
+    return soma
 
 
 def forca_do_golpe(x, iso):
-    return ((2 if porta_do_dia(date.fromisoformat(iso)) == "arena" else 1) * (2 if poder_de(x, iso) == "furia" else 1)
-            * (2 if x.get("amolada") == iso else 1))
+    return ((2 if porta_do_dia(date.fromisoformat(iso)) == "arena" else 1)
+            * (2 if bonus_do_dia(x, iso).get("golpe_x") else 1) * (2 if x.get("amolada") == iso else 1))
+
+
+def habilidades_de(equipado):
+    """[(tecla, nome, efeitos)] que o que está vestido dá."""
+    estilo = estilo_da_arma(equipado.get("arma"))
+    lista = [(tecla, *h) for tecla, h in zip("QWE", HABILIDADES_DA_ARMA[estilo])] if estilo else [("Q", *FOLEGO)]
+    if equipado.get("corpo"):
+        lista.append(("R", *HABILIDADE_DO_PEITO[peso_da_armadura(equipado["corpo"])]))
+    return lista
+
+
+def texto_da_habilidade(efeitos_):
+    return "; ".join(EFEITO_EM_TEXTO[k].format(v) for k, v in efeitos_.items()).capitalize() + "."
+
+
+def energia(x, historico):
+    """As quests desde o começo da expedição enchem a barra; o que passa do máximo se perde ao gastar."""
+    ganha = sum(ENERGIA_DA_QUEST.get(r.get("dificuldade"), 1) for r in historico if r["dia"] >= x["inicio"])
+    return max(0, min(ENERGIA_MAXIMA, ganha - x["energia_gasta"]))
+
+
+def _efeitos_que_valem(x, efeitos_, historico, hoje):
+    """Tira o que não faria nada agora (dano sem chefe, andar com chefe, cura de vida cheia)."""
+    vivo = x["chefe"] and not chefe_ao_vivo(x, historico, hoje)["derrotado"]
+    precisa_de_chefe = {"dano", "golpe_pct", "golpe_x", "por_quest", "roubo", "sem_ataque"}
+    return {k: v for k, v in efeitos_.items()
+            if not (k in precisa_de_chefe and not vivo) and not (k == "andar" and x["chefe"])
+            and not (k == "cura" and x["hp"] >= vida_maxima(x))}
+
+
+def recusa_da_habilidade(x, tecla, historico, hoje):
+    """Por que não dá para usar agora, ou None."""
+    achada = next(((n, e) for t, n, e in habilidades_de(x["equipado"]) if t == tecla), None)
+    if not achada:
+        return "você não tem essa habilidade"
+    nome, efeitos_ = achada
+    if nome in x["usadas"].get(hoje.isoformat(), []):
+        return "já usada hoje"
+    if energia(x, historico) < CUSTOS[tecla]:
+        return "sem energia"
+    if not _efeitos_que_valem(x, efeitos_, historico, hoje):
+        return "não faria nada agora"
+    return None
+
+
+def usar_habilidade(x, tecla, historico, hoje):
+    if recusa_da_habilidade(x, tecla, historico, hoje):
+        return False
+    nome, efeitos_ = next((n, e) for t, n, e in habilidades_de(x["equipado"]) if t == tecla)
+    valem = _efeitos_que_valem(x, efeitos_, historico, hoje)
+    ganha = sum(ENERGIA_DA_QUEST.get(r.get("dificuldade"), 1) for r in historico if r["dia"] >= x["inicio"])
+    x["energia_gasta"] = ganha - (energia(x, historico) - CUSTOS[tecla])
+    x["usadas"] = {**x["usadas"], hoje.isoformat(): x["usadas"].get(hoje.isoformat(), []) + [nome]}
+    if "cura" in valem:
+        x["hp"] = min(vida_maxima(x), x["hp"] + valem["cura"])
+    if "dano" in valem:
+        x["chefe"] = {**x["chefe"], "dano": x["chefe"]["dano"] + valem["dano"]}
+    if "andar" in valem:
+        x["andar"] += 1
+        if x["andar"] % ANDARES_POR_CHEFE == 0:
+            x["chefe"] = novo_chefe(historico, hoje, x["andar"], x["inicio"])
+    return True
 
 
 def comprar_no_mercador(x, hoje, moedas):
@@ -1614,25 +1716,6 @@ def comprar_no_mercador(x, hoje, moedas):
     x["ouro"] -= PRECO_DO_MERCADOR
     x["baus"] += 1
     x["mercador"] = iso
-    return True
-
-
-def poderes_da_classe(base):
-    """O poder semanal do job; sem job (de mãos vazias), só o fôlego."""
-    return [next((poder for nome, _, poder in JOBS.values() if nome == base), "folego")]
-
-
-def poder_pronto(x, hoje):
-    """Um uso por semana."""
-    uso = x.get("poder")
-    return not uso or date.fromisoformat(uso["dia"]).isocalendar()[:2] != hoje.isocalendar()[:2]
-
-
-def usar_poder(x, chave, base, hoje):
-    if not poder_pronto(x, hoje) or chave not in poderes_da_classe(base):
-        return False
-    x["poder"] = {"dia": hoje.isoformat(), "qual": chave}
-    x["hp"] = min(vida_maxima(x), x["hp"] + {"prece": 25, "folego": 10}.get(chave, 0))
     return True
 
 
@@ -1709,7 +1792,7 @@ def suprimentos_ja_vistos(x):
 def nova_expedicao(hoje, cemiterio=(), vitorias=(), ouro=0, equipado=(), codex=None):
     return {"inicio": hoje.isoformat(), "fechado": (hoje - timedelta(days=1)).isoformat(), "hp": VIDA, "andar": 0,
             "chefes": 0, "chefe": None, "reliquias": [], "escolhas": 0, "baus": 0, "diario": [], "mercador": "",
-            "poder": None, "pacto": None, "pacto_semana": "", "maldicoes": [],
+            "energia_gasta": 0, "usadas": {}, "pacto": None, "pacto_semana": "", "maldicoes": [],
             "cemiterio": list(cemiterio), "vitorias": list(vitorias), "ouro": ouro, "equipado": dict(equipado),
             "bolsa": [None, None], "fumaca": "", "amolada": "", "codex": codex or novo_codex()}
 
@@ -1722,7 +1805,7 @@ def contas_do_dia(x, dia, eventos, historico, descanso):
     """Dano, cura e andares que o dia rende como ele está agora."""
     iso = dia.isoformat()
     tem, mal = set(x["reliquias"]), set(x.get("maldicoes", []))
-    porta, poder, parado = porta_do_dia(dia), poder_de(x, iso), dia in descanso
+    porta, bonus, parado = porta_do_dia(dia), bonus_do_dia(x, iso), dia in descanso
     feitas = [r for r in historico if r["dia"] == iso]
     estados = [estado(e, dia) for e in do_dia(eventos, dia) if tipo_de(e) == "tarefa"]
     abertas_, fugas = estados.count(""), estados.count("migrado") + estados.count("cancelado")
@@ -1747,7 +1830,6 @@ def contas_do_dia(x, dia, eventos, historico, descanso):
             ouro += OURO_DO_TESOURO if porta == "tesouro" else 0
         if "presas" in tem and dificil:
             cura += 10
-        andares += poder == "improviso"
     if porta == "tesouro" and not limpo and not parado:
         dano += 5
     if porta == "elite":
@@ -1762,15 +1844,17 @@ def contas_do_dia(x, dia, eventos, historico, descanso):
         vencido = chefe["dano"] + golpe >= chefe["vida"]
         if vencido:
             cura += CHEFE
-        elif not golpe and not parado:
+        elif not golpe and not parado and not bonus.get("sem_ataque"):
             dano += int(ATAQUE_DO_CHEFE * (0.5 if "pergaminho" in tem else 1) * (2 if "azar" in mal else 1)
                         * ATAQUE_COM.get(arma_de(x), 1))
-    dano = dano * (100 - vestido["defesa"]) // 100
+    dano = dano * (100 - vestido["defesa"]) // 100 * (100 - min(90, bonus.get("defesa", 0))) // 100
+    if golpe:
+        cura += bonus.get("roubo", 0)
     if cura:
         cura += vestido["cura"]
         cura += 5 if "cantil" in tem else 0
         cura -= 5 if "ferida" in mal else 0
-    if poder == "barreira" or x.get("fumaca") == iso:
+    if bonus.get("escudo") or x.get("fumaca") == iso:
         dano = 0
     return {"dia": iso, "porta": porta, "dano": dano, "cura": max(0, int(cura)), "andares": andares,
             "golpe": golpe, "vencido": vencido, "ouro": ouro, "baus": baus, "descanso": parado,
@@ -1808,6 +1892,7 @@ def avancar(x, eventos, historico, loja, hoje):
         x["ouro"] += r["ouro"]
         x["baus"] += r["baus"]
         x["fechado"] = dia.isoformat()
+        x["usadas"] = {d: nomes for d, nomes in x["usadas"].items() if d > x["fechado"]}
         chefe = x["chefe"]
         if chefe:
             chefe["dano"] += r["golpe"]
@@ -2202,7 +2287,7 @@ def forma_da_classe(xp_por_skill, equipado=()):
     estilo = estilo_da_arma(equipado.get("arma"))
     if not estilo:
         return {"nome": "Aventureiro", "base": "Aventureiro", "skill": None, "pilares": fracoes, "proxima": ""}
-    base, skill, _ = JOBS[estilo, peso_da_armadura(equipado.get("corpo"))]
+    base, skill = JOBS[estilo, peso_da_armadura(equipado.get("corpo"))]
     degrau = sum(nivel_skill(xp_por_skill.get(skill, 0)) >= n for n in DEGRAUS)  # 1 a 5
     proxima = ""
     if degrau < len(DEGRAUS):
@@ -2786,7 +2871,6 @@ def textos_de_ajuda():
     Os números e as listas vêm das próprias regras, para não ficarem velhos."""
     media = DIFICULDADES["media"][2]
     degraus = ", ".join(map(str, DEGRAUS))
-    poderes = {chave: [nome for nome, _, poder in JOBS.values() if poder == chave] for chave in PODERES}
     return {
         "anotar": ("Agenda", [
             ("Tarefas são quests", "Cada tarefa concluída paga XP (personagem), XP de skill, moedas e cristais.", (
@@ -2825,9 +2909,6 @@ def textos_de_ajuda():
                 [("Leve", "Gibão remendado, Houppelande, Penumbra; Batedor, Conjuração, Cura"),
                  ("Média", "Cota de recruta, Brigantina, Mithril; Golpe, Mira"),
                  ("Pesada", "Escamas soltas, Armadura gótica, Soberana; Defensiva, Armadura Faminta")])),
-            ("Poder do job", "Um uso por semana, na Expedição. De mãos vazias, vale o Fôlego.", (
-                ("Poder", "Efeito", "Jobs"),
-                [(PODERES[k][0], PODERES[k][1], ", ".join(v) or "Aventureiro") for k, v in poderes.items()])),
             ("Atributos (o hexágono)", "Começam em 10 e vão até 30: +1 a cada 100 XP de quests ligadas a eles, "
              "mais o bônus das peças vestidas.", (
                 ("Atributo", "Skills que alimentam"),
@@ -2848,7 +2929,7 @@ def textos_de_ajuda():
             ("Todas as skills", "A marca é o que você escreve depois do #.", (
                 ("Skill", "Marca", "Atributo", "Dá o grau de", "Chefe fraco contra ela"),
                 [(nome, f"#{chave}", ATRIBUTOS[ATRIBUTO_DO_SUBEIXO[chave]],
-                  ", ".join(job for job, skill, _ in JOBS.values() if skill == chave), INIMIGOS[chave][0])
+                  ", ".join(job for job, skill in JOBS.values() if skill == chave), INIMIGOS[chave][0])
                  for chave, nome in SUBEIXOS.items()]))]),
         "equipamento": ("Equipamento", [
             ("Vestir", f"São {len(ESPACOS)} espaços. Clique numa peça da mochila para vestir e de novo para tirar. "
@@ -2909,11 +2990,25 @@ def textos_de_ajuda():
                 [(n * ANDARES_POR_CHEFE, n * VIDA_DO_CHEFE, f"◈ {n * VIDA_DO_CHEFE // 5}") for n in range(1, 5)])),
             ("Bênçãos dos baús", "Você escolhe uma entre três. Valem até a morte.",
              (("Bênção", "Efeito"), list(RELIQUIAS.values()))),
+            ("Habilidades", f"Aparecem na Expedição e mudam com o equipamento. Cada quest enche a energia "
+             f"(máximo {ENERGIA_MAXIMA}); cada habilidade vale uma vez por dia. As de \"hoje\" entram na conta quando "
+             "o dia fecha.", (
+                ("Quest", "Energia"),
+                [(DIFICULDADES[k][0], f"⚡ {v}") for k, v in ENERGIA_DA_QUEST.items()])),
+            ("Habilidades da arma", f"Q custa ⚡ {CUSTOS['Q']}, W ⚡ {CUSTOS['W']} e E ⚡ {CUSTOS['E']}.", (
+                ("Estilo", "Q", "W", "E"),
+                [(ESTILOS[estilo][0], *(f"{nome}: {texto_da_habilidade(e)}" for nome, e in trio))
+                 for estilo, trio in HABILIDADES_DA_ARMA.items()])),
+            ("Habilidade do peito", f"R custa ⚡ {CUSTOS['R']}. Sem arma, a sua Q é o Fôlego "
+             f"({texto_da_habilidade(FOLEGO[1]).lower().rstrip('.')}).", (
+                ("Armadura", "R", "Efeito"),
+                [(PESOS[peso].capitalize(), nome, texto_da_habilidade(e))
+                 for peso, (nome, e) in HABILIDADE_DO_PEITO.items()])),
             ("Pacto da semana", "Escolha no máximo um por semana. Cumprido, dá um baú; quebrado, uma maldição.", (
                 ("Pacto", "Pede", "Prazo"),
                 [("Constância", "3 dias com quest de uma skill sorteada", "4 dias"),
-                 ("Peso", "2 dias com quest difícil ou épica", "3 dias"),
-                 ("Limpeza", "3 dias zerados", "5 dias")])),
+                 ("Provação", "2 dias com quest difícil ou épica", "3 dias"),
+                 ("Ordem", "3 dias zerados", "5 dias")])),
             ("Maldições", "Saem com antídoto ou com a morte.", (("Maldição", "Efeito"), list(MALDICOES.values()))),
             ("Morte", "Com a vida em zero, uma nova expedição começa.", (
                 ("Você perde", "Você mantém"),
@@ -3177,7 +3272,7 @@ class Ficha(Gtk.Window):
                 dica += f" · enferruja em {CARENCIA - parado + 1}"
         if enferrujando:
             dica += f"\nEnferrujando: −{perdido} XP"
-        dos_jobs = ", ".join(nome for nome, skill, _ in JOBS.values() if skill == parte)
+        dos_jobs = ", ".join(nome for nome, skill in JOBS.values() if skill == parte)
         celula.set_tooltip_text(f"#{parte} · dá o grau de: {dos_jobs}\n{dica}")
         return celula
 
@@ -3406,9 +3501,12 @@ class Ficha(Gtk.Window):
         onde = f"{ESPACOS[espaco]} ({tipo})" if tipo else ESPACOS[espaco]
         texto = f"{nome} · {RARIDADES[raridade_de(ident)]} · {onde}\n" + efeitos(ident).replace(" · ", "\n")
         if espaco == "arma":
-            texto += f"\nEstilo: {ESTILOS[estilo_da_arma(ident)][0]}"
+            estilo = estilo_da_arma(ident)
+            nomes = ", ".join(f"{t} {h[0]}" for t, h in zip("QWE", HABILIDADES_DA_ARMA[estilo]))
+            texto += f"\nEstilo: {ESTILOS[estilo][0]}\nHabilidades: {nomes}"
         if espaco == "corpo":
-            texto += f"\nArmadura {PESOS[peso_da_armadura(ident)]}"
+            peso = peso_da_armadura(ident)
+            texto += f"\nArmadura {PESOS[peso]}\nHabilidade: R {HABILIDADE_DO_PEITO[peso][0]}"
         return texto
 
     def classes_do_item(self, ident):
@@ -3734,15 +3832,14 @@ class Ficha(Gtk.Window):
             itens.pack_start(self.carta("Comprar um baú", f"◈ {PRECO_DO_MERCADOR}", self.mercar,
                                         j["moedas"] >= PRECO_DO_MERCADOR), False, False, 0)
 
-        base = j["classe"]["base"]
-        escrever_(itens, f"Poder de {base}", "hora", 8)
-        if poder_pronto(x, hoje):
-            for chave in poderes_da_classe(base):
-                itens.pack_start(self.carta(*PODERES[chave], lambda c=chave: self.invocar(c, base)), False, False, 0)
-        else:
-            usado = x["poder"]
-            quando = "hoje" if usado["dia"] == iso else "nesta semana"
-            escrever_(itens, f"{PODERES[usado['qual']][0]} usado {quando}. Volta na segunda.", "apagado")
+        carga = energia(x, historico)
+        escrever_(itens, f"Habilidades de {j['classe']['base']} · ⚡ {carga} de {ENERGIA_MAXIMA}", "hora", 8)
+        itens.pack_start(Gtk.ProgressBar(fraction=carga / ENERGIA_MAXIMA), False, False, 2)
+        for tecla, nome, efeitos_ in habilidades_de(x["equipado"]):
+            porque = recusa_da_habilidade(x, tecla, historico, hoje)
+            detalhe = texto_da_habilidade(efeitos_) + (f" ({porque})" if porque else "")
+            itens.pack_start(self.carta(f"{tecla} · {nome} · ⚡ {CUSTOS[tecla]}", detalhe,
+                                        lambda t=tecla: self.invocar(t), not porque), False, False, 0)
 
         escrever_(itens, "Pacto", "hora", 8)
         p = x["pacto"]
@@ -3791,8 +3888,9 @@ class Ficha(Gtk.Window):
         moedas = jogo(self.dona.eventos, date.today(), self.loja)["moedas"]
         self.mexer(lambda x: comprar_no_mercador(x, date.today(), moedas))
 
-    def invocar(self, chave, base):
-        self.mexer(lambda x: usar_poder(x, chave, base, date.today()))
+    def invocar(self, tecla):
+        historico = carregar_historico()
+        self.mexer(lambda x: usar_habilidade(x, tecla, historico, date.today()))
 
     def pactuar(self, p):
         self.mexer(lambda x: aceitar_pacto(x, p, date.today()))
