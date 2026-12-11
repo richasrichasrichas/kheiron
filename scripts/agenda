@@ -40,6 +40,8 @@ Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha e a loja, onde as moedas compram recompensas suas.
 Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
+Ctrl+I abre o inimigo da semana: quest concluída causa dano igual ao XP (em dobro na skill fraca).
+Derrotado, rende moedas; se fugir, volta com mais vida.
 
 Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é atualizada a cada
 gravação e lembra também o que foi apagado. Itens do Google não entram.
@@ -133,7 +135,22 @@ CONQUISTAS = (("Primeiro traço", "concluir 1 quest", lambda j: j["feitas"] >= 1
               ("Semana viva", "7 dias seguidos", lambda j: j["recorde"] >= 7),
               ("Mês inteiro", "30 dias seguidos", lambda j: j["recorde"] >= 30),
               ("Matador de gigantes", "concluir uma quest épica", lambda j: j["epicas"] >= 1),
-              ("Centena", "concluir 100 quests", lambda j: j["feitas"] >= 100))
+              ("Centena", "concluir 100 quests", lambda j: j["feitas"] >= 100),
+              ("Primeira caçada", "derrotar um inimigo", lambda j: j["vitorias"] >= 1),
+              ("Caçador", "derrotar 10 inimigos", lambda j: j["vitorias"] >= 10))
+# um por skill: (nome, o que ele diz). Quest da skill dele causa o dobro de dano.
+INIMIGOS = {
+    "programacao": ("Bug Ancião", "Funciona na minha máquina."),
+    "redes": ("Aranha dos Cabos Soltos", "Já tentou desligar e ligar?"),
+    "financas": ("Dragão dos Boletos", "Vence hoje. Sempre vence hoje."),
+    "organizacao": ("Hidra da Bagunça", "Arrume uma coisa, nascem duas."),
+    "esportes": ("Golem do Sofá", "Hoje não. Amanhã você começa."),
+    "meditacao": ("Espectro da Pressa", "Não há tempo para respirar."),
+    "idiomas": ("Esfinge Muda", "Sorry, what?"),
+    "escrita": ("Vazio da Página Branca", "..."),
+    "criativas": ("Sombra Cinzenta", "Para que fazer, se não vai ficar bom?"),
+    "musica": ("Sereia do Silêncio", "O instrumento está tão bonito parado.")}
+VIDA_MINIMA, FURIA = 100, 0.25  # vida inicial; quanto cresce a cada fuga (até duas)
 # dificuldade: (nome, marca na lista, XP, moedas)
 DIFICULDADES = {"facil": ("Fácil", "", 10, 5), "media": ("Média", "◆", 25, 12),
                 "dificil": ("Difícil", "◆◆", 50, 25), "epica": ("Épica", "◆◆◆", 100, 50)}
@@ -704,6 +721,51 @@ def alertas(j):
     return linhas[:3]
 
 
+def cacadas(historico, descanso, hoje):
+    """Um inimigo por semana, da primeira semana com quest até a atual.
+
+    Tudo é recalculado do histórico: dano = XP das quests da semana, em dobro na skill do inimigo.
+    A vida acompanha o seu ritmo das 4 semanas anteriores.
+    """
+    registros = [(date.fromisoformat(r["dia"]), r) for r in historico]
+    primeiro = min((d for d, _ in registros if d <= hoje), default=hoje)
+    inicio = primeiro - timedelta(days=primeiro.weekday())
+    semanas, fugas, ritmo = [], dict.fromkeys(INIMIGOS, 0), []
+    while inicio <= hoje:
+        fim = inicio + timedelta(days=6)
+        ultima = {}  # skill -> último treino antes da semana
+        for d, r in registros:
+            if d < inicio and r.get("subeixo") in INIMIGOS:
+                ultima[r["subeixo"]] = max(d, ultima.get(r["subeixo"], d))
+        if len(ultima) >= 3:  # nasce do que você mais anda deixando de lado
+            skill = min(INIMIGOS, key=lambda k: ultima.get(k, date.max))
+        else:
+            skill = list(INIMIGOS)[inicio.toordinal() // 7 % len(INIMIGOS)]
+        da_semana = [r for d, r in registros if inicio <= d <= min(fim, hoje)]
+        parados = sum(1 for n in range(7) if inicio + timedelta(days=n) in descanso)
+        media = sum(ritmo[-4:]) / len(ritmo[-4:]) if ritmo else 0
+        furia = min(fugas[skill], 2)
+        vida = max(VIDA_MINIMA, media * 1.1) * (1 + FURIA * furia) * (7 - parados) / 7
+        vida = max(VIDA_MINIMA // 2, int(vida / 10 + 0.5) * 10)
+        dano = sum(r["xp"] * (2 if r.get("subeixo") == skill else 1) for r in da_semana)
+        derrotado = dano >= vida
+        fugiu = not derrotado and fim < hoje and parados < 7
+        fugas[skill] = 0 if derrotado else fugas[skill] + fugiu
+        semanas.append({"inicio": inicio, "skill": skill, "nome": INIMIGOS[skill][0], "vida": vida, "dano": dano,
+                        "furia": furia, "derrotado": derrotado, "fugiu": fugiu,
+                        "premio": vida // 5, "saque": vida // 5 if derrotado else 0})
+        ritmo.append(sum(r["xp"] for r in da_semana))
+        inicio += timedelta(days=7)
+    return semanas
+
+
+def aviso_de_inimigo(inimigo):
+    if inimigo["derrotado"]:
+        return []
+    return [f"⚔ {inimigo['nome']}: {inimigo['vida'] - inimigo['dano']} de vida, "
+            f"fraco contra {SUBEIXOS[inimigo['skill']]}."]
+
+
 def selados(loja, skill):
     """Dias em que o selo protege a skill."""
     return {date.fromisoformat(s["de"]) + timedelta(n) for s in loja.get("selos", []) if s["skill"] == skill
@@ -714,7 +776,9 @@ def jogo(eventos, hoje, loja=None, historico=None):
     loja = carregar_loja() if loja is None else loja
     compras = loja.get("compras", [])
     feitos = {}  # dia -> conclusões (congeladas no histórico)
-    for registro in carregar_historico() if historico is None else historico:
+    historico = carregar_historico() if historico is None else historico
+    semanas = cacadas(historico, folgas(loja), hoje)
+    for registro in historico:
         feitos.setdefault(date.fromisoformat(registro["dia"]), []).append(registro)
     xp = moedas = feitas = epicas = 0
     treinos = {k: {} for k in SUBEIXOS}  # skill -> {dia: XP}
@@ -743,7 +807,10 @@ def jogo(eventos, hoje, loja=None, historico=None):
     while xp >= marco(nivel + 1):
         nivel += 1
     sequencia, recorde = sequencias(feitos, folgas(loja), hoje)
-    j = {"feitas": feitas, "epicas": epicas, "limpos": limpos, "xp": xp, "nivel": nivel,
+    saque = sum(s["saque"] for s in semanas)
+    moedas += saque
+    j = {"cacadas": semanas, "inimigo": semanas[-1], "saque": saque,
+         "vitorias": sum(s["derrotado"] for s in semanas), "feitas": feitas, "epicas": epicas, "limpos": limpos, "xp": xp, "nivel": nivel,
          "moedas": moedas - sum(c["custo"] for c in compras), "subeixos": subeixos, "atributos": atributos,
          "ferrugem": ferrugem, "skills": {k: patente(v) for k, v in subeixos.items()}, "no_nivel": xp - marco(nivel),
          "do_nivel": marco(nivel + 1) - marco(nivel), "sequencia": sequencia, "recorde": recorde,
@@ -945,6 +1012,10 @@ def subidas(antes, depois):
         if nivel > antigo or degrau > degrau_antigo:
             promocao = f" Nova patente: {nome}." if degrau > degrau_antigo else ""
             avisos.append((f"Parabéns! {SUBEIXOS[skill]} nível {nivel}", f"Você avançou de nível.{promocao}"))
+    vencidos = {s["inicio"] for s in antes["cacadas"] if s["derrotado"]}
+    for s in depois["cacadas"]:
+        if s["derrotado"] and s["inicio"] not in vencidos:
+            avisos.append((f"Inimigo derrotado: {s['nome']}", f"Saque: ◈ {s['saque']}."))
     for nome in depois["conquistas"]:
         if nome not in antes["conquistas"]:
             avisos.append((f"Conquista: {nome}", next(d for n, d, _ in CONQUISTAS if n == nome).capitalize() + "."))
@@ -981,7 +1052,10 @@ def mensagem(eventos, hoje, externos=(), manha=False):
     de_hoje, atrasadas = abertas(eventos, hoje)
     total = len(de_hoje) + len(atrasadas)
     aniversarios = [e for e in eventos if e.get("origem") == "aniversario"]  # anotados à mão
-    extras = novidades(list(externos) + aniversarios, hoje) + alertas(jogo(eventos, hoje)) if manha else []
+    extras = []
+    if manha:
+        foto = jogo(eventos, hoje)
+        extras = novidades(list(externos) + aniversarios, hoje) + aviso_de_inimigo(foto["inimigo"]) + alertas(foto)
     if total:
         titulo = "1 tarefa esperando você" if total == 1 else f"{total} tarefas esperando você"
         linhas = [f"• {t}" for t in de_hoje] + [f"• {t} (atrasada)" for t in atrasadas]
@@ -1152,9 +1226,10 @@ class Janela(Gtk.ApplicationWindow):
         self.nivel = rotulo("", "hora", wrap=True, max_width_chars=28)
         self.barra_xp = Gtk.ProgressBar()
         self.sequencia = rotulo("", "apagado")
+        self.rival = rotulo("", "hora", wrap=True, max_width_chars=30)
         ficha = Gtk.Button(label="Ficha e loja  (Ctrl+F)")
         ficha.connect("clicked", lambda *_: self.abrir_ficha())
-        for peca in (self.nivel, self.barra_xp, self.sequencia, ficha):
+        for peca in (self.nivel, self.barra_xp, self.sequencia, self.rival, ficha):
             placar.pack_start(peca, False, False, 3)
 
         legenda = self.placa(esquerda, expandir=True)
@@ -1292,6 +1367,9 @@ class Janela(Gtk.ApplicationWindow):
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
         self.sequencia.set_text(f"◈ {j['moedas']} · total {j['total']} · sequência {j['sequencia']}")
         self.sequencia.set_tooltip_text("moedas · soma dos níveis das skills · dias seguidos")
+        r = j["inimigo"]
+        self.rival.set_text(f"⚔ {r['nome']}: " + ("derrotado" if r["derrotado"] else f"{r['vida'] - r['dano']}/{r['vida']}"))
+        self.rival.set_tooltip_text(f"Inimigo da semana, fraco contra {SUBEIXOS[r['skill']]} (Ctrl+I)")
         self.lista.show_all()
         self.futuros.show_all()
         self.marcar()
@@ -1439,6 +1517,8 @@ class Janela(Gtk.ApplicationWindow):
             self.ir(self.dia() + timedelta(days=-1 if ev.keyval == Gdk.KEY_Left else 1))
         elif ctrl and ev.keyval == Gdk.KEY_f:
             self.abrir_ficha()
+        elif ctrl and ev.keyval == Gdk.KEY_i:
+            self.abrir_ficha("inimigos")
         elif ctrl and ev.keyval == Gdk.KEY_b:
             self.abrir_ficha("habitos")
         elif ctrl and ev.keyval == Gdk.KEY_h:
@@ -1784,6 +1864,39 @@ class Ficha(Gtk.Window):
         if usar(self.loja, titulo, date.today()):
             self.gravar()
 
+    def pagina_inimigos(self, j):
+        pagina = Gtk.Box(spacing=12)
+        r, hoje = j["inimigo"], date.today()
+        atual = self.coluna("Inimigo da semana")
+        atual.pack_start(rotulo(r["nome"], "titulo", wrap=True, max_width_chars=26), False, False, 4)
+        atual.pack_start(rotulo(f"“{INIMIGOS[r['skill']][1]}”", "apagado", wrap=True, max_width_chars=34), False, False, 0)
+        resta = max(0, r["vida"] - r["dano"])
+        barra_ = Gtk.ProgressBar(fraction=resta / r["vida"])
+        atual.pack_start(barra_, False, False, 10)
+        sobram = 6 - hoje.weekday()
+        prazo = "Foge à meia-noite." if not sobram else f"Foge em {sobram + 1} dias, contando hoje."
+        linhas = ["Derrotado! O saque já está na sua bolsa." if r["derrotado"] else f"Vida: {resta} de {r['vida']}. {prazo}",
+                  f"Fraqueza: {SUBEIXOS[r['skill']]} (dano em dobro).", f"Saque: ◈ {r['premio']}."]
+        if r["furia"]:
+            linhas.append(f"Voltou enfurecido: +{int(r['furia'] * FURIA * 100)}% de vida.")
+        linhas.append("Cada quest concluída causa dano igual ao XP dela.")
+        for texto in linhas:
+            atual.pack_start(rotulo(texto, wrap=True, max_width_chars=34), False, False, 2)
+        atual.set_size_request(330, -1)
+        pagina.pack_start(atual, False, False, 0)
+
+        livro = self.coluna(f"Bestiário · {j['vitorias']} derrotados")
+        itens = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        for skill, (nome, _fala) in INIMIGOS.items():
+            dele = [s for s in j["cacadas"] if s["skill"] == skill]
+            vitorias, fugas = sum(s["derrotado"] for s in dele), sum(s["fugiu"] for s in dele)
+            item = self.par(nome if dele else "???", f"{vitorias} × · {fugas} fugas" if dele else SUBEIXOS[skill])
+            item.set_tooltip_text(f"Fraco contra {SUBEIXOS[skill]}")
+            itens.pack_start(item, False, False, 0)
+        livro.pack_start(self.dona.rolagem(itens), True, True, 4)
+        pagina.pack_start(livro, True, True, 0)
+        return pagina
+
     def pagina_habitos(self):
         caixa = self.coluna("Hábitos · últimos 30 dias")
         lista = habitos(self.dona.eventos, carregar_historico(), folgas(self.loja), date.today())
@@ -1836,6 +1949,7 @@ class Ficha(Gtk.Window):
         self.abas.add_titled(grafico, "grafico", "Gráfico")
         self.abas.add_titled(self.grade_de_skills(j), "skills", "Skills")
         self.abas.add_titled(self.pagina_habitos(), "habitos", "Hábitos")
+        self.abas.add_titled(self.pagina_inimigos(j), "inimigos", "Inimigos")
         self.abas.add_titled(self.personagem(j), "personagem", "Personagem")
         self.abas.add_titled(self.pagina_loja(j), "loja", "Loja")
         seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
