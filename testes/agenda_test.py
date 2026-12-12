@@ -1235,6 +1235,47 @@ class SonoECiclo(unittest.TestCase):
         self.assertFalse(any("Ciclo" in linha for linha in sono))
 
 
+class BalancoDoDia(Base):
+    def test_pergunta_depois_das_20h_uma_vez(self):
+        d = datetime(2026, 3, 10, 19, 59)
+        self.assertFalse(a.deve_perguntar(d, {}))
+        self.assertTrue(a.deve_perguntar(d.replace(hour=20), {}))
+        self.assertFalse(a.deve_perguntar(d.replace(hour=21), {"2026-03-10": {"humor": 3}}))
+        self.assertFalse(a.deve_perguntar(d.replace(hour=21), {"_dispensado": "2026-03-10"}))
+        self.assertTrue(a.deve_perguntar(d.replace(hour=21), {"_dispensado": "2026-03-09"}))
+        adiado = {"_adiado": datetime(2026, 3, 10, 20, 30).isoformat()}
+        self.assertFalse(a.deve_perguntar(datetime(2026, 3, 10, 20, 10), adiado))
+        self.assertTrue(a.deve_perguntar(datetime(2026, 3, 10, 20, 31), adiado))
+
+    def test_so_o_importante_rende_xp(self):
+        dia, eventos = date(2026, 3, 10), []
+        criados, avisos = a.lancar_esquecidos(eventos, dia, [("Estudei topografia 1h", "importante"),
+                                                            ("Lavei a louça", "rotina"),
+                                                            ("Respondi o professor", "relevante"),
+                                                            ("Terminei o artigo", "importante")])
+        self.assertEqual([(e["tipo"], e.get("dificuldade")) for e in criados],
+                         [("tarefa", "dificil"), ("nota", None), ("tarefa", "media"), ("tarefa", "media")])
+        self.assertEqual(sum(1 for e in criados if a.estado(e, dia) == "feito"), 3)
+        self.assertEqual(len(avisos), 1)  # o segundo importante virou relevante
+
+    def test_limite_diario_e_sem_duplicar(self):
+        dia = date(2026, 3, 10)
+        eventos = [quest("ja", titulo="Fui à academia", data=dia.isoformat(), estados={dia.isoformat(): "feito"})]
+        itens = [("Fui à academia", "importante")] + [(f"Coisa {n}", "relevante") for n in range(5)]
+        criados, avisos = a.lancar_esquecidos(eventos, dia, itens)
+        self.assertEqual(sum(1 for e in criados if e["tipo"] == "tarefa"), a.LIMITE_RETROATIVO)
+        self.assertEqual(sum(1 for e in criados if e["tipo"] == "nota"), 2)
+        self.assertNotIn("Fui à academia", [e["titulo"] for e in criados])
+        mais, _ = a.lancar_esquecidos(eventos, dia, [("Outra coisa", "relevante")])  # o limite vale pelo dia todo
+        self.assertEqual(mais[0]["tipo"], "nota")
+
+    def test_registrar_encerra_a_pergunta(self):
+        diario = a.registrar_balanco({"_adiado": "x"}, date(2026, 3, 10), 4, " foi bom ", [("a", "rotina")])
+        self.assertEqual(diario["2026-03-10"], {"humor": 4, "como_foi": "foi bom", "itens": [["a", "rotina"]]})
+        self.assertNotIn("_adiado", diario)
+        self.assertFalse(a.deve_perguntar(datetime(2026, 3, 10, 22, 0), diario))
+
+
 class TiersERaridades(unittest.TestCase):
     def test_tier_vem_do_degrau_e_fica_entre_1_e_10(self):
         for i in a.EQUIPAMENTOS:

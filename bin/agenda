@@ -33,6 +33,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   Ctrl+G             sugere tarefas prontas (também no botão Sugerir)
   Ctrl+R             relacionamentos (janela Pessoas)
   Ctrl+L             loja
+  Ctrl+J             balanço do dia (abre sozinho a partir das 20h)
   Ctrl+,             configurações (inclui a Ajuda)
   Do dia             atividade sorteada para hoje, séria ou leve (uma por dia; também no aviso das 8h e em --atividade)
 Sem #skill, o seletor ao lado do campo vale; em "auto", repete a da última tarefa igual ou adivinha por palavras do título (PALAVRAS).
@@ -106,6 +107,7 @@ GOOGLE = os.path.expanduser("~/.local/state/agenda/google.json")  # escrito pelo
 SONO = os.path.expanduser("~/.local/share/agenda/sono.json")  # {dia que acordou: {deitou, acordou, qualidade}}
 ESTUDO = os.path.expanduser("~/.local/share/agenda/estudo.json")  # metas de sono e o ciclo de estudo (editável)
 CICLO = os.path.expanduser("~/.local/share/agenda/ciclo.json")  # {inicio, numero} do ciclo em andamento
+DIARIO = os.path.expanduser("~/.local/share/agenda/diario.json")  # {dia: {humor, como_foi, itens}} do balanço das 20h
 ORIGEM = {"aniversario": "{coracao}", "feriado": "{bandeira}", "google": "◇"}
 # Skills como no RuneScape: níveis 1–99 com a mesma curva de XP, e uma patente que muda
 # nos níveis 1, 10, 25, 50 e 99 (a capa).
@@ -3399,6 +3401,77 @@ def linha_de_sono(estudo):
             "Revise uns 10 min de cartões e fique 30 min sem tela antes de deitar: o sono consolida o que você estudou.")
 
 
+# ---- balanço do dia: das 20h em diante a agenda pergunta como foi e deixa lançar o que ficou de fora
+HORA_DO_BALANCO = 20
+HUMORES = ("Péssimo", "Ruim", "Normal", "Bom", "Ótimo")
+# categoria: (nome, dificuldade que vale XP ou None). Só o que pesa de verdade vira quest; o resto fica como nota.
+CATEGORIAS_DO_BALANCO = {"importante": ("Importante", "dificil"), "relevante": ("Relevante", "media"),
+                         "rotina": ("Rotina (só registra)", None)}
+LIMITE_RETROATIVO = 3  # quests lançadas depois, por dia: o balanço não vira fábrica de XP
+LIMITE_IMPORTANTE = 1
+
+
+def carregar_diario():
+    return ler_json(DIARIO, {})
+
+
+def deve_perguntar(agora, diario):
+    """Depois das 20h, uma vez por dia: já respondido, dispensado ou adiado não pergunta de novo."""
+    dia = agora.date().isoformat()
+    if agora.hour < HORA_DO_BALANCO or dia in diario or diario.get("_dispensado") == dia:
+        return False
+    return not (diario.get("_adiado") and agora.isoformat() < diario["_adiado"])
+
+
+def lancar_esquecidos(eventos, dia, itens, anteriores=()):
+    """Lança no dia o que ficou de fora. `itens` = [(texto, categoria)].
+    Importante vale uma quest difícil (no máximo 1 por dia), relevante uma média, rotina só uma nota sem XP;
+    passou do limite diário de quests, vira nota. O que já foi feito no dia com o mesmo título não entra de novo.
+    Devolve (eventos criados, avisos)."""
+    vistos = {sem_acento(e["titulo"]).lower() for e in eventos
+              if e.get("data") == dia.isoformat() and estado(e, dia) == "feito"}
+    ja = [e for e in eventos if e.get("retro") == dia.isoformat() and e.get("dificuldade")]
+    quests, importantes = len(ja), sum(e["dificuldade"] == "dificil" for e in ja)
+    criados, avisos = [], []
+    for texto, categoria in itens:
+        novo = montar_entrada(texto, "auto", anteriores)
+        titulo = novo["titulo"]
+        if not titulo:
+            continue
+        if sem_acento(titulo).lower() in vistos:
+            avisos.append(f"“{titulo}” já estava feito hoje; não contou de novo.")
+            continue
+        vistos.add(sem_acento(titulo).lower())
+        dificuldade = CATEGORIAS_DO_BALANCO.get(categoria, CATEGORIAS_DO_BALANCO["rotina"])[1]
+        if dificuldade == "dificil" and importantes >= LIMITE_IMPORTANTE:
+            dificuldade = "media"
+            avisos.append(f"“{titulo}”: só {LIMITE_IMPORTANTE} importante por dia; contou como relevante.")
+        if dificuldade and quests >= LIMITE_RETROATIVO:
+            dificuldade = None
+            avisos.append(f"“{titulo}”: já são {LIMITE_RETROATIVO} quests lançadas hoje; ficou só como nota.")
+        base = {"id": uuid.uuid4().hex, "data": dia.isoformat(), "hora": "", "titulo": titulo, "repete": "",
+                "retro": dia.isoformat()}
+        if dificuldade:
+            quests += 1
+            importantes += dificuldade == "dificil"
+            e = {**base, **{k: v for k, v in novo.items() if k in ("subeixo", "atributo", "prioridade")},
+                 "tipo": "tarefa", "dificuldade": dificuldade, "estados": {dia.isoformat(): "feito"}}
+        else:
+            e = {**base, "tipo": "nota", "prioridade": False}
+        eventos.append(e)
+        criados.append(e)
+    return criados, avisos
+
+
+def registrar_balanco(diario, dia, humor, como_foi, itens):
+    """Guarda a resposta do dia e encerra a pergunta dele."""
+    diario[dia.isoformat()] = {"humor": humor, "como_foi": como_foi.strip(), "itens": [list(i) for i in itens]}
+    diario.pop("_adiado", None)
+    diario.pop("_dispensado", None)
+    return diario
+
+
+
 def marcar_sono_na_agenda(eventos, dia, horas):
     """Quest de saúde: dormir 7h ou mais conta como feita (e vira hábito diário). Devolve True se marcou."""
     if horas < 7:
@@ -3766,6 +3839,8 @@ class Janela(Gtk.ApplicationWindow):
         self.externos = carregar_google()
         self.vigia = Gio.File.new_for_path(GOOGLE).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
         self.vigia.connect("changed", lambda *_: self.recarregar_google())
+        GLib.timeout_add_seconds(5, self.checar_noite)  # e a cada minuto, enquanto a agenda estiver aberta
+        GLib.timeout_add_seconds(60, self.checar_noite)
 
         raiz = Gtk.Box(spacing=12, margin=14)
         self.add(raiz)
@@ -4222,6 +4297,17 @@ class Janela(Gtk.ApplicationWindow):
         self.atualizar()
         return True
 
+    def checar_noite(self):
+        """A partir das 20h abre o balanço do dia, uma vez, sem atropelar outra janela aberta."""
+        ocupado = any(w.get_visible() and w.get_modal() for w in Gtk.Window.list_toplevels())
+        if not ocupado and deve_perguntar(datetime.now(), carregar_diario()):
+            self.abrir_balanco()
+        return True
+
+    def abrir_balanco(self):
+        if not any(isinstance(w, Balanco) for w in Gtk.Window.list_toplevels()):
+            Balanco(self)
+
     def abrir_ficha(self, aba="personagem"):
         janela = JanelaAvulsa if aba in JanelaAvulsa.TITULOS else Ficha
         janela(self, aba).show_all()
@@ -4264,6 +4350,8 @@ class Janela(Gtk.ApplicationWindow):
             self.abrir_ficha("habitos")
         elif ctrl and ev.keyval == Gdk.KEY_r:
             self.abrir_ficha("pessoas")
+        elif ctrl and ev.keyval == Gdk.KEY_j:
+            self.abrir_balanco()
         elif ctrl and ev.keyval == Gdk.KEY_l:
             self.abrir_ficha("loja")
         elif ctrl and ev.keyval == Gdk.KEY_comma:
@@ -6125,6 +6213,127 @@ class JanelaAvulsa(Ficha):
             pagina = self.pagina_habitos() if self.aba == "habitos" else self.pagina_pessoas()
         self.raiz.pack_start(pagina, True, True, 0)
         self.raiz.show_all()
+
+
+class Balanco(Gtk.Window):
+    """O pop-up das 20h: como foi o dia e o que ficou de fora. Só o que pesa de verdade rende XP."""
+
+    def __init__(self, dona):
+        super().__init__(title="Como foi o dia?", transient_for=dona, modal=True)
+        self.dona, self.dia, self.itens, self.humor = dona, date.today(), [], 3
+        self.set_default_size(560, -1)
+        self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.adiar() or True))
+        self.connect("delete-event", lambda *_: self.adiar() or True)
+        raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=16)
+        self.add(raiz)
+        feitas = [e for e in dona.eventos if e.get("data") == self.dia.isoformat() and estado(e, self.dia) == "feito"]
+        raiz.pack_start(rotulo("Como foi o dia?", "titulo"), False, False, 0)
+        raiz.pack_start(rotulo(f"{len(feitas)} item(ns) feito(s) hoje. Marque o humor e lance o que não anotou.",
+                               "apagado", wrap=True, max_width_chars=60), False, False, 0)
+        humores = Gtk.Box(spacing=4, homogeneous=True)
+        grupo = None
+        for n, nome in enumerate(HUMORES, 1):
+            botao = Gtk.RadioButton.new_with_label_from_widget(grupo, nome)
+            botao.set_mode(False)
+            botao.set_active(n == 3)
+            botao.connect("toggled", lambda b, n=n: b.get_active() and setattr(self, "humor", n))
+            grupo = grupo or botao
+            humores.pack_start(botao, True, True, 0)
+        raiz.pack_start(humores, False, False, 4)
+        self.nota = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD, left_margin=6, right_margin=6, top_margin=4, bottom_margin=4)
+        self.nota.set_size_request(-1, 64)
+        quadro = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN, min_content_height=64)
+        quadro.add(self.nota)
+        raiz.pack_start(rotulo("Em uma frase: o que marcou o dia?", "hora"), False, False, 0)
+        raiz.pack_start(quadro, False, False, 0)
+        raiz.pack_start(rotulo("O que ficou de fora?", "hora"), False, False, 4)
+        raiz.pack_start(rotulo(f"Importante vale uma quest difícil (1 por dia), relevante uma média; rotina só fica "
+                               f"anotada. No máximo {LIMITE_RETROATIVO} quests lançadas por balanço.",
+                               "apagado", wrap=True, max_width_chars=60), False, False, 0)
+        entrada = Gtk.Box(spacing=6)
+        self.campo = Gtk.Entry(placeholder_text="ex.: li o capítulo 3 de Topografia #geografia", hexpand=True)
+        self.categoria = Gtk.ComboBoxText()
+        for chave, (nome, _) in CATEGORIAS_DO_BALANCO.items():
+            self.categoria.append(chave, nome)
+        self.categoria.set_active_id("relevante")
+        mais = Gtk.Button(label="Adicionar")
+        self.campo.connect("activate", lambda *_: self.adicionar())
+        mais.connect("clicked", lambda *_: self.adicionar())
+        for w, expandir in ((self.campo, True), (self.categoria, False), (mais, False)):
+            entrada.pack_start(w, expandir, expandir, 0)
+        raiz.pack_start(entrada, False, False, 0)
+        self.lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        raiz.pack_start(self.lista, False, False, 0)
+        self.aviso = rotulo("", "apagado", wrap=True, max_width_chars=60)
+        raiz.pack_start(self.aviso, False, False, 0)
+        botoes = Gtk.Box(spacing=6)
+        salvar_ = Gtk.Button(label="Salvar o dia")
+        salvar_.connect("clicked", lambda *_: self.salvar())
+        depois = Gtk.Button(label="Depois (30 min)")
+        depois.connect("clicked", lambda *_: self.adiar())
+        hoje_nao = Gtk.Button(label="Hoje não")
+        hoje_nao.connect("clicked", lambda *_: self.dispensar())
+        botoes.pack_end(salvar_, False, False, 0)
+        botoes.pack_end(depois, False, False, 0)
+        botoes.pack_end(hoje_nao, False, False, 0)
+        raiz.pack_start(botoes, False, False, 6)
+        self.show_all()
+        self.campo.grab_focus()
+
+    def adicionar(self):
+        texto = self.campo.get_text().strip()
+        if not texto:
+            return
+        self.itens.append((texto, self.categoria.get_active_id()))
+        self.campo.set_text("")
+        self.desenhar()
+        self.campo.grab_focus()
+
+    def desenhar(self):
+        for filho in self.lista.get_children():
+            self.lista.remove(filho)
+        for n, (texto, categoria) in enumerate(self.itens):
+            linha_ = Gtk.Box(spacing=6)
+            linha_.pack_start(rotulo(f"{CATEGORIAS_DO_BALANCO[categoria][0].split(' (')[0]} · {texto}", wrap=True,
+                                     max_width_chars=60), True, True, 0)
+            tirar = Gtk.Button(label="remover", relief=Gtk.ReliefStyle.NONE)
+            tirar.connect("clicked", lambda _, n=n: (self.itens.pop(n), self.desenhar()))
+            linha_.pack_end(tirar, False, False, 0)
+            self.lista.pack_start(linha_, False, False, 0)
+        self.lista.show_all()
+
+    def salvar(self):
+        if self.campo.get_text().strip():
+            self.adicionar()
+        buffer = self.nota.get_buffer()
+        como_foi = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+        dona = self.dona
+        antes = jogo(dona.eventos, date.today())
+        anteriores = carregar_historico_como_tarefas() + dona.eventos
+        criados, avisos = lancar_esquecidos(dona.eventos, self.dia, self.itens, anteriores)
+        salvar(dona.eventos)
+        for e in criados:
+            atualizar_historico(e, self.dia)
+        diario = carregar_diario()
+        gravar_json(DIARIO, registrar_balanco(diario, self.dia, self.humor, como_foi, self.itens))
+        dona.atualizar()
+        for titulo, corpo in subidas(antes, jogo(dona.eventos, date.today())):
+            subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo])
+        if avisos:
+            dona.recado(" ".join(avisos))
+        self.destroy()
+
+    def adiar(self):
+        diario = carregar_diario()
+        diario["_adiado"] = (datetime.now() + timedelta(minutes=30)).isoformat()
+        gravar_json(DIARIO, diario)
+        self.destroy()
+
+    def dispensar(self):
+        diario = carregar_diario()
+        diario["_dispensado"] = date.today().isoformat()
+        gravar_json(DIARIO, diario)
+        self.destroy()
 
 
 class Agenda(Gtk.Application):

@@ -108,3 +108,11 @@ branco e roxo médio, no 10 metade é roxa. O tier define os stats-base; a rarid
 
 Configurações (botão da engrenagem ou Ctrl+,) é uma janela própria; a Ajuda mudou da ficha para dentro dela.
 A Loja tem janela e botão próprios na tela inicial (Ctrl+L) e a engrenagem de Configurações fica no canto superior direito.
+
+## Balanço do dia
+
+A partir das 20h, com a agenda aberta, aparece o pop-up "Como foi o dia?" (também em Ctrl+J): humor, uma frase sobre o dia e a lista
+do que ficou de fora. Cada item tem categoria: **importante** vira uma quest difícil (no máximo 1 por dia), **relevante** uma média e
+**rotina** só uma nota sem XP. O balanço lança no máximo 3 quests por dia e ignora o que já estava feito com o mesmo título, para
+ações triviais não inflarem o XP. "Depois" adia 30 minutos e "Hoje não" dispensa até amanhã. As respostas ficam em
+`~/.local/share/agenda/diario.json`.
