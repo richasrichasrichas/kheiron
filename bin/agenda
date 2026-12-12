@@ -929,6 +929,19 @@ button.casa.roxo { border-color: #a97fd0; box-shadow: 0 0 9px rgba(169,127,208,0
 button.casa.roxo label { text-shadow: 0 0 5px rgba(169,127,208,0.95), 0 0 10px rgba(169,127,208,0.55), 0 1px 2px rgba(0,0,0,0.9); }
 button.casa.maldito { border-color: #b0473a; box-shadow: 0 0 9px rgba(176,71,58,0.55), inset 0 0 14px rgba(176,71,58,0.28); }
 button.casa.maldito label { text-shadow: 0 0 5px rgba(176,71,58,0.95), 0 0 10px rgba(176,71,58,0.55), 0 1px 2px rgba(0,0,0,0.9); }
+box.vitrine { padding: 5px; border: 2px solid rgba(245,236,217,0.16); border-radius: 8px; background-color: rgba(0,0,0,0.42); }
+box.vitrine.branco { border-color: #d6cfc0; box-shadow: 0 0 9px rgba(214,207,192,0.55), inset 0 0 14px rgba(214,207,192,0.28); }
+box.vitrine.branco label.nome-item { text-shadow: 0 0 5px rgba(214,207,192,0.95), 0 0 10px rgba(214,207,192,0.55), 0 1px 2px rgba(0,0,0,0.9); }
+box.vitrine.rosa { border-color: #d98ca6; box-shadow: 0 0 9px rgba(217,140,166,0.55), inset 0 0 14px rgba(217,140,166,0.28); }
+box.vitrine.rosa label.nome-item { text-shadow: 0 0 5px rgba(217,140,166,0.95), 0 0 10px rgba(217,140,166,0.55), 0 1px 2px rgba(0,0,0,0.9); }
+box.vitrine.verde { border-color: #7fae6a; box-shadow: 0 0 9px rgba(127,174,106,0.55), inset 0 0 14px rgba(127,174,106,0.28); }
+box.vitrine.verde label.nome-item { text-shadow: 0 0 5px rgba(127,174,106,0.95), 0 0 10px rgba(127,174,106,0.55), 0 1px 2px rgba(0,0,0,0.9); }
+box.vitrine.azul { border-color: #6f93b8; box-shadow: 0 0 9px rgba(111,147,184,0.55), inset 0 0 14px rgba(111,147,184,0.28); }
+box.vitrine.azul label.nome-item { text-shadow: 0 0 5px rgba(111,147,184,0.95), 0 0 10px rgba(111,147,184,0.55), 0 1px 2px rgba(0,0,0,0.9); }
+box.vitrine.roxo { border-color: #a97fd0; box-shadow: 0 0 9px rgba(169,127,208,0.55), inset 0 0 14px rgba(169,127,208,0.28); }
+box.vitrine.roxo label.nome-item { text-shadow: 0 0 5px rgba(169,127,208,0.95), 0 0 10px rgba(169,127,208,0.55), 0 1px 2px rgba(0,0,0,0.9); }
+box.vitrine.maldito { border-color: #b0473a; box-shadow: 0 0 9px rgba(176,71,58,0.55), inset 0 0 14px rgba(176,71,58,0.28); }
+box.vitrine.maldito label.nome-item { text-shadow: 0 0 5px rgba(176,71,58,0.95), 0 0 10px rgba(176,71,58,0.55), 0 1px 2px rgba(0,0,0,0.9); }
 button.casa.vestido { background-color: rgba(230,200,138,0.30); }
 button.casa:hover { background-color: rgba(230,200,138,0.22); }
 .tabela { border: 1px solid rgba(245,236,217,0.18); border-radius: 8px; padding: 2px; }
@@ -3586,6 +3599,7 @@ class Fila(Gtk.Box):
 def rotulo(texto, classe=None, **opcoes):
     if _FICHA_DE_ICONE.search(texto):
         return Fila(texto, classe, **opcoes)
+    opcoes.pop("tamanho", None)
     r = Gtk.Label(label=texto, xalign=0, **opcoes)
     if classe:
         r.get_style_context().add_class(classe)
@@ -4950,7 +4964,7 @@ class Ficha(Gtk.Window):
         detalhes = list(dict.fromkeys([subtipo_do_item(ident), ESPACOS[espaco]])) + ([falta] if falta and ident not in meus else [])
         linha_ = self.linha_da_loja(
             f"{{{ICONES[ident]}|{raridade_de(ident)}}} {nome}", " · ".join(detalhes), "{estrela} seu" if ident in meus else f"{{moeda}} {preco}",
-            ident not in meus and not falta and j["moedas"] >= preco, lambda: self.adquirir(ident))
+            ident not in meus and not falta and j["moedas"] >= preco, lambda: self.adquirir(ident), raridade=raridade_de(ident))
         linha_.set_tooltip_text(self.ficha_do_item(ident))
         return linha_
 
@@ -5005,10 +5019,14 @@ class Ficha(Gtk.Window):
     def devolver(self, n):
         self.mexer(lambda x: devolver_da_bolsa(x, n))
 
-    def linha_da_loja(self, nome, detalhe, preco, pode, ao_comprar, extra=None):
+    def linha_da_loja(self, nome, detalhe, preco, pode, ao_comprar, extra=None, raridade=None):
         linha_ = Gtk.Box(spacing=6)
+        if raridade:  # moldura, brilho e sombra do nome na cor da raridade, como nas caixas da mochila
+            for classe in ("vitrine", raridade):
+                linha_.get_style_context().add_class(classe)
         textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        textos.pack_start(rotulo(nome, wrap=True), False, False, 0)
+        textos.pack_start(rotulo(nome, "nome-item" if raridade else None, wrap=True, tamanho=32 if raridade else 14),
+                          False, False, 0)
         if detalhe:
             textos.pack_start(rotulo(detalhe, "apagado", wrap=True), False, False, 0)
         linha_.pack_start(textos, True, True, 0)
