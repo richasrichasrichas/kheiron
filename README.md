@@ -168,3 +168,16 @@ período do dia mais fortes, taxa de tarefas concluídas contra adiadas, ritmo d
 Espiritual e Criativo e o que está abandonado) e **Estudos e skills** (ferrugem, revisões vencidas, ciclo de estudo).
 Cada leitura só sai com dados suficientes (6 noites de sono, 7 dias com quest, 10 quests no período); antes disso a área diz
 quanto falta em vez de concluir algo sem base.
+
+## Logs de sono, treino e dieta
+
+Na linha abaixo do calendário (Hoje, Novo evento, Do dia, Sono, Treino, Dieta) ficam os botões dos logs:
+
+- **Sono** (como antes): anota a noite e mostra a carga do dia.
+- **Treino** (Ctrl+T): tipo (musculação, corrida, caminhada, esporte, alongamento ou yoga, outro), minutos, intensidade de 1 a 5 e uma
+  nota. Mostra o resumo dos últimos 7 dias e há "Desfazer o último de hoje". Fica em `~/.local/share/agenda/treino.json`.
+- **Dieta** (Ctrl+D): refeições do dia (café da manhã, almoço, lanche, jantar, ceia) com o que comeu e uma nota de 1 a 5 (quão perto
+  do que você queria comer), e um contador de copos de água com meta de 8. Fica em `~/.local/share/agenda/dieta.json`.
+
+Treino e Dieta têm categoria própria em Configurações → Estatísticas, com gráfico de minutos por semana e de copos de água.
+O "Sugerir" (Ctrl+G) voltou para o canto superior direito do painel de hoje.

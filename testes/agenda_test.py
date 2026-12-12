@@ -1380,7 +1380,7 @@ class EstatisticasGuardadas(unittest.TestCase):
         hoje = date(2026, 12, 12)
         e = a.estatisticas(a.jogo([], hoje, a.carregar_loja(), []), [], [], [], {}, {}, {}, hoje)
         self.assertEqual(list(e), ["Geral", "Quests", "Atributos", "Skills", "Talentos", "Expedição", "Loja", "Pessoas",
-                                   "Sono", "Estudos", "Agenda", "Conquistas"])
+                                   "Sono", "Treino", "Dieta", "Estudos", "Agenda", "Conquistas"])
         self.assertTrue(all(linhas for linhas in e.values()))
         self.assertEqual(dict(e["Geral"])["Quests concluídas"], 0)
 
@@ -1480,6 +1480,63 @@ class InsightsDaVida(unittest.TestCase):
         self.assertIn("100% do seu XP", r["leituras"][0])
         self.assertTrue(any("Físico" in t for _, t in r["alertas"]))
         self.assertEqual(dict(r["graficos"][0][2])["Mental"], 300)
+
+
+class LogsDeTreinoEDieta(unittest.TestCase):
+    hoje = date(2026, 12, 12)
+
+    def test_registrar_treino_valida_e_resume(self):
+        treinos = {}
+        s = a.registrar_treino(treinos, self.hoje, "corrida", "40", 9, " 5 km ")
+        self.assertEqual(s, {"tipo": "corrida", "minutos": 40, "intensidade": 5, "nota": "5 km"})
+        a.registrar_treino(treinos, self.hoje - timedelta(days=3), "inventado", 30)
+        self.assertEqual(treinos["2026-12-09"][0]["tipo"], "outro")
+        for ruim in ("", "abc", 0, 601):
+            with self.assertRaises(ValueError):
+                a.registrar_treino(treinos, self.hoje, "corrida", ruim)
+        self.assertEqual(a.resumo_do_treino(treinos, self.hoje), {"sessoes": 2, "minutos": 70, "dias": 2, "parado": 0})
+        self.assertEqual(a.resumo_do_treino({}, self.hoje)["parado"], None)
+
+    def test_desfazer_ultimo(self):
+        treinos = {}
+        a.registrar_treino(treinos, self.hoje, "corrida", 30)
+        a.registrar_treino(treinos, self.hoje, "esporte", 60)
+        self.assertEqual(a.desfazer_ultimo(treinos, self.hoje)["tipo"], "esporte")
+        self.assertEqual(a.desfazer_ultimo(treinos, self.hoje)["tipo"], "corrida")
+        self.assertNotIn("2026-12-12", treinos)
+        self.assertIsNone(a.desfazer_ultimo(treinos, self.hoje))
+        dieta = {}
+        a.registrar_refeicao(dieta, self.hoje, "almoco", "arroz e feijão", 4)
+        self.assertEqual(a.desfazer_ultimo(dieta, self.hoje, "refeicoes")["texto"], "arroz e feijão")
+
+    def test_dieta_refeicao_e_agua(self):
+        dieta = {}
+        with self.assertRaises(ValueError):
+            a.registrar_refeicao(dieta, self.hoje, "almoco", "  ")
+        a.registrar_refeicao(dieta, self.hoje, "almoco", "arroz, feijão e frango", 9)
+        a.registrar_refeicao(dieta, self.hoje, "inventada", "fruta", 2)
+        self.assertEqual([r["refeicao"] for r in dieta["2026-12-12"]["refeicoes"]], ["almoco", "lanche"])
+        self.assertEqual(a.registrar_agua(dieta, self.hoje, 3), 3)
+        self.assertEqual(a.registrar_agua(dieta, self.hoje, -9), 0)
+        a.registrar_agua(dieta, self.hoje, a.META_DE_AGUA)
+        r = a.resumo_da_dieta(dieta, self.hoje)
+        self.assertEqual((r["hoje"], r["agua"], r["qualidade"], r["dias_na_meta"]), (2, 8, 3.5, 1))
+
+    def test_estatisticas_e_graficos_de_treino_e_dieta(self):
+        treinos, dieta = {}, {}
+        a.registrar_treino(treinos, self.hoje, "corrida", 30, 4)
+        a.registrar_refeicao(dieta, self.hoje, "jantar", "sopa", 5)
+        a.registrar_agua(dieta, self.hoje, 6)
+        j = a.jogo([], self.hoje, a.carregar_loja(), [])
+        e = a.estatisticas(j, [], [], [], {}, {}, {}, self.hoje, treinos, dieta)
+        self.assertEqual(dict(e["Treino"])["Sessões registradas"], 1)
+        self.assertEqual(dict(e["Treino"])["Corrida"], "30 min")
+        self.assertEqual(dict(e["Dieta"])["Qualidade média"], "5.0 de 5")
+        g = a.graficos(j, [], [], {}, {}, self.hoje, treinos, dieta)
+        self.assertEqual(g["Treino"][0][2][-1], ("06/12", 30))  # semana de domingo 06/12
+        self.assertEqual(g["Dieta"][0][2][-1], ("12/12", 6))
+        vazio = a.graficos(j, [], [], {}, {}, self.hoje)
+        self.assertEqual((vazio["Treino"], vazio["Dieta"]), ([], []))
 
 
 class EventoRapido(unittest.TestCase):

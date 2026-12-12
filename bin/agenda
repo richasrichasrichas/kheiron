@@ -34,6 +34,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   Ctrl+R             relacionamentos (janela Pessoas)
   Ctrl+L             loja
   Ctrl+N             marcar evento rápido (confraternização, compromisso…)
+  Ctrl+T / Ctrl+D    log de treinos / log de dieta (botões ao lado do calendário, junto com Sono)
   Ctrl+J             planejar o dia (abre sozinho a partir das 6h) ou, depois das 20h, o balanço do dia
   Ctrl+,             configurações (inclui a Ajuda)
   Do dia             atividade sorteada para hoje, séria ou leve (uma por dia; também no aviso das 8h e em --atividade)
@@ -3191,7 +3192,7 @@ def jogo(eventos, hoje, loja=None, historico=None):
     return j
 
 
-def estatisticas(j, historico, eventos, pessoas, sono, diario, progresso, hoje):
+def estatisticas(j, historico, eventos, pessoas, sono, diario, progresso, hoje, treinos=None, dieta=None):
     """Tudo o que a agenda guarda, em {categoria: [(rótulo, valor)]}, para a aba Estatísticas das configurações."""
     pct = lambda a, b: f"{100 * a // b}%" if b else "–"
     total_xp = sum(r["xp"] for r in historico)
@@ -3244,6 +3245,24 @@ def estatisticas(j, historico, eventos, pessoas, sono, diario, progresso, hoje):
                    ("Média de horas", f"{sum(noites) / len(noites):.1f} h" if noites else "–"),
                    ("Qualidade média", f"{sum(r['qualidade'] for r in sono.values()) / len(sono):.1f} de 5" if sono else "–"),
                    ("Melhor · pior noite", f"{max(noites):.1f} h · {min(noites):.1f} h" if noites else "–")]
+    treinos, dieta = treinos or {}, dieta or {}
+    sessoes = [s_ for v in treinos.values() for s_ in v]
+    rt = resumo_do_treino(treinos, hoje)
+    por_tipo_t = {}
+    for s_ in sessoes:
+        por_tipo_t[s_["tipo"]] = por_tipo_t.get(s_["tipo"], 0) + s_["minutos"]
+    est["Treino"] = [("Sessões registradas", len(sessoes)), ("Minutos no total", sum(s_["minutos"] for s_ in sessoes)),
+                     ("Últimos 7 dias", f"{rt['sessoes']} sessões · {rt['minutos']} min · {rt['dias']} dia(s)"),
+                     ("Intensidade média", f"{_media(s_['intensidade'] for s_ in sessoes):.1f} de 5" if sessoes else "–"),
+                     ("Dias desde o último treino", rt["parado"] if rt["parado"] is not None else "–")] + [
+        (TIPOS_DE_TREINO[k], f"{m} min") for k, m in sorted(por_tipo_t.items(), key=lambda t: -t[1])]
+    refeicoes = [r for v in dieta.values() for r in v.get("refeicoes", [])]
+    rd = resumo_da_dieta(dieta, hoje)
+    est["Dieta"] = [("Refeições registradas", len(refeicoes)), ("Dias com registro", sum(bool(v.get("refeicoes")) for v in dieta.values())),
+                    ("Qualidade média", f"{_media(r['qualidade'] for r in refeicoes):.1f} de 5" if refeicoes else "–"),
+                    ("Água hoje", f"{rd['agua']} de {META_DE_AGUA} copos"),
+                    ("Dias na meta de água (7 dias)", f"{rd['dias_na_meta']} de 7")] + [
+        (nome, sum(r["refeicao"] == k for r in refeicoes)) for k, nome in REFEICOES.items() if any(r["refeicao"] == k for r in refeicoes)]
     ciclo = ler_json(CICLO, {})
     est["Estudos"] = [("Ciclo atual", ciclo.get("numero", "–")), ("Início do ciclo", ciclo.get("inicio", "–"))]
     por_tipo = {}
@@ -3258,7 +3277,7 @@ def estatisticas(j, historico, eventos, pessoas, sono, diario, progresso, hoje):
     return est
 
 
-def graficos(j, historico, pessoas, sono, progresso, hoje):
+def graficos(j, historico, pessoas, sono, progresso, hoje, treinos=None, dieta=None):
     """Os panoramas em gráfico, por categoria das estatísticas: {categoria: [(título, tipo, [(rótulo, valor)], máximo)]}.
     tipo: 'barras' (no tempo), 'horizontal' (comparação) ou 'linha'. Máximo None = o maior valor."""
     xp_por_dia = {}
@@ -3276,7 +3295,17 @@ def graficos(j, historico, pessoas, sono, progresso, hoje):
     skills = sorted(((j["niveis"][k], nome) for k, nome in SUBEIXOS.items() if j["niveis"].get(k)), reverse=True)[:12]
     noites = [(f"{d.day:02d}/{d.month:02d}", round(horas_de_sono(sono[d.isoformat()]), 1))
               for d in (hoje - timedelta(days=n) for n in range(13, -1, -1)) if d.isoformat() in sono]
-    g = {"Geral": [("XP por dia · últimos 30 dias", "barras", dias, None),
+    treinos, dieta = treinos or {}, dieta or {}
+    min_semana = []
+    for n in range(7, -1, -1):
+        inicio = hoje - timedelta(days=(hoje.weekday() + 1) % 7) - timedelta(weeks=n)
+        min_semana.append((f"{inicio.day:02d}/{inicio.month:02d}", sum(
+            s_["minutos"] for d_, v in treinos.items() if inicio <= date.fromisoformat(d_) <= inicio + timedelta(days=6) for s_ in v)))
+    agua = [(f"{d.day:02d}/{d.month:02d}", dieta.get(d.isoformat(), {}).get("agua", 0))
+            for d in (hoje - timedelta(days=n) for n in range(13, -1, -1))]
+    g = {"Treino": [("Minutos de treino por semana · últimas 8", "barras", min_semana, None)],
+         "Dieta": [("Copos de água · últimos 14 dias", "barras", agua, META_DE_AGUA)],
+         "Geral": [("XP por dia · últimos 30 dias", "barras", dias, None),
                    ("Quests por dificuldade", "horizontal", por_dif, None)],
          "Quests": [("XP por semana · últimas 8", "barras", semanas, None),
                     ("Quests por dificuldade", "horizontal", por_dif, None)],
@@ -3849,6 +3878,78 @@ def ler_json(caminho, padrao):
     except (OSError, ValueError):
         os.replace(caminho, caminho + ".estragado")
         return padrao
+
+
+TREINO = os.path.expanduser("~/.local/share/agenda/treino.json")  # {dia: [{tipo, minutos, intensidade, nota}]}
+DIETA = os.path.expanduser("~/.local/share/agenda/dieta.json")  # {dia: {"refeicoes": [{refeicao, texto, qualidade}], "agua": copos}}
+TIPOS_DE_TREINO = {"musculacao": "Musculação", "corrida": "Corrida", "caminhada": "Caminhada", "esporte": "Esporte",
+                   "mobilidade": "Alongamento ou yoga", "outro": "Outro"}
+REFEICOES = {"cafe": "Café da manhã", "almoco": "Almoço", "lanche": "Lanche", "jantar": "Jantar", "ceia": "Ceia"}
+META_DE_AGUA = 8  # copos por dia
+
+
+def registrar_treino(treinos, dia, tipo, minutos, intensidade=3, nota=""):
+    """Anota uma sessão no dia. Devolve a sessão; ValueError se a duração não fizer sentido."""
+    try:
+        minutos = int(minutos)
+    except (TypeError, ValueError):
+        raise ValueError("Duração em minutos, como 45.") from None
+    if not 1 <= minutos <= 600:
+        raise ValueError("Duração entre 1 e 600 minutos.")
+    sessao = {"tipo": tipo if tipo in TIPOS_DE_TREINO else "outro", "minutos": minutos,
+              "intensidade": max(1, min(5, int(intensidade))), "nota": nota.strip()}
+    treinos.setdefault(dia.isoformat(), []).append(sessao)
+    return sessao
+
+
+def desfazer_ultimo(registros, dia, chave=None):
+    """Tira o último registro do dia (treino: lista; dieta: lista em `chave`). Devolve o que saiu ou None."""
+    lista = registros.get(dia.isoformat(), [])
+    lista = lista.get(chave, []) if isinstance(lista, dict) else lista
+    if not lista:
+        return None
+    saiu = lista.pop()
+    if not lista and chave is None:
+        del registros[dia.isoformat()]
+    return saiu
+
+
+def registrar_refeicao(dieta, dia, refeicao, texto, qualidade=3):
+    """Anota o que comeu. Qualidade de 1 a 5 (quão perto do que você queria comer). Vazio não vale."""
+    texto = texto.strip()
+    if not texto:
+        raise ValueError("Escreva o que comeu.")
+    item = {"refeicao": refeicao if refeicao in REFEICOES else "lanche", "texto": texto,
+            "qualidade": max(1, min(5, int(qualidade)))}
+    dieta.setdefault(dia.isoformat(), {}).setdefault("refeicoes", []).append(item)
+    return item
+
+
+def registrar_agua(dieta, dia, copos):
+    """Soma (ou tira, com negativo) copos de água; nunca abaixo de zero."""
+    d = dieta.setdefault(dia.isoformat(), {})
+    d["agua"] = max(0, d.get("agua", 0) + int(copos))
+    return d["agua"]
+
+
+def resumo_do_treino(treinos, hoje):
+    sete = [hoje - timedelta(days=n) for n in range(7)]
+    sessoes = [s for d in sete for s in treinos.get(d.isoformat(), [])]
+    minutos = sum(s["minutos"] for s in sessoes)
+    dias = sum(bool(treinos.get(d.isoformat())) for d in sete)
+    ultimo = max((d for d in treinos if d <= hoje.isoformat() and treinos[d]), default=None)
+    parado = (hoje - date.fromisoformat(ultimo)).days if ultimo else None
+    return {"sessoes": len(sessoes), "minutos": minutos, "dias": dias, "parado": parado}
+
+
+def resumo_da_dieta(dieta, hoje):
+    d = dieta.get(hoje.isoformat(), {})
+    refeicoes = d.get("refeicoes", [])
+    sete = [dieta.get((hoje - timedelta(days=n)).isoformat(), {}) for n in range(7)]
+    notas = [r["qualidade"] for x in sete for r in x.get("refeicoes", [])]
+    return {"hoje": len(refeicoes), "agua": d.get("agua", 0), "qualidade": sum(notas) / len(notas) if notas else None,
+            "dias_com_registro": sum(bool(x.get("refeicoes")) for x in sete),
+            "dias_na_meta": sum(x.get("agua", 0) >= META_DE_AGUA for x in sete)}
 
 
 def gravar_json(caminho, dados):
@@ -4442,9 +4543,22 @@ class Janela(Gtk.ApplicationWindow):
         marcar = botao_de_icone("novo-evento", "Marcar um evento rápido (Ctrl+N)", "Novo evento")
         marcar.connect("clicked", lambda *_: self.abrir_novo_evento())
         self.balao_evento = Gtk.Popover(relative_to=marcar, position=Gtk.PositionType.BOTTOM)
+        sorte = botao_de_icone("do-dia", "A tarefa sorteada para hoje", "Do dia")
+        sorte.connect("clicked", lambda *_: self.abrir_atividade())
+        self.balao_atividade = Gtk.Popover(relative_to=sorte, position=Gtk.PositionType.BOTTOM)
+        lua = botao_de_icone("sono", "Log de sono: registrar a noite e ver a carga do dia", "Sono")
+        lua.connect("clicked", lambda *_: self.abrir_sono())
+        self.balao_sono = Gtk.Popover(relative_to=lua, position=Gtk.PositionType.BOTTOM)
+        halter = botao_de_icone("treino", "Log de treinos (Ctrl+T)", "Treino")
+        halter.connect("clicked", lambda *_: self.abrir_treino())
+        self.balao_treino = Gtk.Popover(relative_to=halter, position=Gtk.PositionType.BOTTOM)
+        maca = botao_de_icone("dieta", "Log de dieta: refeições e água (Ctrl+D)", "Dieta")
+        maca.connect("clicked", lambda *_: self.abrir_dieta())
+        self.balao_dieta = Gtk.Popover(relative_to=maca, position=Gtk.PositionType.BOTTOM)
         fileira = Gtk.Box(spacing=4)
         fileira.pack_start(hoje, True, True, 0)
-        fileira.pack_start(marcar, False, False, 0)
+        for botao_ in (marcar, sorte, lua, halter, maca):
+            fileira.pack_start(botao_, False, False, 0)
         placa.pack_start(fileira, False, False, 6)
 
         placar = self.placa(esquerda)
@@ -4494,18 +4608,10 @@ class Janela(Gtk.ApplicationWindow):
         gerar.connect("clicked", lambda *_: self.abrir_gerador())
         cabeca.pack_end(gerar, False, False, 0)
         self.balao = Gtk.Popover(relative_to=gerar, position=Gtk.PositionType.BOTTOM)
-        sorte = botao_de_icone("do-dia", "A atividade sorteada para hoje", "Do dia")
-        sorte.connect("clicked", lambda *_: self.abrir_atividade())
-        cabeca.pack_end(sorte, False, False, 0)
-        self.balao_atividade = Gtk.Popover(relative_to=sorte, position=Gtk.PositionType.BOTTOM)
         ciclo = botao_de_icone("ciclo", "Ciclo de estudo: o que falta em cada frente", "Ciclo")
         ciclo.connect("clicked", lambda *_: self.abrir_ciclo())
         cabeca.pack_end(ciclo, False, False, 0)
         self.balao_ciclo = Gtk.Popover(relative_to=ciclo, position=Gtk.PositionType.BOTTOM)
-        lua = botao_de_icone("sono", "Sono: registrar a noite e ver a carga do dia", "Sono")
-        lua.connect("clicked", lambda *_: self.abrir_sono())
-        cabeca.pack_end(lua, False, False, 0)
-        self.balao_sono = Gtk.Popover(relative_to=lua, position=Gtk.PositionType.BOTTOM)
         do_dia_placa.pack_start(cabeca, False, False, 0)
         self.lista = Gtk.ListBox(activate_on_single_click=False)
         self.lista.connect("row-activated", lambda _, r: self.mudar(r.evento, "feito"))
@@ -4897,6 +5003,138 @@ class Janela(Gtk.ApplicationWindow):
         caixa.show_all()
         self.balao_sono.popup()
 
+    def abrir_treino(self):
+        """Log de treinos: o resumo da semana, o que já foi feito hoje e um formulário para a próxima sessão."""
+        for filho in self.balao_treino.get_children():
+            self.balao_treino.remove(filho)
+        hoje, treinos = date.today(), ler_json(TREINO, {})
+        r = resumo_do_treino(treinos, hoje)
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=360)
+        caixa.pack_start(rotulo("Treino · últimos 7 dias", "hora"), False, False, 0)
+        ultimo = "nenhum treino ainda" if r["parado"] is None else "treinou hoje" if r["parado"] == 0 else f"último treino há {r['parado']} dia(s)"
+        caixa.pack_start(rotulo(f"{r['sessoes']} sessão(ões) em {r['dias']} dia(s) · {r['minutos']} min · {ultimo}",
+                                "apagado", wrap=True, max_width_chars=44), False, False, 0)
+        for s_ in treinos.get(hoje.isoformat(), []):
+            caixa.pack_start(rotulo(f"hoje: {TIPOS_DE_TREINO[s_['tipo']]}, {s_['minutos']} min, intensidade {s_['intensidade']}/5"
+                                    + (f" · {s_['nota']}" if s_["nota"] else ""), wrap=True, max_width_chars=44), False, False, 0)
+        caixa.pack_start(rotulo("Anotar uma sessão", "hora"), False, False, 4)
+        tipo = Gtk.ComboBoxText()
+        for chave, nome in TIPOS_DE_TREINO.items():
+            tipo.append(chave, nome)
+        tipo.set_active_id("musculacao")
+        minutos = Gtk.Entry(placeholder_text="minutos", width_chars=7)
+        intensidade = Gtk.SpinButton.new_with_range(1, 5, 1)
+        intensidade.set_value(3)
+        intensidade.set_tooltip_text("Intensidade, de 1 (leve) a 5 (no limite)")
+        linha_ = Gtk.Box(spacing=6)
+        for w in (tipo, minutos, rotulo("intens.", "apagado"), intensidade):
+            linha_.pack_start(w, w is tipo, w is tipo, 0)
+        nota = Gtk.Entry(placeholder_text="nota (opcional): pernas, 5 km, dor no joelho...")
+        recado_ = rotulo("", "apagado", wrap=True, max_width_chars=44)
+
+        def registrar(*_):
+            try:
+                registrar_treino(treinos, hoje, tipo.get_active_id(), minutos.get_text(), intensidade.get_value_as_int(),
+                                 nota.get_text())
+            except ValueError as erro:
+                recado_.set_text(str(erro))
+                return
+            gravar_json(TREINO, treinos)
+            self.abrir_treino()
+
+        def desfazer(*_):
+            if desfazer_ultimo(treinos, hoje):
+                gravar_json(TREINO, treinos)
+            self.abrir_treino()
+
+        minutos.connect("activate", registrar)
+        nota.connect("activate", registrar)
+        botoes = Gtk.Box(spacing=6)
+        salvar_ = Gtk.Button(label="Registrar")
+        salvar_.connect("clicked", registrar)
+        volta = Gtk.Button(label="Desfazer o último de hoje", sensitive=bool(treinos.get(hoje.isoformat())))
+        volta.connect("clicked", desfazer)
+        botoes.pack_start(salvar_, True, True, 0)
+        botoes.pack_start(volta, False, False, 0)
+        for w in (linha_, nota, botoes, recado_):
+            caixa.pack_start(w, False, False, 0)
+        self.balao_treino.add(caixa)
+        caixa.show_all()
+        self.balao_treino.popup()
+        minutos.grab_focus()
+
+    def abrir_dieta(self):
+        """Log de dieta: refeições do dia (com nota de 1 a 5) e copos de água."""
+        for filho in self.balao_dieta.get_children():
+            self.balao_dieta.remove(filho)
+        hoje, dieta = date.today(), ler_json(DIETA, {})
+        r = resumo_da_dieta(dieta, hoje)
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=360)
+        caixa.pack_start(rotulo("Dieta · hoje", "hora"), False, False, 0)
+        caixa.pack_start(rotulo(f"{r['hoje']} refeição(ões) · água {r['agua']}/{META_DE_AGUA} copos"
+                                + (f" · qualidade média da semana {r['qualidade']:.1f}/5" if r["qualidade"] else ""),
+                                "apagado", wrap=True, max_width_chars=44), False, False, 0)
+        for item in dieta.get(hoje.isoformat(), {}).get("refeicoes", []):
+            caixa.pack_start(rotulo(f"{REFEICOES[item['refeicao']]}: {item['texto']} ({item['qualidade']}/5)", wrap=True,
+                                    max_width_chars=44), False, False, 0)
+        agua = Gtk.Box(spacing=6)
+
+        def mexer_agua(copos):
+            registrar_agua(dieta, hoje, copos)
+            gravar_json(DIETA, dieta)
+            self.abrir_dieta()
+
+        mais, menos = Gtk.Button(label="+ copo d'água"), Gtk.Button(label="−", tooltip_text="Tirar um copo")
+        mais.connect("clicked", lambda *_: mexer_agua(1))
+        menos.connect("clicked", lambda *_: mexer_agua(-1))
+        agua.pack_start(mais, True, True, 0)
+        agua.pack_start(menos, False, False, 0)
+        caixa.pack_start(agua, False, False, 0)
+        caixa.pack_start(rotulo("Anotar uma refeição", "hora"), False, False, 4)
+        refeicao = Gtk.ComboBoxText()
+        for chave, nome in REFEICOES.items():
+            refeicao.append(chave, nome)
+        h = datetime.now().hour
+        refeicao.set_active_id("cafe" if h < 10 else "almoco" if h < 14 else "lanche" if h < 18 else "jantar" if h < 22 else "ceia")
+        nota = Gtk.SpinButton.new_with_range(1, 5, 1)
+        nota.set_value(3)
+        nota.set_tooltip_text("Qualidade, de 1 a 5: quão perto do que você queria comer")
+        linha_ = Gtk.Box(spacing=6)
+        linha_.pack_start(refeicao, True, True, 0)
+        linha_.pack_start(rotulo("nota", "apagado"), False, False, 0)
+        linha_.pack_start(nota, False, False, 0)
+        texto = Gtk.Entry(placeholder_text="o que comeu: arroz, feijão, frango, salada...")
+        recado_ = rotulo("", "apagado", wrap=True, max_width_chars=44)
+
+        def registrar(*_):
+            try:
+                registrar_refeicao(dieta, hoje, refeicao.get_active_id(), texto.get_text(), nota.get_value_as_int())
+            except ValueError as erro:
+                recado_.set_text(str(erro))
+                return
+            gravar_json(DIETA, dieta)
+            self.abrir_dieta()
+
+        def desfazer(*_):
+            if desfazer_ultimo(dieta, hoje, "refeicoes"):
+                gravar_json(DIETA, dieta)
+            self.abrir_dieta()
+
+        texto.connect("activate", registrar)
+        botoes = Gtk.Box(spacing=6)
+        salvar_ = Gtk.Button(label="Registrar")
+        salvar_.connect("clicked", registrar)
+        volta = Gtk.Button(label="Desfazer a última", sensitive=bool(dieta.get(hoje.isoformat(), {}).get("refeicoes")))
+        volta.connect("clicked", desfazer)
+        botoes.pack_start(salvar_, True, True, 0)
+        botoes.pack_start(volta, False, False, 0)
+        for w in (linha_, texto, botoes, recado_):
+            caixa.pack_start(w, False, False, 0)
+        self.balao_dieta.add(caixa)
+        caixa.show_all()
+        self.balao_dieta.popup()
+        texto.grab_focus()
+
     def abrir_atividade(self):
         for filho in self.balao_atividade.get_children():
             self.balao_atividade.remove(filho)
@@ -5065,6 +5303,10 @@ class Janela(Gtk.ApplicationWindow):
             self.abrir_ficha("pessoas")
         elif ctrl and ev.keyval == Gdk.KEY_n:
             self.abrir_novo_evento()
+        elif ctrl and ev.keyval == Gdk.KEY_t:
+            self.abrir_treino()
+        elif ctrl and ev.keyval == Gdk.KEY_d:
+            self.abrir_dieta()
         elif ctrl and ev.keyval == Gdk.KEY_j:
             self.abrir_balanco() if datetime.now().hour >= HORA_DO_BALANCO else self.abrir_planejamento()
         elif ctrl and ev.keyval == Gdk.KEY_l:
@@ -6933,9 +7175,11 @@ class JanelaAvulsa(Ficha):
         """O que a agenda guarda, uma categoria por vez (lista à esquerda, números à direita)."""
         hoje = date.today()
         dados = estatisticas(jogo(self.dona.eventos, hoje, self.loja), carregar_historico(), self.dona.eventos,
-                             carregar_pessoas(), ler_json(SONO, {}), carregar_diario(), carregar_progresso(), hoje)
+                             carregar_pessoas(), ler_json(SONO, {}), carregar_diario(), carregar_progresso(), hoje,
+                             ler_json(TREINO, {}), ler_json(DIETA, {}))
         j = jogo(self.dona.eventos, hoje, self.loja)
-        desenhos = graficos(j, carregar_historico(), carregar_pessoas(), ler_json(SONO, {}), carregar_progresso(), hoje)
+        desenhos = graficos(j, carregar_historico(), carregar_pessoas(), ler_json(SONO, {}), carregar_progresso(), hoje,
+                            ler_json(TREINO, {}), ler_json(DIETA, {}))
         pilha = Gtk.Stack()
         todos = insights(j, carregar_historico(), self.dona.eventos, carregar_pessoas(), ler_json(SONO, {}),
                          carregar_progresso(), hoje)
