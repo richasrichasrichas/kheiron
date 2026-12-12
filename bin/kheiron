@@ -5969,7 +5969,7 @@ class Janela(Gtk.ApplicationWindow):
         placa.pack_start(fileira, False, False, 6)
 
         placar = self.placa(esquerda)
-        self.nivel = rotulo("", "hora", wrap=True, max_width_chars=44)
+        self.nivel = rotulo("", "hora", ellipsize=Pango.EllipsizeMode.END, max_width_chars=1)  # uma linha só; a dica traz inteiro
         self.andar = rotulo("", "apagado")
         self.barra_xp = Gtk.ProgressBar()
         self.sequencia = Fila("", "apagado")  # moedas e cristais
@@ -5997,14 +5997,14 @@ class Janela(Gtk.ApplicationWindow):
             if aba == "passe":
                 self.botao_passe = botao
             janelas.pack_start(botao, True, True, 0)
-        linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição e a vida (coração e barra) ficam ao lado do nível
+        linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição fica ao lado do nível
         linha_nivel.pack_start(self.nivel, True, True, 0)
         linha_nivel.pack_end(self.andar, False, False, 0)
-        linha_nivel.pack_end(self.vida, False, False, 0)  # à esquerda do "andar 0/5"
         linha_ganhos = Gtk.Box(spacing=8)
-        linha_ganhos.pack_start(self.sequencia, False, False, 0)
+        linha_ganhos.pack_start(self.vida, False, False, 0)  # a vida onde ficavam as moedas
         linha_ganhos.pack_start(self.ganho, True, True, 0)
         linha_ganhos.pack_end(self.streak, False, False, 0)
+        linha_ganhos.pack_end(self.sequencia, False, False, 0)  # moedas e cristais ao lado da streak
         linha_vida = self.linha_vida = Gtk.Box(spacing=12, no_show_all=True)  # o chefe da vez (some quando não há nada a dizer)
         linha_vida.pack_start(self.rival, True, True, 0)
         self.nivel.get_style_context().add_class("hora")
@@ -6309,6 +6309,7 @@ class Janela(Gtk.ApplicationWindow):
         self.atualizar_passe()
         self.atualizar_pet(j)
         self.nivel.set_text(f"Nível {j['nivel']} · {com_titulo(j)}")
+        self.nivel.set_tooltip_text(self.nivel.get_text())
         self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
         self.sequencia.set_text(f"{{moeda}} {j['moedas']} · {{cristal}} {j['cristais']}")
