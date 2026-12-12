@@ -3193,7 +3193,7 @@ def jogo(eventos, hoje, loja=None, historico=None):
 
 
 def estatisticas(j, historico, eventos, pessoas, sono, diario, progresso, hoje, treinos=None, dieta=None):
-    """Tudo o que a agenda guarda, em {categoria: [(rótulo, valor)]}, para a aba Estatísticas das configurações."""
+    """Tudo o que a agenda guarda, em {categoria: [(rótulo, valor)]}, para a tela de estatísticas (hoje fora das configurações: `pagina_estatisticas` não está ligada a nenhuma aba)."""
     pct = lambda a, b: f"{100 * a // b}%" if b else "–"
     total_xp = sum(r["xp"] for r in historico)
     est = {}
@@ -7480,11 +7480,10 @@ class JanelaAvulsa(Ficha):
         return pagina
 
     def pagina_configuracoes(self):
-        """Abas de configuração: Estatísticas (o que a agenda guarda) e Ajuda (as regras do jogo e os atalhos)."""
+        """Abas de configuração; por enquanto só a Ajuda (as regras do jogo e os atalhos)."""
         if getattr(self, "abas_de_config", None):
             self.assunto = self.assuntos.get_visible_child_name()
         self.abas_de_config = Gtk.Stack()
-        self.abas_de_config.add_titled(self.pagina_estatisticas(), "estatisticas", "Estatísticas")
         self.abas_de_config.add_titled(self.pagina_ajuda(), "ajuda", "Ajuda")
         pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         pagina.pack_start(Gtk.StackSwitcher(stack=self.abas_de_config, halign=Gtk.Align.CENTER), False, False, 0)
