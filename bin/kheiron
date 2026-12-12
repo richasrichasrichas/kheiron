@@ -5983,7 +5983,6 @@ class Janela(Gtk.ApplicationWindow):
         self.barra_vida.set_size_request(90, -1)
         self.barra_vida.get_style_context().add_class("vida")
         self.vida = Gtk.Box(spacing=6)
-        self.vida.pack_start(imagem_do_icone("coracao", 16, "vermelho"), False, False, 0)
         self.vida.pack_start(self.barra_vida, False, False, 0)
         janelas = Gtk.Box(spacing=4)
         janelas.get_style_context().add_class("assuntos")
