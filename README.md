@@ -6,6 +6,10 @@ treino, dieta e medidas do corpo. Seus dados ficam em arquivos no seu computador
 O nome vem de Quíron (Kheiron, em grego), o centauro que treinava heróis. Comecei porque lista de tarefas pura nunca funcionou
 comigo: o que funciona é ver a coisa andar. Então o jogo só premia o que eu realmente fiz.
 
+![A janela principal do Kheiron: calendário, tarefas do dia, placar com XP e atalhos](docs/tela.png)
+
+[O que tem](#o-que-tem) · [Instalar](#instalar) · [Começando](#começando) · [Fora do PC](#fora-do-pc) · [Sobre vício](#sobre-vício) · [Manual](docs/referencia.md)
+
 ## O que tem
 
 - **O dia:** tarefas com dificuldade e skill (`estudar cálculo !m #matemática @int`), eventos, hábitos com sequência, e um botão
