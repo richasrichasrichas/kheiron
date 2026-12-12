@@ -4236,6 +4236,213 @@ def registrar_sono(sono, dia, deitou, acordou, qualidade=3):
     return horas
 
 
+# ------------------------------------------------------------------------------------------------------------------
+# Ranqueada do sono: cada noite registrada é uma partida contra a sua própria meta. Quanto mais alto o elo, mais apertada a
+# janela para deitar e mais valem a vitória e a promoção (e mais dói a derrota), como na fila ranqueada dos jogos competitivos.
+# O estado é reconstruído do sono.json (sem decaimento: noite sem registro não é partida).
+# ------------------------------------------------------------------------------------------------------------------
+ELOS = ("Ferro", "Bronze", "Prata", "Ouro", "Platina", "Diamante", "Mestre")
+DIVISOES = ("IV", "III", "II", "I")
+JANELA_DO_ELO = (60, 45, 30, 20, 15, 10, 5)  # minutos de tolerância para deitar depois da meta, por elo
+POSICAO_MESTRE = 24  # 6 elos de 4 divisões; o Mestre não tem divisões
+HORAS_PARA_VENCER = 7.0
+SERIE_VITORIAS, SERIE_DERROTAS = 2, 2  # série de promoção entre elos: melhor de 3
+
+
+def nome_do_elo(posicao):
+    if posicao >= POSICAO_MESTRE:
+        return "Mestre"
+    return f"{ELOS[posicao // 4]} {DIVISOES[posicao % 4]}"
+
+
+def elo_da_posicao(posicao):
+    return min(posicao // 4, len(ELOS) - 1)
+
+
+def resultado_da_noite(registro, deitar_meta, elo):
+    """'vitoria' se deitou dentro da janela do elo E dormiu o mínimo; 'empate' se cumpriu só uma das duas; senão 'derrota'."""
+    atraso = (minutos_de(registro["deitou"]) - minutos_de(deitar_meta) + 720) % 1440 - 720
+    na_hora = atraso <= JANELA_DO_ELO[elo]
+    dormiu = horas_de_sono(registro) >= HORAS_PARA_VENCER
+    return "vitoria" if na_hora and dormiu else "empate" if na_hora or dormiu else "derrota"
+
+
+def ranqueada(sono, deitar_meta):
+    """Reconstrói a fila: devolve o estado final e uma entrada por noite, em ordem."""
+    posicao, pdl, serie, sequencia = 0, 0, None, 0
+    vitorias = derrotas = 0
+    partidas = []
+    for dia in sorted(sono):
+        registro = sono[dia]
+        antes = posicao
+        elo = elo_da_posicao(posicao)
+        resultado = resultado_da_noite(registro, deitar_meta, elo)
+        entrada = {"dia": dia, "resultado": resultado, "janela": JANELA_DO_ELO[elo], "delta": 0, "antes": nome_do_elo(antes),
+                   "promoveu": False, "novo_elo": False, "rebaixou": False, "serie_vencida": False, "serie_perdida": False}
+        if resultado == "vitoria":
+            vitorias += 1
+            ganho = 20 + min(15, 5 * sequencia) + (3 if registro.get("qualidade", 3) >= 4 else 0)
+            sequencia += 1
+        elif resultado == "derrota":
+            derrotas += 1
+            ganho = -(12 + 2 * elo)
+            sequencia = 0
+        else:
+            ganho, sequencia = 0, 0
+        if serie is not None:  # série de promoção: vale a campanha, não os PDL
+            if resultado == "vitoria":
+                serie[0] += 1
+            elif resultado == "derrota":
+                serie[1] += 1
+            entrada["delta"] = 0
+            if serie[0] >= SERIE_VITORIAS:
+                posicao, pdl, serie = posicao + 1, 0, None
+                entrada.update(promoveu=True, novo_elo=True, serie_vencida=True)
+            elif serie[1] >= SERIE_DERROTAS:
+                pdl, serie = 75, None
+                entrada["serie_perdida"] = True
+        else:
+            entrada["delta"] = ganho
+            pdl += ganho
+            if posicao >= POSICAO_MESTRE:
+                pdl = max(0, pdl)
+            elif pdl >= 100:
+                if posicao % 4 == 3:  # a última divisão do elo abre a série
+                    pdl, serie = 100, [0, 0]
+                else:
+                    posicao, pdl = posicao + 1, pdl - 100
+                    entrada["promoveu"] = True
+            elif pdl < 0:
+                if posicao % 4 != 0:  # cai de divisão; no começo do elo não se rebaixa
+                    posicao, pdl = posicao - 1, 75
+                    entrada["rebaixou"] = True
+                else:
+                    pdl = 0
+        entrada.update(depois=nome_do_elo(posicao), pdl=pdl)
+        partidas.append(entrada)
+    return {"posicao": posicao, "pdl": pdl, "serie": serie, "sequencia": sequencia, "vitorias": vitorias,
+            "derrotas": derrotas, "nome": nome_do_elo(posicao), "elo": elo_da_posicao(posicao),
+            "janela": JANELA_DO_ELO[elo_da_posicao(posicao)], "partidas": partidas}
+
+
+def premio_da_partida(entrada, elo):
+    """Quanto a noite paga: vitória e promoção valem mais a cada elo. Devolve {"moedas","cristais","fichas","passe"}."""
+    paga = {"moedas": 0, "cristais": 0, "fichas": 0, "passe": 0}
+    if entrada["resultado"] == "vitoria":
+        paga["moedas"], paga["passe"] = 10 + 6 * elo, 30
+    elif entrada["resultado"] == "empate":
+        paga["moedas"] = 3
+    if entrada["promoveu"] and not entrada["novo_elo"]:
+        paga["cristais"] += 15 + 5 * elo
+    if entrada["novo_elo"]:
+        paga["cristais"] += 40 + 20 * elo
+        paga["fichas"] += 1 + elo // 2
+    return paga
+
+
+def pagar_noites(loja, sono, deitar_meta, hoje):
+    """Paga cada noite uma única vez (guarda o dia em loja['ranque']['pagos']). Devolve o que a noite de hoje rendeu."""
+    if "ranque" not in loja:  # na primeira vez o histórico antigo já conta no elo, mas não paga retroativo
+        loja["ranque"] = {"pagos": [d for d in sono if d != hoje.isoformat()]}
+    estado_ = loja["ranque"]
+    fila = ranqueada(sono, deitar_meta)
+    de_hoje = None
+    for entrada in fila["partidas"]:
+        if entrada["dia"] not in estado_["pagos"]:
+            paga = premio_da_partida(entrada, elo_da_posicao(posicao_por_nome(entrada["antes"])))
+            for tipo in ("moedas", "cristais", "fichas"):
+                if paga[tipo]:
+                    dar(loja, tipo, paga[tipo])
+            if paga["passe"]:
+                loja.setdefault("passe", {}).setdefault(entrada["dia"][:7], {})["bonus"] = \
+                    loja.get("passe", {}).get(entrada["dia"][:7], {}).get("bonus", 0) + paga["passe"]
+            estado_["pagos"].append(entrada["dia"])
+            if entrada["dia"] == hoje.isoformat():
+                de_hoje = {**entrada, "paga": paga}
+    return fila, de_hoje
+
+
+CORES_DOS_ELOS = ((0.50, 0.46, 0.44), (0.72, 0.45, 0.25), (0.72, 0.76, 0.80), (0.95, 0.76, 0.28), (0.35, 0.78, 0.74),
+                  (0.55, 0.65, 0.98), (0.80, 0.45, 0.95))
+
+
+def resumo_da_ranqueada(sono, deitar_meta):
+    f = ranqueada(sono, deitar_meta)
+    linhas = [f"Ranqueada do sono: {f['nome']} · {f['pdl']} PDL · {f['vitorias']}V {f['derrotas']}D"]
+    if f["serie"]:
+        v, d = f["serie"]
+        linhas.append(f"SÉRIE DE PROMOÇÃO: {v} de {SERIE_VITORIAS} vitórias ({d} derrota(s)). Vença a próxima noite!")
+    elif f["posicao"] >= POSICAO_MESTRE:
+        linhas.append("Você está no topo: Mestre.")
+    else:
+        linhas.append(f"Para vencer: deitar até {JANELA_DO_ELO[f['elo']]} min depois das {deitar_meta} e dormir {HORAS_PARA_VENCER:g} h ou mais.")
+    if f["sequencia"] > 1:
+        linhas.append(f"Sequência de {f['sequencia']} vitórias: a próxima vale +{min(15, 5 * f['sequencia'])} PDL de bônus.")
+    recentes = "".join({"vitoria": "V ", "empate": "E ", "derrota": "D "}[p["resultado"]] for p in f["partidas"][-8:])
+    if recentes:
+        linhas.append("Últimas: " + recentes.strip())
+    return linhas, f
+
+
+def desenhar_elo(cr, posicao, largura, altura):
+    """O brasão do elo: escudo na cor do metal, com o número da divisão."""
+    cor = CORES_DOS_ELOS[elo_da_posicao(posicao)]
+    cx, topo = largura / 2, 3
+    cr.move_to(cx, topo)
+    cr.line_to(largura - 6, topo + 6)
+    cr.line_to(largura - 8, altura * 0.62)
+    cr.curve_to(largura - 10, altura * 0.85, cx + 6, altura - 4, cx, altura - 2)
+    cr.curve_to(cx - 6, altura - 4, 10, altura * 0.85, 8, altura * 0.62)
+    cr.line_to(6, topo + 6)
+    cr.close_path()
+    cr.set_source_rgb(*cor)
+    cr.fill_preserve()
+    cr.set_source_rgba(0.2, 0.13, 0.12, 0.95)
+    cr.set_line_width(2)
+    cr.stroke()
+    cr.set_source_rgba(1, 1, 1, 0.35)
+    cr.move_to(cx, topo + 4)
+    cr.line_to(cx, altura - 8)
+    cr.set_line_width(1.5)
+    cr.stroke()
+    cr.set_source_rgb(0.15, 0.1, 0.08)
+    cr.select_font_face("sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    cr.set_font_size(15)
+    texto = "M" if posicao >= POSICAO_MESTRE else DIVISOES[posicao % 4]
+    ext = cr.text_extents(texto)
+    cr.move_to(cx - ext.x_advance / 2, altura * 0.52)
+    cr.show_text(texto)
+
+
+def posicao_por_nome(nome):
+    if nome == "Mestre":
+        return POSICAO_MESTRE
+    elo, divisao = nome.split()
+    return ELOS.index(elo) * 4 + DIVISOES.index(divisao)
+
+
+def texto_da_partida(entrada):
+    """A linha de resultado, no tom de fim de partida."""
+    sinal = {"vitoria": "VITÓRIA", "empate": "EMPATE", "derrota": "DERROTA"}[entrada["resultado"]]
+    partes = [f"{sinal} {entrada['delta']:+d} PDL" if entrada["delta"] else sinal]
+    if entrada["novo_elo"]:
+        partes.append(f"PROMOVIDO a {entrada['depois']}!")
+    elif entrada["promoveu"]:
+        partes.append(f"subiu para {entrada['depois']}")
+    elif entrada["rebaixou"]:
+        partes.append(f"caiu para {entrada['depois']}")
+    elif entrada["serie_perdida"]:
+        partes.append("série de promoção perdida")
+    else:
+        partes.append(f"{entrada['depois']} · {entrada['pdl']} PDL")
+    paga = entrada.get("paga")
+    if paga:
+        extra = [f"+{paga[t]} {n}" for t, n in (("moedas", "moedas"), ("cristais", "cristais"), ("fichas", "ficha(s)")) if paga[t]]
+        if extra:
+            partes.append(", ".join(extra))
+    return " · ".join(partes)
+
+
 def divida_de_sono(sono, hoje, alvo=8.0, dias=7):
     """Horas que faltaram, somadas nas noites registradas dos últimos `dias` dias."""
     total = 0.0
@@ -4427,7 +4634,11 @@ def anotar_sono(hoje, deitou, acordou, qualidade=3):
     eventos = carregar()
     marcou = marcar_sono_na_agenda(eventos, hoje, horas)
     salvar(eventos)
-    return f"Sono registrado: {horas:.1f} h." + (" Quest de saúde concluída." if marcou else "")
+    loja = carregar_loja()
+    _, noite = pagar_noites(loja, sono, carregar_estudo()["deitar"], hoje)
+    salvar_loja(loja)
+    return (f"Sono registrado: {horas:.1f} h." + (" Quest de saúde concluída." if marcou else "")
+            + (" " + texto_da_partida(noite) if noite else ""))
 
 
 def ciclo_de_estudo(historico, estudo, estado_do_ciclo, hoje):
@@ -5460,6 +5671,17 @@ class Janela(Gtk.ApplicationWindow):
             self.balao_sono.remove(filho)
         estudo, hoje = carregar_estudo(), date.today()
         caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=360)
+        linhas_, fila = resumo_da_ranqueada(ler_json(SONO, {}), estudo["deitar"])
+        topo = Gtk.Box(spacing=10)
+        brasao = Gtk.DrawingArea(width_request=48, height_request=54)
+        brasao.connect("draw", lambda w, cr: desenhar_elo(cr, fila["posicao"], 48, 54) or False)
+        topo.pack_start(brasao, False, False, 0)
+        textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        textos.pack_start(rotulo(linhas_[0], "hora", wrap=True, max_width_chars=36), False, False, 0)
+        for linha_ in linhas_[1:]:
+            textos.pack_start(rotulo(linha_, "apagado", wrap=True, max_width_chars=36), False, False, 0)
+        topo.pack_start(textos, True, True, 0)
+        caixa.pack_start(topo, False, False, 0)
         for linha_ in resumo_do_sono(hoje):
             caixa.pack_start(rotulo(linha_, "apagado", wrap=True, max_width_chars=44), False, False, 0)
         caixa.pack_start(rotulo("Anotar a noite que passou", "hora"), False, False, 4)

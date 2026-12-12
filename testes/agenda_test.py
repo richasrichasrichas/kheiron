@@ -2026,6 +2026,92 @@ class PasseMissoesESorte(unittest.TestCase):
         self.assertGreaterEqual(j["moedas"], 100)
 
 
+class RanqueadaDoSono(unittest.TestCase):
+    def noites(self, *regs):
+        """regs: (deitou, acordou, qualidade) por dia consecutivo."""
+        return {(date(2026, 1, 1) + timedelta(n)).isoformat(): {"deitou": d, "acordou": w, "qualidade": q}
+                for n, (d, w, q) in enumerate(regs)}
+
+    VENCE = ("23:00", "07:00", 3)   # na hora e 8 h
+    EMPATA = ("23:00", "05:00", 3)  # na hora, mas 6 h
+    PERDE = ("02:00", "07:00", 3)   # tarde (3 h de atraso) e 5 h
+
+    def test_resultados_dependem_da_janela_do_elo(self):
+        r = {"deitou": "23:50", "acordou": "07:50", "qualidade": 3}
+        self.assertEqual(a.resultado_da_noite(r, "23:00", 0), "vitoria")  # 50 min cabem na janela de 60 do Ferro
+        self.assertEqual(a.resultado_da_noite(r, "23:00", 3), "empate")   # no Ouro a janela é de 20 min: mais difícil
+        self.assertEqual(a.resultado_da_noite({"deitou": "02:00", "acordou": "07:00"}, "23:00", 0), "derrota")
+
+    def test_vitoria_da_pdl_com_bonus_de_sequencia_e_nota(self):
+        f = a.ranqueada(self.noites(self.VENCE, ("23:00", "07:00", 5), self.VENCE), "23:00")
+        self.assertEqual([p["delta"] for p in f["partidas"]], [20, 25 + 3, 30])
+        self.assertEqual(f["sequencia"], 3)
+
+    def test_derrota_tira_pdl_e_nao_rebaixa_no_inicio_do_elo(self):
+        f = a.ranqueada(self.noites(self.VENCE, self.PERDE, self.PERDE), "23:00")
+        self.assertEqual(f["pdl"], 0)
+        self.assertEqual(f["nome"], "Ferro IV")
+
+    def test_sobe_de_divisao_e_abre_serie_no_fim_do_elo(self):
+        regs = [self.VENCE] * 20
+        f = a.ranqueada(self.noites(*regs), "23:00")
+        self.assertGreater(f["posicao"], 0)
+        # forçar a série: posição 3 (Ferro I) com 100 PDL
+        f = a.ranqueada(self.noites(*[self.VENCE] * 40), "23:00")
+        series = [p for p in f["partidas"] if p["serie_vencida"]]
+        self.assertTrue(series)
+        self.assertTrue(series[0]["novo_elo"])
+        self.assertEqual(series[0]["depois"].split()[0], "Bronze")
+
+    def test_serie_perdida_volta_para_75(self):
+        regs = [self.VENCE] * 30
+        base = a.ranqueada(self.noites(*regs), "23:00")
+        while not base["serie"]:
+            regs.append(self.VENCE)
+            base = a.ranqueada(self.noites(*regs), "23:00")
+        perdida = a.ranqueada(self.noites(*regs, self.PERDE, self.PERDE), "23:00")
+        self.assertIsNone(perdida["serie"])
+        self.assertEqual(perdida["pdl"], 75)
+        self.assertEqual(perdida["posicao"], base["posicao"])
+
+    def test_rebaixa_de_divisao_quando_pdl_zera(self):
+        regs = [self.VENCE] * 8 + [self.PERDE] * 6
+        f = a.ranqueada(self.noites(*regs), "23:00")
+        self.assertTrue(any(p["rebaixou"] for p in f["partidas"]) or f["posicao"] == 0)
+
+    def test_premio_cresce_com_o_elo_e_paga_so_uma_vez(self):
+        e = {"resultado": "vitoria", "promoveu": False, "novo_elo": False}
+        self.assertLess(a.premio_da_partida(e, 0)["moedas"], a.premio_da_partida(e, 5)["moedas"])
+        promo = {"resultado": "vitoria", "promoveu": True, "novo_elo": True}
+        self.assertGreater(a.premio_da_partida(promo, 3)["cristais"], a.premio_da_partida(promo, 0)["cristais"])
+        loja = {}
+        sono = self.noites(self.VENCE)
+        dia = date(2026, 1, 1)
+        _, noite = a.pagar_noites(loja, sono, "23:00", dia)
+        moedas = a.extras_da(loja)["moedas"]
+        self.assertGreater(moedas, 0)
+        _, de_novo = a.pagar_noites(loja, sono, "23:00", dia)
+        self.assertIsNone(de_novo)  # já pago
+        self.assertEqual(a.extras_da(loja)["moedas"], moedas)
+        self.assertIn("VITÓRIA", a.texto_da_partida(noite))
+
+    def test_historico_antigo_nao_paga_retroativo(self):
+        sono = self.noites(self.VENCE, self.VENCE, self.VENCE)
+        loja = {}
+        a.pagar_noites(loja, sono, "23:00", date(2026, 1, 3))
+        self.assertEqual(a.extras_da(loja)["moedas"], 10)  # só a noite de hoje
+
+    def test_nomes_e_posicoes_batem(self):
+        for pos in range(a.POSICAO_MESTRE + 1):
+            self.assertEqual(a.posicao_por_nome(a.nome_do_elo(pos)), pos)
+
+    def test_brasao_desenha(self):
+        import cairo
+        cr = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 48, 54))
+        for pos in (0, 7, 24):
+            a.desenhar_elo(cr, pos, 48, 54)
+
+
 class BencaoSomELimite(unittest.TestCase):
     def test_bencao_uma_por_dia(self):
         loja = {}

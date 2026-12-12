@@ -264,3 +264,15 @@ grandes, contorno, brilho e emblema de elemento, faíscas). Desbloqueio por marc
   progresso sempre visível (passe, vínculo, barra de XP) e o companheiro que reage a você.
 - **Fim do dia (segurança por desenho):** o SHARP-G-R lista "sem ponto final" e login repetido como fatores de risco. Por isso há
   "Dia completo" ao resgatar as 3 missões e um teto de 30 invocações por dia (`INVOCACOES_POR_DIA`).
+
+## Ranqueada do sono
+
+Cada noite registrada (botão Sono) é uma partida contra a sua própria meta de deitar (`deitar` no estudo, 23:00 por padrão).
+- **Vitória:** deitou dentro da janela do seu elo **e** dormiu 7 h ou mais. **Empate:** cumpriu só uma das duas. **Derrota:** nenhuma.
+- **Dificuldade sobe com o elo:** a janela encolhe (Ferro 60 min, Bronze 45, Prata 30, Ouro 20, Platina 15, Diamante 10, Mestre 5),
+  a derrota dói mais e a vitória e a promoção pagam mais (moedas, cristais e fichas).
+- **PDL:** vitória +20, mais bônus de sequência (até +15) e +3 com sono nota 4 ou 5; derrota -(12 + 2 por elo). 100 PDL sobe de
+  divisão (IV, III, II, I); ao fim do elo abre uma **série de promoção** (2 vitórias antes de 2 derrotas, empate não conta).
+  Série perdida volta para 75 PDL. Mestre não tem divisões.
+- **Sem decaimento:** noite sem registro não é partida e não tira PDL. O estado é recalculado do `sono.json`.
+- Ajustes: `JANELA_DO_ELO`, `HORAS_PARA_VENCER`, `premio_da_partida` em `bin/agenda`.
