@@ -3583,13 +3583,13 @@ class Grafico(Gtk.DrawingArea):
         super().__init__(has_tooltip=True)
         self.titulo, self.tipo, self.dados = titulo, tipo, dados
         self.maximo = maximo or max((v for _, v in dados), default=1) or 1
-        altura = 40 + (22 * len(dados) if tipo == "horizontal" else 150)
+        altura = 44 + (24 * len(dados) if tipo == "horizontal" else 160)
         self.set_size_request(360, altura)
         self.connect("draw", self.desenhar)
         self.connect("query-tooltip", self.dica)
         self.area = (0, 0, 0, 0)
 
-    def texto(self, cr, x, y, texto, tamanho=11, direita=False, centro=False, cor=None):
+    def texto(self, cr, x, y, texto, tamanho=13, direita=False, centro=False, cor=None):
         cr.set_source_rgb(*(cor or self.TEXTO))
         cr.select_font_face("sans-serif")
         cr.set_font_size(tamanho)
@@ -3599,22 +3599,24 @@ class Grafico(Gtk.DrawingArea):
 
     def desenhar(self, _, cr):
         largura, altura = self.get_allocated_width(), self.get_allocated_height()
-        self.texto(cr, 4, 14, self.titulo, 12, cor=self.DESTAQUE)
+        self.texto(cr, 4, 16, self.titulo, 14, cor=self.DESTAQUE)
         n = len(self.dados)
         if self.tipo == "horizontal":
-            rotulos = max(cr.text_extents(nome).x_advance for nome, _ in self.dados) if n else 0
-            x0, topo, passo = 8 + min(rotulos, 160), 28, 22
+            cr.select_font_face("sans-serif")
+            cr.set_font_size(13)
+            rotulos = max(cr.text_extents(nome[:24]).x_advance for nome, _ in self.dados) if n else 0
+            x0, topo, passo = 8 + min(rotulos, 190), 32, 24
             util = max(40, largura - x0 - 50)
             self.area = (x0, topo, util, passo * n)
             for i, (nome, valor) in enumerate(self.dados):
                 y = topo + i * passo
-                self.texto(cr, x0 - 6, y + 13, nome[:24], direita=True)
+                self.texto(cr, x0 - 6, y + 15, nome[:24], direita=True)
                 cr.set_source_rgba(*self.BARRA, 0.9)
-                cr.rectangle(x0, y + 3, max(2, util * valor / self.maximo) if valor else 0, 14)
+                cr.rectangle(x0, y + 4, max(2, util * valor / self.maximo) if valor else 0, 14)
                 cr.fill()
-                self.texto(cr, x0 + max(2, util * valor / self.maximo if valor else 0) + 6, y + 14, f"{valor:g}")
+                self.texto(cr, x0 + max(2, util * valor / self.maximo if valor else 0) + 6, y + 16, f"{valor:g}")
             return
-        esquerda, topo, base = 8, 28, altura - 22
+        esquerda, topo, base = 8, 32, altura - 26
         util, alto = largura - esquerda - 8, base - topo
         self.area = (esquerda, topo, util, alto)
         cr.set_source_rgba(*self.TEXTO, 0.25)
@@ -3634,7 +3636,7 @@ class Grafico(Gtk.DrawingArea):
                 cr.fill()
             pontos.append((x + passo / 2, base - h))
             if i % max(1, n // 6) == 0:
-                self.texto(cr, x + passo / 2, base + 15, nome, 9, centro=True)
+                self.texto(cr, x + passo / 2, base + 18, nome, 13, centro=True)
         if self.tipo == "linha":
             cr.set_source_rgb(*self.DESTAQUE)
             cr.set_line_width(2)
@@ -3644,7 +3646,7 @@ class Grafico(Gtk.DrawingArea):
             for x, y in pontos:
                 cr.arc(x, y, 3, 0, 2 * math.pi)
                 cr.fill()
-        self.texto(cr, esquerda + util, 14, f"máx. {self.maximo:g}", 9, direita=True)
+        self.texto(cr, esquerda + util, 16, f"máx. {self.maximo:g}", 13, direita=True)
 
     def dica(self, _, x, y, modo, tip):
         e, t, u, a = self.area
@@ -6016,7 +6018,7 @@ class Radar(Gtk.DrawingArea):
             ancora_y = 1 if vertical < -0.9 else 0 if vertical > 0.9 else 0.5
             cr.set_source_rgb(0.96, 0.93, 0.85)
             self.texto(cr, x, y, f"<span foreground='#e6c88a' size='xx-large'><b>{valor}</b></span>\n"
-                                 f"<span size='small' foreground='#cbbd9f'>{nome}</span>", ancora_x, ancora_y)
+                                 f"<span size='9750' foreground='#cbbd9f'>{nome}</span>", ancora_x, ancora_y)
         return False
 
 
@@ -6393,13 +6395,13 @@ class Ficha(Gtk.Window):
         figura = imagem_do_icone(icone, 36, next((c for c in classes if c in COR_DA_RARIDADE), None))
         figura.set_opacity(0.30 if "vazio" in classes else 1)
         dentro.pack_start(figura, False, False, 0)
-        dentro.pack_start(Gtk.Label(use_markup=True, label=f"<span size='7800'>{GLib.markup_escape_text(nome)}</span>",
+        dentro.pack_start(Gtk.Label(use_markup=True, label=f"<span size='9750'>{GLib.markup_escape_text(nome)}</span>",
                                     ellipsize=Pango.EllipsizeMode.END, max_width_chars=18), False, False, 0)
         if rodape:
             dentro.pack_start(Gtk.Label(use_markup=True,
-                                        label=f"<span size='7800' foreground='#e6c88a'>{rodape}</span>"), False, False, 0)
+                                        label=f"<span size='9750' foreground='#e6c88a'>{rodape}</span>"), False, False, 0)
         botao.add(dentro)
-        botao.set_size_request(108, 78)
+        botao.set_size_request(124, 88)
         if ao_clicar:
             botao.connect("clicked", lambda *_: ao_clicar())
         if ao_devolver:
@@ -6760,7 +6762,7 @@ class Ficha(Gtk.Window):
                               False, False, 0)
         gostos = preferencias(p, "gostos")
         if gostos:
-            cartao.pack_start(rotulo("Gosta de: " + ", ".join(gostos.values()), wrap=True,
+            cartao.pack_start(rotulo("Gosta de: " + ", ".join(v.strip(" ,") for v in gostos.values() if v.strip(" ,")), wrap=True,
                                     max_width_chars=70), False, False, 0)
 
         botoes, feitas = Gtk.Box(spacing=4), p["feitas"].get(hoje.isoformat(), [])
@@ -6771,7 +6773,7 @@ class Ficha(Gtk.Window):
                 i, lambda q: registrar_contato(q, a, date.today())))
             botoes.pack_start(botao, False, False, 0)
         if feitas:
-            desfazer = Gtk.Button(label="↶", tooltip_text="Desfazer o que foi marcado hoje")
+            desfazer = Gtk.Button(label="Desfazer", tooltip_text="Desfazer o que foi marcado hoje")
             desfazer.connect("clicked", lambda _, i=p["id"]: self.mexer_pessoa(
                 i, lambda q: desfazer_contatos(q, date.today())))
             botoes.pack_end(desfazer, False, False, 0)
@@ -6802,6 +6804,8 @@ class Ficha(Gtk.Window):
         salvar_.connect("clicked", lambda *_: self.gravar_pessoa())
         self.nome_pessoa.connect("activate", lambda *_: self.gravar_pessoa())
         caixa.pack_start(salvar_, False, False, 4)
+        self.recado_pessoa = rotulo("", "apagado", wrap=True, max_width_chars=26)
+        caixa.pack_start(self.recado_pessoa, False, False, 0)
         caixa.pack_start(rotulo("Clique no nome de alguém para abrir o perfil.", "apagado", wrap=True,
                                 max_width_chars=24), False, False, 8)
         return caixa
@@ -6865,7 +6869,7 @@ class Ficha(Gtk.Window):
             grade, valores = Gtk.Grid(column_spacing=8, row_spacing=2), preferencias(p, lado)
             grade.get_style_context().add_class("compacto")  # nove linhas sem passar da janela
             for n, (chave, (nome, exemplo)) in enumerate(CATEGORIAS_DE_GOSTO.items()):
-                campo = Gtk.Entry(text=valores.get(chave, ""), placeholder_text=exemplo, width_chars=12, hexpand=True)
+                campo = Gtk.Entry(text=valores.get(chave, ""), placeholder_text=exemplo, width_chars=20, hexpand=True)
                 campo.connect("changed", lambda c: c.set_tooltip_text(c.get_text()))
                 campo.set_tooltip_text(campo.get_text())
                 grade.attach(rotulo(nome, "apagado"), 0, n, 1, 1)
@@ -6880,13 +6884,14 @@ class Ficha(Gtk.Window):
         sobre.pack_start(self.lados, False, False, 4)
         linha_(sobre, "personalidade", "Personalidade percebida", "ex.: tímida, intensa, brincalhona")
         bloco(sobre, "observacoes", "Observações importantes")
+        sobre.set_size_request(430, -1)  # as linhas de gosto são longas: texto inteiro à vista
         colunas.pack_start(sobre, True, True, 0)
 
         colunas.pack_start(self.coluna_de_presentes(p), True, True, 0)
         pagina.pack_start(colunas, True, True, 0)
 
         baixo = Gtk.Box(spacing=8)
-        salvar_ = Gtk.Button(label="Salvar")
+        salvar_ = botao_primario("Salvar")
         salvar_.connect("clicked", lambda *_: self.salvar_e_redesenhar())
         baixo.pack_start(salvar_, False, False, 0)
         self.aviso_do_perfil = rotulo("Também salva ao voltar ou fechar a janela.", "apagado")
@@ -6989,6 +6994,8 @@ class Ficha(Gtk.Window):
     def gravar_pessoa(self):
         nome = self.nome_pessoa.get_text().strip()
         if not nome:
+            dizer_erro(self.recado_pessoa, "dê um nome para cadastrar.")
+            self.nome_pessoa.grab_focus()
             return
         p = nova_pessoa(nome, self.laco.get_active_id(), date.today(), self.coracoes_iniciais.get_value_as_int(),
                         aniversario_na_agenda(self.dona.eventos, nome), circulo=self.circulo.get_active_id())
@@ -7689,7 +7696,7 @@ class Balanco(Gtk.Window):
         self.aviso = rotulo("", "apagado", wrap=True, max_width_chars=60)
         raiz.pack_start(self.aviso, False, False, 0)
         botoes = Gtk.Box(spacing=6)
-        salvar_ = Gtk.Button(label=self.BOTAO)
+        salvar_ = botao_primario(self.BOTAO)
         salvar_.connect("clicked", lambda *_: self.salvar())
         depois = Gtk.Button(label="Depois (30 min)")
         depois.connect("clicked", lambda *_: self.adiar())
