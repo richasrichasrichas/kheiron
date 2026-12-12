@@ -917,31 +917,31 @@ button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
 button.casa { padding: 2px; border-width: 2px; border-color: rgba(245,236,217,0.16); border-radius: 8px;
               background-color: rgba(0,0,0,0.42); }
-button.casa.branco { border-color: #d6cfc0; box-shadow: 0 0 9px rgba(214,207,192,0.55), inset 0 0 14px rgba(214,207,192,0.28); }
-button.casa.branco label { text-shadow: 0 0 5px rgba(214,207,192,0.95), 0 0 10px rgba(214,207,192,0.55), 0 1px 2px rgba(0,0,0,0.9); }
-button.casa.rosa { border-color: #d98ca6; box-shadow: 0 0 9px rgba(217,140,166,0.55), inset 0 0 14px rgba(217,140,166,0.28); }
-button.casa.rosa label { text-shadow: 0 0 5px rgba(217,140,166,0.95), 0 0 10px rgba(217,140,166,0.55), 0 1px 2px rgba(0,0,0,0.9); }
-button.casa.verde { border-color: #7fae6a; box-shadow: 0 0 9px rgba(127,174,106,0.55), inset 0 0 14px rgba(127,174,106,0.28); }
-button.casa.verde label { text-shadow: 0 0 5px rgba(127,174,106,0.95), 0 0 10px rgba(127,174,106,0.55), 0 1px 2px rgba(0,0,0,0.9); }
-button.casa.azul { border-color: #6f93b8; box-shadow: 0 0 9px rgba(111,147,184,0.55), inset 0 0 14px rgba(111,147,184,0.28); }
-button.casa.azul label { text-shadow: 0 0 5px rgba(111,147,184,0.95), 0 0 10px rgba(111,147,184,0.55), 0 1px 2px rgba(0,0,0,0.9); }
-button.casa.roxo { border-color: #a97fd0; box-shadow: 0 0 9px rgba(169,127,208,0.55), inset 0 0 14px rgba(169,127,208,0.28); }
-button.casa.roxo label { text-shadow: 0 0 5px rgba(169,127,208,0.95), 0 0 10px rgba(169,127,208,0.55), 0 1px 2px rgba(0,0,0,0.9); }
-button.casa.maldito { border-color: #b0473a; box-shadow: 0 0 9px rgba(176,71,58,0.55), inset 0 0 14px rgba(176,71,58,0.28); }
-button.casa.maldito label { text-shadow: 0 0 5px rgba(176,71,58,0.95), 0 0 10px rgba(176,71,58,0.55), 0 1px 2px rgba(0,0,0,0.9); }
+button.casa.branco { border-color: #d6cfc0; box-shadow: 0 0 5px rgba(214,207,192,0.28); }
+button.casa.branco label { text-shadow: 0 0 4px rgba(214,207,192,0.4), 0 1px 2px rgba(0,0,0,0.8); }
+button.casa.rosa { border-color: #d98ca6; box-shadow: 0 0 5px rgba(217,140,166,0.28); }
+button.casa.rosa label { text-shadow: 0 0 4px rgba(217,140,166,0.4), 0 1px 2px rgba(0,0,0,0.8); }
+button.casa.verde { border-color: #7fae6a; box-shadow: 0 0 5px rgba(127,174,106,0.28); }
+button.casa.verde label { text-shadow: 0 0 4px rgba(127,174,106,0.4), 0 1px 2px rgba(0,0,0,0.8); }
+button.casa.azul { border-color: #6f93b8; box-shadow: 0 0 5px rgba(111,147,184,0.28); }
+button.casa.azul label { text-shadow: 0 0 4px rgba(111,147,184,0.4), 0 1px 2px rgba(0,0,0,0.8); }
+button.casa.roxo { border-color: #a97fd0; box-shadow: 0 0 5px rgba(169,127,208,0.28); }
+button.casa.roxo label { text-shadow: 0 0 4px rgba(169,127,208,0.4), 0 1px 2px rgba(0,0,0,0.8); }
+button.casa.maldito { border-color: #b0473a; box-shadow: 0 0 5px rgba(176,71,58,0.28); }
+button.casa.maldito label { text-shadow: 0 0 4px rgba(176,71,58,0.4), 0 1px 2px rgba(0,0,0,0.8); }
 box.vitrine { padding: 5px; border: 2px solid rgba(245,236,217,0.16); border-radius: 8px; background-color: rgba(0,0,0,0.42); }
-box.vitrine.branco { border-color: #d6cfc0; box-shadow: 0 0 9px rgba(214,207,192,0.55), inset 0 0 14px rgba(214,207,192,0.28); }
-box.vitrine.branco label.nome-item { text-shadow: 0 0 5px rgba(214,207,192,0.95), 0 0 10px rgba(214,207,192,0.55), 0 1px 2px rgba(0,0,0,0.9); }
-box.vitrine.rosa { border-color: #d98ca6; box-shadow: 0 0 9px rgba(217,140,166,0.55), inset 0 0 14px rgba(217,140,166,0.28); }
-box.vitrine.rosa label.nome-item { text-shadow: 0 0 5px rgba(217,140,166,0.95), 0 0 10px rgba(217,140,166,0.55), 0 1px 2px rgba(0,0,0,0.9); }
-box.vitrine.verde { border-color: #7fae6a; box-shadow: 0 0 9px rgba(127,174,106,0.55), inset 0 0 14px rgba(127,174,106,0.28); }
-box.vitrine.verde label.nome-item { text-shadow: 0 0 5px rgba(127,174,106,0.95), 0 0 10px rgba(127,174,106,0.55), 0 1px 2px rgba(0,0,0,0.9); }
-box.vitrine.azul { border-color: #6f93b8; box-shadow: 0 0 9px rgba(111,147,184,0.55), inset 0 0 14px rgba(111,147,184,0.28); }
-box.vitrine.azul label.nome-item { text-shadow: 0 0 5px rgba(111,147,184,0.95), 0 0 10px rgba(111,147,184,0.55), 0 1px 2px rgba(0,0,0,0.9); }
-box.vitrine.roxo { border-color: #a97fd0; box-shadow: 0 0 9px rgba(169,127,208,0.55), inset 0 0 14px rgba(169,127,208,0.28); }
-box.vitrine.roxo label.nome-item { text-shadow: 0 0 5px rgba(169,127,208,0.95), 0 0 10px rgba(169,127,208,0.55), 0 1px 2px rgba(0,0,0,0.9); }
-box.vitrine.maldito { border-color: #b0473a; box-shadow: 0 0 9px rgba(176,71,58,0.55), inset 0 0 14px rgba(176,71,58,0.28); }
-box.vitrine.maldito label.nome-item { text-shadow: 0 0 5px rgba(176,71,58,0.95), 0 0 10px rgba(176,71,58,0.55), 0 1px 2px rgba(0,0,0,0.9); }
+box.vitrine.branco { border-color: #d6cfc0; box-shadow: 0 0 5px rgba(214,207,192,0.28); }
+box.vitrine.branco label.nome-item { text-shadow: 0 0 4px rgba(214,207,192,0.4), 0 1px 2px rgba(0,0,0,0.8); }
+box.vitrine.rosa { border-color: #d98ca6; box-shadow: 0 0 5px rgba(217,140,166,0.28); }
+box.vitrine.rosa label.nome-item { text-shadow: 0 0 4px rgba(217,140,166,0.4), 0 1px 2px rgba(0,0,0,0.8); }
+box.vitrine.verde { border-color: #7fae6a; box-shadow: 0 0 5px rgba(127,174,106,0.28); }
+box.vitrine.verde label.nome-item { text-shadow: 0 0 4px rgba(127,174,106,0.4), 0 1px 2px rgba(0,0,0,0.8); }
+box.vitrine.azul { border-color: #6f93b8; box-shadow: 0 0 5px rgba(111,147,184,0.28); }
+box.vitrine.azul label.nome-item { text-shadow: 0 0 4px rgba(111,147,184,0.4), 0 1px 2px rgba(0,0,0,0.8); }
+box.vitrine.roxo { border-color: #a97fd0; box-shadow: 0 0 5px rgba(169,127,208,0.28); }
+box.vitrine.roxo label.nome-item { text-shadow: 0 0 4px rgba(169,127,208,0.4), 0 1px 2px rgba(0,0,0,0.8); }
+box.vitrine.maldito { border-color: #b0473a; box-shadow: 0 0 5px rgba(176,71,58,0.28); }
+box.vitrine.maldito label.nome-item { text-shadow: 0 0 4px rgba(176,71,58,0.4), 0 1px 2px rgba(0,0,0,0.8); }
 button.casa.vestido { background-color: rgba(230,200,138,0.30); }
 button.casa:hover { background-color: rgba(230,200,138,0.22); }
 .tabela { border: 1px solid rgba(245,236,217,0.18); border-radius: 8px; padding: 2px; }
@@ -3627,7 +3627,7 @@ def pixbuf_com_sombra(nome, tamanho, raridade):
     """O ícone com um brilho da cor da raridade atrás (a silhueta repetida em volta, esmaecendo)."""
     chave = (nome, tamanho, raridade)
     if chave not in _PIXBUFS:
-        base, folga = pixbuf_do_icone(nome, tamanho), max(3, tamanho // 6)
+        base, folga = pixbuf_do_icone(nome, tamanho), max(2, tamanho // 12)
         if base is None or raridade not in COR_DA_RARIDADE:
             _PIXBUFS[chave] = base
         else:
@@ -3643,7 +3643,7 @@ def pixbuf_com_sombra(nome, tamanho, raridade):
             for raio in range(folga, 0, -1):
                 for passo in range(16):
                     ang = passo * math.pi / 8
-                    c.set_source_rgba(r, g, b, 0.16 * (1 - raio / (folga + 1)) + 0.05)
+                    c.set_source_rgba(r, g, b, 0.07 * (1 - raio / (folga + 1)) + 0.03)
                     c.mask_surface(silhueta, math.cos(ang) * raio, math.sin(ang) * raio)
             Gdk.cairo_set_source_pixbuf(c, base, folga, folga)
             c.paint()
