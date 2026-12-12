@@ -252,3 +252,6 @@ grandes, contorno, brilho e emblema de elemento, faíscas). Desbloqueio por marc
   0,6% de render um de 5 estrelas (Selene, Ayame, Kaien, Alba) e 2,4% de 4 estrelas (Mirai, Hana, Ryo, Noir). Garantia de 5
   estrelas a cada 80 invocações sem um. Repetido vira 80 (4 estrelas) ou 400 (5 estrelas) cristais. O novo vira seu
   companheiro na hora; troque clicando no bichinho. Ajustes: `CHANCE_5`, `CHANCE_4`, `GARANTIA_5`.
+- **Vínculo:** o XP que você ganha com um companheiro ativo sobe o vínculo dele (nível 1 com 40 XP, nível 10 com 2200).
+  Cada nível paga cristais, e os níveis 3, 6 e 10 pagam 1 ficha. Ele comenta o que você faz num balão de fala e, de vez em
+  quando, puxa conversa. Cada personagem tem o seu vínculo; ver na lista de troca.

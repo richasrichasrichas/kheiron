@@ -5232,8 +5232,15 @@ class Janela(Gtk.ApplicationWindow):
         if ganho:
             self.mostrar_ganho(ganho)
             loja_ = carregar_loja()
-            if ficha_do_dia(loja_, date.today()):
-                salvar_loja(loja_)
+            ativo = pet_escolhido(loja_, getattr(self, "ultimo_j", None) or jogo(self.eventos, date.today(), loja_))
+            niveis = somar_vinculo(loja_, ativo, ganho["xp"])
+            deu_ficha = ficha_do_dia(loja_, date.today())
+            salvar_loja(loja_)
+            self.pet.falar(fala_do_pet("critico" if ganho["critico"] else "feito"))
+            if niveis:
+                n, tipo, qtd = niveis[-1]
+                self.pet.falar(f"Vínculo nível {n}! Ganhou {texto_da_recompensa(tipo, qtd)}.", 90)
+            if deu_ficha:
                 self.recado("Ficha do dia ganha! Gaste na Gacha (Ctrl+L).")
         for titulo, corpo in avisos + subidas(antes, jogo(self.eventos, date.today())):
             subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo])
@@ -5248,6 +5255,10 @@ class Janela(Gtk.ApplicationWindow):
         if ident != self.pet.ident:
             self.pet.ident = ident
         self.ultimo_j = j
+        vinc = carregar_loja().get("pet", {}).get("vinculo", {}).get(ident, 0)
+        nv = nivel_do_vinculo(vinc)
+        proximo = f"faltam {pontos_do_nivel_de_vinculo(nv + 1) - vinc} XP para o nível {nv + 1}" if nv < VINCULO_MAXIMO else "vínculo máximo"
+        self.pet.set_tooltip_text(f"{PETS[ident][0]} · vínculo {nv}/{VINCULO_MAXIMO} ({proximo}). Clique para trocar.")
 
     def abrir_pets(self, pet):
         j = getattr(self, "ultimo_j", None) or jogo(self.eventos, date.today(), carregar_loja())
@@ -5257,7 +5268,8 @@ class Janela(Gtk.ApplicationWindow):
         liberados = pets_liberados(j)
         for ident, (nome, como, *_) in PETS.items():
             tem = ident in liberados
-            botao = Gtk.Button(label=nome if tem else f"{nome}: {como}", sensitive=tem)
+            vinc = nivel_do_vinculo(carregar_loja().get("pet", {}).get("vinculo", {}).get(ident, 0))
+            botao = Gtk.Button(label=f"{nome} · vínculo {vinc}/{VINCULO_MAXIMO}" if tem else f"{nome}: {como}", sensitive=tem)
             botao.connect("clicked", lambda _, i=ident, p=pop: self.escolher_pet(i, p))
             caixa.pack_start(botao, False, False, 0)
         pop.add(caixa)
@@ -8203,6 +8215,52 @@ def novos_pets(loja, j):
     return novos
 
 
+# ---- vínculo: quanto mais você produz com o companheiro ao lado, mais ele gosta de você ----
+VINCULO_MAXIMO = 10
+
+
+def pontos_do_nivel_de_vinculo(n):
+    return 40 * n * (n + 1) // 2  # nível 1 com 40 de XP, nível 5 com 600, nível 10 com 2200
+
+
+def nivel_do_vinculo(pontos):
+    n = 0
+    while n < VINCULO_MAXIMO and pontos >= pontos_do_nivel_de_vinculo(n + 1):
+        n += 1
+    return n
+
+
+def premio_do_vinculo(n):
+    return ("fichas", 1) if n in (3, 6, 10) else ("cristais", 10 * n)
+
+
+def somar_vinculo(loja, ident, xp):
+    """Soma o XP ganho ao vínculo do companheiro ativo e paga cada nível alcançado. Devolve [(nível, tipo, qtd)]."""
+    vinculos = loja.setdefault("pet", {}).setdefault("vinculo", {})
+    antes = nivel_do_vinculo(vinculos.get(ident, 0))
+    vinculos[ident] = vinculos.get(ident, 0) + max(0, xp)
+    pagos = []
+    for n in range(antes + 1, nivel_do_vinculo(vinculos[ident]) + 1):
+        tipo, qtd = premio_do_vinculo(n)
+        dar(loja, tipo, qtd)
+        pagos.append((n, tipo, qtd))
+    return pagos
+
+
+FALAS = {  # o que cada tipo de companheiro diz; {n} é o seu nome
+    "feito": ["Mais uma! Você é demais.", "Isso, continua assim!", "Gostei de ver. De novo?", "Uma a menos na lista!"],
+    "critico": ["CRÍTICO! Eu vi!", "Uau, que golpe!"],
+    "ocioso": ["Que tal só cinco minutos?", "Estou aqui com você.", "Qual é a próxima tarefa?", "Bebe uma água!",
+               "Sem pressa, mas sem pausa longa também."],
+    "dormindo": ["zzz... descansa também..."],
+    "vinculo": ["Nosso vínculo subiu! Obrigado por estar comigo."],
+}
+
+
+def fala_do_pet(tipo, sorte=None):
+    return (sorte or random).choice(FALAS[tipo])
+
+
 CONTORNO = (0.20, 0.13, 0.12)
 
 
@@ -8283,11 +8341,15 @@ class PetDeMesa(Gtk.DrawingArea):
         self.altura_do_pulo, self.vel, self.parado, self.alvo = 0.0, 0.0, 0, None
         self.coracao = 0
         self.dormindo = False
+        self.fala, self.fala_ate = "", 0
         self.timer = GLib.timeout_add(70, self.tique)
 
     def mudar(self, ident):
         self.ident = ident
         self.pular()
+
+    def falar(self, texto, tempo=60):
+        self.fala, self.fala_ate = texto, self.t + tempo
 
     def pular(self, coracao=True):
         if self.altura_do_pulo == 0:
@@ -8308,6 +8370,8 @@ class PetDeMesa(Gtk.DrawingArea):
                 self.vel = 0
         if self.coracao:
             self.coracao -= 1
+        if not self.dormindo and self.t > self.fala_ate and random.random() < 0.0025:  # de vez em quando puxa conversa
+            self.falar(fala_do_pet("ocioso"), 70)
         if not self.dormindo:
             if self.parado:
                 self.parado -= 1
@@ -8694,6 +8758,23 @@ class PetDeMesa(Gtk.DrawingArea):
             cr.set_source_rgba(0.80, 0.66, 0.45, 0.5 + 0.5 * math.sin(self.t / 6))
             cr.move_to(self.x + 14, chao - 44 - (self.t % 20) / 3)
             cr.show_text("z")
+        if self.t < self.fala_ate and self.fala:  # o balão de fala
+            cr.set_font_size(11)
+            largura = cr.text_extents(self.fala).x_advance + 16
+            bx = min(max(self.x + 20, 4), max(self.get_allocated_width() - largura - 4, 4)) if self.get_allocated_width() else self.x + 20
+            by = 4
+            cr.new_sub_path()
+            for cx_, cy_, a0 in ((bx + largura - 8, by + 8, -0.5), (bx + largura - 8, by + 24, 0), (bx + 8, by + 24, 0.5), (bx + 8, by + 8, 1)):
+                cr.arc(cx_, cy_, 8, a0 * math.pi, (a0 + 0.5) * math.pi)
+            cr.close_path()
+            cr.set_source_rgba(1.0, 0.97, 0.90, 0.96)
+            cr.fill_preserve()
+            cr.set_source_rgba(*CONTORNO, 0.9)
+            cr.set_line_width(1.2)
+            cr.stroke()
+            cr.set_source_rgb(*CONTORNO)
+            cr.move_to(bx + 8, by + 20)
+            cr.show_text(self.fala)
         if self.coracao:
             cr.set_source_rgba(0.90, 0.35, 0.40, min(1, self.coracao / 6))
             cx, cy = self.x + 18, chao - pulo - pairar - 56 - (14 - self.coracao)

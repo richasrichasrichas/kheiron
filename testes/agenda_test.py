@@ -2077,6 +2077,17 @@ class Companheiros(unittest.TestCase):
         self.assertTrue(r["repetida"])
         self.assertEqual(a.extras_da(loja)["cristais"], a.CRISTAIS_DO_REPETIDO[5])
 
+    def test_vinculo_sobe_paga_uma_vez_e_tem_teto(self):
+        loja = {}
+        self.assertEqual(a.somar_vinculo(loja, "gato", 39), [])
+        self.assertEqual(a.somar_vinculo(loja, "gato", 1), [(1, "cristais", 10)])
+        pagos = a.somar_vinculo(loja, "gato", 10 ** 6)
+        self.assertEqual([n for n, *_ in pagos], list(range(2, a.VINCULO_MAXIMO + 1)))
+        self.assertEqual(a.somar_vinculo(loja, "gato", 100), [])  # já no máximo
+        self.assertEqual(a.nivel_do_vinculo(10 ** 9), a.VINCULO_MAXIMO)
+        self.assertEqual(a.extras_da(loja)["fichas"], 3)  # níveis 3, 6 e 10
+        self.assertEqual(a.somar_vinculo(loja, "raposa", 40), [(1, "cristais", 10)])  # cada um tem o seu
+
     def test_todos_os_pets_desenham_sem_erro(self):
         import cairo
         for ident in a.PETS:
@@ -2084,6 +2095,7 @@ class Companheiros(unittest.TestCase):
                 p = a.PetDeMesa(lambda *_: None)
                 a.GLib.source_remove(p.timer)
                 p.ident, p.dormindo, p.coracao, p.altura_do_pulo = ident, dormindo, 5, 3.0
+                p.falar("Mais uma! Você é demais.")
                 cr = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 200, 80))
                 p.desenhar(None, cr)
 
