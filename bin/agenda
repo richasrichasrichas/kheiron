@@ -388,7 +388,8 @@ LACOS = {"namorada": ("Namorada", 2, 12, ("Esfriando", "Distantes", "Juntos", "A
          "conhecido": ("Conhecido", 30, 2, ("Desconhecidos", "Rosto familiar", "Conhecidos", "Contatos", "Camaradas"))}
 # corações com que cada laço começa ao cadastrar (o resto do preset é o próprio LACOS: carência, perda por dia, fases)
 # de onde a pessoa vem na sua vida (independe do laço: uma colega de trabalho pode virar amiga)
-CIRCULOS = {"trabalho": "Trabalho", "faculdade": "Faculdade", "vida": "Vida", "familia": "Família",
+CIRCULOS = {"trabalho": "Trabalho", "faculdade": "Faculdade", "medio": "Ensino médio",
+            "fundamental": "Ensino fundamental", "vida": "Vida", "familia": "Família",
             "hobby": "Hobby e grupos", "online": "Online"}
 CORACOES_INICIAIS = {"namorada": 5, "familia": 5, "amigo": 3, "colega": 2, "conhecido": 1}
 CORACOES, PONTOS_DO_CORACAO = 10, 100
