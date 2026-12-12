@@ -1,9 +1,44 @@
-# agenda
+# Kheiron
 
-Agenda de tarefas em GTK com jogo (atributos, skills, ficha, loja, expedição), hábitos, pessoas e sincronização
-somente leitura com o Google Agenda. Um único script Python em `bin/agenda`.
+*Quíron, o centauro que treinava heróis.*
 
-Separada dos [dotfiles](https://github.com/richasrichasrichas/dotfiles) em 2026-12-11; o histórico dos commits foi preservado.
+Kheiron é a minha agenda. Começou como uma lista de tarefas e foi virando o lugar onde eu cuido do que importa:
+estudar, dormir, treinar, comer, ver as pessoas de quem gosto. Tudo roda numa janela só, no mesmo tom sépia do resto do meu
+desktop, e nada sai do meu computador.
+
+Lista de tarefas pura nunca funcionou comigo. O que funciona é ver a coisa andar. Por isso cada tarefa
+concluída rende XP, sobe uma skill, enche uma barra, às vezes dá um golpe crítico. É um jogo, mas o jogo só premia o que eu
+realmente fiz.
+
+> **Sobre o nome.** O programa ainda se chama `agenda` por dentro (comando, pastas de dados, repositório). Os exemplos abaixo
+> usam esses nomes porque são os que funcionam hoje.
+
+## O que tem aqui
+
+**O dia**
+- Tarefas com dificuldade, skill e atributo (`!m !d !e`, `#redes`, `@int`), eventos, hábitos diários com sequência e o botão que
+  sugere o que fazer agora.
+- Um aviso às 8h, 12h, 18h e 22h, para a agenda me cobrar em vez de esperar eu lembrar dela.
+- Leitura (só leitura) do Google Agenda: aniversários, feriados, compromissos.
+
+**O jogo**
+- 32 skills no estilo RuneScape, de 1 a 99, com árvores de talentos para estudar, praticar e revisar.
+- Ficha com seis atributos, equipamento, chefes, expedição, conquistas, passe de temporada e um gacha com companheiros e
+  personagens. Moedas e fichas só vêm de tarefas feitas, e há um teto diário de invocações. Isso é de propósito (veja
+  "Recompensa com base em pesquisa").
+- Elo geral: a sua posição, de Ferro a Mestre, comparada com a média mundial de sono e de atividade física.
+
+**O corpo**
+- **Sono:** dívida da semana, carga do dia e a noite anotada em segundos.
+- **Treino:** aeróbico com ritmo e FC, e força com volume, carga máxima, 1RM estimado, recordes e sugestão de carga. Há uma base de
+  880 exercícios e modelos para não digitar o mesmo treino toda vez.
+- **Dieta:** a tabela TACO, com calorias e macros.
+- **Corpo:** todas as medidas de antropometria, composição corporal, gasto calórico estimado pela fórmula e, com o tempo, o
+  gasto real medido pelo seu peso e pelo que você comeu.
+
+**As pessoas**
+- Um "dating sim" de gente real: namorada, família e amigos têm corações que sobem quando eu registro contato e caem quando eu
+  sumo. Perfil com aniversário, gostos e ideias de presente.
 
 ## Instalar
 
@@ -12,13 +47,47 @@ git clone git@github.com:richasrichasrichas/agenda.git ~/agenda
 ~/agenda/instalar.sh
 ```
 
-Isso liga `agenda` e `agenda-google` em `~/.local/bin` e ativa os timers `agenda-cobranca` e `agenda-google`
-(unidades em `systemd/`, ligadas em `~/.config/systemd/user/`). Os dados ficam fora do repositório:
-`~/.local/share/agenda/` (base, loja, pessoas, progresso) e `~/.local/state/agenda/` (Google).
+O script cria os comandos `agenda` e `agenda-google` em `~/.local/bin` e liga os timers de cobrança e de sincronização com o
+Google. Pode rodar de novo quando quiser, sem estragar nada. Precisa de Python 3 com GTK 3 (`python-gobject`). O atalho que eu
+uso é Super+A no Hyprland.
 
-Estrutura: `bin/` (programas e árvores de talentos), `systemd/` (timers), `testes/` (`python3 testes/agenda_test.py`), `instalar.sh`.
+Os seus dados ficam fora do repositório, em `~/.local/share/agenda/`, com backup diário em
+`~/.local/share/agenda-backups/`. Para desligar os avisos: `systemctl --user disable --now agenda-cobranca.timer`.
 
-## Uso
+## Primeiros passos
+
+1. Abra a agenda e escreva uma tarefa: `estudar cálculo !m #matemática @int`.
+2. Conclua. Veja o XP entrar, a skill subir e o placar mexer.
+3. Aperte Ctrl+F para ver a ficha, Ctrl+B para os hábitos, Ctrl+T para o treino e Ctrl+M para o corpo.
+4. Se travar, o botão de dado (Ctrl+G) escolhe uma tarefa por você.
+
+Na aba Ajuda de dentro do app, cada tela tem uma explicação curta.
+
+## Para quem for mexer no código
+
+É um arquivo só, `bin/agenda`, em Python com GTK 3. Os testes rodam sem tocar nos seus dados reais:
+
+```sh
+python3 testes/agenda_test.py
+```
+
+`icones/gerar.py` desenha todos os ícones em SVG, e `dados/` guarda a tabela TACO e a base de exercícios (Free Exercise DB,
+domínio público).
+
+## Uma nota honesta sobre o vício
+
+Eu quis que o jogo fosse tão envolvente quanto um jogo de verdade. Também li os estudos sobre isso: pessoas com TDAH têm mais
+risco de uso problemático de jogos. Então as travas existem. Não há rankings contra outras pessoas, nem "quase ganhou" fabricado,
+nem punição por uma noite mal dormida, e as medidas do corpo não rendem recompensa por resultado. O que vicia aqui é fazer as
+coisas.
+
+---
+
+# Referência
+
+O resto deste arquivo é o manual por assunto, para consultar quando precisar.
+
+## Uso, em detalhe
 
 `bin/agenda` (Super+A no Hyprland). O timer `agenda-cobranca` avisa às 8h, 12h, 18h e 22h e a cada 2h de uso,
 e às 22h abre a janela se sobrar tarefa. Para desligar: `systemctl --user disable --now agenda-cobranca.timer`.
