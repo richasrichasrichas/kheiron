@@ -1327,29 +1327,35 @@ class EventoRapido(unittest.TestCase):
         for texto, esperado in casos.items():
             self.assertEqual(a.hora_valida(texto), esperado, texto)
 
-    def test_evento_com_categoria_e_aviso(self):
-        e = a.evento_rapido(" Confra da turma ", date(2026, 12, 18), "19:00", "confra", "", 7)
-        self.assertEqual((e["titulo"], e["tipo"], e["hora"], e["categoria"], e["avisar"]),
-                         ("Confra da turma", "evento", "19:00", "confra", 7))
+    def test_evento_com_pessoas_e_ocasiao(self):
+        e = a.evento_rapido(" Confra da turma ", date(2026, 12, 18), "19:00", "social", ["Ana", "Bia"], "", 7)
+        self.assertEqual((e["titulo"], e["tipo"], e["hora"], e["ocasiao"], e["pessoas"], e["avisar"]),
+                         ("Confra da turma", "evento", "19:00", "social", ["Ana", "Bia"], 7))
+        self.assertEqual(a.detalhes_do_evento(e), "Social (esporte fino) · com Ana, Bia")
         self.assertIsNone(a.evento_rapido("  ", date(2026, 12, 18)))
-        self.assertNotIn("avisar", a.evento_rapido("x", date(2026, 12, 18)))
+        simples = a.evento_rapido("x", date(2026, 12, 18), ocasiao="inventada")
+        self.assertEqual((a.detalhes_do_evento(simples), "avisar" in simples, "ocasiao" in simples), ("", False, False))
+
+    def test_nomes_de_pessoas(self):
+        self.assertEqual(a.nomes_de_pessoas("Ana, Bia ;  ana,\n Cíntia,"), ["Ana", "Bia", "Cíntia"])
+        self.assertEqual(a.nomes_de_pessoas("  "), [])
 
     def test_lembretes_dentro_da_janela_de_aviso(self):
-        e = a.evento_rapido("Confra da turma", date(2026, 12, 18), "19:00", "confra", "", 7)
+        e = a.evento_rapido("Confra da turma", date(2026, 12, 18), "19:00", "formal", ["Ana"], "", 7)
         self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 10)), [])
-        self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 11)), ["em 7 dias: Confra da turma (sex 18/12 19:00)"])
-        self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 17)), ["amanhã: Confra da turma (sex 18/12 19:00)"])
+        self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 11)), ["em 7 dias: Confra da turma (sex 18/12 19:00 · Formal · com Ana)"])
+        self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 17)), ["amanhã: Confra da turma (sex 18/12 19:00 · Formal · com Ana)"])
         self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 18)), [])  # no dia, ele já está na agenda
         e["estados"] = {"2026-12-18": "cancelado"}
         self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 15)), [])
 
     def test_lembrete_de_evento_anual(self):
-        e = a.evento_rapido("Aniversário da Lia", date(2020, 3, 10), "", "aniversario", "ano", 3)
-        self.assertEqual(a.lembretes_do_dia([e], date(2027, 3, 8)), ["em 2 dias: Aniversário da Lia (qua 10/03)"])
+        e = a.evento_rapido("Aniversário da Lia", date(2020, 3, 10), "", "casual", (), "ano", 3)
+        self.assertEqual(a.lembretes_do_dia([e], date(2027, 3, 8)), ["em 2 dias: Aniversário da Lia (qua 10/03 · Casual)"])
         self.assertEqual(a.lembretes_do_dia([e], date(2027, 3, 6)), [])
 
     def test_aviso_da_manha_traz_o_lembrete(self):
-        e = a.evento_rapido("Confra da turma", date(2026, 12, 18), "19:00", "confra", "", 7)
+        e = a.evento_rapido("Confra da turma", date(2026, 12, 18), "19:00", "formal", ["Ana"], "", 7)
         titulo, corpo = a.mensagem([e], date(2026, 12, 14), manha=True)
         self.assertIn("em 4 dias: Confra da turma", corpo)
 

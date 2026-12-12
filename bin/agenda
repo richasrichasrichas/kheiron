@@ -920,6 +920,13 @@ button:hover { background-color: rgba(230,200,138,0.22); }
 button:disabled, button:disabled label { color: #6f6250; border-top-color: rgba(245,236,217,0.10); }
 button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
+popover, popover.background { background-color: rgb(30, 22, 15); background-image: none; color: #f0e4cc;
+                              border: 1px solid rgba(230,200,138,0.35); border-radius: 8px; }
+popover label, popover checkbutton, popover calendar { color: #f0e4cc; }
+popover calendar { background-color: transparent; }
+popover calendar:indeterminate, popover calendar.other-month { color: #7d6f58; }
+popover calendar:selected { background-color: rgba(230,200,138,0.45); color: #1b130c; }
+popover entry, popover combobox button { color: #f0e4cc; background-color: rgba(0,0,0,0.35); }
 button.casa { padding: 2px; border-width: 2px; border-color: rgba(245,236,217,0.16); border-radius: 8px;
               background-color: rgba(0,0,0,0.42); }
 button.casa.branco { border-color: #d6cfc0; box-shadow: 0 0 5px rgba(214,207,192,0.28); }
@@ -1182,9 +1189,9 @@ def acontece(evento, dia):
     return dia == inicio
 
 
-# marcar evento rápido: categoria -> (nome, repete, avisar quantos dias antes)
-CATEGORIAS_DE_EVENTO = {"confra": ("Confraternização", "", 7), "aniversario": ("Aniversário", "ano", 3),
-                        "compromisso": ("Compromisso", "", 1), "viagem": ("Viagem", "", 7), "outro": ("Outro", "", 0)}
+# marcar evento rápido: ocasião (dress code) -> (nome, avisar quantos dias antes, para dar tempo de se preparar)
+OCASIOES = {"casual": ("Casual", 1), "business_casual": ("Business casual", 3), "social": ("Social (esporte fino)", 3),
+            "formal": ("Formal", 7), "black_tie": ("Black tie", 14)}
 AVISOS_ANTES = ((0, "só no dia"), (1, "1 dia antes"), (3, "3 dias antes"), (7, "1 semana antes"), (14, "2 semanas antes"))
 
 
@@ -1197,16 +1204,39 @@ def hora_valida(texto):
     return f"{int(m.group(1)):02d}:{m.group(2) or '00'}" if m else None
 
 
-def evento_rapido(titulo, dia, hora="", categoria="outro", repete="", avisar=0):
-    """O evento criado pelo botão de marcar rápido; `avisar` = dias de antecedência dos lembretes."""
+def nomes_de_pessoas(texto):
+    """'Ana, Bia ;  ana' -> ['Ana', 'Bia'] (sem repetir, na ordem)."""
+    vistos, nomes = set(), []
+    for nome in re.split(r"[,;\n]", texto):
+        nome = nome.strip()
+        if nome and sem_acento(nome).lower() not in vistos:
+            vistos.add(sem_acento(nome).lower())
+            nomes.append(nome)
+    return nomes
+
+
+def detalhes_do_evento(e):
+    """'Formal · com Ana, Bia' para a dica e os lembretes; vazio se o evento não tem nada disso."""
+    partes = []
+    if e.get("ocasiao") in OCASIOES:
+        partes.append(OCASIOES[e["ocasiao"]][0])
+    if e.get("pessoas"):
+        partes.append("com " + ", ".join(e["pessoas"]))
+    return " · ".join(partes)
+
+
+def evento_rapido(titulo, dia, hora="", ocasiao="", pessoas=(), repete="", avisar=0):
+    """O evento criado pelo botão de marcar rápido: quem estará lá, a ocasião (dress code) e `avisar` = dias
+    de antecedência dos lembretes."""
     titulo = titulo.strip()
     if not titulo:
         return None
-    nome, _, _ = CATEGORIAS_DE_EVENTO.get(categoria, CATEGORIAS_DE_EVENTO["outro"])
     e = {"id": uuid.uuid4().hex, "data": dia.isoformat(), "hora": hora, "titulo": titulo, "tipo": "evento",
          "prioridade": False, "repete": repete}
-    if categoria in CATEGORIAS_DE_EVENTO and categoria != "outro":
-        e["categoria"] = categoria
+    if ocasiao in OCASIOES:
+        e["ocasiao"] = ocasiao
+    if pessoas:
+        e["pessoas"] = list(pessoas)
     if avisar:
         e["avisar"] = avisar
     return e
@@ -1222,7 +1252,9 @@ def lembretes_do_dia(eventos, hoje):
             d = hoje + timedelta(days=n)
             if acontece(e, d) and not estado(e, d):
                 quando = f"{DIAS[d.weekday()][:3]} {d.day:02d}/{d.month:02d}" + (f" {e['hora']}" if e.get("hora") else "")
-                achados.append((n, f"{'amanhã' if n == 1 else f'em {n} dias'}: {e['titulo']} ({quando})"))
+                mais = detalhes_do_evento(e)
+                achados.append((n, f"{'amanhã' if n == 1 else f'em {n} dias'}: {e['titulo']} ({quando}"
+                                   + (f" · {mais}" if mais else "") + ")"))
                 break
     return [linha_ for _, linha_ in sorted(achados)]
 
@@ -3926,6 +3958,10 @@ def linha(evento, dia, prefixo="", ao_clicar=None):
     if situacao == "cancelado":
         titulo.set_markup(f"<s>{GLib.markup_escape_text(evento['titulo'])}</s>")
     caixa.pack_start(titulo, True, True, 0)
+    mais = detalhes_do_evento(evento)
+    if mais:
+        titulo.set_tooltip_text(mais)
+        caixa.pack_start(rotulo(mais, "apagado", ellipsize=Pango.EllipsizeMode.END, max_width_chars=30), False, False, 0)
     if evento.get("repete"):
         caixa.pack_end(rotulo("↻", "apagado"), False, False, 0)
     if tipo_de(evento) == "tarefa" and not evento.get("externo"):
@@ -4109,35 +4145,44 @@ class Janela(Gtk.ApplicationWindow):
         return self.eventos + self.externos
 
     def abrir_novo_evento(self):
-        """Marca rápido uma confraternização ou compromisso: data, hora, categoria e quanto avisar antes."""
+        """Marca rápido uma confraternização ou compromisso: data, hora, ocasião, quem estará lá e quanto avisar antes."""
         for filho in self.balao_evento.get_children():
             self.balao_evento.remove(filho)
         caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=330)
         caixa.pack_start(rotulo("Marcar evento", "hora"), False, False, 0)
         titulo = Gtk.Entry(placeholder_text="ex.: confraternização da turma")
-        categoria = Gtk.ComboBoxText()
-        for chave, (nome, _, _) in CATEGORIAS_DE_EVENTO.items():
-            categoria.append(chave, nome)
-        categoria.set_active_id("confra")
         calendario = Gtk.Calendar()
         ano, mes, dia_ = self.calendario.get_date()
         calendario.select_month(mes, ano)
         calendario.select_day(dia_)
-        hora = Gtk.Entry(placeholder_text="hora (19:00) ou vazio", width_chars=10)
+        hora = Gtk.Entry(placeholder_text="hora (19:00)", width_chars=10)
+        ocasiao = Gtk.ComboBoxText(tooltip_text="Ocasião: o traje esperado")
+        ocasiao.append("", "ocasião: (não definida)")
+        for chave, (nome, _) in OCASIOES.items():
+            ocasiao.append(chave, nome)
+        ocasiao.set_active_id("")
         avisar = Gtk.ComboBoxText()
         for dias_, nome in AVISOS_ANTES:
             avisar.append(str(dias_), "avisar " + nome)
+        avisar.set_active_id("0")
         ano_a_ano = Gtk.CheckButton(label="repetir todo ano")
 
-        def padrao(*_):
-            _, repete, antes = CATEGORIAS_DE_EVENTO[categoria.get_active_id()]
-            avisar.set_active_id(str(antes))
-            ano_a_ano.set_active(repete == "ano")
+        def padrao(*_):  # ocasião mais formal pede mais tempo de preparo
+            if ocasiao.get_active_id():
+                avisar.set_active_id(str(OCASIOES[ocasiao.get_active_id()][1]))
 
-        categoria.connect("changed", padrao)
-        padrao()
+        ocasiao.connect("changed", padrao)
+        conhecidas = [p["nome"] for p in carregar_pessoas() if p.get("nome")]
+        marcas = {nome: Gtk.CheckButton(label=nome) for nome in conhecidas}
+        grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, homogeneous=False)
+        for caixinha in marcas.values():
+            grade.add(caixinha)
+        quadro = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_height=34, max_content_height=90,
+                                    propagate_natural_height=True)
+        quadro.add(grade)
+        outras = Gtk.Entry(placeholder_text="outras pessoas (separe por vírgula)")
         linha_ = Gtk.Box(spacing=6)
-        linha_.pack_start(categoria, True, True, 0)
+        linha_.pack_start(ocasiao, True, True, 0)
         linha_.pack_start(hora, False, False, 0)
         recado_ = rotulo("", "apagado", wrap=True, max_width_chars=40)
 
@@ -4147,7 +4192,8 @@ class Janela(Gtk.ApplicationWindow):
             if texto_hora is None:
                 recado_.set_text("Hora inválida: use 19:00.")
                 return
-            novo = evento_rapido(titulo.get_text(), date(a, m_ + 1, d), texto_hora, categoria.get_active_id(),
+            quem = nomes_de_pessoas(", ".join([n for n, c in marcas.items() if c.get_active()] + [outras.get_text()]))
+            novo = evento_rapido(titulo.get_text(), date(a, m_ + 1, d), texto_hora, ocasiao.get_active_id(), quem,
                                  "ano" if ano_a_ano.get_active() else "", int(avisar.get_active_id()))
             if not novo:
                 recado_.set_text("Dê um nome ao evento.")
@@ -4161,7 +4207,13 @@ class Janela(Gtk.ApplicationWindow):
         titulo.connect("activate", marcar_)
         botao = Gtk.Button(label="Marcar")
         botao.connect("clicked", marcar_)
-        for w in (titulo, linha_, calendario, avisar, ano_a_ano, botao, recado_):
+        caixa.pack_start(titulo, False, False, 0)
+        caixa.pack_start(linha_, False, False, 0)
+        caixa.pack_start(calendario, False, False, 0)
+        if conhecidas:
+            caixa.pack_start(rotulo("Quem estará lá", "apagado"), False, False, 0)
+            caixa.pack_start(quadro, False, False, 0)
+        for w in (outras, avisar, ano_a_ano, botao, recado_):
             caixa.pack_start(w, False, False, 0)
         self.balao_evento.add(caixa)
         caixa.show_all()

@@ -127,7 +127,10 @@ hoje não duplica. "Depois" adia 30 minutos e "Hoje não" dispensa. As respostas
 
 ## Marcar evento rápido
 
-O botão do calendário com "+" (ao lado do botão de hoje, abaixo do calendário, ou Ctrl+N) abre um balão para marcar confraternização, aniversário, compromisso ou
-viagem em segundos: nome, categoria, dia (no calendário do balão), hora opcional, "repetir todo ano" e quanto avisar antes. Cada categoria
-já vem com um padrão (confraternização e viagem avisam 1 semana antes; aniversário repete todo ano e avisa 3 dias antes). Enquanto
-estiver dentro da janela de aviso, o evento aparece todo dia como "em N dias: ..." na notificação das 8h e no planejamento da manhã.
+O botão do calendário com "+" (ao lado do botão de hoje, abaixo do calendário, ou Ctrl+N) abre um balão para marcar confraternização,
+jantar, reunião ou o que for em segundos: nome, dia (no calendário do balão), hora opcional, **quem estará lá** (as pessoas cadastradas
+em Pessoas, mais nomes soltos separados por vírgula) e a **ocasião**, que é o traje esperado: casual, business casual, social (esporte
+fino), formal ou black tie. Quanto mais formal, mais antecedência o aviso sugere (1 dia no casual, 1 semana no formal, 2 semanas no black
+tie), para dar tempo de se preparar; dá para trocar. Também há "repetir todo ano". Ocasião e pessoas aparecem ao lado do evento na lista do
+dia. Enquanto o evento estiver dentro da janela de aviso, ele aparece todo dia como "em N dias: ..." na notificação das 8h e no
+planejamento da manhã.
