@@ -2050,6 +2050,129 @@ class ComparativoSocial(unittest.TestCase):
         self.assertTrue(any("bate a meta" in v for _, v in r["numeros"]))
 
 
+class TreinoAerobicoEForca(unittest.TestCase):
+    HOJE = date(2026, 3, 1)
+
+    def test_interpretar_series(self):
+        s = a.interpretar_series("supino 80kg 8x3\nBarra fixa 8x4; Agachamento 100,5 kg 5")
+        self.assertEqual(s[0], {"exercicio": "Supino", "carga": 80.0, "reps": 8, "series": 3})
+        self.assertEqual(s[1], {"exercicio": "Barra fixa", "carga": 0.0, "reps": 8, "series": 4})
+        self.assertEqual((s[2]["carga"], s[2]["reps"], s[2]["series"]), (100.5, 5, 1))
+        for ruim in ("", "   ", "supino", "supino 80kg", "supino 80kg 8x0", "supino 80kg 8x3\nlixo"):
+            with self.assertRaises(ValueError):
+                a.interpretar_series(ruim)
+        with self.assertRaisesRegex(ValueError, "Linha 2"):
+            a.interpretar_series("supino 80kg 8x3\nlixo")
+
+    def test_1rm_e_volume(self):
+        self.assertAlmostEqual(a.e1rm(100, 5), 100 * (1 + 5 / 30))
+        self.assertEqual(a.e1rm(100, 1), 100)
+        self.assertEqual(a.e1rm(100, 20), 0.0)  # repetições demais
+        self.assertEqual(a.e1rm(0, 10), 0.0)    # peso do corpo
+        sessao = {"series": a.interpretar_series("Supino 80kg 8x3\nBarra fixa 10x3")}
+        self.assertEqual(a.volume_da_sessao(sessao), 80 * 8 * 3)
+        self.assertEqual(a.series_da_sessao(sessao), 6)
+
+    def test_forca_registra_e_detecta_recorde_so_depois_do_primeiro(self):
+        t = {}
+        s, novos = a.registrar_forca(t, self.HOJE - timedelta(7), 60, 3, "Supino 80kg 8x3")
+        self.assertEqual(novos, [])  # o primeiro registro não é recorde, é ponto de partida
+        s, novos = a.registrar_forca(t, self.HOJE, 60, 4, "Supino 85kg 8x3")
+        self.assertEqual(novos[0][0], "supino")
+        s, novos = a.registrar_forca(t, self.HOJE, 30, 2, "Supino 60kg 10x3")
+        self.assertEqual(novos, [])
+        self.assertEqual(a.recordes_de_forca(t)["supino"]["carga"], 85.0)
+        self.assertEqual(a.modalidade_de(s), "forca")
+
+    def test_sugestao_de_carga(self):
+        t = {}
+        a.registrar_forca(t, self.HOJE - timedelta(3), 50, 3, "Agachamento 100kg 5x5")
+        self.assertIn("100 kg com 6 repetições", a.sugestao_de_carga(t, "agachamento"))
+        a.registrar_forca(t, self.HOJE, 50, 3, "Rosca 20kg 12x3\nFlexão 15x3")
+        self.assertIn("22,5 kg" if False else "22.5 kg", a.sugestao_de_carga(t, "Rosca"))
+        self.assertIn("16 repetições", a.sugestao_de_carga(t, "flexão"))
+        self.assertIsNone(a.sugestao_de_carga(t, "inexistente"))
+
+    def test_aerobico_ritmo_por_modalidade(self):
+        t = {}
+        c = a.registrar_aerobico(t, self.HOJE, "corrida", "33", "6", "152", 4)
+        self.assertEqual(c["distancia"], 6.0)
+        self.assertEqual(c["fc_media"], 152)
+        self.assertEqual(a.ritmo_de(c), "5:30 /km")
+        self.assertEqual(a.ritmo_de(a.registrar_aerobico(t, self.HOJE, "ciclismo", 60, "24")), "24,0 km/h")
+        self.assertEqual(a.ritmo_de(a.registrar_aerobico(t, self.HOJE, "natacao", 40, "1.5")), "2:40 /100 m")
+        self.assertEqual(a.modalidade_de(c), "aerobico")
+        for ruim in (("musculacao", 30, 5), ("corrida", 30, ""), ("corrida", 30, "abc"), ("corrida", 30, 900), ("corrida", "x", 5)):
+            with self.assertRaises(ValueError):
+                a.registrar_aerobico({}, self.HOJE, *ruim)
+
+    def test_recordes_aerobicos(self):
+        t = {}
+        a.registrar_aerobico(t, self.HOJE - timedelta(9), "corrida", 30, "5")      # 6:00
+        a.registrar_aerobico(t, self.HOJE - timedelta(5), "corrida", 52, "10")     # 5:12 e a mais longa
+        a.registrar_aerobico(t, self.HOJE - timedelta(2), "corrida", 10, "2")      # 5:00, mas curta demais para recorde de ritmo
+        r = a.recordes_aerobicos(t)["corrida"]
+        self.assertEqual(r["maior"]["distancia"], 10)
+        self.assertEqual(r["ritmo"]["minutos"], 52)
+
+    def test_grupos_musculares_e_series_da_semana(self):
+        self.assertEqual(a.grupo_muscular("Agachamento livre"), "Pernas")
+        self.assertEqual(a.grupo_muscular("Supino inclinado"), "Peito")
+        self.assertEqual(a.grupo_muscular("Barra fixa"), "Costas")
+        self.assertEqual(a.grupo_muscular("Rosca direta"), "Braços")
+        self.assertEqual(a.grupo_muscular("Coisa estranha"), "Outros")
+        t = {}
+        a.registrar_forca(t, self.HOJE, 60, 3, "Supino 80kg 8x4\nRosca 20kg 10x3\nAgachamento 100kg 5x5")
+        a.registrar_forca(t, self.HOJE - timedelta(20), 60, 3, "Supino 70kg 8x9")  # fora da semana
+        g = a.series_por_grupo(t, self.HOJE)
+        self.assertEqual((g["Peito"], g["Braços"], g["Pernas"]), (4, 3, 5))
+
+    def test_resumo_dos_exercicios_carga_maxima_e_volume(self):
+        t = {}
+        a.registrar_forca(t, self.HOJE - timedelta(20), 60, 3, "Supino 90kg 3x2\nSupino 70kg 10x3")
+        a.registrar_forca(t, self.HOJE, 60, 3, "Supino 80kg 8x3")
+        r = {x["nome"]: x for x in a.resumo_dos_exercicios(t, self.HOJE)}["Supino"]
+        self.assertEqual(r["carga_max"], 90.0)           # a mais pesada já levantada, não a de hoje
+        self.assertEqual(r["volume"], 90 * 3 * 2 + 70 * 10 * 3 + 80 * 8 * 3)
+        self.assertEqual(r["volume_semana"], 80 * 8 * 3)  # só a sessão de hoje cabe na semana
+        self.assertEqual(r["series"], 8)
+        self.assertGreater(r["e1rm"], 90)
+        sem = a.semana_do_treino(t, self.HOJE)
+        self.assertEqual((sem["carga_max"], sem["repeticoes"]), (80.0, 24))
+
+    def test_carga_aguda_cronica_e_avisos(self):
+        t = {}
+        for n in range(14, 29):  # histórico estável: 3 sessões por semana de 40 min a intensidade 3
+            if n % 2 == 0:
+                a.registrar_treino(t, self.HOJE - timedelta(n), "corrida", 40, 3)
+        base = a.razao_aguda_cronica(t, self.HOJE)
+        self.assertIsNotNone(base)
+        for n in range(0, 7):  # semana de choque
+            a.registrar_treino(t, self.HOJE - timedelta(n), "corrida", 90, 5)
+        semana = a.semana_do_treino(t, self.HOJE)
+        self.assertGreater(semana["razao"], a.LIMITE_DA_CARGA)
+        self.assertTrue(any("Segure" in x for x in semana["avisos"]))
+        self.assertIsNone(a.razao_aguda_cronica({self.HOJE.isoformat(): [{"minutos": 30, "intensidade": 3}]}, self.HOJE))
+
+    def test_regra_dos_10_por_cento(self):
+        t = {}
+        a.registrar_aerobico(t, self.HOJE - timedelta(8), "corrida", 60, "10")
+        a.registrar_aerobico(t, self.HOJE - timedelta(1), "corrida", 80, "13")
+        self.assertTrue(any("10%" in x for x in a.semana_do_treino(t, self.HOJE)["avisos"]))
+
+    def test_semana_conta_dias_de_forca_e_descricao(self):
+        t = {}
+        a.registrar_forca(t, self.HOJE, 60, 3, "Supino 80kg 8x3")
+        a.registrar_forca(t, self.HOJE - timedelta(2), 60, 3, "Agachamento 100kg 5x5")
+        a.registrar_aerobico(t, self.HOJE - timedelta(1), "corrida", 30, "5")
+        s = a.semana_do_treino(t, self.HOJE)
+        self.assertEqual((s["forca_dias"], s["km"], s["series"], s["volume"]), (2, 5.0, 8 * 0 + 3 + 5, 80 * 24 + 100 * 25))
+        self.assertTrue(s["forca_meta"])
+        self.assertIn("5 km", a.descricao_da_sessao(t[(self.HOJE - timedelta(1)).isoformat()][0]))
+        self.assertIn("séries", a.descricao_da_sessao(t[self.HOJE.isoformat()][0]))
+        self.assertIn("intensidade", a.descricao_da_sessao({"tipo": "esporte", "minutos": 30, "intensidade": 3}))
+
+
 class ComposicaoCorporal(unittest.TestCase):
     HOJE = date(2026, 3, 1)
 

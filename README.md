@@ -302,3 +302,19 @@ peso-meta). Dados em `~/.local/share/agenda/corpo.json`.
 - Aparece em Estatísticas (categoria "Corpo", com o gráfico da tendência).
 - **Não entra no elo geral nem paga recompensa por resultado:** premiar o número da balança empurra para restrição e culpa.
   Quem quiser pode somar como indicador em `indicadores()`, sabendo disso.
+
+## Treino: aeróbico e força (botão Treino, Ctrl+T)
+
+Janela com a leitura da semana à esquerda e, à direita, duas abas de registro com campos e pré-visualização próprios. Os dados
+continuam em `treino.json` (sessões antigas seguem valendo).
+- **Aeróbico** (corrida, caminhada, ciclismo, natação): distância, minutos, esforço de 1 a 5 e FC média opcional. Calcula o ritmo no
+  formato do esporte (min/km, km/h ou min/100 m), a maior distância e o melhor ritmo (sessões de 3 km ou mais), e avisa quando
+  a distância da semana passa de 10% sobre a anterior.
+- **Força** (musculação, calistenia): um exercício por linha, no formato `Supino 80kg 8x3` (carga, repetições x séries) ou
+  `Barra fixa 8x4` (peso do corpo). Conta **volume** (carga x repetições x séries), **séries**, **repetições**, **carga máxima**
+  (a mais pesada já levantada em cada exercício), **1RM estimado** (Epley, até 12 repetições), séries por **grupo muscular** na
+  semana (faixa produtiva de 10 a 20), **recordes** de 1RM com aviso na hora e a **próxima carga sugerida** (sobe 2,5 kg quando
+  as repetições chegam a 10 ou mais; senão, uma repetição a mais).
+- **Carga de treino** (minutos x esforço, das duas modalidades): razão entre a semana e a média de 28 dias. Acima de 1,5 avisa
+  para segurar; abaixo de 0,8 avisa que ficou abaixo do seu normal. A meta de força é 2 dias por semana (OMS).
+- Estatísticas, categoria "Treino": totais de cada modalidade, os 6 exercícios com mais volume e gráficos semanais de distância e volume.

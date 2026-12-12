@@ -3395,6 +3395,17 @@ def estatisticas(j, historico, eventos, pessoas, sono, diario, progresso, hoje, 
                      ("Intensidade média", f"{_media(s_['intensidade'] for s_ in sessoes):.1f} de 5" if sessoes else "–"),
                      ("Dias desde o último treino", rt["parado"] if rt["parado"] is not None else "–")] + [
         (TIPOS_DE_TREINO[k], f"{m} min") for k, m in sorted(por_tipo_t.items(), key=lambda t: -t[1])]
+    aero_ = [s_ for s_ in sessoes if modalidade_de(s_) == "aerobico"]
+    forca_ = [s_ for s_ in sessoes if modalidade_de(s_) == "forca"]
+    if aero_:
+        est["Treino"] += [("Aeróbico: distância total", f"{sum(s_.get('distancia', 0) for s_ in aero_):.1f} km"),
+                          ("Aeróbico: maior sessão", f"{max((s_.get('distancia', 0) for s_ in aero_), default=0):g} km")]
+    if forca_:
+        est["Treino"] += [("Força: volume total", f"{sum(volume_da_sessao(s_) for s_ in forca_):,.0f} kg".replace(",", ".")),
+                          ("Força: séries no total", sum(series_da_sessao(s_) for s_ in forca_)),
+                          ("Força: carga máxima levantada", f"{max((x['carga'] for s_ in forca_ for x in s_.get('series', [])), default=0):g} kg")]
+        est["Treino"] += [(f"Força: {r['nome']}", f"carga máx. {r['carga_max']:g} kg · 1RM ~{r['e1rm']:g} kg")
+                          for r in resumo_dos_exercicios(treinos, hoje)[:6]]
     refeicoes = [r for v in dieta.values() for r in v.get("refeicoes", [])]
     rd = resumo_da_dieta(dieta, hoje)
     metas, totais = metas_da_dieta(dieta), totais_da_dieta(dieta, hoje)
@@ -3449,7 +3460,16 @@ def graficos(j, historico, pessoas, sono, progresso, hoje, treinos=None, dieta=N
                 for d in (hoje - timedelta(days=n) for n in range(13, -1, -1))]
     tot_hoje, metas_ = totais_da_dieta(dieta, hoje), metas_da_dieta(dieta)
     macros_hoje = [(f"{NUTRIENTES[k][0]} (meta {metas_[k]:g})", tot_hoje[k]) for k in ("proteina", "carbo", "gordura", "fibras")]
-    g = {"Treino": [("Minutos de treino por semana · últimas 8", "barras", min_semana, None)],
+    km_semana, volume_semana = [], []
+    for n in range(7, -1, -1):
+        inicio = hoje - timedelta(days=(hoje.weekday() + 1) % 7) - timedelta(weeks=n)
+        da_semana = [s_ for d_, v in treinos.items() if inicio <= date.fromisoformat(d_) <= inicio + timedelta(days=6) for s_ in v]
+        rotulo_ = f"{inicio.day:02d}/{inicio.month:02d}"
+        km_semana.append((rotulo_, round(sum(s_.get("distancia", 0) for s_ in da_semana), 1)))
+        volume_semana.append((rotulo_, round(sum(volume_da_sessao(s_) for s_ in da_semana))))
+    g = {"Treino": [("Minutos de treino por semana · últimas 8", "barras", min_semana, None),
+                    ("Distância aeróbica por semana (km) · últimas 8", "barras", km_semana, None),
+                    ("Volume de força por semana (kg) · últimas 8", "barras", volume_semana, None)],
          "Dieta": [("Calorias por dia · últimos 14 dias", "barras", kcal_dia, None),
                    ("Macros de hoje contra a meta (g)", "horizontal", macros_hoje, None),
                    ("Copos de água · últimos 14 dias", "barras", agua, META_DE_AGUA)],
@@ -4200,6 +4220,278 @@ def resumo_do_treino(treinos, hoje):
     ultimo = max((d for d in treinos if d <= hoje.isoformat() and treinos[d]), default=None)
     parado = (hoje - date.fromisoformat(ultimo)).days if ultimo else None
     return {"sessoes": len(sessoes), "minutos": minutos, "dias": dias, "parado": parado}
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# Treino em duas modalidades, cada uma com o que importa nela:
+#  - aeróbico: distância, tempo, ritmo (ou velocidade), frequência cardíaca, maior distância e melhor ritmo;
+#  - força: exercícios com carga, repetições e séries; volume, 1RM estimado (Epley), recordes e a próxima carga sugerida.
+# Os dois somam na carga de treino (minutos x esforço de 1 a 5) para vigiar a subida rápida demais, que é o que machuca.
+# ------------------------------------------------------------------------------------------------------------------
+FORCA = ("musculacao", "calistenia")
+AEROBICOS = ("corrida", "caminhada", "ciclismo", "natacao")
+TIPOS_DE_TREINO.update({"calistenia": "Calistenia", "ciclismo": "Ciclismo", "natacao": "Natação"})
+RITMO_MINIMO_KM = 3.0  # distância mínima para um melhor ritmo valer como recorde
+MAX_REPS_PARA_1RM = 12  # o Epley perde precisão acima disso
+SESSOES_DE_FORCA_POR_SEMANA = 2  # meta mínima da OMS para fortalecimento muscular
+LIMITE_DA_CARGA, PISO_DA_CARGA = 1.5, 0.8  # razão carga aguda (7 dias) / crônica (média semanal de 28 dias)
+LIMITE_DO_VOLUME_SEMANAL = 1.10  # regra dos 10%: a distância da semana não deve passar disso sobre a anterior
+
+
+def modalidade_de(sessao):
+    tipo = sessao.get("tipo")
+    return "forca" if tipo in FORCA else "aerobico" if tipo in AEROBICOS else "outra"
+
+
+def _medida(texto, nome, minimo, maximo, unidade, obrigatorio=True):
+    texto = str(texto).strip().replace(",", ".")
+    if not texto:
+        if obrigatorio:
+            raise ValueError(f"Informe {nome}.")
+        return None
+    try:
+        valor = float(texto)
+    except ValueError:
+        raise ValueError(f"{nome.capitalize()}: use um número.") from None
+    if not minimo <= valor <= maximo:
+        raise ValueError(f"{nome.capitalize()} entre {minimo:g} e {maximo:g} {unidade}.")
+    return valor
+
+
+def interpretar_series(texto):
+    """Linhas como 'Supino 80kg 8x3' (carga, repetições x séries) ou 'Barra fixa 8x3' (peso do corpo) viram uma lista de
+    {"exercicio","carga","reps","series"}. ValueError diz qual linha não entendeu."""
+    padrao = re.compile(r"^(?P<nome>.+?)\s+(?:(?P<carga>\d+(?:[.,]\d+)?)\s*kg\s+)?(?P<reps>\d+)(?:\s*[x×]\s*(?P<series>\d+))?\s*$",
+                        re.IGNORECASE)
+    saida = []
+    for n, linha_ in enumerate((x.strip() for x in re.split(r"[\n;]", texto)), 1):
+        if not linha_:
+            continue
+        m = padrao.match(linha_)
+        if not m:
+            raise ValueError(f"Linha {n}: use o formato 'Supino 80kg 8x3' ou 'Barra fixa 8x3'.")
+        carga = float(m["carga"].replace(",", ".")) if m["carga"] else 0.0
+        reps, series = int(m["reps"]), int(m["series"] or 1)
+        if not (1 <= reps <= 100 and 1 <= series <= 20 and 0 <= carga <= 1000):
+            raise ValueError(f"Linha {n}: repetições de 1 a 100, séries de 1 a 20 e carga até 1000 kg.")
+        nome = " ".join(m["nome"].split())
+        saida.append({"exercicio": nome[:1].upper() + nome[1:], "carga": carga, "reps": reps, "series": series})
+    if not saida:
+        raise ValueError("Anote pelo menos um exercício, como 'Supino 80kg 8x3'.")
+    return saida
+
+
+def e1rm(carga, reps):
+    """Carga máxima estimada para 1 repetição (Epley). 0 sem carga ou com repetições demais para estimar."""
+    if carga <= 0 or reps > MAX_REPS_PARA_1RM:
+        return 0.0
+    return carga * (1 + reps / 30) if reps > 1 else carga
+
+
+def volume_da_sessao(sessao):
+    """Soma de carga x repetições x séries (kg). Peso do corpo não tem carga e conta só pelas repetições na outra medida."""
+    return sum(s["carga"] * s["reps"] * s["series"] for s in sessao.get("series", []))
+
+
+def series_da_sessao(sessao):
+    return sum(s["series"] for s in sessao.get("series", []))
+
+
+def registrar_forca(treinos, dia, minutos, intensidade, texto, nota="", tipo="musculacao"):
+    """Sessão de força com os exercícios. Devolve (sessão, novos recordes de 1RM estimado)."""
+    series = interpretar_series(texto)
+    antes = recordes_de_forca(treinos)
+    sessao = registrar_treino(treinos, dia, tipo if tipo in FORCA else "musculacao", minutos, intensidade, nota)
+    sessao["series"] = series
+    depois = recordes_de_forca(treinos)
+    novos = [(nome, r) for nome, r in depois.items() if r["e1rm"] > antes.get(nome, {"e1rm": 0})["e1rm"] and nome in {
+        s["exercicio"].lower() for s in series} and antes.get(nome)]
+    return sessao, novos
+
+
+def registrar_aerobico(treinos, dia, tipo, minutos, distancia, fc_media="", intensidade=3, nota=""):
+    """Sessão aeróbica com distância (km) e, se quiser, frequência cardíaca média."""
+    if tipo not in AEROBICOS:
+        raise ValueError("Escolha corrida, caminhada, ciclismo ou natação.")
+    km = _medida(distancia, "a distância", 0.1, 500, "km")
+    fc = _medida(fc_media, "a frequência cardíaca", 30, 230, "bpm", obrigatorio=False)
+    sessao = registrar_treino(treinos, dia, tipo, _medida(minutos, "a duração", 1, 600, "min"), intensidade, nota)
+    sessao["distancia"] = round(km, 2)
+    if fc:
+        sessao["fc_media"] = int(fc)
+    return sessao
+
+
+def ritmo_de(sessao):
+    """O ritmo no formato de cada esporte: min/km (corrida e caminhada), km/h (ciclismo) ou min/100 m (natação)."""
+    km, minutos = sessao.get("distancia"), sessao.get("minutos")
+    if not km or not minutos:
+        return None
+    if sessao["tipo"] == "ciclismo":
+        return f"{km / (minutos / 60):.1f} km/h".replace(".", ",")
+    por = minutos / (km * 10) if sessao["tipo"] == "natacao" else minutos / km
+    medida = "/100 m" if sessao["tipo"] == "natacao" else "/km"
+    segundos = round(por * 60)
+    return f"{segundos // 60}:{segundos % 60:02d} {medida}"
+
+
+def _ritmo_numerico(sessao):
+    """Minutos por km (menor é mais rápido); a bicicleta usa o inverso da velocidade para comparar do mesmo jeito."""
+    return sessao["minutos"] / sessao["distancia"]
+
+
+def recordes_de_forca(treinos):
+    """{exercício em minúsculas: {"nome","e1rm","carga","reps","dia"}} com o maior 1RM estimado de cada um."""
+    melhor = {}
+    for dia in sorted(treinos):
+        for sessao in treinos[dia]:
+            for s in sessao.get("series", []):
+                estimado = e1rm(s["carga"], s["reps"])
+                chave = s["exercicio"].lower()
+                if estimado and estimado > melhor.get(chave, {"e1rm": 0})["e1rm"]:
+                    melhor[chave] = {"nome": s["exercicio"], "e1rm": round(estimado, 1), "carga": s["carga"], "reps": s["reps"], "dia": dia}
+    return melhor
+
+
+def recordes_aerobicos(treinos):
+    """{tipo: {"maior": sessão mais longa, "ritmo": melhor ritmo em sessão de 3 km ou mais}}."""
+    saida = {}
+    for dia in sorted(treinos):
+        for sessao in treinos[dia]:
+            if sessao.get("tipo") not in AEROBICOS or not sessao.get("distancia"):
+                continue
+            r = saida.setdefault(sessao["tipo"], {})
+            if sessao["distancia"] > r.get("maior", {"distancia": 0})["distancia"]:
+                r["maior"] = {**sessao, "dia": dia}
+            if sessao["distancia"] >= RITMO_MINIMO_KM and (
+                    "ritmo" not in r or _ritmo_numerico(sessao) < _ritmo_numerico(r["ritmo"])):
+                r["ritmo"] = {**sessao, "dia": dia}
+    return saida
+
+
+GRUPOS_MUSCULARES = (  # (grupo, palavras que aparecem no nome do exercício); a primeira que casar vale
+    ("Pernas", ("agach", "leg", "stiff", "afundo", "passada", "panturrilha", "gluteo", "glúteo", "extensora", "flexora", "hack", "levantamento terra")),
+    ("Costas", ("remada", "puxada", "barra fixa", "pulldown", "serrote", "terra", "costas", "lombar")),
+    ("Peito", ("supino", "crucifixo", "peck", "flex", "fly", "paralela", "mergulho", "crossover")),
+    ("Ombros", ("desenvolvimento", "elevação lateral", "elevacao lateral", "militar", "ombro", "face pull", "arnold")),
+    ("Braços", ("rosca", "tríceps", "triceps", "bíceps", "biceps", "francesa", "martelo")),
+    ("Core", ("abdominal", "prancha", "core", "infra", "russian", "oblíquo", "obliquo")),
+)
+SERIES_POR_GRUPO_NA_SEMANA = (10, 20)  # faixa que a literatura de hipertrofia costuma apontar como produtiva
+
+
+def grupo_muscular(exercicio):
+    nome = exercicio.lower()
+    return next((g for g, palavras in GRUPOS_MUSCULARES if any(p in nome for p in palavras)), "Outros")
+
+
+def series_por_grupo(treinos, hoje, dias=7):
+    """{grupo: séries} dos últimos `dias` dias."""
+    total = {}
+    for n in range(dias):
+        for sessao in treinos.get((hoje - timedelta(days=n)).isoformat(), []):
+            for s in sessao.get("series", []):
+                g = grupo_muscular(s["exercicio"])
+                total[g] = total.get(g, 0) + s["series"]
+    return total
+
+
+def resumo_dos_exercicios(treinos, hoje):
+    """Por exercício: carga máxima já levantada, melhor 1RM estimado, volume total e da semana, séries e última vez.
+    Ordenado pelo volume total."""
+    por = {}
+    for dia in sorted(treinos):
+        for sessao in treinos[dia]:
+            for s in sessao.get("series", []):
+                r = por.setdefault(s["exercicio"].lower(), {"nome": s["exercicio"], "carga_max": 0.0, "reps_na_max": 0, "e1rm": 0.0,
+                                                           "volume": 0.0, "volume_semana": 0.0, "series": 0, "ultimo": dia})
+                if s["carga"] > r["carga_max"] or (s["carga"] == r["carga_max"] and s["reps"] > r["reps_na_max"]):
+                    r["carga_max"], r["reps_na_max"] = s["carga"], s["reps"]
+                r["e1rm"] = max(r["e1rm"], round(e1rm(s["carga"], s["reps"]), 1))
+                r["volume"] += s["carga"] * s["reps"] * s["series"]
+                r["series"] += s["series"]
+                r["ultimo"] = dia
+                if 0 <= (hoje - date.fromisoformat(dia)).days < 7:
+                    r["volume_semana"] += s["carga"] * s["reps"] * s["series"]
+    return sorted(por.values(), key=lambda r: -r["volume"])
+
+
+def sugestao_de_carga(treinos, exercicio):
+    """Texto com a última vez e a próxima tentativa (dupla progressão: sobe a carga quando as repetições passam de 10)."""
+    chave = exercicio.strip().lower()
+    for dia in sorted(treinos, reverse=True):
+        for sessao in reversed(treinos[dia]):
+            achadas = [s for s in sessao.get("series", []) if s["exercicio"].lower() == chave]
+            if achadas:
+                topo = max(achadas, key=lambda s: (s["carga"], s["reps"]))
+                carga = f"{topo['carga']:g} kg " if topo["carga"] else ""
+                if not topo["carga"]:
+                    alvo = f"{topo['reps'] + 1} repetições"
+                elif topo["reps"] >= 10:
+                    alvo = f"{topo['carga'] + 2.5:g} kg com {max(6, topo['reps'] - 4)} repetições"
+                else:
+                    alvo = f"{topo['carga']:g} kg com {topo['reps'] + 1} repetições"
+                return f"Última vez ({date.fromisoformat(dia):%d/%m}): {carga}{topo['reps']}x{topo['series']}. Tente {alvo}."
+    return None
+
+
+def carga_de_treino(sessao):
+    """Esforço da sessão: minutos x intensidade (1 a 5)."""
+    return sessao["minutos"] * sessao.get("intensidade", 3)
+
+
+def razao_aguda_cronica(treinos, hoje):
+    """Carga dos últimos 7 dias dividida pela média semanal dos últimos 28. None com menos de 2 semanas de histórico."""
+    def total(inicio, fim):
+        return sum(carga_de_treino(s) for n in range(inicio, fim) for s in treinos.get((hoje - timedelta(days=n)).isoformat(), []))
+    primeiro = min((d for d, v in treinos.items() if v), default=None)
+    if not primeiro or (hoje - date.fromisoformat(primeiro)).days < 14:
+        return None
+    cronica = total(0, 28) / 4
+    return round(total(0, 7) / cronica, 2) if cronica else None
+
+
+def semana_do_treino(treinos, hoje):
+    """Números das duas modalidades nos últimos 7 dias e na semana anterior, com os avisos de cuidado."""
+    def janela(inicio, fim):
+        return [(hoje - timedelta(days=n)).isoformat() for n in range(inicio, fim)]
+    atual = [(d, s) for d in janela(0, 7) for s in treinos.get(d, [])]
+    anterior = [s for d in janela(7, 14) for s in treinos.get(d, [])]
+    aero = [s for _, s in atual if modalidade_de(s) == "aerobico"]
+    forca = [s for _, s in atual if modalidade_de(s) == "forca"]
+    km, km_antes = sum(s.get("distancia", 0) for s in aero), sum(s.get("distancia", 0) for s in anterior if modalidade_de(s) == "aerobico")
+    dias_de_forca = len({d for d, s in atual if modalidade_de(s) == "forca"})
+    avisos = []
+    razao = razao_aguda_cronica(treinos, hoje)
+    if razao and razao > LIMITE_DA_CARGA:
+        avisos.append(f"Carga da semana {razao:.1f} vezes a sua média de 4 semanas: subida rápida demais é o que causa lesão. Segure.")
+    elif razao and razao < PISO_DA_CARGA:
+        avisos.append(f"Carga da semana em {razao:.1f} vezes a sua média: abaixo do seu normal (descanso planejado ou perda de ritmo?).")
+    if km_antes and km > km_antes * LIMITE_DO_VOLUME_SEMANAL:
+        avisos.append(f"Distância {km:.1f} km contra {km_antes:.1f} km na semana anterior: acima dos 10% de aumento recomendados.")
+    return {"aerobico_min": sum(s["minutos"] for s in aero), "km": round(km, 1), "aerobico_sessoes": len(aero),
+            "forca_dias": dias_de_forca, "forca_sessoes": len(forca), "volume": round(sum(volume_da_sessao(s) for s in forca)),
+            "series": sum(series_da_sessao(s) for s in forca), "razao": razao, "avisos": avisos,
+            "repeticoes": sum(x["reps"] * x["series"] for s in forca for x in s.get("series", [])),
+            "carga_max": max((x["carga"] for s in forca for x in s.get("series", [])), default=0.0),
+            "por_grupo": series_por_grupo(treinos, hoje),
+            "forca_meta": dias_de_forca >= SESSOES_DE_FORCA_POR_SEMANA}
+
+
+def descricao_da_sessao(sessao):
+    """Uma linha para a lista de sessões, no jeito da modalidade."""
+    nome = TIPOS_DE_TREINO.get(sessao["tipo"], sessao["tipo"])
+    if modalidade_de(sessao) == "aerobico" and sessao.get("distancia"):
+        partes = [f"{sessao['distancia']:g} km", f"{sessao['minutos']} min"]
+        if ritmo_de(sessao):
+            partes.append(ritmo_de(sessao))
+        if sessao.get("fc_media"):
+            partes.append(f"FC {sessao['fc_media']}")
+        return f"{nome}: " + " · ".join(partes)
+    if sessao.get("series"):
+        exercicios = ", ".join(sorted({s["exercicio"] for s in sessao["series"]}))
+        return f"{nome}: {series_da_sessao(sessao)} séries · {volume_da_sessao(sessao):,.0f} kg de volume · {exercicios}".replace(",", ".")
+    return f"{nome}: {sessao['minutos']} min, intensidade {sessao['intensidade']}/5"
 
 
 def resumo_da_dieta(dieta, hoje):
@@ -5220,7 +5512,6 @@ class Janela(Gtk.ApplicationWindow):
         self.balao_sono = Gtk.Popover(relative_to=lua, position=Gtk.PositionType.BOTTOM)
         halter = botao_de_icone("treino", "Log de treinos (Ctrl+T)", "Treino", tamanho=28)
         halter.connect("clicked", lambda *_: self.abrir_treino())
-        self.balao_treino = Gtk.Popover(relative_to=halter, position=Gtk.PositionType.BOTTOM)
         maca = botao_de_icone("dieta", "Log de dieta: refeições e água (Ctrl+D)", "Dieta", tamanho=28)
         maca.connect("clicked", lambda *_: self.abrir_dieta())
         self.balao_dieta = Gtk.Popover(relative_to=maca, position=Gtk.PositionType.BOTTOM)
@@ -5897,64 +6188,8 @@ class Janela(Gtk.ApplicationWindow):
         self.balao_sono.popup()
 
     def abrir_treino(self):
-        """Log de treinos: o resumo da semana, o que já foi feito hoje e um formulário para a próxima sessão."""
-        for filho in self.balao_treino.get_children():
-            self.balao_treino.remove(filho)
-        hoje, treinos = date.today(), ler_json(TREINO, {})
-        r = resumo_do_treino(treinos, hoje)
-        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=360)
-        caixa.pack_start(rotulo("Treino · últimos 7 dias", "hora"), False, False, 0)
-        ultimo = "nenhum treino ainda" if r["parado"] is None else "treinou hoje" if r["parado"] == 0 else f"último treino há {r['parado']} dia(s)"
-        caixa.pack_start(rotulo(f"{r['sessoes']} sessão(ões) em {r['dias']} dia(s) · {r['minutos']} min · {ultimo}",
-                                "apagado", wrap=True, max_width_chars=44), False, False, 0)
-        for s_ in treinos.get(hoje.isoformat(), []):
-            caixa.pack_start(rotulo(f"hoje: {TIPOS_DE_TREINO[s_['tipo']]}, {s_['minutos']} min, intensidade {s_['intensidade']}/5"
-                                    + (f" · {s_['nota']}" if s_["nota"] else ""), wrap=True, max_width_chars=44), False, False, 0)
-        caixa.pack_start(rotulo("Anotar uma sessão", "hora"), False, False, 4)
-        tipo = Gtk.ComboBoxText()
-        for chave, nome in TIPOS_DE_TREINO.items():
-            tipo.append(chave, nome)
-        tipo.set_active_id("musculacao")
-        minutos = Gtk.Entry(placeholder_text="minutos", width_chars=7)
-        intensidade = Gtk.SpinButton.new_with_range(1, 5, 1)
-        intensidade.set_value(3)
-        intensidade.set_tooltip_text("Intensidade, de 1 (leve) a 5 (no limite)")
-        linha_ = Gtk.Box(spacing=6)
-        for w in (tipo, minutos, rotulo("intens.", "apagado"), intensidade):
-            linha_.pack_start(w, w is tipo, w is tipo, 0)
-        nota = Gtk.Entry(placeholder_text="nota (opcional): pernas, 5 km, dor no joelho...")
-        recado_ = rotulo("", "apagado", wrap=True, max_width_chars=44)
-
-        def registrar(*_):
-            try:
-                registrar_treino(treinos, hoje, tipo.get_active_id(), minutos.get_text(), intensidade.get_value_as_int(),
-                                 nota.get_text())
-            except ValueError as erro:
-                dizer_erro(recado_, str(erro))
-                return
-            gravar_json(TREINO, treinos)
-            self.abrir_treino()
-
-        def desfazer(*_):
-            if desfazer_ultimo(treinos, hoje):
-                gravar_json(TREINO, treinos)
-            self.abrir_treino()
-
-        minutos.connect("activate", registrar)
-        nota.connect("activate", registrar)
-        botoes = Gtk.Box(spacing=6)
-        salvar_ = botao_primario("Registrar")
-        salvar_.connect("clicked", registrar)
-        volta = Gtk.Button(label="Desfazer o último de hoje", sensitive=bool(treinos.get(hoje.isoformat())))
-        volta.connect("clicked", desfazer)
-        botoes.pack_start(salvar_, True, True, 0)
-        botoes.pack_start(volta, False, False, 0)
-        for w in (linha_, nota, botoes, recado_):
-            caixa.pack_start(w, False, False, 0)
-        self.balao_treino.add(caixa)
-        caixa.show_all()
-        self.balao_treino.popup()
-        minutos.grab_focus()
+        """Treino: aeróbico e força, com a leitura da semana (janela própria)."""
+        self.abrir_ficha("treino")
 
     def abrir_corpo(self):
         """Composição corporal: o resumo da tendência, o formulário do dia e o perfil (altura e meta)."""
@@ -9349,7 +9584,7 @@ class JanelaAvulsa(Ficha):
     """Expedição, Hábitos e Pessoas, cada uma na sua janela, fora da ficha."""
     TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas", "loja": "Loja",
                "configuracoes": "Configurações", "estatisticas": "Estatísticas",
-               "passe": "Passe e sorte"}
+               "passe": "Passe e sorte", "treino": "Treino"}
 
     def __init__(self, dona, qual):
         super().__init__(dona, qual)
@@ -9454,6 +9689,210 @@ class JanelaAvulsa(Ficha):
         if texto:
             subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", "Missão resgatada", texto])
 
+    def pagina_treino(self):
+        """Treino em duas frentes: a leitura da semana e os recordes à esquerda; à direita, o aeróbico e a força, cada um com o
+        seu formulário e a sua pré-visualização."""
+        hoje, treinos = date.today(), ler_json(TREINO, {})
+        semana = semana_do_treino(treinos, hoje)
+
+        def gravar(texto=""):
+            gravar_json(TREINO, treinos)
+            self.mensagem_do_treino = texto
+            self.dona.atualizar()
+            self.montar()
+
+        corpo = Gtk.Box(spacing=16, margin=4)
+        # ---- esquerda: a semana ----
+        esq = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        a_ = self.coluna("Aeróbico · últimos 7 dias")
+        a_.pack_start(rotulo(f"{semana['aerobico_sessoes']} sessão(ões) · {semana['aerobico_min']} min · {semana['km']:g} km"), False, False, 0)
+        for tipo, r in recordes_aerobicos(treinos).items():
+            maior = r["maior"]
+            linha_ = f"{TIPOS_DE_TREINO[tipo]}: maior {maior['distancia']:g} km"
+            if r.get("ritmo"):
+                linha_ += f" · melhor ritmo {ritmo_de(r['ritmo'])} ({r['ritmo']['distancia']:g} km)"
+            a_.pack_start(rotulo(linha_, "apagado", wrap=True, max_width_chars=46), False, False, 0)
+        esq.pack_start(a_, False, False, 0)
+        f_ = self.coluna("Força · últimos 7 dias")
+        meta = "meta batida" if semana["forca_meta"] else f"meta: {SESSOES_DE_FORCA_POR_SEMANA} dias"
+        f_.pack_start(rotulo(f"{semana['forca_dias']} dia(s) de força ({meta}) · {semana['series']} séries · "
+                             f"{semana['repeticoes']} repetições", wrap=True, max_width_chars=46), False, False, 0)
+        f_.pack_start(rotulo(f"Volume: {semana['volume']:,} kg · carga máxima da semana: {semana['carga_max']:g} kg".replace(",", "."),
+                             wrap=True, max_width_chars=46), False, False, 0)
+        if semana["por_grupo"]:
+            minimo, maximo = SERIES_POR_GRUPO_NA_SEMANA
+            f_.pack_start(rotulo(f"Séries por grupo (faixa produtiva: {minimo} a {maximo} por semana)", "hora"), False, False, 4)
+            for grupo, n in sorted(semana["por_grupo"].items(), key=lambda t: -t[1]):
+                linha_g = Gtk.Box(spacing=8)
+                linha_g.pack_start(rotulo(f"{grupo}: {n}", width_chars=12), False, False, 0)
+                linha_g.pack_start(Gtk.ProgressBar(fraction=min(1.0, n / maximo), valign=Gtk.Align.CENTER), True, True, 0)
+                f_.pack_start(linha_g, False, False, 0)
+        exercicios = resumo_dos_exercicios(treinos, hoje)
+        if exercicios:
+            f_.pack_start(rotulo("Por exercício (carga máxima · 1RM estimado · volume)", "hora"), False, False, 6)
+            for r in exercicios[:8]:
+                f_.pack_start(rotulo(
+                    f"{r['nome']}: {r['carga_max']:g} kg x{r['reps_na_max']} · 1RM ~{r['e1rm']:g} kg · {r['volume']:,.0f} kg".replace(",", "."),
+                    "apagado", wrap=True, max_width_chars=46), False, False, 0)
+        esq.pack_start(f_, False, False, 0)
+        if semana["razao"] is not None:
+            esq.pack_start(rotulo(f"Carga aguda/crônica: {semana['razao']:.2f} (zona segura: {PISO_DA_CARGA:g} a {LIMITE_DA_CARGA:g})",
+                                  "apagado"), False, False, 0)
+        for aviso in semana["avisos"]:
+            esq.pack_start(rotulo(aviso, "hora", wrap=True, max_width_chars=46), False, False, 0)
+        corpo.pack_start(self.dona.rolagem(esq), False, True, 0)
+
+        # ---- direita: as duas abas de registro ----
+        pilha = Gtk.Stack()
+        recado_ = rotulo(getattr(self, "mensagem_do_treino", ""), "hora", wrap=True, max_width_chars=50)
+
+        aero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=8)
+        tipo = Gtk.ComboBoxText()
+        for chave in AEROBICOS:
+            tipo.append(chave, TIPOS_DE_TREINO[chave])
+        tipo.set_active_id("corrida")
+        km = Gtk.Entry(placeholder_text="distância (km)", width_chars=12)
+        minutos = Gtk.Entry(placeholder_text="minutos", width_chars=8)
+        fc = Gtk.Entry(placeholder_text="FC média (opcional)", width_chars=12)
+        esforco = Gtk.SpinButton.new_with_range(1, 5, 1)
+        esforco.set_value(3)
+        esforco.set_tooltip_text("Esforço percebido, de 1 (leve) a 5 (no limite)")
+        nota = Gtk.Entry(placeholder_text="nota (opcional): trilha, intervalado, chuva...")
+        previa = rotulo("", "apagado", wrap=True, max_width_chars=50)
+
+        def atualizar_previa(*_):
+            try:
+                t = {"tipo": tipo.get_active_id(), "minutos": float(minutos.get_text().replace(",", ".")),
+                     "distancia": float(km.get_text().replace(",", "."))}
+                previa.set_text(f"Ritmo: {ritmo_de(t)}")
+            except (ValueError, ZeroDivisionError):
+                previa.set_text("")
+
+        for w in (km, minutos):
+            w.connect("changed", atualizar_previa)
+        tipo.connect("changed", atualizar_previa)
+
+        def registrar_aero(*_):
+            try:
+                s_ = registrar_aerobico(treinos, hoje, tipo.get_active_id(), minutos.get_text(), km.get_text(), fc.get_text(),
+                                        esforco.get_value_as_int(), nota.get_text())
+            except ValueError as erro:
+                dizer_erro(recado_, str(erro))
+                return
+            antes = recordes_aerobicos({d: v for d, v in treinos.items() if d != hoje.isoformat()})
+            novo = []
+            r = recordes_aerobicos(treinos).get(s_["tipo"], {})
+            if antes.get(s_["tipo"]) and r.get("maior", {}).get("distancia") == s_["distancia"] and \
+                    s_["distancia"] > antes[s_["tipo"]]["maior"]["distancia"]:
+                novo.append("NOVA MAIOR DISTÂNCIA!")
+            if r.get("ritmo", {}).get("distancia") == s_["distancia"] and r["ritmo"]["minutos"] == s_["minutos"] and \
+                    antes.get(s_["tipo"], {}).get("ritmo") and _ritmo_numerico(s_) < _ritmo_numerico(antes[s_["tipo"]]["ritmo"]):
+                novo.append("NOVO MELHOR RITMO!")
+            gravar(f"{descricao_da_sessao(s_)}. " + " ".join(novo))
+
+        for w in (km, minutos, fc, nota):
+            w.connect("activate", registrar_aero)
+        linha1 = Gtk.Box(spacing=6)
+        linha1.pack_start(tipo, True, True, 0)
+        linha1.pack_start(km, True, True, 0)
+        linha1.pack_start(minutos, True, True, 0)
+        linha2 = Gtk.Box(spacing=6)
+        linha2.pack_start(fc, True, True, 0)
+        linha2.pack_start(rotulo("esforço", "apagado"), False, False, 0)
+        linha2.pack_start(esforco, False, False, 0)
+        botao = botao_primario("Registrar aeróbico")
+        botao.connect("clicked", registrar_aero)
+        for w in (linha1, linha2, nota, previa, botao):
+            aero.pack_start(w, False, False, 0)
+        pilha.add_titled(aero, "aerobico", "Aeróbico")
+
+        forca = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=8)
+        forca.pack_start(rotulo("Um exercício por linha: nome, carga e repetições x séries. Exemplos: Supino 80kg 8x3 · "
+                                "Barra fixa 8x4 (peso do corpo) · Agachamento 100kg 5", "apagado", wrap=True, max_width_chars=50),
+                         False, False, 0)
+        texto = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD, left_margin=8, right_margin=8, top_margin=6, bottom_margin=6)
+        texto.set_size_request(-1, 110)
+        moldura = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN, min_content_height=110)
+        moldura.add(texto)
+        minutos_f = Gtk.Entry(placeholder_text="minutos", width_chars=8)
+        esforco_f = Gtk.SpinButton.new_with_range(1, 5, 1)
+        esforco_f.set_value(3)
+        esforco_f.set_tooltip_text("Esforço percebido da sessão, de 1 a 5")
+        nota_f = Gtk.Entry(placeholder_text="nota (opcional): treino A, ombro incomodando...")
+        tipo_f = Gtk.ComboBoxText()
+        for chave in FORCA:
+            tipo_f.append(chave, TIPOS_DE_TREINO[chave])
+        tipo_f.set_active_id("musculacao")
+        previa_f = rotulo("", "apagado", wrap=True, max_width_chars=50)
+
+        def atualizar_previa_f(*_):
+            buf = texto.get_buffer()
+            conteudo = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)
+            try:
+                series = interpretar_series(conteudo)
+            except ValueError as erro:
+                previa_f.set_text("" if not conteudo.strip() else str(erro))
+                return
+            volume = sum(x["carga"] * x["reps"] * x["series"] for x in series)
+            melhor = max(series, key=lambda x: e1rm(x["carga"], x["reps"]))
+            linhas_ = [f"{sum(x['series'] for x in series)} séries · volume {volume:,.0f} kg".replace(",", ".")
+                       + (f" · maior carga {max(x['carga'] for x in series):g} kg" if volume else "")]
+            if e1rm(melhor["carga"], melhor["reps"]):
+                linhas_.append(f"1RM estimado de {melhor['exercicio']}: {e1rm(melhor['carga'], melhor['reps']):.1f} kg")
+            for nome in dict.fromkeys(x["exercicio"] for x in series):
+                dica_ = sugestao_de_carga(treinos, nome)
+                if dica_:
+                    linhas_.append(f"{nome}: {dica_}")
+            previa_f.set_text("\n".join(linhas_))
+
+        texto.get_buffer().connect("changed", atualizar_previa_f)
+
+        def registrar_forca_(*_):
+            buf = texto.get_buffer()
+            try:
+                s_, novos = registrar_forca(treinos, hoje, _medida(minutos_f.get_text(), "a duração", 1, 600, "min"),
+                                            esforco_f.get_value_as_int(), buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False),
+                                            nota_f.get_text(), tipo_f.get_active_id())
+            except ValueError as erro:
+                dizer_erro(recado_, str(erro))
+                return
+            recordes = "".join(f" NOVO RECORDE de {r['nome']}: 1RM estimado {r['e1rm']:g} kg!" for _, r in novos)
+            gravar(f"{descricao_da_sessao(s_)}.{recordes}")
+
+        minutos_f.connect("activate", registrar_forca_)
+        nota_f.connect("activate", registrar_forca_)
+        linha_f = Gtk.Box(spacing=6)
+        linha_f.pack_start(tipo_f, True, True, 0)
+        linha_f.pack_start(minutos_f, True, True, 0)
+        linha_f.pack_start(rotulo("esforço", "apagado"), False, False, 0)
+        linha_f.pack_start(esforco_f, False, False, 0)
+        botao_f = botao_primario("Registrar força")
+        botao_f.connect("clicked", registrar_forca_)
+        for w in (moldura, linha_f, nota_f, previa_f, botao_f):
+            forca.pack_start(w, False, False, 0)
+        pilha.add_titled(forca, "forca", "Força")
+
+        direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        direita.pack_start(Gtk.StackSwitcher(stack=pilha, halign=Gtk.Align.CENTER), False, False, 0)
+        direita.pack_start(pilha, False, False, 0)
+        direita.pack_start(recado_, False, False, 0)
+        hoje_lista = treinos.get(hoje.isoformat(), [])
+        if hoje_lista:
+            direita.pack_start(rotulo("Hoje", "hora"), False, False, 4)
+            for s_ in hoje_lista:
+                direita.pack_start(rotulo(descricao_da_sessao(s_), wrap=True, max_width_chars=50), False, False, 0)
+            volta = Gtk.Button(label="Desfazer o último de hoje")
+            volta.connect("clicked", lambda *_: (desfazer_ultimo(treinos, hoje), gravar("")))
+            direita.pack_start(volta, False, False, 0)
+        recentes = [(d, s_) for d in sorted(treinos, reverse=True) if d != hoje.isoformat() for s_ in reversed(treinos[d])][:6]
+        if recentes:
+            direita.pack_start(rotulo("Recentes", "hora"), False, False, 6)
+            for d, s_ in recentes:
+                direita.pack_start(rotulo(f"{date.fromisoformat(d):%d/%m} · {descricao_da_sessao(s_)}", "apagado", wrap=True,
+                                          max_width_chars=50), False, False, 0)
+        corpo.pack_start(self.dona.rolagem(direita), True, True, 0)
+        return corpo
+
     def pagina_estatisticas(self):
         """O que a agenda guarda, uma categoria por vez (lista à esquerda, números à direita)."""
         hoje = date.today()
@@ -9524,6 +9963,8 @@ class JanelaAvulsa(Ficha):
             pagina = self.pagina_estatisticas()
         elif self.aba == "passe":
             pagina = self.pagina_passe()
+        elif self.aba == "treino":
+            pagina = self.pagina_treino()
         else:
             pagina = self.pagina_habitos() if self.aba == "habitos" else self.pagina_pessoas()
         self.raiz.pack_start(pagina, True, True, 0)
