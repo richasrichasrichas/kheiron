@@ -920,9 +920,6 @@ button:hover { background-color: rgba(230,200,138,0.22); }
 button:disabled, button:disabled label { color: #6f6250; border-top-color: rgba(245,236,217,0.10); }
 button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
-button.dia-do-planner { padding: 2px 0; border-radius: 6px; }
-button.dia-do-planner.hoje label { color: #e6c88a; }
-button.dia-do-planner.aberto { background-color: rgba(230,200,138,0.30); }
 button.casa { padding: 2px; border-width: 2px; border-color: rgba(245,236,217,0.16); border-radius: 8px;
               background-color: rgba(0,0,0,0.42); }
 button.casa.branco { border-color: #d6cfc0; box-shadow: 0 0 5px rgba(214,207,192,0.28); }
@@ -1183,41 +1180,6 @@ def acontece(evento, dia):
     if repete == "ano":
         return dia.month == inicio.month and mesmo_dia
     return dia == inicio
-
-
-def semana_de(dia):
-    """Os sete dias da semana do calendário (domingo a sábado) que contém `dia`."""
-    inicio = dia - timedelta(days=(dia.weekday() + 1) % 7)
-    return [inicio + timedelta(days=n) for n in range(7)]
-
-
-def entender_data(texto, base, hoje=None):
-    """Tira a data do começo de 'sex 14h dentista', '15/12 9h reunião', 'amanhã almoço'.
-    Devolve (dia, resto); sem data no começo, o dia-base e o texto inteiro."""
-    hoje = hoje or date.today()
-    partes = texto.strip().split(None, 1)
-    if not partes:
-        return base, ""
-    primeira, resto = sem_acento(partes[0]).lower().rstrip(",."), (partes[1] if len(partes) > 1 else "")
-    if primeira == "hoje":
-        return hoje, resto
-    if primeira in ("amanha", "amanhã"):
-        return hoje + timedelta(days=1), resto
-    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?", primeira)
-    if m:
-        ano = int(m.group(3)) + (2000 if m.group(3) and len(m.group(3)) == 2 else 0) if m.group(3) else hoje.year
-        try:
-            dia = date(ano, int(m.group(2)), int(m.group(1)))
-        except ValueError:
-            return base, texto.strip()
-        if not m.group(3) and dia < hoje:
-            dia = dia.replace(year=hoje.year + 1)  # "10/01" dito em dezembro é do ano que vem
-        return dia, resto
-    nome = primeira.replace("-feira", "")
-    for n, dia_da_semana in enumerate(DIAS):
-        if len(nome) >= 3 and sem_acento(dia_da_semana).lower().startswith(nome):
-            return hoje + timedelta(days=(n - hoje.weekday()) % 7), resto
-    return base, texto.strip()
 
 
 # marcar evento rápido: categoria -> (nome, repete, avisar quantos dias antes)
@@ -3983,7 +3945,7 @@ def linha(evento, dia, prefixo="", ao_clicar=None):
 class Janela(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Agenda")
-        self.set_default_size(880, 760)
+        self.set_default_size(880, 610)
         self.editando = None
         self.eventos = carregar()
         self.externos = carregar_google()
@@ -4005,16 +3967,13 @@ class Janela(Gtk.ApplicationWindow):
         placa.pack_start(self.calendario, False, False, 0)
         hoje = botao_de_icone("hoje", "Voltar para hoje (Ctrl+H)", "Hoje")
         hoje.connect("clicked", lambda *_: self.ir(date.today()))
-        placa.pack_start(hoje, False, False, 6)
-
-        self.planner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        placa.pack_start(rotulo("Planner da semana", "hora"), False, False, 2)
-        placa.pack_start(self.planner, False, False, 0)
-        self.campo_do_planner = Gtk.Entry(placeholder_text="sex 14h dentista · 15/12 reunião · amanhã 9h aula")
-        self.campo_do_planner.set_tooltip_text("Novo evento: dia (hoje, amanhã, seg…dom, 15/12) + horário + título. "
-                                               "Sem dia, entra no dia aberto.")
-        self.campo_do_planner.connect("activate", lambda *_: self.adicionar_ao_planner())
-        placa.pack_start(self.campo_do_planner, False, False, 0)
+        marcar = botao_de_icone("novo-evento", "Marcar um evento rápido (Ctrl+N)", "Novo evento")
+        marcar.connect("clicked", lambda *_: self.abrir_novo_evento())
+        self.balao_evento = Gtk.Popover(relative_to=marcar, position=Gtk.PositionType.BOTTOM)
+        fileira = Gtk.Box(spacing=4)
+        fileira.pack_start(hoje, True, True, 0)
+        fileira.pack_start(marcar, False, False, 0)
+        placa.pack_start(fileira, False, False, 6)
 
         placar = self.placa(esquerda)
         self.nivel = rotulo("", "hora", wrap=True, max_width_chars=28)
@@ -4059,10 +4018,6 @@ class Janela(Gtk.ApplicationWindow):
         engrenagem = botao_de_icone("configuracoes", "Configurações e ajuda (Ctrl+,)", "Configurações")
         engrenagem.connect("clicked", lambda *_: self.abrir_ficha("configuracoes"))
         cabeca.pack_end(engrenagem, False, False, 0)  # o primeiro pack_end fica no canto superior direito
-        marcar = botao_de_icone("novo-evento", "Marcar um evento rápido (Ctrl+N)", "Novo evento")
-        marcar.connect("clicked", lambda *_: self.abrir_novo_evento())
-        cabeca.pack_end(marcar, False, False, 0)
-        self.balao_evento = Gtk.Popover(relative_to=marcar, position=Gtk.PositionType.BOTTOM)
         gerar = botao_de_icone("sugerir", "Sugerir tarefas (Ctrl+G)", "Sugerir")
         gerar.connect("clicked", lambda *_: self.abrir_gerador())
         cabeca.pack_end(gerar, False, False, 0)
@@ -4153,51 +4108,6 @@ class Janela(Gtk.ApplicationWindow):
     def todos(self):
         return self.eventos + self.externos
 
-    def desenhar_planner(self):
-        """A semana do dia aberto: uma faixa de dias (com bolinha onde há evento) e a lista dos eventos dela."""
-        for filho in self.planner.get_children():
-            self.planner.remove(filho)
-        aberto, hoje = self.dia(), date.today()
-        dias = semana_de(aberto)
-        faixa = Gtk.Box(spacing=2, homogeneous=True)
-        for d in dias:
-            marcados = [e for e in do_dia(self.todos(), d) if tipo_de(e) == "evento"]
-            botao = Gtk.Button(relief=Gtk.ReliefStyle.NONE, tooltip_text=nome_do_dia(d))
-            texto = f"{DIAS[d.weekday()][:3]}\n{d.day}\n{'•' if marcados else ' '}"
-            nome_ = rotulo(texto, "hora", justify=Gtk.Justification.CENTER)
-            nome_.set_xalign(0.5)
-            botao.add(nome_)
-            contexto = botao.get_style_context()
-            contexto.add_class("dia-do-planner")
-            if d == aberto:
-                contexto.add_class("aberto")
-            if d == hoje:
-                contexto.add_class("hoje")
-            botao.connect("clicked", lambda _, d=d: self.ir(d))
-            faixa.pack_start(botao, True, True, 0)
-        self.planner.pack_start(faixa, False, False, 0)
-        lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-        total = 0
-        for d in dias:
-            for e in do_dia(self.todos(), d):
-                if tipo_de(e) != "evento":
-                    continue
-                total += 1
-                quando = e.get("hora") or "dia todo"
-                linha_ = Gtk.Button(relief=Gtk.ReliefStyle.NONE)
-                linha_.add(rotulo(f"{DIAS[d.weekday()][:3]} {d.day:02d} · {quando} · {e['titulo']}",
-                                  "apagado" if estado(e, d) else None, ellipsize=Pango.EllipsizeMode.END,
-                                  max_width_chars=34))
-                linha_.connect("clicked", lambda _, d=d: self.ir(d))
-                lista.pack_start(linha_, False, False, 0)
-        if not total:
-            lista.pack_start(rotulo("Nenhum evento nesta semana.", "apagado"), False, False, 2)
-        quadro = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_height=70, max_content_height=130,
-                                    propagate_natural_height=True)
-        quadro.add(lista)
-        self.planner.pack_start(quadro, False, False, 0)
-        self.planner.show_all()
-
     def abrir_novo_evento(self):
         """Marca rápido uma confraternização ou compromisso: data, hora, categoria e quanto avisar antes."""
         for filho in self.balao_evento.get_children():
@@ -4258,17 +4168,6 @@ class Janela(Gtk.ApplicationWindow):
         self.balao_evento.popup()
         titulo.grab_focus()
 
-    def adicionar_ao_planner(self):
-        dia, resto = entender_data(self.campo_do_planner.get_text(), self.dia())
-        novo = interpretar(resto)
-        if not novo["titulo"]:
-            return
-        novo["tipo"] = "evento"
-        self.eventos.append({"id": uuid.uuid4().hex, "data": dia.isoformat(), **novo, "repete": ""})
-        salvar(self.eventos)
-        self.campo_do_planner.set_text("")
-        self.ir(dia)
-
     def recarregar_google(self):
         novos = carregar_google()
         if novos != self.externos:
@@ -4324,7 +4223,6 @@ class Janela(Gtk.ApplicationWindow):
         self.lista.show_all()
         self.futuros.show_all()
         self.marcar()
-        self.desenhar_planner()
 
     def selecionar(self, ident):
         for r in self.lista.get_children():

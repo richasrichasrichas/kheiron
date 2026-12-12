@@ -125,15 +125,9 @@ do dia e o que você planeja fazer. As categorias são as mesmas do balanço: **
 cristais; o mesmo acontece com o que passar de 5 quests com XP no plano. Item com o mesmo título de algo que já está na agenda de
 hoje não duplica. "Depois" adia 30 minutos e "Hoje não" dispensa. As respostas ficam em `diario.json`, na chave `manha`.
 
-## Planner de eventos
-
-Abaixo do calendário há o **Planner da semana**: uma faixa com os sete dias (domingo a sábado) do dia aberto, com uma bolinha onde há
-evento, e a lista dos eventos da semana (inclui feriados, aniversários e o que vem do Google). Clique num dia ou num evento para abri-lo.
-O campo embaixo cria evento com a data no começo do texto: `sex 14h dentista`, `15/12 reunião`, `amanhã 9h aula`; sem data, entra no dia aberto.
-
 ## Marcar evento rápido
 
-O botão do calendário com "+" (ao lado da engrenagem, ou Ctrl+N) abre um balão para marcar confraternização, aniversário, compromisso ou
+O botão do calendário com "+" (ao lado do botão de hoje, abaixo do calendário, ou Ctrl+N) abre um balão para marcar confraternização, aniversário, compromisso ou
 viagem em segundos: nome, categoria, dia (no calendário do balão), hora opcional, "repetir todo ano" e quanto avisar antes. Cada categoria
 já vem com um padrão (confraternização e viagem avisam 1 semana antes; aniversário repete todo ano e avisa 3 dias antes). Enquanto
 estiver dentro da janela de aviso, o evento aparece todo dia como "em N dias: ..." na notificação das 8h e no planejamento da manhã.
