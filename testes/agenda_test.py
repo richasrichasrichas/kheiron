@@ -1320,6 +1320,31 @@ class PlanejamentoDoDia(Base):
         self.assertEqual(a.premio(criados[0]), (0, 0))
 
 
+class PlannerDeEventos(unittest.TestCase):
+    HOJE_ = date(2026, 12, 12)  # sábado
+
+    def test_data_no_comeco_do_texto(self):
+        base = date(2026, 12, 20)
+        casos = {"sex 14h dentista": (date(2026, 12, 18), "14h dentista"),
+                 "sexta-feira 9h x": (date(2026, 12, 18), "9h x"),
+                 "segunda 8h": (date(2026, 12, 14), "8h"),
+                 "amanhã almoço": (date(2026, 12, 13), "almoço"),
+                 "hoje 8h": (self.HOJE_, "8h"),
+                 "15/12 9h reunião": (date(2026, 12, 15), "9h reunião"),
+                 "10/01 festa": (date(2027, 1, 10), "festa"),
+                 "25/12/26 ceia": (date(2026, 12, 25), "ceia"),
+                 "dentista 14h": (base, "dentista 14h"),  # sem data: o dia aberto
+                 "31/02 x": (base, "31/02 x")}
+        for texto, esperado in casos.items():
+            self.assertEqual(a.entender_data(texto, base, self.HOJE_), esperado, texto)
+
+    def test_semana_comeca_no_domingo(self):
+        semana = a.semana_de(date(2026, 12, 15))
+        self.assertEqual((semana[0], semana[-1], len(semana)), (date(2026, 12, 13), date(2026, 12, 19), 7))
+        self.assertEqual(a.semana_de(date(2026, 12, 13))[0], date(2026, 12, 13))
+        self.assertEqual(a.semana_de(date(2026, 12, 12))[-1], date(2026, 12, 12))
+
+
 class TiersERaridades(unittest.TestCase):
     def test_tier_vem_do_degrau_e_fica_entre_1_e_10(self):
         for i in a.EQUIPAMENTOS:

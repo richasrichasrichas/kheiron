@@ -124,3 +124,9 @@ do dia e o que você planeja fazer. As categorias são as mesmas do balanço: **
 (média) e **rotina**. A rotina entra na agenda como tarefa normal, que dá para marcar como feita, mas não rende XP, moedas nem
 cristais; o mesmo acontece com o que passar de 5 quests com XP no plano. Item com o mesmo título de algo que já está na agenda de
 hoje não duplica. "Depois" adia 30 minutos e "Hoje não" dispensa. As respostas ficam em `diario.json`, na chave `manha`.
+
+## Planner de eventos
+
+Abaixo do calendário há o **Planner da semana**: uma faixa com os sete dias (domingo a sábado) do dia aberto, com uma bolinha onde há
+evento, e a lista dos eventos da semana (inclui feriados, aniversários e o que vem do Google). Clique num dia ou num evento para abri-lo.
+O campo embaixo cria evento com a data no começo do texto: `sex 14h dentista`, `15/12 reunião`, `amanhã 9h aula`; sem data, entra no dia aberto.
