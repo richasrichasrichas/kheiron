@@ -176,8 +176,10 @@ Na linha abaixo do calendário (Hoje, Novo evento, Do dia, Sono, Treino, Dieta) 
 - **Sono** (como antes): anota a noite e mostra a carga do dia.
 - **Treino** (Ctrl+T): tipo (musculação, corrida, caminhada, esporte, alongamento ou yoga, outro), minutos, intensidade de 1 a 5 e uma
   nota. Mostra o resumo dos últimos 7 dias e há "Desfazer o último de hoje". Fica em `~/.local/share/agenda/treino.json`.
-- **Dieta** (Ctrl+D): refeições do dia (café da manhã, almoço, lanche, jantar, ceia) com o que comeu e uma nota de 1 a 5 (quão perto
-  do que você queria comer), e um contador de copos de água com meta de 8. Fica em `~/.local/share/agenda/dieta.json`.
+- **Dieta** (Ctrl+D): contador de calorias, proteína, carboidrato, gordura e fibras do dia contra metas (padrão 2000 kcal, 120 g de
+  proteína, 250 g de carbo, 65 g de gordura, 25 g de fibras; "Ajustar metas" muda). Cada refeição (café da manhã, almoço, lanche,
+  jantar, ceia) leva a descrição, os números e uma nota de 1 a 5. Sem kcal mas com macros, a agenda calcula 4/4/9 kcal por grama de
+  proteína/carbo/gordura. Também há contador de copos de água (meta 8). Fica em `~/.local/share/agenda/dieta.json`.
 
-Treino e Dieta têm categoria própria em Configurações → Estatísticas, com gráfico de minutos por semana e de copos de água.
+Treino e Dieta têm categoria própria em Configurações → Estatísticas, com gráficos de minutos por semana, calorias por dia, macros de hoje e copos de água.
 O "Sugerir" (Ctrl+G) voltou para o canto superior direito do painel de hoje.

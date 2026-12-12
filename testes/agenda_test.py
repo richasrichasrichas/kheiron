@@ -1539,6 +1539,53 @@ class LogsDeTreinoEDieta(unittest.TestCase):
         self.assertEqual((vazio["Treino"], vazio["Dieta"]), ([], []))
 
 
+class ContadorDeDieta(unittest.TestCase):
+    hoje = date(2026, 12, 12)
+
+    def test_refeicao_com_macros_e_kcal_calculada(self):
+        dieta = {}
+        a.registrar_refeicao(dieta, self.hoje, "almoco", "arroz, feijão e frango", 4, kcal="650", proteina="45,5",
+                             carbo="70", gordura="15", fibras="9")
+        a.registrar_refeicao(dieta, self.hoje, "lanche", "", 3, proteina="20", carbo="30", gordura="10")  # só macros
+        r1, r2 = dieta["2026-12-12"]["refeicoes"]
+        self.assertEqual((r1["kcal"], r1["proteina"], r1["fibras"]), (650.0, 45.5, 9.0))
+        self.assertEqual(r2["kcal"], 4 * 20 + 4 * 30 + 9 * 10)
+        self.assertEqual(a.totais_da_dieta(dieta, self.hoje),
+                         {"kcal": 940.0, "proteina": 65.5, "carbo": 100.0, "gordura": 25.0, "fibras": 9.0})
+        self.assertEqual(a.totais_da_dieta(dieta, self.hoje - timedelta(days=1))["kcal"], 0)
+
+    def test_valida_numeros_e_exige_algo(self):
+        dieta = {}
+        with self.assertRaises(ValueError):
+            a.registrar_refeicao(dieta, self.hoje, "almoco", "", 3)  # sem nome e sem número
+        for ruim in ("abc", "-5", "20000"):
+            with self.assertRaises(ValueError):
+                a.registrar_refeicao(dieta, self.hoje, "almoco", "x", 3, kcal=ruim)
+        self.assertEqual(dieta, {})
+        a.registrar_refeicao(dieta, self.hoje, "almoco", "só a descrição")  # sem números também vale
+        self.assertEqual(a.totais_da_dieta(dieta, self.hoje)["kcal"], 0)
+
+    def test_refeicao_antiga_sem_macros_conta_zero(self):
+        dieta = {"2026-12-12": {"refeicoes": [{"refeicao": "almoco", "texto": "x", "qualidade": 3}]}}
+        self.assertEqual(a.totais_da_dieta(dieta, self.hoje)["kcal"], 0)
+        self.assertEqual(a.resumo_da_dieta(dieta, self.hoje)["kcal_media"], None)
+
+    def test_metas_padrao_e_ajuste(self):
+        dieta = {}
+        self.assertEqual(a.metas_da_dieta(dieta), a.METAS_PADRAO)
+        novas = a.definir_metas(dieta, kcal="2400", proteina="150", carbo="", inventado="9")
+        self.assertEqual((novas["kcal"], novas["proteina"], novas["carbo"]), (2400.0, 150.0, 250))
+        with self.assertRaises(ValueError):
+            a.definir_metas(dieta, kcal="0")
+        self.assertEqual(a.metas_da_dieta(dieta)["kcal"], 2400.0)
+        a.registrar_refeicao(dieta, self.hoje, "almoco", "x", kcal=500)  # _metas no mesmo arquivo não atrapalha
+        j = a.jogo([], self.hoje, a.carregar_loja(), [])
+        e = a.estatisticas(j, [], [], [], {}, {}, {}, self.hoje, {}, dieta)
+        self.assertEqual(dict(e["Dieta"])["Calorias hoje"], "500 de 2400 kcal")
+        g = a.graficos(j, [], [], {}, {}, self.hoje, {}, dieta)
+        self.assertEqual(g["Dieta"][0][2][-1], ("12/12", 500))
+
+
 class EventoRapido(unittest.TestCase):
     def test_hora_valida(self):
         casos = {"": "", "19": "19:00", "19:30": "19:30", "19h": "19:00", "19h30": "19:30", "1930": "19:30", "7:05": "07:05",

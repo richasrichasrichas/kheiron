@@ -3258,7 +3258,10 @@ def estatisticas(j, historico, eventos, pessoas, sono, diario, progresso, hoje, 
         (TIPOS_DE_TREINO[k], f"{m} min") for k, m in sorted(por_tipo_t.items(), key=lambda t: -t[1])]
     refeicoes = [r for v in dieta.values() for r in v.get("refeicoes", [])]
     rd = resumo_da_dieta(dieta, hoje)
-    est["Dieta"] = [("Refeições registradas", len(refeicoes)), ("Dias com registro", sum(bool(v.get("refeicoes")) for v in dieta.values())),
+    metas, totais = metas_da_dieta(dieta), totais_da_dieta(dieta, hoje)
+    est["Dieta"] = [(nome + " hoje", f"{totais[k]:g} de {metas[k]:g} {unid}") for k, (nome, unid) in NUTRIENTES.items()] + [
+        ("Média de kcal (dias com registro, 7 dias)", f"{rd['kcal_media']:.0f} kcal" if rd["kcal_media"] else "–"),
+        ("Refeições registradas", len(refeicoes)), ("Dias com registro", sum(bool(v.get("refeicoes")) for v in dieta.values() if isinstance(v, dict))),
                     ("Qualidade média", f"{_media(r['qualidade'] for r in refeicoes):.1f} de 5" if refeicoes else "–"),
                     ("Água hoje", f"{rd['agua']} de {META_DE_AGUA} copos"),
                     ("Dias na meta de água (7 dias)", f"{rd['dias_na_meta']} de 7")] + [
@@ -3303,8 +3306,14 @@ def graficos(j, historico, pessoas, sono, progresso, hoje, treinos=None, dieta=N
             s_["minutos"] for d_, v in treinos.items() if inicio <= date.fromisoformat(d_) <= inicio + timedelta(days=6) for s_ in v)))
     agua = [(f"{d.day:02d}/{d.month:02d}", dieta.get(d.isoformat(), {}).get("agua", 0))
             for d in (hoje - timedelta(days=n) for n in range(13, -1, -1))]
+    kcal_dia = [(f"{d.day:02d}/{d.month:02d}", round(totais_da_dieta(dieta, d)["kcal"]))
+                for d in (hoje - timedelta(days=n) for n in range(13, -1, -1))]
+    tot_hoje, metas_ = totais_da_dieta(dieta, hoje), metas_da_dieta(dieta)
+    macros_hoje = [(f"{NUTRIENTES[k][0]} (meta {metas_[k]:g})", tot_hoje[k]) for k in ("proteina", "carbo", "gordura", "fibras")]
     g = {"Treino": [("Minutos de treino por semana · últimas 8", "barras", min_semana, None)],
-         "Dieta": [("Copos de água · últimos 14 dias", "barras", agua, META_DE_AGUA)],
+         "Dieta": [("Calorias por dia · últimos 14 dias", "barras", kcal_dia, None),
+                   ("Macros de hoje contra a meta (g)", "horizontal", macros_hoje, None),
+                   ("Copos de água · últimos 14 dias", "barras", agua, META_DE_AGUA)],
          "Geral": [("XP por dia · últimos 30 dias", "barras", dias, None),
                    ("Quests por dificuldade", "horizontal", por_dif, None)],
          "Quests": [("XP por semana · últimas 8", "barras", semanas, None),
@@ -3914,15 +3923,62 @@ def desfazer_ultimo(registros, dia, chave=None):
     return saiu
 
 
-def registrar_refeicao(dieta, dia, refeicao, texto, qualidade=3):
-    """Anota o que comeu. Qualidade de 1 a 5 (quão perto do que você queria comer). Vazio não vale."""
-    texto = texto.strip()
+NUTRIENTES = {"kcal": ("Calorias", "kcal"), "proteina": ("Proteína", "g"), "carbo": ("Carboidrato", "g"),
+              "gordura": ("Gordura", "g"), "fibras": ("Fibras", "g")}
+METAS_PADRAO = {"kcal": 2000, "proteina": 120, "carbo": 250, "gordura": 65, "fibras": 25}  # ajustáveis no balão da dieta
+
+
+def _numero(texto, nome):
+    """'12', '12,5' ou vazio (= 0) -> float; negativo ou exagerado é erro."""
+    texto = str(texto).strip().replace(",", ".")
     if not texto:
-        raise ValueError("Escreva o que comeu.")
+        return 0.0
+    try:
+        valor = float(texto)
+    except ValueError:
+        raise ValueError(f"{nome}: use um número, como 35 ou 12,5.") from None
+    if not 0 <= valor <= 10000:
+        raise ValueError(f"{nome}: entre 0 e 10000.")
+    return round(valor, 1)
+
+
+def registrar_refeicao(dieta, dia, refeicao, texto, qualidade=3, kcal="", proteina="", carbo="", gordura="", fibras=""):
+    """Anota o que comeu, com calorias e macros (g). Sem kcal mas com macros, calcula 4/4/9 kcal por g de
+    proteína/carboidrato/gordura. Precisa de um nome ou de algum número; qualidade de 1 a 5."""
+    valores = {k: _numero(v, NUTRIENTES[k][0]) for k, v in
+               (("kcal", kcal), ("proteina", proteina), ("carbo", carbo), ("gordura", gordura), ("fibras", fibras))}
+    if not valores["kcal"]:
+        valores["kcal"] = round(4 * valores["proteina"] + 4 * valores["carbo"] + 9 * valores["gordura"])
+    texto = texto.strip()
+    if not texto and not any(valores.values()):
+        raise ValueError("Escreva o que comeu ou ponha as calorias.")
     item = {"refeicao": refeicao if refeicao in REFEICOES else "lanche", "texto": texto,
-            "qualidade": max(1, min(5, int(qualidade)))}
+            "qualidade": max(1, min(5, int(qualidade))), **valores}
     dieta.setdefault(dia.isoformat(), {}).setdefault("refeicoes", []).append(item)
     return item
+
+
+def totais_da_dieta(dieta, dia):
+    """Soma de calorias e macros do dia (refeições antigas, sem números, contam zero)."""
+    refeicoes = dieta.get(dia.isoformat(), {}).get("refeicoes", [])
+    return {k: round(sum(r.get(k, 0) for r in refeicoes), 1) for k in NUTRIENTES}
+
+
+def metas_da_dieta(dieta):
+    return {**METAS_PADRAO, **{k: v for k, v in dieta.get("_metas", {}).items() if k in METAS_PADRAO}}
+
+
+def definir_metas(dieta, **valores):
+    """Muda as metas diárias; só o que veio preenchido. Meta tem de ser maior que zero."""
+    novas = {}
+    for k, v in valores.items():
+        if k in METAS_PADRAO and str(v).strip():
+            n = _numero(v, NUTRIENTES[k][0])
+            if n <= 0:
+                raise ValueError(f"{NUTRIENTES[k][0]}: a meta precisa ser maior que zero.")
+            novas[k] = n
+    dieta["_metas"] = {**dieta.get("_metas", {}), **novas}
+    return metas_da_dieta(dieta)
 
 
 def registrar_agua(dieta, dia, copos):
@@ -3947,7 +4003,10 @@ def resumo_da_dieta(dieta, hoje):
     refeicoes = d.get("refeicoes", [])
     sete = [dieta.get((hoje - timedelta(days=n)).isoformat(), {}) for n in range(7)]
     notas = [r["qualidade"] for x in sete for r in x.get("refeicoes", [])]
+    dias = [(hoje - timedelta(days=n)) for n in range(7)]
+    com_kcal = [t["kcal"] for t in (totais_da_dieta(dieta, x) for x in dias) if t["kcal"]]
     return {"hoje": len(refeicoes), "agua": d.get("agua", 0), "qualidade": sum(notas) / len(notas) if notas else None,
+            "kcal_media": sum(com_kcal) / len(com_kcal) if com_kcal else None,
             "dias_com_registro": sum(bool(x.get("refeicoes")) for x in sete),
             "dias_na_meta": sum(x.get("agua", 0) >= META_DE_AGUA for x in sete)}
 
@@ -5063,20 +5122,30 @@ class Janela(Gtk.ApplicationWindow):
         self.balao_treino.popup()
         minutos.grab_focus()
 
-    def abrir_dieta(self):
-        """Log de dieta: refeições do dia (com nota de 1 a 5) e copos de água."""
+    def abrir_dieta(self, metas_abertas=False):
+        """Contador de dieta: calorias, proteína, carboidrato, gordura e fibras do dia contra as metas, mais água."""
         for filho in self.balao_dieta.get_children():
             self.balao_dieta.remove(filho)
         hoje, dieta = date.today(), ler_json(DIETA, {})
-        r = resumo_da_dieta(dieta, hoje)
-        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=360)
+        r, totais, metas = resumo_da_dieta(dieta, hoje), totais_da_dieta(dieta, hoje), metas_da_dieta(dieta)
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=400)
         caixa.pack_start(rotulo("Dieta · hoje", "hora"), False, False, 0)
-        caixa.pack_start(rotulo(f"{r['hoje']} refeição(ões) · água {r['agua']}/{META_DE_AGUA} copos"
-                                + (f" · qualidade média da semana {r['qualidade']:.1f}/5" if r["qualidade"] else ""),
-                                "apagado", wrap=True, max_width_chars=44), False, False, 0)
+        for chave, (nome, unidade) in NUTRIENTES.items():
+            linha_ = Gtk.Box(spacing=8)
+            linha_.pack_start(rotulo(nome, "apagado", width_chars=12), False, False, 0)
+            barra_ = Gtk.ProgressBar(valign=Gtk.Align.CENTER, hexpand=True)
+            barra_.set_fraction(min(1.0, totais[chave] / metas[chave]))
+            linha_.pack_start(barra_, True, True, 0)
+            linha_.pack_start(rotulo(f"{totais[chave]:g}/{metas[chave]:g} {unidade}", width_chars=14), False, False, 0)
+            caixa.pack_start(linha_, False, False, 0)
+        if totais["kcal"] > metas["kcal"]:
+            caixa.pack_start(rotulo(f"{totais['kcal'] - metas['kcal']:g} kcal acima da meta de hoje.", "apagado"), False, False, 0)
         for item in dieta.get(hoje.isoformat(), {}).get("refeicoes", []):
-            caixa.pack_start(rotulo(f"{REFEICOES[item['refeicao']]}: {item['texto']} ({item['qualidade']}/5)", wrap=True,
-                                    max_width_chars=44), False, False, 0)
+            partes = [f"{item.get('kcal', 0):g} kcal", f"P {item.get('proteina', 0):g}", f"C {item.get('carbo', 0):g}",
+                      f"G {item.get('gordura', 0):g}", f"F {item.get('fibras', 0):g}"] if item.get("kcal") else []
+            caixa.pack_start(rotulo(f"{REFEICOES[item['refeicao']]}: {item['texto'] or 'sem descrição'}"
+                                    + (" · " + " · ".join(partes) if partes else ""), wrap=True, max_width_chars=50),
+                             False, False, 0)
         agua = Gtk.Box(spacing=6)
 
         def mexer_agua(copos):
@@ -5084,7 +5153,7 @@ class Janela(Gtk.ApplicationWindow):
             gravar_json(DIETA, dieta)
             self.abrir_dieta()
 
-        mais, menos = Gtk.Button(label="+ copo d'água"), Gtk.Button(label="−", tooltip_text="Tirar um copo")
+        mais, menos = Gtk.Button(label=f"+ copo d'água ({r['agua']}/{META_DE_AGUA})"), Gtk.Button(label="−", tooltip_text="Tirar um copo")
         mais.connect("clicked", lambda *_: mexer_agua(1))
         menos.connect("clicked", lambda *_: mexer_agua(-1))
         agua.pack_start(mais, True, True, 0)
@@ -5099,16 +5168,23 @@ class Janela(Gtk.ApplicationWindow):
         nota = Gtk.SpinButton.new_with_range(1, 5, 1)
         nota.set_value(3)
         nota.set_tooltip_text("Qualidade, de 1 a 5: quão perto do que você queria comer")
-        linha_ = Gtk.Box(spacing=6)
-        linha_.pack_start(refeicao, True, True, 0)
-        linha_.pack_start(rotulo("nota", "apagado"), False, False, 0)
-        linha_.pack_start(nota, False, False, 0)
-        texto = Gtk.Entry(placeholder_text="o que comeu: arroz, feijão, frango, salada...")
-        recado_ = rotulo("", "apagado", wrap=True, max_width_chars=44)
+        topo = Gtk.Box(spacing=6)
+        topo.pack_start(refeicao, True, True, 0)
+        topo.pack_start(rotulo("nota", "apagado"), False, False, 0)
+        topo.pack_start(nota, False, False, 0)
+        texto = Gtk.Entry(placeholder_text="o que comeu: arroz, feijão, frango...")
+        numeros = Gtk.Box(spacing=4, homogeneous=True)
+        campos = {}
+        for chave, (nome, unidade) in NUTRIENTES.items():
+            campos[chave] = Gtk.Entry(placeholder_text=nome if chave == "kcal" else nome[:4] + ".", width_chars=5,
+                                      tooltip_text=f"{nome} ({unidade})" + ("; vazio = calcula pelos macros" if chave == "kcal" else ""))
+            numeros.pack_start(campos[chave], True, True, 0)
+        recado_ = rotulo("", "apagado", wrap=True, max_width_chars=50)
 
         def registrar(*_):
             try:
-                registrar_refeicao(dieta, hoje, refeicao.get_active_id(), texto.get_text(), nota.get_value_as_int())
+                registrar_refeicao(dieta, hoje, refeicao.get_active_id(), texto.get_text(), nota.get_value_as_int(),
+                                   **{k: c.get_text() for k, c in campos.items()})
             except ValueError as erro:
                 recado_.set_text(str(erro))
                 return
@@ -5121,6 +5197,8 @@ class Janela(Gtk.ApplicationWindow):
             self.abrir_dieta()
 
         texto.connect("activate", registrar)
+        for c in campos.values():
+            c.connect("activate", registrar)
         botoes = Gtk.Box(spacing=6)
         salvar_ = Gtk.Button(label="Registrar")
         salvar_.connect("clicked", registrar)
@@ -5128,8 +5206,37 @@ class Janela(Gtk.ApplicationWindow):
         volta.connect("clicked", desfazer)
         botoes.pack_start(salvar_, True, True, 0)
         botoes.pack_start(volta, False, False, 0)
-        for w in (linha_, texto, botoes, recado_):
+        for w in (topo, texto, numeros, botoes, recado_):
             caixa.pack_start(w, False, False, 0)
+        # metas diárias: escondidas até pedir
+        revelador = Gtk.Revealer(reveal_child=metas_abertas)
+        faixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        entradas = {}
+        grade = Gtk.Box(spacing=4, homogeneous=True)
+        for chave, (nome, unidade) in NUTRIENTES.items():
+            entradas[chave] = Gtk.Entry(text=f"{metas[chave]:g}", width_chars=5, tooltip_text=f"Meta de {nome.lower()} ({unidade})")
+            grade.pack_start(entradas[chave], True, True, 0)
+        aviso_ = rotulo("", "apagado", wrap=True, max_width_chars=50)
+
+        def guardar_metas(*_):
+            try:
+                definir_metas(dieta, **{k: e.get_text() for k, e in entradas.items()})
+            except ValueError as erro:
+                aviso_.set_text(str(erro))
+                return
+            gravar_json(DIETA, dieta)
+            self.abrir_dieta()
+
+        guardar = Gtk.Button(label="Guardar metas")
+        guardar.connect("clicked", guardar_metas)
+        faixa.pack_start(rotulo("Metas diárias: kcal · proteína · carbo · gordura · fibras", "apagado"), False, False, 0)
+        for w in (grade, guardar, aviso_):
+            faixa.pack_start(w, False, False, 0)
+        revelador.add(faixa)
+        alternar = Gtk.Button(label="Ajustar metas")
+        alternar.connect("clicked", lambda *_: revelador.set_reveal_child(not revelador.get_reveal_child()))
+        caixa.pack_start(alternar, False, False, 0)
+        caixa.pack_start(revelador, False, False, 0)
         self.balao_dieta.add(caixa)
         caixa.show_all()
         self.balao_dieta.popup()
