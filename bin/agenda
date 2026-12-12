@@ -33,6 +33,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   Ctrl+G             sugere tarefas prontas (também no botão Sugerir)
   Ctrl+R             relacionamentos (janela Pessoas)
   Ctrl+L             loja
+  Ctrl+N             marcar evento rápido (confraternização, compromisso…)
   Ctrl+J             planejar o dia (abre sozinho a partir das 6h) ou, depois das 20h, o balanço do dia
   Ctrl+,             configurações (inclui a Ajuda)
   Do dia             atividade sorteada para hoje, séria ou leve (uma por dia; também no aviso das 8h e em --atividade)
@@ -1217,6 +1218,51 @@ def entender_data(texto, base, hoje=None):
         if len(nome) >= 3 and sem_acento(dia_da_semana).lower().startswith(nome):
             return hoje + timedelta(days=(n - hoje.weekday()) % 7), resto
     return base, texto.strip()
+
+
+# marcar evento rápido: categoria -> (nome, repete, avisar quantos dias antes)
+CATEGORIAS_DE_EVENTO = {"confra": ("Confraternização", "", 7), "aniversario": ("Aniversário", "ano", 3),
+                        "compromisso": ("Compromisso", "", 1), "viagem": ("Viagem", "", 7), "outro": ("Outro", "", 0)}
+AVISOS_ANTES = ((0, "só no dia"), (1, "1 dia antes"), (3, "3 dias antes"), (7, "1 semana antes"), (14, "2 semanas antes"))
+
+
+def hora_valida(texto):
+    """'19', '19:30', '19h', '1930' -> 'HH:MM'; vazio -> ''; qualquer outra coisa -> None."""
+    texto = texto.strip().lower()
+    if not texto:
+        return ""
+    m = re.fullmatch(r"([01]?\d|2[0-3])(?:[:h]?([0-5]\d))?h?", texto)
+    return f"{int(m.group(1)):02d}:{m.group(2) or '00'}" if m else None
+
+
+def evento_rapido(titulo, dia, hora="", categoria="outro", repete="", avisar=0):
+    """O evento criado pelo botão de marcar rápido; `avisar` = dias de antecedência dos lembretes."""
+    titulo = titulo.strip()
+    if not titulo:
+        return None
+    nome, _, _ = CATEGORIAS_DE_EVENTO.get(categoria, CATEGORIAS_DE_EVENTO["outro"])
+    e = {"id": uuid.uuid4().hex, "data": dia.isoformat(), "hora": hora, "titulo": titulo, "tipo": "evento",
+         "prioridade": False, "repete": repete}
+    if categoria in CATEGORIAS_DE_EVENTO and categoria != "outro":
+        e["categoria"] = categoria
+    if avisar:
+        e["avisar"] = avisar
+    return e
+
+
+def lembretes_do_dia(eventos, hoje):
+    """Linhas 'em 3 dias: Confraternização (sex 18/12 19:00)' para os eventos que pediram aviso antecipado,
+    todos os dias da janela de aviso até o dia do evento."""
+    achados = []
+    for e in eventos:
+        antes = e.get("avisar") or 0
+        for n in range(1, antes + 1):
+            d = hoje + timedelta(days=n)
+            if acontece(e, d) and not estado(e, d):
+                quando = f"{DIAS[d.weekday()][:3]} {d.day:02d}/{d.month:02d}" + (f" {e['hora']}" if e.get("hora") else "")
+                achados.append((n, f"{'amanhã' if n == 1 else f'em {n} dias'}: {e['titulo']} ({quando})"))
+                break
+    return [linha_ for _, linha_ in sorted(achados)]
 
 
 def do_dia(eventos, dia):
@@ -3662,7 +3708,8 @@ def mensagem(eventos, hoje, externos=(), manha=False, noite=False):
     extras = []
     if manha:
         foto = jogo(eventos, hoje)
-        extras = novidades(list(externos) + aniversarios, hoje) + aviso_de_inimigo(foto["chefe"]) + alertas(foto)
+        extras = lembretes_do_dia(eventos, hoje)
+        extras += novidades(list(externos) + aniversarios, hoje) + aviso_de_inimigo(foto["chefe"]) + alertas(foto)
         extras += aviso_de_pessoas(carregar_pessoas(), eventos, hoje)
         extras.append("Porta de hoje: {}. {}".format(*SALAS[porta_do_dia(hoje)]))
         extras.append("Atividade do dia: " + atividade_do_dia(hoje)["titulo"])
@@ -4012,6 +4059,10 @@ class Janela(Gtk.ApplicationWindow):
         engrenagem = botao_de_icone("configuracoes", "Configurações e ajuda (Ctrl+,)", "Configurações")
         engrenagem.connect("clicked", lambda *_: self.abrir_ficha("configuracoes"))
         cabeca.pack_end(engrenagem, False, False, 0)  # o primeiro pack_end fica no canto superior direito
+        marcar = botao_de_icone("novo-evento", "Marcar um evento rápido (Ctrl+N)", "Novo evento")
+        marcar.connect("clicked", lambda *_: self.abrir_novo_evento())
+        cabeca.pack_end(marcar, False, False, 0)
+        self.balao_evento = Gtk.Popover(relative_to=marcar, position=Gtk.PositionType.BOTTOM)
         gerar = botao_de_icone("sugerir", "Sugerir tarefas (Ctrl+G)", "Sugerir")
         gerar.connect("clicked", lambda *_: self.abrir_gerador())
         cabeca.pack_end(gerar, False, False, 0)
@@ -4146,6 +4197,66 @@ class Janela(Gtk.ApplicationWindow):
         quadro.add(lista)
         self.planner.pack_start(quadro, False, False, 0)
         self.planner.show_all()
+
+    def abrir_novo_evento(self):
+        """Marca rápido uma confraternização ou compromisso: data, hora, categoria e quanto avisar antes."""
+        for filho in self.balao_evento.get_children():
+            self.balao_evento.remove(filho)
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=330)
+        caixa.pack_start(rotulo("Marcar evento", "hora"), False, False, 0)
+        titulo = Gtk.Entry(placeholder_text="ex.: confraternização da turma")
+        categoria = Gtk.ComboBoxText()
+        for chave, (nome, _, _) in CATEGORIAS_DE_EVENTO.items():
+            categoria.append(chave, nome)
+        categoria.set_active_id("confra")
+        calendario = Gtk.Calendar()
+        ano, mes, dia_ = self.calendario.get_date()
+        calendario.select_month(mes, ano)
+        calendario.select_day(dia_)
+        hora = Gtk.Entry(placeholder_text="hora (19:00) ou vazio", width_chars=10)
+        avisar = Gtk.ComboBoxText()
+        for dias_, nome in AVISOS_ANTES:
+            avisar.append(str(dias_), "avisar " + nome)
+        ano_a_ano = Gtk.CheckButton(label="repetir todo ano")
+
+        def padrao(*_):
+            _, repete, antes = CATEGORIAS_DE_EVENTO[categoria.get_active_id()]
+            avisar.set_active_id(str(antes))
+            ano_a_ano.set_active(repete == "ano")
+
+        categoria.connect("changed", padrao)
+        padrao()
+        linha_ = Gtk.Box(spacing=6)
+        linha_.pack_start(categoria, True, True, 0)
+        linha_.pack_start(hora, False, False, 0)
+        recado_ = rotulo("", "apagado", wrap=True, max_width_chars=40)
+
+        def marcar_(*_):
+            a, m_, d = calendario.get_date()
+            texto_hora = hora_valida(hora.get_text())
+            if texto_hora is None:
+                recado_.set_text("Hora inválida: use 19:00.")
+                return
+            novo = evento_rapido(titulo.get_text(), date(a, m_ + 1, d), texto_hora, categoria.get_active_id(),
+                                 "ano" if ano_a_ano.get_active() else "", int(avisar.get_active_id()))
+            if not novo:
+                recado_.set_text("Dê um nome ao evento.")
+                return
+            self.eventos.append(novo)
+            salvar(self.eventos)
+            self.balao_evento.popdown()
+            self.ir(date.fromisoformat(novo["data"]))
+            self.recado(f"Marcado: {novo['titulo']} em {novo['data'][8:]}/{novo['data'][5:7]}.")
+
+        titulo.connect("activate", marcar_)
+        botao = Gtk.Button(label="Marcar")
+        botao.connect("clicked", marcar_)
+        for w in (titulo, linha_, calendario, avisar, ano_a_ano, botao, recado_):
+            caixa.pack_start(w, False, False, 0)
+        self.balao_evento.add(caixa)
+        caixa.show_all()
+        self.balao_evento.popup()
+        titulo.grab_focus()
 
     def adicionar_ao_planner(self):
         dia, resto = entender_data(self.campo_do_planner.get_text(), self.dia())
@@ -4527,6 +4638,8 @@ class Janela(Gtk.ApplicationWindow):
             self.abrir_ficha("habitos")
         elif ctrl and ev.keyval == Gdk.KEY_r:
             self.abrir_ficha("pessoas")
+        elif ctrl and ev.keyval == Gdk.KEY_n:
+            self.abrir_novo_evento()
         elif ctrl and ev.keyval == Gdk.KEY_j:
             self.abrir_balanco() if datetime.now().hour >= HORA_DO_BALANCO else self.abrir_planejamento()
         elif ctrl and ev.keyval == Gdk.KEY_l:
@@ -6415,6 +6528,8 @@ class Balanco(Gtk.Window):
         raiz.pack_start(rotulo(self.TITULO, "titulo"), False, False, 0)
         raiz.pack_start(rotulo(self.PERGUNTA_DO_HUMOR.format(n=len(feitas)),
                                "apagado", wrap=True, max_width_chars=60), False, False, 0)
+        for aviso_ in (lembretes_do_dia(dona.eventos, self.dia) if self.TITULO != Balanco.TITULO else []):
+            raiz.pack_start(rotulo(f"Não esqueça · {aviso_}", "hora", wrap=True, max_width_chars=60), False, False, 0)
         humores = Gtk.Box(spacing=4, homogeneous=True)
         grupo = None
         for n, nome in enumerate(HUMORES, 1):

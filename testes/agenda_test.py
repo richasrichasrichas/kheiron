@@ -1345,6 +1345,40 @@ class PlannerDeEventos(unittest.TestCase):
         self.assertEqual(a.semana_de(date(2026, 12, 12))[-1], date(2026, 12, 12))
 
 
+class EventoRapido(unittest.TestCase):
+    def test_hora_valida(self):
+        casos = {"": "", "19": "19:00", "19:30": "19:30", "19h": "19:00", "19h30": "19:30", "1930": "19:30", "7:05": "07:05",
+                 "25:00": None, "abc": None, "19:75": None}
+        for texto, esperado in casos.items():
+            self.assertEqual(a.hora_valida(texto), esperado, texto)
+
+    def test_evento_com_categoria_e_aviso(self):
+        e = a.evento_rapido(" Confra da turma ", date(2026, 12, 18), "19:00", "confra", "", 7)
+        self.assertEqual((e["titulo"], e["tipo"], e["hora"], e["categoria"], e["avisar"]),
+                         ("Confra da turma", "evento", "19:00", "confra", 7))
+        self.assertIsNone(a.evento_rapido("  ", date(2026, 12, 18)))
+        self.assertNotIn("avisar", a.evento_rapido("x", date(2026, 12, 18)))
+
+    def test_lembretes_dentro_da_janela_de_aviso(self):
+        e = a.evento_rapido("Confra da turma", date(2026, 12, 18), "19:00", "confra", "", 7)
+        self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 10)), [])
+        self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 11)), ["em 7 dias: Confra da turma (sex 18/12 19:00)"])
+        self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 17)), ["amanhã: Confra da turma (sex 18/12 19:00)"])
+        self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 18)), [])  # no dia, ele já está na agenda
+        e["estados"] = {"2026-12-18": "cancelado"}
+        self.assertEqual(a.lembretes_do_dia([e], date(2026, 12, 15)), [])
+
+    def test_lembrete_de_evento_anual(self):
+        e = a.evento_rapido("Aniversário da Lia", date(2020, 3, 10), "", "aniversario", "ano", 3)
+        self.assertEqual(a.lembretes_do_dia([e], date(2027, 3, 8)), ["em 2 dias: Aniversário da Lia (qua 10/03)"])
+        self.assertEqual(a.lembretes_do_dia([e], date(2027, 3, 6)), [])
+
+    def test_aviso_da_manha_traz_o_lembrete(self):
+        e = a.evento_rapido("Confra da turma", date(2026, 12, 18), "19:00", "confra", "", 7)
+        titulo, corpo = a.mensagem([e], date(2026, 12, 14), manha=True)
+        self.assertIn("em 4 dias: Confra da turma", corpo)
+
+
 class TiersERaridades(unittest.TestCase):
     def test_tier_vem_do_degrau_e_fica_entre_1_e_10(self):
         for i in a.EQUIPAMENTOS:
@@ -1397,7 +1431,7 @@ class IconesDaAgenda(unittest.TestCase):
         self.assertGreaterEqual(len(usados), 8)
         usados |= set(a.ICONES.values()) | set(a.VAZIOS.values()) | {v[0] for v in a.SUPRIMENTOS.values()}
         usados |= {"reliquia", "mochila", "moeda", "cristal", "energia", "chefe", "aviso", "maldicao", "check", "bandeira",
-                    "coracao", "coracao-vazio", "estrela", "estrela-vazia", "configuracoes", "loja"}  # os {icone} dentro dos textos
+                    "coracao", "coracao-vazio", "estrela", "estrela-vazia", "configuracoes", "loja", "novo-evento"}  # os {icone} dentro dos textos
         for nome in usados:
             caminho = os.path.join(a.PASTA_DE_ICONES, nome + ".svg")
             self.assertTrue(os.path.exists(caminho), nome)
