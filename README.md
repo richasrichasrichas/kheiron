@@ -116,3 +116,11 @@ do que ficou de fora. Cada item tem categoria: **importante** vira uma quest dif
 **rotina** só uma nota sem XP. O balanço lança no máximo 3 quests por dia e ignora o que já estava feito com o mesmo título, para
 ações triviais não inflarem o XP. "Depois" adia 30 minutos e "Hoje não" dispensa até amanhã. As respostas ficam em
 `~/.local/share/agenda/diario.json`.
+
+## Planejamento da manhã
+
+Das 6h às 20h, na primeira vez do dia que a agenda estiver aberta, aparece "Como vai ser o dia?" (também em Ctrl+J): humor, a intenção
+do dia e o que você planeja fazer. As categorias são as mesmas do balanço: **importante** (quest difícil, até 2), **relevante**
+(média) e **rotina**. A rotina entra na agenda como tarefa normal, que dá para marcar como feita, mas não rende XP, moedas nem
+cristais; o mesmo acontece com o que passar de 5 quests com XP no plano. Item com o mesmo título de algo que já está na agenda de
+hoje não duplica. "Depois" adia 30 minutos e "Hoje não" dispensa. As respostas ficam em `diario.json`, na chave `manha`.

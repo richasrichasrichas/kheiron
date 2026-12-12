@@ -1276,6 +1276,50 @@ class BalancoDoDia(Base):
         self.assertFalse(a.deve_perguntar(datetime(2026, 3, 10, 22, 0), diario))
 
 
+class PlanejamentoDoDia(Base):
+    def test_pergunta_das_6h_ate_as_20h(self):
+        d = datetime(2026, 3, 10, 5, 59)
+        self.assertFalse(a.deve_planejar(d, {}))
+        self.assertTrue(a.deve_planejar(d.replace(hour=6), {}))
+        self.assertTrue(a.deve_planejar(d.replace(hour=19), {}))
+        self.assertFalse(a.deve_planejar(d.replace(hour=20), {}))  # a partir daí é o balanço
+        self.assertFalse(a.deve_planejar(d.replace(hour=8), {"manha": {"2026-03-10": {}}}))
+        self.assertFalse(a.deve_planejar(d.replace(hour=8), {"_dispensado_manha": "2026-03-10"}))
+        adiado = {"_adiado_manha": datetime(2026, 3, 10, 8, 30).isoformat()}
+        self.assertFalse(a.deve_planejar(datetime(2026, 3, 10, 8, 10), adiado))
+        self.assertTrue(a.deve_planejar(datetime(2026, 3, 10, 8, 31), adiado))
+
+    def test_rotina_entra_na_agenda_mas_nao_rende(self):
+        dia, eventos = date(2026, 3, 10), []
+        criados, _ = a.planejar_o_dia(eventos, dia, [("Estudar topografia", "importante"), ("Lavar a louça", "rotina"),
+                                                      ("Responder e-mails", "relevante")])
+        self.assertEqual([(e.get("dificuldade"), bool(e.get("rotina"))) for e in criados],
+                         [("dificil", False), ("facil", True), ("media", False)])
+        self.assertTrue(all(a.tipo_de(e) == "tarefa" and not a.estado(e, dia) for e in criados))
+        self.assertEqual([a.premio(e) for e in criados], [(50, 25), (0, 0), (25, 12)])
+
+    def test_limites_do_plano(self):
+        dia, eventos = date(2026, 3, 10), [{"id": "x", "data": "2026-03-10", "titulo": "Ler", "tipo": "tarefa"}]
+        itens = [("Ler", "relevante"), ("A", "importante"), ("B", "importante"), ("C", "importante")] + \
+                [(f"Coisa {n}", "relevante") for n in range(5)]
+        criados, avisos = a.planejar_o_dia(eventos, dia, itens)
+        self.assertNotIn("Ler", [e["titulo"] for e in criados])  # já estava na agenda
+        self.assertEqual(sum(e.get("dificuldade") == "dificil" for e in criados), a.LIMITE_PLANEJADO_IMPORTANTES)
+        self.assertEqual(sum(not e.get("rotina") for e in criados), a.LIMITE_PLANEJADO)
+        self.assertGreaterEqual(len(avisos), 3)
+
+    def test_rotina_concluida_nao_paga_xp(self):
+        dia = date.today()
+        eventos = []
+        criados, _ = a.planejar_o_dia(eventos, dia, [("Lavar a louça", "rotina")])
+        a.marcar_estado(criados[0], dia, "feito")
+        a.salvar(eventos)
+        a.atualizar_historico(criados[0], dia)
+        antes, depois = a.jogo([], dia), a.jogo(eventos, dia)
+        self.assertEqual((depois["moedas"], depois["cristais"], depois["xp"]), (antes["moedas"], antes["cristais"], antes["xp"]))
+        self.assertEqual(a.premio(criados[0]), (0, 0))
+
+
 class TiersERaridades(unittest.TestCase):
     def test_tier_vem_do_degrau_e_fica_entre_1_e_10(self):
         for i in a.EQUIPAMENTOS:
