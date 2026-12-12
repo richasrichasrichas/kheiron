@@ -1287,7 +1287,7 @@ class IconesDaAgenda(unittest.TestCase):
         self.assertGreaterEqual(len(usados), 8)
         usados |= set(a.ICONES.values()) | set(a.VAZIOS.values()) | {v[0] for v in a.SUPRIMENTOS.values()}
         usados |= {"reliquia", "mochila", "moeda", "cristal", "energia", "chefe", "aviso", "maldicao", "check", "bandeira",
-                    "coracao", "coracao-vazio", "estrela", "estrela-vazia"}  # os {icone} dentro dos textos
+                    "coracao", "coracao-vazio", "estrela", "estrela-vazia", "configuracoes"}  # os {icone} dentro dos textos
         for nome in usados:
             caminho = os.path.join(a.PASTA_DE_ICONES, nome + ".svg")
             self.assertTrue(os.path.exists(caminho), nome)

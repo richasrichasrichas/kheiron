@@ -228,6 +228,7 @@ SLOTS_NOVOS = {
 ITENS_NOVOS = {
     "corda": lambda: miolo("M4 12a8 4.500 0 1 0 16 0a8 4.500 0 1 0-16 0") + linha("M7.500 12a4.500 2.500 0 1 0 9 0a4.500 2.500 0 1 0-9 0") + linha("M20 12c1.500 0 2.500 1.500 2 4"),
 }
+UI["configuracoes"] = lambda: miolo(estrela(8, 10.500, 8)) + circulo(12, 12, 3.200, False)
 SLOTS.update(SLOTS_NOVOS)
 ITENS.update(ITENS_NOVOS)
 SLOTS["arma"] = lambda: ARMAS["espada"]()

@@ -105,3 +105,5 @@ branco e roxo médio, no 10 metade é roxa. O tier define os stats-base; a rarid
 (×1,0 / 1,1 / 1,2 / 1,35 / 1,5). O mercador só oferece o tier que as árvores de talento já alcançaram
 (`TALENTOS_PARA_O_TIER`, soma dos talentos aprendidos). A dica do item mostra nome, raridade, tier, stats e valor de venda
 (metade do preço; ainda não há venda no jogo). Os números ficam no topo de `bin/agenda` (`PESOS_NOS_MARCOS`, `BONUS_DA_RARIDADE`).
+
+Configurações (botão da engrenagem ou Ctrl+,) é uma janela própria; a Ajuda mudou da ficha para dentro dela.
