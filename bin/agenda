@@ -912,6 +912,7 @@ progressbar trough { min-height: 8px; border-radius: 999px; background-color: rg
     border: 1px solid rgba(245,236,217,0.07); border-top-color: rgba(245,236,217,0.30); }
 progressbar progress { min-height: 8px; border-radius: 999px; border: none;
     background-image: linear-gradient(to right, #8f7142, #e6c88a); }
+progressbar.vida progress { background-image: linear-gradient(to right, #7a2f2a, #c8584c); }
 button.marca { background: transparent; border-color: transparent; padding: 0; min-width: 24px; min-height: 0;
                color: #e6c88a; font-size: 18px; font-weight: 700; }
 calendar { background: transparent; color: #f0e4cc; border: none; padding: 4px; font-size: 15px; }
@@ -4696,6 +4697,11 @@ class Janela(Gtk.ApplicationWindow):
         self.barra_xp = Gtk.ProgressBar()
         self.sequencia = Fila("", "apagado")
         self.rival = Fila("", "hora", wrap=True, max_width_chars=30)
+        self.barra_vida = Gtk.ProgressBar(valign=Gtk.Align.CENTER, hexpand=True)  # a vida da expedição, só a barra
+        self.barra_vida.get_style_context().add_class("vida")
+        self.vida = Gtk.Box(spacing=6)
+        self.vida.pack_start(imagem_do_icone("coracao", 16, "vermelho"), False, False, 0)
+        self.vida.pack_start(self.barra_vida, True, True, 0)
         janelas = Gtk.Box(spacing=4)
         janelas.get_style_context().add_class("assuntos")
         for nome, aba, dica in (("Ficha", "personagem", "Ficha, skills e equipamento (Ctrl+F)"),
@@ -4705,7 +4711,7 @@ class Janela(Gtk.ApplicationWindow):
             botao = botao_de_icone({"personagem": "ficha"}.get(aba, aba), dica, nome)
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             janelas.pack_start(botao, True, True, 0)
-        for peca in (self.nivel, self.barra_xp, self.sequencia, self.rival, janelas):
+        for peca in (self.nivel, self.barra_xp, self.sequencia, self.vida, self.rival, janelas):
             placar.pack_start(peca, False, False, 3)
 
         legenda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)  # glossário + instruções, acima do campo de entrada
@@ -4990,7 +4996,9 @@ class Janela(Gtk.ApplicationWindow):
         else:
             chefe = "{chefe} caído" if r["derrotado"] else f"{{chefe}} {r['resta']}/{r['vida']}"
         bau = " · baú!" if ofertas(x) else ""
-        self.rival.set_text(f"{{coracao}} {x['hp']} · andar {x['andar']} · {chefe}{bau}")
+        self.barra_vida.set_fraction(max(0.0, min(1.0, x["hp"] / vida_maxima(x))))
+        self.vida.set_tooltip_text(f"Vida da expedição: {x['hp']}/{vida_maxima(x)}")
+        self.rival.set_text(f"andar {x['andar']} · {chefe}{bau}")
         nome, efeito = SALAS[porta_do_dia(date.today())]
         quem = f"\n{r['nome']}, fraco contra {SUBEIXOS[r['skill']]}" if r else ""
         self.rival.set_tooltip_text(f"Porta de hoje: {nome}. {efeito}{quem}\nCtrl+E expedição e chefe")
