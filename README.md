@@ -172,7 +172,7 @@ quanto falta em vez de concluir algo sem base.
 
 ## Logs de sono, treino e dieta
 
-Na linha abaixo do calendário (Hoje, Novo evento, Do dia, Sono, Treino, Dieta) ficam os botões dos logs:
+Acima do calendário ficam os botões Hoje e Novo evento (lado a lado, com nome); abaixo dele, em uma linha só e ocupando a largura toda, Do dia, Sono, Treino e Dieta (os logs):
 
 - **Sono** (como antes): anota a noite e mostra a carga do dia.
 - **Treino** (Ctrl+T): tipo (musculação, corrida, caminhada, esporte, alongamento ou yoga, outro), minutos, intensidade de 1 a 5 e uma
