@@ -150,7 +150,7 @@ No perfil, "Sobre" ganhou **Time do coração** e **Esporte favorito** (em Gosto
 
 ## Estatísticas
 
-O botão Estatísticas fica no menu principal, ao lado da Loja (ou Ctrl+K), e abre uma janela própria (não fica mais nas
+O botão Estatísticas fica no canto superior direito, ao lado da engrenagem das Configurações (ou Ctrl+K), e abre uma janela própria (não fica mais nas
 Configurações). Ali ficam os números que a agenda guarda, separados por categoria numa lista à esquerda: Geral,
 Quests (por dificuldade e as últimas oito semanas), Atributos, Skills, Talentos, Expedição, Loja, Pessoas, Sono, Estudos, Agenda
 e Conquistas. Tudo é calculado na hora a partir do histórico e dos arquivos em `~/.local/share/agenda/`; nada novo é gravado.

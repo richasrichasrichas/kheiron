@@ -34,7 +34,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   Ctrl+R             relacionamentos (janela Pessoas)
   Ctrl+L             loja
   Ctrl+N             marcar evento rápido (confraternização, compromisso…)
-  Ctrl+K             estatísticas (botão no menu principal, ao lado da Loja)
+  Ctrl+K             estatísticas (botão ao lado da engrenagem das configurações)
   Ctrl+T / Ctrl+D    log de treinos / log de dieta (botões ao lado do calendário, junto com Sono)
   Ctrl+J             planejar o dia (abre sozinho a partir das 6h) ou, depois das 20h, o balanço do dia
   Ctrl+,             configurações (inclui a Ajuda)
@@ -4687,8 +4687,7 @@ class Janela(Gtk.ApplicationWindow):
         for nome, aba, dica in (("Ficha", "personagem", "Ficha, skills e equipamento (Ctrl+F)"),
                                 ("Expedição", "expedicao", "Expedição (Ctrl+E)"),
                                 ("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
-                                ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)"),
-                                ("Estatísticas", "estatisticas", "Estatísticas, gráficos e insights (Ctrl+K)")):
+                                ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)")):
             botao = botao_de_icone({"personagem": "ficha"}.get(aba, aba), dica, nome)
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             janelas.pack_start(botao, True, True, 0)
@@ -4721,6 +4720,9 @@ class Janela(Gtk.ApplicationWindow):
         engrenagem = botao_de_icone("configuracoes", "Configurações e ajuda (Ctrl+,)", "Configurações")
         engrenagem.connect("clicked", lambda *_: self.abrir_ficha("configuracoes"))
         cabeca.pack_end(engrenagem, False, False, 0)  # o primeiro pack_end fica no canto superior direito
+        numeros = botao_de_icone("estatisticas", "Estatísticas, gráficos e insights (Ctrl+K)", "Estatísticas")
+        numeros.connect("clicked", lambda *_: self.abrir_ficha("estatisticas"))
+        cabeca.pack_end(numeros, False, False, 0)  # logo à esquerda da engrenagem
         gerar = botao_de_icone("sugerir", "Sugerir tarefas (Ctrl+G)", "Sugerir")
         gerar.connect("clicked", lambda *_: self.abrir_gerador())
         cabeca.pack_end(gerar, False, False, 0)
