@@ -1739,6 +1739,82 @@ class IconesDaAgenda(unittest.TestCase):
         self.assertEqual(emojis, [])
 
 
+class InvariantesDoJogo(unittest.TestCase):
+    """Revisão da lógica do jogo: fronteiras (zero, máximo) e propriedades que nenhuma sequência de dias pode quebrar."""
+
+    def test_curvas_de_xp_crescem_sempre(self):
+        self.assertTrue(all(b > a for a, b in zip(a.TABELA_XP, a.TABELA_XP[1:])))
+        marcos = [a.marco(n) for n in range(1, 100)]
+        self.assertTrue(all(y > x for x, y in zip(marcos, marcos[1:])))
+        self.assertEqual(a.marco(1), 0)
+
+    def test_rotina_nao_rende_e_toda_dificuldade_rende(self):
+        self.assertEqual(a.premio({"rotina": True, "dificuldade": "epica"}), (0, 0))
+        for chave in a.DIFICULDADES:
+            xp, moedas = a.premio({"dificuldade": chave})
+            self.assertGreater(xp, 0)
+            self.assertGreater(moedas, 0)
+
+    def test_dias_sem_historico_dao_zero(self):
+        self.assertEqual(a.sequencias({}, set(), HOJE), (0, 0))
+        self.assertEqual(a.treinar({}, HOJE), (0, 0, 0))
+
+    def test_expedicao_nunca_foge_dos_limites(self):
+        import random
+        sorte = random.Random(7)
+        for _ in range(60):
+            ini = date(2026, 1, 1)
+            x, historico = a.nova_expedicao(ini), []
+            for d in range(sorte.randint(5, 60)):
+                dia = ini + timedelta(d)
+                for _ in range(sorte.choice([0, 0, 1, 1, 2, 5])):
+                    historico.append({"dia": dia.isoformat(), "xp": sorte.choice([10, 25, 50, 100]), "moedas": 5,
+                                      "dificuldade": sorte.choice(list(a.DIFICULDADES)),
+                                      "subeixo": sorte.choice(list(a.INIMIGOS)),
+                                      "registrado_em": dia.isoformat() + "T10:00:00"})
+                x, _ = a.avancar(x, [], historico, {}, dia + timedelta(2))
+                self.assertGreater(x["hp"], 0)
+                self.assertLessEqual(x["hp"], a.vida_maxima(x))
+                self.assertGreaterEqual(x["andar"], 0)
+                if x["chefe"]:  # chefe vivo segura a descida no andar dele
+                    self.assertEqual(x["andar"] % a.ANDARES_POR_CHEFE, 0)
+
+    def test_quem_faz_uma_quest_por_dia_nao_morre(self):
+        ini, x, historico = date(2026, 1, 1), None, []
+        x = a.nova_expedicao(ini)
+        for d in range(120):
+            dia = ini + timedelta(d)
+            historico.append({"dia": dia.isoformat(), "xp": 10, "moedas": 5, "dificuldade": "facil",
+                              "subeixo": "programacao", "registrado_em": dia.isoformat() + "T10:00:00"})
+            x, _ = a.avancar(x, [], historico, {}, dia + timedelta(2))
+        self.assertEqual(x["cemiterio"], [])
+        self.assertGreaterEqual(x["andar"], 20)
+
+    def test_quem_some_morre_e_recomeca(self):
+        ini, x = date(2026, 1, 1), a.nova_expedicao(date(2026, 1, 1))
+        for d in range(30):
+            x, _ = a.avancar(x, [], [], {}, ini + timedelta(d + 2))
+        self.assertGreaterEqual(len(x["cemiterio"]), 2)
+        self.assertEqual(x["andar"], 0)
+
+    def test_coracoes_ficam_entre_zero_e_o_maximo(self):
+        for laco in a.LACOS:
+            p = a.nova_pessoa("Fulano", laco, HOJE, a.CORACOES)
+            for dias in (0, 1, 30, 400):
+                self.assertTrue(0 <= a.coracoes(p, HOJE + timedelta(dias)) <= a.CORACOES)
+            self.assertIn(a.fase(p, HOJE + timedelta(400)), a.LACOS[laco][3])
+
+    def test_mercador_vende_oito_pecas_em_todo_tier_liberavel(self):
+        for tier in range(1, 9):
+            self.assertEqual(len(a.ofertas_do_dia(HOJE, tier)), 8)
+
+    def test_tiers_nove_e_dez_so_tem_peca_de_chefe(self):
+        # decisão em aberto: os talentos que "liberam" esses tiers não abrem nada na loja
+        for ident, peca in a.EQUIPAMENTOS.items():
+            if a.tier_de(ident) >= 9:
+                self.assertEqual(peca[7], 0)
+
+
 class AtividadeDoDia(unittest.TestCase):
     def test_uma_por_dia_e_estavel(self):
         self.assertEqual(a.atividade_do_dia(HOJE), a.atividade_do_dia(HOJE))

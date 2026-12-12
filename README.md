@@ -198,3 +198,18 @@ e a revisão da semana). Eles seguem aparecendo no próprio dia. Repetição anu
 
 O glossário do bullet journal (os símbolos de tarefa, feita, migrada...) fica junto com as instruções de digitação, logo acima do campo de entrada
 do painel de hoje.
+
+## Revisão da lógica do jogo
+
+Feita com as lentes de sistemas, economia e QA (fronteiras, laços de realimentação, estratégias degeneradas). Os
+testes `InvariantesDoJogo` travam o que está certo. O que ficou **em aberto** (decisões de balanço, não bugs):
+
+- **Sem teto de XP por dia** para quests digitadas na hora nem para contatos em Pessoas (um clique por pessoa vale uma
+  quest, até difícil). O balanço (3) e o planejamento (5) têm teto; o resto não.
+- **Skill nível 99 (patente "Capa") é inalcançável:** a curva é exponencial (`300 · 2^(n/7)`); 100 XP/dia numa só
+  skill dá nível ~64 em 3 anos e o 99 pede ~13 milhões de XP de skill.
+- **Tiers 9 e 10 da loja não vendem nada** (só peças roxas, que caem de chefes); os talentos 100 e 130 que "liberam"
+  esses tiers não abrem nada.
+- **Expedição premia constância, não volume:** 1 quest fácil por dia já avança 1 andar/dia e nunca morre; 3 por dia
+  quase não muda o andar. A dificuldade só pesa no dano ao chefe.
+- Moedas podem ficar negativas se uma quest é desfeita depois de gastar (a loja só bloqueia compras novas).
