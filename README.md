@@ -49,12 +49,15 @@ conceito é base de outros. A de matemática segue as setas de github.com/talala
 29 skills seguem o documento "Roadmaps de Conhecimento": uma espinha de 10 níveis (0 à fronteira), com os
 tópicos como ramos, cada um desdobrado nos conceitos específicos (esses não vêm do documento), e o marco
 de domínio e a leitura no painel. Os botões de 0 a 9 pulam entre os níveis. Idiomas tem a árvore geral e a de mandarim.
-Sono e ciclo de estudo (botão 🌙, `agenda --sono 23:30 07:00 4` e `agenda --ciclo`): você anota a noite (deitou, acordou, qualidade de 1 a 5)
-e a agenda calcula a dívida de sono da semana e a **carga do dia**: plena, leve (sem tarefas difíceis no 🎲) ou recuperação (só tarefas
-fáceis, revisão e cartões). Dormir 7 h ou mais conclui sozinha a quest de saúde "Dormir bem". Noite abaixo de 6 h logo depois de aprender
-um talento adianta a revisão dele em 1 dia. O **ciclo de estudo** conta os blocos concluídos de cada frente (tarefas que começam com o nome
-dela) e aponta a mais atrasada; quando todas batem a meta, o ciclo seguinte começa. O aviso das 8h mostra ciclo, sono e a dica do dia, e o
-das 22h lembra a hora de deitar. Metas e frentes: `~/.local/share/agenda/estudo.json` (`deitar`, `acordar`, `alvo_horas`, `ciclo`).
+**Ciclo de estudo** (botão 🔁, `agenda --ciclo`): conta os blocos concluídos de cada frente (tarefas que começam com o nome dela) e aponta a mais
+atrasada; quando todas batem a meta, o ciclo seguinte começa no dia seguinte. Frentes e metas: `~/.local/share/agenda/estudo.json` (`ciclo`).
+
+**Sono** (botão 🌙, `agenda --sono`, ou `agenda --sono 23:30 07:00 4` para anotar a noite com a qualidade de 1 a 5): calcula a dívida da semana e a
+**carga do dia**, plena, leve (sem tarefas difíceis no 🎲) ou recuperação (só fáceis, revisão e cartões). Dormir 7 h ou mais conclui sozinha a quest
+de saúde "Dormir bem", e noite abaixo de 6 h logo depois de aprender um talento adianta a revisão dele em 1 dia. Metas: `estudo.json` (`deitar`,
+`acordar`, `alvo_horas`).
+
+O aviso das 8h traz uma linha do ciclo e as do sono, separadas; o das 22h lembra a hora de deitar.
 Dia de descanso (25 moedas) congela a ferrugem e a sequência e cala a cobrança.
 Ctrl+B abre os hábitos (quests diárias) com sequência e quadro de 30 dias.
 A loja tem catálogo, itens mágicos (descanso, poção de foco, selo; o preço sobe com o nível), relíquias e troféus por

@@ -15,8 +15,9 @@ No item selecionado (↓ sai do campo):
   * prioridade       Delete apaga
 Alt+← → muda o dia · Ctrl+H hoje · Esc fecha.
 
-Sono e ciclo de estudo: `agenda --sono 23:30 07:00 4` anota a noite (deitou, acordou, qualidade 1-5); `agenda --ciclo` mostra
-o ciclo de estudo e a carga do dia (plena, leve ou recuperacao, conforme o sono). Metas e frentes do ciclo: ~/.local/share/agenda/estudo.json.
+Ciclo de estudo (botão 🔁, `agenda --ciclo`): blocos concluídos de cada frente e qual está mais atrasada.
+Sono (botão 🌙, `agenda --sono 23:30 07:00 4`): anota a noite (deitou, acordou, qualidade 1-5) e mostra a carga do dia
+(plena, leve ou recuperacao). Metas e frentes: ~/.local/share/agenda/estudo.json.
 Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e a cada 2h de uso;
 às 22h, se sobrar tarefa, a janela abre sozinha. Opções: --cobrar, --avisar, --barra.
 
@@ -3315,19 +3316,22 @@ def texto_do_ciclo(c):
     return f"Ciclo {c['numero']}: {partes}" + (f" → próxima frente: {c['proxima']}" if c["proxima"] else " → completo")
 
 
-def resumo_de_estudo(hoje):
-    """Linhas do ciclo e do sono para o aviso e para --ciclo."""
+def resumo_do_ciclo(hoje):
+    """O ciclo de estudo: só as frentes e o progresso, nada de sono."""
+    return [texto_do_ciclo(ciclo_de_estudo(carregar_historico(), carregar_estudo(), ler_json(CICLO, {}), hoje))]
+
+
+def resumo_do_sono(hoje):
+    """O sono: a noite de hoje, a dívida da semana e a carga que ela permite."""
     estudo, sono = carregar_estudo(), ler_json(SONO, {})
-    linhas = [texto_do_ciclo(ciclo_de_estudo(carregar_historico(), estudo, ler_json(CICLO, {}), hoje))]
     carga, dica = carga_do_dia(sono, hoje, estudo["alvo_horas"])
     registro = sono.get(hoje.isoformat())
     if registro:
-        linhas.append(f"Sono: {horas_de_sono(registro):.1f} h (qualidade {registro['qualidade']}/5), "
-                      f"dívida da semana {divida_de_sono(sono, hoje, estudo['alvo_horas']):.1f} h. Carga de hoje: {carga}.")
+        linhas = [f"Sono: {horas_de_sono(registro):.1f} h (qualidade {registro['qualidade']}/5), "
+                  f"dívida da semana {divida_de_sono(sono, hoje, estudo['alvo_horas']):.1f} h. Carga de hoje: {carga}."]
     else:
-        linhas.append("Sono: sem registro de hoje (agenda --sono 23:30 07:00 4).")
-    linhas.append(dica)
-    return linhas
+        linhas = ["Sono: sem registro de hoje (agenda --sono 23:30 07:00 4)."]
+    return linhas + [dica]
 
 
 def mensagem(eventos, hoje, externos=(), manha=False, noite=False):
@@ -3346,10 +3350,11 @@ def mensagem(eventos, hoje, externos=(), manha=False, noite=False):
         extras += aviso_de_pessoas(carregar_pessoas(), eventos, hoje)
         extras.append("Porta de hoje: {}. {}".format(*SALAS[porta_do_dia(hoje)]))
         extras.append("Atividade do dia: " + atividade_do_dia(hoje)["titulo"])
-        try:
-            extras += resumo_de_estudo(hoje)
-        except (OSError, ValueError, KeyError, sqlite3.Error):
-            pass  # o aviso da manhã nunca falha por causa do estudo
+        for resumo in (resumo_do_ciclo, resumo_do_sono):
+            try:
+                extras += resumo(hoje)
+            except (OSError, ValueError, KeyError, sqlite3.Error):
+                pass  # o aviso da manhã nunca falha por causa disso
     if noite:
         extras.append(linha_de_sono(carregar_estudo()))
     if total:
@@ -3575,7 +3580,11 @@ class Janela(Gtk.ApplicationWindow):
         sorte.connect("clicked", lambda *_: self.abrir_atividade())
         cabeca.pack_end(sorte, False, False, 0)
         self.balao_atividade = Gtk.Popover(relative_to=sorte, position=Gtk.PositionType.BOTTOM)
-        lua = Gtk.Button(label="🌙 Sono", tooltip_text="Sono, ciclo de estudo e carga do dia")
+        ciclo = Gtk.Button(label="🔁 Ciclo", tooltip_text="Ciclo de estudo: o que falta em cada frente")
+        ciclo.connect("clicked", lambda *_: self.abrir_ciclo())
+        cabeca.pack_end(ciclo, False, False, 0)
+        self.balao_ciclo = Gtk.Popover(relative_to=ciclo, position=Gtk.PositionType.BOTTOM)
+        lua = Gtk.Button(label="🌙 Sono", tooltip_text="Sono: registrar a noite e ver a carga do dia")
         lua.connect("clicked", lambda *_: self.abrir_sono())
         cabeca.pack_end(lua, False, False, 0)
         self.balao_sono = Gtk.Popover(relative_to=lua, position=Gtk.PositionType.BOTTOM)
@@ -3796,12 +3805,31 @@ class Janela(Gtk.ApplicationWindow):
         caixa.show_all()
         self.balao.popup()
 
+    def abrir_ciclo(self):
+        for filho in self.balao_ciclo.get_children():
+            self.balao_ciclo.remove(filho)
+        c = ciclo_de_estudo(carregar_historico(), carregar_estudo(), ler_json(CICLO, {}), date.today())
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=320)
+        caixa.pack_start(rotulo(f"Ciclo {c['numero']} · desde {c['inicio'][8:10]}/{c['inicio'][5:7]}", "apagado"), False, False, 0)
+        for f in c["frentes"]:
+            linha_ = Gtk.Box(spacing=8)
+            linha_.pack_start(rotulo(f["nome"] + (" ◀" if f["nome"] == c["proxima"] else ""), "hora"), True, True, 0)
+            linha_.pack_end(rotulo(f"{min(f['feitos'], f['meta'])}/{f['meta']}", "apagado"), False, False, 0)
+            caixa.pack_start(linha_, False, False, 0)
+            caixa.pack_start(Gtk.ProgressBar(fraction=min(1, f["feitos"] / f["meta"])), False, False, 0)
+        caixa.pack_start(rotulo("Completo: o próximo ciclo começa amanhã." if c["completo"] else
+                                "◀ é a frente mais atrasada; cada bloco concluído conta.", "apagado", wrap=True,
+                                max_width_chars=40), False, False, 0)
+        self.balao_ciclo.add(caixa)
+        caixa.show_all()
+        self.balao_ciclo.popup()
+
     def abrir_sono(self):
         for filho in self.balao_sono.get_children():
             self.balao_sono.remove(filho)
         estudo, hoje = carregar_estudo(), date.today()
         caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=360)
-        for linha_ in resumo_de_estudo(hoje):
+        for linha_ in resumo_do_sono(hoje):
             caixa.pack_start(rotulo(linha_, "apagado", wrap=True, max_width_chars=44), False, False, 0)
         caixa.pack_start(rotulo("Anotar a noite que passou", "hora"), False, False, 4)
         campos = Gtk.Box(spacing=6)
@@ -5861,12 +5889,16 @@ if __name__ == "__main__":
         sys.exit()
     if "--sono" in sys.argv:
         resto = sys.argv[sys.argv.index("--sono") + 1:]
+        if not resto:
+            print("\n".join(resumo_do_sono(date.today())))
+            print("Para anotar a noite: agenda --sono HORA_DE_DEITAR HORA_DE_ACORDAR [qualidade 1-5]  (ex.: --sono 23:30 07:00 4)")
+            sys.exit()
         if len(resto) < 2:
             sys.exit("uso: agenda --sono HORA_DE_DEITAR HORA_DE_ACORDAR [qualidade 1-5]  (ex.: --sono 23:30 07:00 4)")
         print(anotar_sono(date.today(), resto[0], resto[1], resto[2] if len(resto) > 2 else 3))
         sys.exit()
     if "--ciclo" in sys.argv:
-        print("\n".join(resumo_de_estudo(date.today())))
+        print("\n".join(resumo_do_ciclo(date.today())))
         sys.exit()
     if "--numeros" in sys.argv:
         registrar(carregar())

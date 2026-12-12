@@ -1207,11 +1207,14 @@ class SonoECiclo(unittest.TestCase):
         self.assertTrue(titulos["recuperacao"])
         self.assertTrue(all(x["dificuldade"] == "facil" for x in titulos["recuperacao"]))
 
-    def test_resumo_traz_ciclo_sono_e_dica(self):
-        linhas = a.resumo_de_estudo(HOJE)
-        self.assertTrue(linhas[0].startswith("Ciclo 1:"))
-        self.assertIn("Sono: sem registro", linhas[1])
-        self.assertEqual(linhas[2], a.DICA_DE_CARGA["plena"])
+    def test_ciclo_e_sono_tem_resumos_separados(self):
+        ciclo, sono = a.resumo_do_ciclo(HOJE), a.resumo_do_sono(HOJE)
+        self.assertEqual(len(ciclo), 1)
+        self.assertTrue(ciclo[0].startswith("Ciclo 1:"))
+        self.assertNotIn("Sono", ciclo[0])
+        self.assertIn("Sono: sem registro", sono[0])
+        self.assertEqual(sono[-1], a.DICA_DE_CARGA["plena"])
+        self.assertFalse(any("Ciclo" in linha for linha in sono))
 
 
 class AtividadeDoDia(unittest.TestCase):
