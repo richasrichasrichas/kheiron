@@ -986,6 +986,17 @@ class Roadmaps(unittest.TestCase):
         os.remove(a.PROGRESSO)
 
 
+class AtividadeDoDia(unittest.TestCase):
+    def test_uma_por_dia_e_estavel(self):
+        self.assertEqual(a.atividade_do_dia(HOJE), a.atividade_do_dia(HOJE))
+        self.assertIn((a.atividade_do_dia(HOJE)["titulo"], a.atividade_do_dia(HOJE)["seria"]), a.ATIVIDADES)
+
+    def test_varia_entre_dias_e_mistura_tipos(self):
+        dias = [a.atividade_do_dia(HOJE + timedelta(days=n)) for n in range(60)]
+        self.assertGreater(len({d["titulo"] for d in dias}), 10)
+        self.assertEqual({d["seria"] for d in dias}, {True, False})
+
+
 if __name__ == "__main__":
     try:
         unittest.main()
