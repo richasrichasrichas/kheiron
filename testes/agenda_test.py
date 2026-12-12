@@ -1399,6 +1399,29 @@ class EstatisticasGuardadas(unittest.TestCase):
         self.assertEqual(dict(e["Geral"])["XP total"], 25)
 
 
+class GraficosDasEstatisticas(unittest.TestCase):
+    def test_series_dos_panoramas(self):
+        hoje = date(2026, 12, 12)
+        historico = [{"id": "a", "dia": "2026-12-10", "titulo": "t", "dificuldade": "media", "subeixo": None,
+                      "atributo": None, "xp": 25, "moedas": 12, "registrado_em": "2026-12-10T10:00:00"}]
+        ana = a.nova_pessoa("Ana", "colega", hoje, 4)
+        sono = {"2026-12-11": {"deitou": "23:00", "acordou": "07:00", "qualidade": 4}}
+        j = a.jogo([], hoje, a.carregar_loja(), historico)
+        g = a.graficos(j, historico, [ana], sono, {}, hoje)
+        _, tipo, dias, _ = g["Geral"][0]
+        self.assertEqual((tipo, len(dias), dict(dias)["10/12"], sum(v for _, v in dias)), ("barras", 30, 25, 25))
+        self.assertEqual(dict(g["Quests"][0][2])["06/12"], 25)  # a semana de domingo 06/12
+        self.assertEqual(g["Pessoas"][0][2], [("Ana", 4)])
+        self.assertEqual(g["Sono"][0][2], [("11/12", 8.0)])
+        self.assertNotIn("Talentos", [k for k, v in g.items() if v])  # sem dados, sem gráfico
+
+    def test_sem_dados_nao_gera_grafico(self):
+        hoje = date(2026, 12, 12)
+        g = a.graficos(a.jogo([], hoje, a.carregar_loja(), []), [], [], {}, {}, hoje)
+        self.assertEqual(g["Geral"], [])
+        self.assertEqual(g["Sono"], [])
+
+
 class EventoRapido(unittest.TestCase):
     def test_hora_valida(self):
         casos = {"": "", "19": "19:00", "19:30": "19:30", "19h": "19:00", "19h30": "19:30", "1930": "19:30", "7:05": "07:05",

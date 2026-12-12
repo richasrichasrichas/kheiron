@@ -153,3 +153,7 @@ No perfil, "Sobre" ganhou **Time do coração** e **Esporte favorito** (em Gosto
 Em Configurações → Estatísticas (Ctrl+,) ficam os números que a agenda guarda, separados por categoria numa lista à esquerda: Geral,
 Quests (por dificuldade e as últimas oito semanas), Atributos, Skills, Talentos, Expedição, Loja, Pessoas, Sono, Estudos, Agenda
 e Conquistas. Tudo é calculado na hora a partir do histórico e dos arquivos em `~/.local/share/agenda/`; nada novo é gravado.
+
+Cada categoria com séries mostra os gráficos acima dos números (cairo, no tema sépia, com o valor ao passar o mouse): XP por dia
+nos últimos 30 dias, XP por semana, quests por dificuldade, atributos, níveis das skills, talentos por skill, moedas, corações de
+cada pessoa e horas de sono por noite. Categoria sem dados não mostra gráfico vazio.

@@ -3258,6 +3258,123 @@ def estatisticas(j, historico, eventos, pessoas, sono, diario, progresso, hoje):
     return est
 
 
+def graficos(j, historico, pessoas, sono, progresso, hoje):
+    """Os panoramas em gráfico, por categoria das estatísticas: {categoria: [(título, tipo, [(rótulo, valor)], máximo)]}.
+    tipo: 'barras' (no tempo), 'horizontal' (comparação) ou 'linha'. Máximo None = o maior valor."""
+    xp_por_dia = {}
+    for r in historico:
+        xp_por_dia[r["dia"]] = xp_por_dia.get(r["dia"], 0) + r["xp"]
+    ultimos = [hoje - timedelta(days=n) for n in range(29, -1, -1)]
+    dias = [(f"{d.day:02d}/{d.month:02d}", xp_por_dia.get(d.isoformat(), 0)) for d in ultimos]
+    por_dif = [(nome, sum(r["dificuldade"] == k for r in historico)) for k, (nome, *_) in DIFICULDADES.items()]
+    semanas = []
+    for n in range(7, -1, -1):
+        inicio = hoje - timedelta(days=(hoje.weekday() + 1) % 7) - timedelta(weeks=n)
+        fim = inicio + timedelta(days=6)
+        semanas.append((f"{inicio.day:02d}/{inicio.month:02d}", sum(
+            r["xp"] for r in historico if inicio <= date.fromisoformat(r["dia"]) <= fim)))
+    skills = sorted(((j["niveis"][k], nome) for k, nome in SUBEIXOS.items() if j["niveis"].get(k)), reverse=True)[:12]
+    noites = [(f"{d.day:02d}/{d.month:02d}", round(horas_de_sono(sono[d.isoformat()]), 1))
+              for d in (hoje - timedelta(days=n) for n in range(13, -1, -1)) if d.isoformat() in sono]
+    g = {"Geral": [("XP por dia · últimos 30 dias", "barras", dias, None),
+                   ("Quests por dificuldade", "horizontal", por_dif, None)],
+         "Quests": [("XP por semana · últimas 8", "barras", semanas, None),
+                    ("Quests por dificuldade", "horizontal", por_dif, None)],
+         "Atributos": [("Atributos (máximo 30)", "horizontal", [(nome, j["atributos"][k]) for k, nome in ATRIBUTOS.items()], 30)],
+         "Skills": [("Níveis das skills", "horizontal", [(nome, n) for n, nome in skills], None)],
+         "Talentos": [("Talentos aprendidos por skill", "horizontal", [
+             (SUBEIXOS.get(k, k), len(d.get("feitos", {}))) for k, d in sorted(progresso.items()) if d.get("feitos")], None)],
+         "Loja": [("Moedas", "horizontal", [("Ganhas", j["ganhas"]), ("Gastas", j["gastos"]), ("Agora", j["moedas"])], None)],
+         "Pessoas": [("Corações de cada pessoa", "horizontal", [(p["nome"], coracoes(p, hoje)) for p in pessoas], CORACOES)],
+         "Sono": [("Horas dormidas · últimas noites", "linha", noites, None)]}
+    return {k: [gr for gr in v if any(valor for _, valor in gr[2])] for k, v in g.items()}
+
+
+class Grafico(Gtk.DrawingArea):
+    """Gráfico simples no tema sépia: barras no tempo, barras horizontais ou linha."""
+    TEXTO, BARRA, DESTAQUE = (0.85, 0.78, 0.64), (0.72, 0.58, 0.35), (0.90, 0.78, 0.54)
+
+    def __init__(self, titulo, tipo, dados, maximo=None):
+        super().__init__(has_tooltip=True)
+        self.titulo, self.tipo, self.dados = titulo, tipo, dados
+        self.maximo = maximo or max((v for _, v in dados), default=1) or 1
+        altura = 40 + (22 * len(dados) if tipo == "horizontal" else 150)
+        self.set_size_request(360, altura)
+        self.connect("draw", self.desenhar)
+        self.connect("query-tooltip", self.dica)
+        self.area = (0, 0, 0, 0)
+
+    def texto(self, cr, x, y, texto, tamanho=11, direita=False, centro=False, cor=None):
+        cr.set_source_rgb(*(cor or self.TEXTO))
+        cr.select_font_face("sans-serif")
+        cr.set_font_size(tamanho)
+        largura = cr.text_extents(texto).x_advance
+        cr.move_to(x - (largura if direita else largura / 2 if centro else 0), y)
+        cr.show_text(texto)
+
+    def desenhar(self, _, cr):
+        largura, altura = self.get_allocated_width(), self.get_allocated_height()
+        self.texto(cr, 4, 14, self.titulo, 12, cor=self.DESTAQUE)
+        n = len(self.dados)
+        if self.tipo == "horizontal":
+            rotulos = max(cr.text_extents(nome).x_advance for nome, _ in self.dados) if n else 0
+            x0, topo, passo = 8 + min(rotulos, 160), 28, 22
+            util = max(40, largura - x0 - 50)
+            self.area = (x0, topo, util, passo * n)
+            for i, (nome, valor) in enumerate(self.dados):
+                y = topo + i * passo
+                self.texto(cr, x0 - 6, y + 13, nome[:24], direita=True)
+                cr.set_source_rgba(*self.BARRA, 0.9)
+                cr.rectangle(x0, y + 3, max(2, util * valor / self.maximo) if valor else 0, 14)
+                cr.fill()
+                self.texto(cr, x0 + max(2, util * valor / self.maximo if valor else 0) + 6, y + 14, f"{valor:g}")
+            return
+        esquerda, topo, base = 8, 28, altura - 22
+        util, alto = largura - esquerda - 8, base - topo
+        self.area = (esquerda, topo, util, alto)
+        cr.set_source_rgba(*self.TEXTO, 0.25)
+        cr.set_line_width(1)
+        cr.move_to(esquerda, base + 0.5)
+        cr.line_to(esquerda + util, base + 0.5)
+        cr.stroke()
+        if not n:
+            return
+        passo = util / n
+        pontos = []
+        for i, (nome, valor) in enumerate(self.dados):
+            x, h = esquerda + i * passo, alto * valor / self.maximo
+            if self.tipo == "barras":
+                cr.set_source_rgba(*self.BARRA, 0.9)
+                cr.rectangle(x + passo * 0.15, base - h, passo * 0.7, h)
+                cr.fill()
+            pontos.append((x + passo / 2, base - h))
+            if i % max(1, n // 6) == 0:
+                self.texto(cr, x + passo / 2, base + 15, nome, 9, centro=True)
+        if self.tipo == "linha":
+            cr.set_source_rgb(*self.DESTAQUE)
+            cr.set_line_width(2)
+            for i, (x, y) in enumerate(pontos):
+                (cr.move_to if i == 0 else cr.line_to)(x, y)
+            cr.stroke()
+            for x, y in pontos:
+                cr.arc(x, y, 3, 0, 2 * math.pi)
+                cr.fill()
+        self.texto(cr, esquerda + util, 14, f"máx. {self.maximo:g}", 9, direita=True)
+
+    def dica(self, _, x, y, modo, tip):
+        e, t, u, a = self.area
+        if not self.dados or not (e <= x <= e + u + 60 and t <= y <= t + a + 30):
+            return False
+        if self.tipo == "horizontal":
+            i = int((y - t) // 22)
+        else:
+            i = int((x - e) // (u / len(self.dados)))
+        if not 0 <= i < len(self.dados):
+            return False
+        tip.set_text(f"{self.dados[i][0]}: {self.dados[i][1]:g}")
+        return True
+
+
 def com_titulo(j):
     return f"{j['titulo']}, “{j['epiteto']}”" if j["epiteto"] else j["titulo"]
 
@@ -6604,13 +6721,19 @@ class JanelaAvulsa(Ficha):
         hoje = date.today()
         dados = estatisticas(jogo(self.dona.eventos, hoje, self.loja), carregar_historico(), self.dona.eventos,
                              carregar_pessoas(), ler_json(SONO, {}), carregar_diario(), carregar_progresso(), hoje)
+        j = jogo(self.dona.eventos, hoje, self.loja)
+        desenhos = graficos(j, carregar_historico(), carregar_pessoas(), ler_json(SONO, {}), carregar_progresso(), hoje)
         pilha = Gtk.Stack()
         for categoria, linhas in dados.items():
-            grade = Gtk.Grid(column_spacing=24, row_spacing=4, margin=12)
+            miolo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=12)
+            for titulo, tipo, pontos, maximo in desenhos.get(categoria, []):
+                miolo.pack_start(Grafico(titulo, tipo, pontos, maximo), False, False, 0)
+            grade = Gtk.Grid(column_spacing=24, row_spacing=4)
+            miolo.pack_start(grade, False, False, 0)
             for n, (nome, valor) in enumerate(linhas):
                 grade.attach(rotulo(str(nome), "apagado"), 0, n, 1, 1)
                 grade.attach(rotulo(str(valor)), 1, n, 1, 1)
-            pilha.add_titled(self.dona.rolagem(grade), categoria, categoria)
+            pilha.add_titled(self.dona.rolagem(miolo), categoria, categoria)
         if self.categoria_de_estatistica in dados:
             pilha.set_visible_child_name(self.categoria_de_estatistica)
         pilha.connect("notify::visible-child-name",
