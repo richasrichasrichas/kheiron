@@ -1789,6 +1789,12 @@ def escrever(e):
     return " ".join(partes)
 
 
+def e_rotina(e):
+    """Rotina: o que o planejamento marcou como rotina ou o que se repete todo dia, semana ou mês.
+    Repetição anual (aniversário, data fixa) não é rotina."""
+    return bool(e.get("rotina")) or e.get("repete") in ("dia", "semana", "mes")
+
+
 def pendentes(eventos, hoje):
     """Tarefas avulsas de dias passados que ficaram sem solução."""
     atrasadas = [(date.fromisoformat(e["data"]), e) for e in eventos
@@ -4951,7 +4957,7 @@ class Janela(Gtk.ApplicationWindow):
         for n in range(1, 15):
             d = date.today() + timedelta(days=n)
             for e in do_dia(self.todos(), d):
-                if not estado(e, d):
+                if not estado(e, d) and not e_rotina(e):  # a rotina já aparece no dia; aqui só o que foge dela
                     self.futuros.add(linha(e, d, curta(d)))
         self.nome_abaixo.set_text(f"{len(atrasadas)} pendente(s) e próximos 14 dias" if atrasadas
                                   else "Próximos 14 dias")

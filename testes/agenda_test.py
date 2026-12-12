@@ -1624,6 +1624,16 @@ class AlimentosDaTaco(unittest.TestCase):
             a.novo_alimento("X", kcal="abc", proprios=[])
 
 
+class RotinaForaDosProximos(unittest.TestCase):
+    def test_e_rotina(self):
+        self.assertTrue(a.e_rotina({"rotina": True}))
+        for repete in ("dia", "semana", "mes"):
+            self.assertTrue(a.e_rotina({"repete": repete}))
+        self.assertFalse(a.e_rotina({"repete": "ano"}))  # aniversário não é rotina
+        self.assertFalse(a.e_rotina({"repete": ""}))
+        self.assertFalse(a.e_rotina({}))
+
+
 class EventoRapido(unittest.TestCase):
     def test_hora_valida(self):
         casos = {"": "", "19": "19:00", "19:30": "19:30", "19h": "19:00", "19h30": "19:30", "1930": "19:30", "7:05": "07:05",

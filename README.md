@@ -192,3 +192,6 @@ conversão para CSV usada aqui vem do repositório isaquetdiniz/taco-api (licen�
 
 Treino e Dieta têm categoria própria nas Estatísticas, com gráficos de minutos por semana, calorias por dia, macros de hoje e copos de água.
 O "Sugerir" (Ctrl+G) voltou para o canto superior direito do painel de hoje.
+
+O painel "Próximos 14 dias" não mostra rotina: o que o planejamento marcou como rotina e o que se repete todo dia, semana ou mês (como o Anki
+e a revisão da semana). Eles seguem aparecendo no próprio dia. Repetição anual (aniversários, datas fixas) não conta como rotina e continua nos próximos.
