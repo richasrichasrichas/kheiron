@@ -6702,8 +6702,10 @@ class Janela(Gtk.ApplicationWindow):
             for a_ in achados:
                 linha_ = Gtk.ListBoxRow()
                 linha_.alimento = a_
-                linha_.add(rotulo(f"{a_['nome']} · {a_['kcal']:g} kcal/100 g" + (" · meu" if a_["origem"] == "meu" else ""),
-                                  ellipsize=Pango.EllipsizeMode.END, max_width_chars=48))
+                nome_completo = f"{a_['nome']} · {a_['kcal']:g} kcal/100 g" + (" · meu" if a_["origem"] == "meu" else "")
+                rot_ = rotulo(nome_completo, ellipsize=Pango.EllipsizeMode.END, max_width_chars=48)
+                rot_.set_tooltip_text(nome_completo)  # o nome comprido some no fim da linha: a dica mostra inteiro
+                linha_.add(rot_)
                 lista_.add(linha_)
             lista_.show_all()
             rola.set_visible(bool(achados))
@@ -9909,8 +9911,11 @@ class PetDeMesa(Gtk.DrawingArea):
             cr.move_to(self.x + 14, chao - 44 - (self.t % 20) / 3)
             cr.show_text("z")
         if self.t < self.fala_ate and self.fala:  # o balão de fala
-            cr.set_font_size(11)
-            largura = cr.text_extents(self.fala).x_advance + 16
+            cr.set_font_size(13)
+            fala, limite = self.fala, max(self.get_allocated_width() - 16, 60)
+            while len(fala) > 4 and cr.text_extents(fala).x_advance + 16 > limite:  # nunca passa da borda: corta com reticências
+                fala = fala[:-2].rstrip(" .,!?") + "…"
+            largura = cr.text_extents(fala).x_advance + 16
             bx = min(max(self.x + 20, 4), max(self.get_allocated_width() - largura - 4, 4)) if self.get_allocated_width() else self.x + 20
             by = 4
             cr.new_sub_path()
@@ -9923,8 +9928,8 @@ class PetDeMesa(Gtk.DrawingArea):
             cr.set_line_width(1.2)
             cr.stroke()
             cr.set_source_rgb(*CONTORNO)
-            cr.move_to(bx + 8, by + 20)
-            cr.show_text(self.fala)
+            cr.move_to(bx + 8, by + 21)
+            cr.show_text(fala)
         if self.coracao:
             cr.set_source_rgba(0.90, 0.35, 0.40, min(1, self.coracao / 6))
             cx, cy = self.x + 18, chao - pulo - pairar - 56 - (14 - self.coracao)
