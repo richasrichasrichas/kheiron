@@ -1219,7 +1219,7 @@ def migrar(eventos, e, dia, destino):
     eventos.append({"id": uuid.uuid4().hex, "data": destino.isoformat(), "hora": e.get("hora", ""),
                     "titulo": e["titulo"], "tipo": tipo_de(e), "prioridade": e.get("prioridade", False),
                     "repete": "", "migrada_de": e["id"],
-                    **{k: e[k] for k in ("dificuldade", "subeixo", "atributo") if k in e}})
+                    **{k: e[k] for k in ("dificuldade", "subeixo", "atributo", "talento", "etapa") if k in e}})
     return True
 
 
@@ -1446,19 +1446,102 @@ def atividade_do_dia(dia, rolagem=0):
     return {"titulo": texto, "seria": seria}
 
 
+INTERVALOS_DE_REVISAO = (1, 3, 7, 21, 45)  # dias até a próxima revisão, conforme quantas já foram feitas
+
+EXERCICIOS = {
+    "exatas": "resolva 5 problemas sobre isso e confira as respostas",
+    "tecnica": "monte um exemplo mínimo que funcione e anote o que quebrou",
+    "oficio": "faça uma prática curta aplicando isso e registre o resultado",
+    "humanas": "escreva um parágrafo com suas palavras e um exemplo concreto",
+    "idiomas": "escreva e diga em voz alta 5 frases usando isso",
+}
+FAMILIA_DE_EXERCICIO = {
+    **dict.fromkeys(("matematica", "fisica", "estatistica", "quimica", "financas"), "exatas"),
+    **dict.fromkeys(("programacao", "redes", "eletronica"), "tecnica"),
+    **dict.fromkeys(("historia", "geografia", "filosofia", "linguistica", "literatura", "biologia", "escrita",
+                     "estudos", "meditacao", "saude", "organizacao", "vendas"), "humanas"),
+    "idiomas": "idiomas",
+}  # o resto (ofícios, artes, esportes...) cai em "oficio"
+
+
+def nome_limpo(talento):
+    return re.sub(r"^\d+ · ", "", talento).replace(" (opcional)", "").rstrip("….").strip()
+
+
+def andamento_do(progresso, skill, talento):
+    return da_skill(progresso, skill)["andamento"].get(talento, {})
+
+
+def etapa_do_talento(progresso, skill, talento):
+    """O que falta fazer num talento ainda não aprendido: estudar, depois praticar."""
+    return "praticar" if andamento_do(progresso, skill, talento).get("estudou") else "estudar"
+
+
+def revisoes_vencidas(progresso, skill, hoje):
+    """Talentos aprendidos cuja revisão espaçada venceu, os mais atrasados primeiro."""
+    d = da_skill(progresso, skill)
+    vencidas = []
+    for talento, dia in d["feitos"].items():
+        a = d["andamento"].get(talento, {})
+        ultimo = date.fromisoformat(max(dia, a.get("revisou", dia)))
+        prazo = INTERVALOS_DE_REVISAO[min(a.get("revisoes", 0), len(INTERVALOS_DE_REVISAO) - 1)]
+        atraso = (hoje - ultimo).days - prazo
+        if atraso >= 0:
+            vencidas.append((-atraso, talento))
+    return [t for _, t in sorted(vencidas)]
+
+
 def proximos_da_arvore(roadmaps, progresso, skill, quantos=4):
-    """Talentos abertos (bases prontas, ainda não aprendidos) da árvore da skill; os obrigatórios vêm antes."""
+    """Talentos abertos (bases prontas, ainda não aprendidos); os já estudados vêm primeiro, depois os obrigatórios."""
     nos = arvore(roadmaps, progresso, skill)
     feitos = da_skill(progresso, skill)["feitos"]
     abertos = [n for n in nos if estado_do_talento(nos, feitos, n) == "aberto"]
-    abertos.sort(key=lambda n: opcional(n))  # estável: mantém a ordem da árvore
+    abertos.sort(key=lambda n: (etapa_do_talento(progresso, skill, n) == "estudar", opcional(n)))  # estável
     return abertos[:quantos]
+
+
+def tarefa_de_talento(roadmaps, skill, talento, etapa):
+    """Título, dificuldade e dica de uma etapa de um talento."""
+    nome = nome_limpo(talento)
+    leitura = roadmaps.get(skill, {}).get("detalhes", {}).get(talento, {}).get("leitura", "")
+    if etapa == "estudar":
+        return f"Estudar: {nome} · 30 min e um resumo de 5 linhas", "media", leitura
+    if etapa == "praticar":
+        familia = FAMILIA_DE_EXERCICIO.get(skill, "oficio")
+        return f"Praticar: {nome} · {EXERCICIOS[familia]}", "dificil", ""
+    return f"Revisar: {nome} · explique de memória em 5 minutos", "facil", ""
+
+
+def avancar_talento(progresso, roadmaps, skill, talento, etapa, hoje):
+    """Registra a conclusão de uma etapa. Praticar (depois de estudar) aprende o talento se as bases estão prontas.
+    Devolve True quando o talento acabou de ser aprendido. Repetir a mesma etapa não duplica nada."""
+    d = da_skill(progresso, skill)
+    nos = arvore(roadmaps, progresso, skill)
+    if talento not in nos:
+        return False
+    a = d["andamento"].setdefault(talento, {})
+    dia = hoje.isoformat()
+    if etapa == "revisar":
+        if talento in d["feitos"] and a.get("revisou") != dia:
+            a["revisou"] = dia
+            a["revisoes"] = a.get("revisoes", 0) + 1
+        return False
+    if etapa == "estudar":
+        a.setdefault("estudou", dia)
+        return False
+    if etapa == "praticar":
+        a.setdefault("estudou", dia)
+        a.setdefault("praticou", dia)
+        return talento not in d["feitos"] and aprender(progresso, nos, skill, talento, hoje)
+    return False
 
 
 def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3, roadmaps=None, progresso=None):
     """Tarefas prontas: a fraqueza do chefe, a skill parada há mais tempo e uma nunca treinada;
-    o que faltar sai no sorteio. A mesma rolagem no mesmo dia repete o resultado."""
+    o que faltar sai no sorteio. Com a árvore de talentos, a skill também pode propor revisar, estudar
+    ou praticar um talento. A mesma rolagem no mesmo dia repete o resultado."""
     sorte = random.Random(f"gerador:{hoje.isoformat()}:{rolagem}")
+    progresso = progresso if progresso is not None else {}
     ultima = {}
     for r in historico:
         if r.get("subeixo") in MODELOS:
@@ -1477,23 +1560,45 @@ def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3, ro
     candidatas += [(k, "sorteada") for k in sorte.sample(list(MODELOS), len(MODELOS))]
     saida, usadas = [], set()
     for skill, motivo in candidatas:
-        livres = [(t, d, None) for t, d in zip(MODELOS[skill], ("facil", "media", "dificil"))
+        livres = [(t, d, None, "", "") for t, d in zip(MODELOS[skill], ("facil", "media", "dificil"))
                   if sem_acento(t) not in ocupados]
         if roadmaps:
-            for talento in proximos_da_arvore(roadmaps, progresso or {}, skill):
-                limpo = re.sub(r"^\d+ · ", "", talento).replace(" (opcional)", "").rstrip("….").strip()
-                t = "Estudar: " + limpo
+            da_arvore = []
+            vencidas = revisoes_vencidas(progresso, skill, hoje)
+            for talento, etapa in [(t, "revisar") for t in vencidas[:1]] + \
+                    [(t, etapa_do_talento(progresso, skill, t)) for t in proximos_da_arvore(roadmaps, progresso, skill)]:
+                t, d, leitura = tarefa_de_talento(roadmaps, skill, talento, etapa)
                 if sem_acento(t) not in ocupados:
-                    livres.append((t, "media", talento))
+                    da_arvore.append((t, d, talento, etapa, leitura))
+            if da_arvore and da_arvore[0][3] == "revisar" and sorte.random() < 0.7:
+                livres = da_arvore[:1]  # revisão vencida passa na frente
+            else:
+                livres += da_arvore
         if skill in usadas or not livres:
             continue
-        titulo, dificuldade, talento = sorte.choice(livres)
-        saida.append({"titulo": titulo, "dificuldade": dificuldade, "subeixo": skill,
-                      "motivo": f"{motivo} · próximo da árvore" if talento else motivo})
+        titulo, dificuldade, talento, etapa, leitura = sorte.choice(livres)
+        item = {"titulo": titulo, "dificuldade": dificuldade, "subeixo": skill, "motivo": motivo}
+        if talento:
+            item.update(talento=talento, etapa=etapa,
+                        motivo=f"{motivo} · árvore: {etapa}" + (f" · leitura: {leitura}" if leitura else ""))
+        saida.append(item)
         usadas.add(skill)
         if len(saida) == quantas:
             break
     return saida
+
+
+def concluir_etapa(e, dia):
+    """Tarefa de talento concluída: avança a etapa na árvore. Devolve avisos (título, corpo)."""
+    skill, talento, etapa = e.get("subeixo"), e.get("talento"), e.get("etapa")
+    if not (skill and talento and etapa):
+        return []
+    roadmaps, progresso = carregar_roadmaps(), carregar_progresso()
+    aprendeu = avancar_talento(progresso, roadmaps, skill, talento, etapa, dia)
+    salvar_progresso(progresso)
+    if aprendeu:
+        return [("Talento aprendido", f"{nome_limpo(talento)} · {SUBEIXOS.get(skill, skill)}")]
+    return []
 
 
 def escrever(e):
@@ -2090,7 +2195,9 @@ def salvar_progresso(progresso):
 
 def da_skill(progresso, skill):
     """O que é seu na árvore dela: feitos {talento: dia}, talentos próprios e um link."""
-    return progresso.setdefault(skill, {"feitos": {}, "meus": [], "link": ""})
+    d = progresso.setdefault(skill, {"feitos": {}, "meus": [], "link": ""})
+    d.setdefault("andamento", {})  # progresso antigo não tinha: {talento: {estudou, praticou, revisou, revisoes}}
+    return d
 
 
 def arvore(roadmaps, progresso, skill):
@@ -3322,10 +3429,13 @@ class Janela(Gtk.ApplicationWindow):
         else:
             marcar_estado(evento, dia, novo)
             atualizar_historico(evento, dia)
+        avisos = []
+        if novo == "feito" and estado(evento, dia) == "feito":
+            avisos = concluir_etapa(evento, dia)
         salvar(self.eventos)
         self.atualizar()
         self.selecionar(evento["id"])
-        for titulo, corpo in subidas(antes, jogo(self.eventos, date.today())):
+        for titulo, corpo in avisos + subidas(antes, jogo(self.eventos, date.today())):
             subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo])
 
     def recado(self, texto):
@@ -3410,7 +3520,8 @@ class Janela(Gtk.ApplicationWindow):
         dia = self.dia_do_gerador()
         self.eventos.append({"id": uuid.uuid4().hex, "data": dia.isoformat(), "hora": "", "tipo": "tarefa",
                              "titulo": sugestao["titulo"], "prioridade": False, "repete": "",
-                             "dificuldade": sugestao["dificuldade"], "subeixo": sugestao["subeixo"]})
+                             "dificuldade": sugestao["dificuldade"], "subeixo": sugestao["subeixo"],
+                             **{k: sugestao[k] for k in ("talento", "etapa") if k in sugestao}})
         salvar(self.eventos)
         if dia != self.dia():
             self.ir(dia)

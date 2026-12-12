@@ -1000,12 +1000,64 @@ class SugerirComArvore(unittest.TestCase):
             for x in a.sugerir_tarefas([], [], "redes", HOJE, rolagem, roadmaps=self.ARVORE, progresso={}):
                 if x["subeixo"] == "redes" and x["titulo"].startswith("Estudar: "):
                     achou = True
-                    self.assertIn(x["titulo"], ("Estudar: Modelo OSI", "Estudar: Wireshark"))
+                    self.assertTrue(x["titulo"].startswith(("Estudar: Modelo OSI", "Estudar: Wireshark")))
+                    self.assertEqual(x["etapa"], "estudar")
                     self.assertIn("árvore", x["motivo"])
         self.assertTrue(achou)
 
     def test_sem_arvore_nada_muda(self):
         self.assertEqual(a.sugerir_tarefas([], [], None, HOJE), a.sugerir_tarefas([], [], None, HOJE, roadmaps={}))
+
+
+class EtapasDoTalento(unittest.TestCase):
+    ARVORE = SugerirComArvore.ARVORE
+
+    def test_estudar_praticar_aprende_e_nao_duplica(self):
+        prog = {}
+        self.assertEqual(a.etapa_do_talento(prog, "redes", "Modelo OSI"), "estudar")
+        self.assertFalse(a.avancar_talento(prog, self.ARVORE, "redes", "Modelo OSI", "estudar", HOJE))
+        self.assertEqual(a.etapa_do_talento(prog, "redes", "Modelo OSI"), "praticar")
+        self.assertTrue(a.avancar_talento(prog, self.ARVORE, "redes", "Modelo OSI", "praticar", HOJE))
+        self.assertIn("Modelo OSI", prog["redes"]["feitos"])
+        self.assertFalse(a.avancar_talento(prog, self.ARVORE, "redes", "Modelo OSI", "praticar", HOJE))
+
+    def test_sem_a_base_nao_aprende(self):
+        prog = {}
+        self.assertFalse(a.avancar_talento(prog, self.ARVORE, "redes", "TCP/IP", "praticar", HOJE))
+        self.assertNotIn("TCP/IP", prog["redes"]["feitos"])
+
+    def test_estudando_vem_primeiro(self):
+        prog = {}
+        a.avancar_talento(prog, self.ARVORE, "redes", "Wireshark (opcional)", "estudar", HOJE)
+        self.assertEqual(a.proximos_da_arvore(self.ARVORE, prog, "redes")[0], "Wireshark (opcional)")
+
+    def test_revisao_espacada(self):
+        prog = {"redes": {"feitos": {"Modelo OSI": dia(0).isoformat()}, "meus": [], "link": ""}}
+        self.assertEqual(a.revisoes_vencidas(prog, "redes", HOJE), [])
+        self.assertEqual(a.revisoes_vencidas(prog, "redes", HOJE + timedelta(days=1)), ["Modelo OSI"])
+        a.avancar_talento(prog, self.ARVORE, "redes", "Modelo OSI", "revisar", HOJE + timedelta(days=1))
+        a.avancar_talento(prog, self.ARVORE, "redes", "Modelo OSI", "revisar", HOJE + timedelta(days=1))
+        self.assertEqual(prog["redes"]["andamento"]["Modelo OSI"]["revisoes"], 1)
+        self.assertEqual(a.revisoes_vencidas(prog, "redes", HOJE + timedelta(days=3)), [])
+        self.assertEqual(a.revisoes_vencidas(prog, "redes", HOJE + timedelta(days=4)), ["Modelo OSI"])
+
+    def test_progresso_antigo_sem_andamento(self):
+        prog = {"redes": {"feitos": {}, "meus": [], "link": ""}}
+        self.assertEqual(a.etapa_do_talento(prog, "redes", "Modelo OSI"), "estudar")
+
+    def test_etapas_geram_tarefas_diferentes(self):
+        e = a.tarefa_de_talento(self.ARVORE, "redes", "Modelo OSI", "estudar")[0]
+        p = a.tarefa_de_talento(self.ARVORE, "redes", "Modelo OSI", "praticar")[0]
+        r = a.tarefa_de_talento(self.ARVORE, "redes", "Modelo OSI", "revisar")[0]
+        self.assertTrue(e.startswith("Estudar:") and p.startswith("Praticar:") and r.startswith("Revisar:"))
+
+    def test_concluir_a_tarefa_avanca_a_arvore(self):
+        with mock.patch.object(a, "carregar_roadmaps", return_value=self.ARVORE):
+            e = {"subeixo": "redes", "talento": "Modelo OSI", "etapa": "estudar"}
+            a.concluir_etapa(e, HOJE)
+            avisos = a.concluir_etapa({**e, "etapa": "praticar"}, HOJE)
+        self.assertEqual(avisos[0][0], "Talento aprendido")
+        self.assertIn("Modelo OSI", a.carregar_progresso()["redes"]["feitos"])
 
 
 class AtividadeDoDia(unittest.TestCase):
