@@ -862,6 +862,7 @@ button.talento { padding: 2px 6px; border-width: 2px; }
 button.talento.fechado { background-color: rgba(0,0,0,0.45); border-color: rgba(245,236,217,0.10); }
 button.talento.fechado label { color: #80725c; }
 button.talento.aberto { background-color: rgba(0,0,0,0.30); border-color: #b8955a; }
+button.talento.estudando { background-color: rgba(143,113,66,0.35); border-color: #d9b573; }
 button.talento.aprendido { background-color: #8f7142; border-color: #e6c88a; }
 button.talento.aprendido label { color: #fff6e2; }
 button.talento.escolhido { border-color: #fff6e2; }
@@ -3741,6 +3742,7 @@ def textos_de_ajuda():
              "Arraste o fundo para andar pela árvore. Aprender não dá XP: o XP continua vindo das quests.", (
                 ("No desenho", "Quer dizer"),
                 [("cheio e dourado", "aprendido"), ("borda dourada", "disponível: a base já foi aprendida"),
+                 ("meio dourado", "estudando: já estudou, falta praticar (concluir a tarefa de prática aprende)"),
                  ("apagado", "fechado: o botão \"Já sei até aqui\" marca ele e a base"),
                  ("◇ e linha tracejada", "opcional: não trava o que vem depois")]))]),
         "equipamento": ("Equipamento", [
@@ -5297,9 +5299,12 @@ class JanelaDaSkill(Gtk.Window):
         """Atualiza cores, contagem e painel sem remontar (a árvore não volta para o começo)."""
         for nome, botao in self.botoes.items():
             estilo = botao.get_style_context()
-            for classe in ("aprendido", "aberto", "fechado", "escolhido"):
+            for classe in ("aprendido", "estudando", "aberto", "fechado", "escolhido"):
                 estilo.remove_class(classe)
-            estilo.add_class(estado_do_talento(self.nos, self.feitos, nome))
+            situacao_ = estado_do_talento(self.nos, self.feitos, nome)
+            if situacao_ == "aberto" and etapa_do_talento(self.progresso, self.skill, nome) == "praticar":
+                situacao_ = "estudando"
+            estilo.add_class(situacao_)
             if nome == self.escolhido:
                 estilo.add_class("escolhido")
         feitos, total = contar_roadmap(self.roadmaps, self.progresso, self.skill)
@@ -5337,8 +5342,15 @@ class JanelaDaSkill(Gtk.Window):
             if situacao == "aprendido":
                 dia = self.feitos[nome]
                 escrever_(ficha, f"Aprendido em {dia[8:10]}/{dia[5:7]}/{dia[:4]}.", "hora")
+                revisoes = andamento_do(self.progresso, self.skill, nome).get("revisoes", 0)
+                if revisoes:
+                    escrever_(ficha, f"Revisado {revisoes} vez(es).", "apagado")
             else:
-                escrever_(ficha, "Disponível." if situacao == "aberto" else "Fechado: falta a base.", "apagado")
+                proxima = ("Estudando: falta praticar para aprender." if situacao == "aberto"
+                           and etapa_do_talento(self.progresso, self.skill, nome) == "praticar"
+                           else "Disponível: falta estudar e praticar." if situacao == "aberto"
+                           else "Fechado: falta a base.")
+                escrever_(ficha, proxima, "apagado")
             if self.nos[nome]:
                 escrever_(ficha, "Se apoia em: " + "; ".join(
                     f"{'✓ ' if p in self.feitos else ''}{p}" for p in self.nos[nome]))
