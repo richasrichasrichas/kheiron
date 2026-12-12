@@ -1446,7 +1446,16 @@ def atividade_do_dia(dia, rolagem=0):
     return {"titulo": texto, "seria": seria}
 
 
-def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3):
+def proximos_da_arvore(roadmaps, progresso, skill, quantos=4):
+    """Talentos abertos (bases prontas, ainda não aprendidos) da árvore da skill; os obrigatórios vêm antes."""
+    nos = arvore(roadmaps, progresso, skill)
+    feitos = da_skill(progresso, skill)["feitos"]
+    abertos = [n for n in nos if estado_do_talento(nos, feitos, n) == "aberto"]
+    abertos.sort(key=lambda n: opcional(n))  # estável: mantém a ordem da árvore
+    return abertos[:quantos]
+
+
+def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3, roadmaps=None, progresso=None):
     """Tarefas prontas: a fraqueza do chefe, a skill parada há mais tempo e uma nunca treinada;
     o que faltar sai no sorteio. A mesma rolagem no mesmo dia repete o resultado."""
     sorte = random.Random(f"gerador:{hoje.isoformat()}:{rolagem}")
@@ -1468,11 +1477,19 @@ def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3):
     candidatas += [(k, "sorteada") for k in sorte.sample(list(MODELOS), len(MODELOS))]
     saida, usadas = [], set()
     for skill, motivo in candidatas:
-        livres = [(t, d) for t, d in zip(MODELOS[skill], ("facil", "media", "dificil")) if sem_acento(t) not in ocupados]
+        livres = [(t, d, None) for t, d in zip(MODELOS[skill], ("facil", "media", "dificil"))
+                  if sem_acento(t) not in ocupados]
+        if roadmaps:
+            for talento in proximos_da_arvore(roadmaps, progresso or {}, skill):
+                limpo = re.sub(r"^\d+ · ", "", talento).replace(" (opcional)", "").rstrip("….").strip()
+                t = "Estudar: " + limpo
+                if sem_acento(t) not in ocupados:
+                    livres.append((t, "media", talento))
         if skill in usadas or not livres:
             continue
-        titulo, dificuldade = sorte.choice(livres)
-        saida.append({"titulo": titulo, "dificuldade": dificuldade, "subeixo": skill, "motivo": motivo})
+        titulo, dificuldade, talento = sorte.choice(livres)
+        saida.append({"titulo": titulo, "dificuldade": dificuldade, "subeixo": skill,
+                      "motivo": f"{motivo} · próximo da árvore" if talento else motivo})
         usadas.add(skill)
         if len(saida) == quantas:
             break
@@ -3339,7 +3356,8 @@ class Janela(Gtk.ApplicationWindow):
         caixa.pack_start(rotulo(f"Clique para anotar em {quando}", "apagado"), False, False, 0)
         sugestoes = sugerir_tarefas(historico, [e["titulo"] for e in do_dia(self.eventos, dia)],
                                     chefe["skill"] if chefe and not chefe["derrotado"] else None,
-                                    date.today(), self.rolagem_do_gerador)
+                                    date.today(), self.rolagem_do_gerador, roadmaps=carregar_roadmaps(),
+                                    progresso=carregar_progresso())
         for s in sugestoes:
             botao = Gtk.Button()
             texto = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)

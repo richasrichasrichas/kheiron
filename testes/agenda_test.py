@@ -986,6 +986,28 @@ class Roadmaps(unittest.TestCase):
         os.remove(a.PROGRESSO)
 
 
+class SugerirComArvore(unittest.TestCase):
+    ARVORE = {"redes": {"talentos": {"Modelo OSI": [], "TCP/IP": ["Modelo OSI"], "BGP": ["TCP/IP"], "Wireshark (opcional)": []}}}
+
+    def test_proximos_so_os_abertos_e_obrigatorios_primeiro(self):
+        self.assertEqual(a.proximos_da_arvore(self.ARVORE, {}, "redes"), ["Modelo OSI", "Wireshark (opcional)"])
+        prog = {"redes": {"feitos": {"Modelo OSI": "2026-12-01"}, "meus": [], "link": ""}}
+        self.assertEqual(a.proximos_da_arvore(self.ARVORE, prog, "redes"), ["TCP/IP", "Wireshark (opcional)"])
+
+    def test_sugestao_usa_a_arvore(self):
+        achou = False
+        for rolagem in range(40):
+            for x in a.sugerir_tarefas([], [], "redes", HOJE, rolagem, roadmaps=self.ARVORE, progresso={}):
+                if x["subeixo"] == "redes" and x["titulo"].startswith("Estudar: "):
+                    achou = True
+                    self.assertIn(x["titulo"], ("Estudar: Modelo OSI", "Estudar: Wireshark"))
+                    self.assertIn("árvore", x["motivo"])
+        self.assertTrue(achou)
+
+    def test_sem_arvore_nada_muda(self):
+        self.assertEqual(a.sugerir_tarefas([], [], None, HOJE), a.sugerir_tarefas([], [], None, HOJE, roadmaps={}))
+
+
 class AtividadeDoDia(unittest.TestCase):
     def test_uma_por_dia_e_estavel(self):
         self.assertEqual(a.atividade_do_dia(HOJE), a.atividade_do_dia(HOJE))

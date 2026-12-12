@@ -35,6 +35,7 @@ As conclusões ficam congeladas num histórico e só valem para hoje ou ontem; h
 em `~/.local/share/agenda-backups/` (mesmo disco). Testes: `python3 testes/agenda_test.py`.
 Há um seletor de skill ao lado do campo (a agenda lembra a da última tarefa igual ou adivinha pelo título) e F2 edita.
 O botão 🎲 (Ctrl+G) sugere tarefas prontas: a fraqueza do chefe, uma skill parada e uma nunca treinada.
+Para cada skill sorteada, o 🎲 também pode propor "Estudar: <talento>" da árvore (só os talentos abertos, com as bases já aprendidas).
 A janela Pessoas (Ctrl+R) é um dating sim de gente real: namorada, família e amigos têm corações que sobem com o
 que você registra e caem sem contato; os dados ficam em `~/.local/share/agenda/pessoas.json`, fora do repositório.
 Clicar no nome abre o perfil: nome completo, aniversário, contatos, gostos e desgostos por categoria, observações e ideias de
