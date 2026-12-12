@@ -241,3 +241,10 @@ do jogo, ganhos com quests; nada aqui mexe com dinheiro de verdade.
   de graça em cadeia (até 3); peças em destaque no dia pesam 3×. A revelação sai uma carta por vez.
   O Tigrinho foi tirado: o que fica da ideia é o "de novo!" e a quase-vitória, sem caça-níquel nem aposta.
 - Ajustes: `PASSE_*`, `PESOS_DO_GIRO`, `CUSTO_DA_INVOCACAO`, `CHANCE_DE_EXTRA`, `GARANTIA_DE_AZUL` em `bin/agenda`.
+
+## Companheiros (bichinho no placar)
+
+Um personagem chibi vive no placar da agenda: anda de um lado a outro, pisca, dorme de madrugada (23h às 6h), pula com
+coração quando você ganha XP e abre a troca ao clique. Oito personagens originais, no estilo de gachas de anime (olhos
+grandes, contorno, brilho e emblema de elemento, faíscas). Desbloqueio por marcos: nível, quests, sequência e chefes
+(`PETS` em `bin/agenda`). Desenhado com Cairo, sem imagens.

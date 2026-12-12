@@ -2026,6 +2026,43 @@ class PasseMissoesESorte(unittest.TestCase):
         self.assertGreaterEqual(j["moedas"], 100)
 
 
+class Companheiros(unittest.TestCase):
+    def j(self, **kw):
+        base = {"feitas": 0, "nivel": 1, "recorde": 0, "vitorias": 0}
+        base.update(kw)
+        return base
+
+    def test_so_a_mimi_no_comeco(self):
+        self.assertEqual(a.pets_liberados(self.j()), ["gato"])
+
+    def test_desbloqueios_por_marco(self):
+        todos = a.pets_liberados(self.j(feitas=50, nivel=30, recorde=30, vitorias=3))
+        self.assertEqual(set(todos), set(a.PETS))
+        self.assertIn("coruja" if False else "guia", a.pets_liberados(self.j(nivel=5)))
+        self.assertIn("raposa", a.pets_liberados(self.j(recorde=7)))
+
+    def test_escolhido_nao_liberado_volta_para_a_mimi(self):
+        loja = {"pet": {"escolhido": "cervo"}}
+        self.assertEqual(a.pet_escolhido(loja, self.j()), "gato")
+        self.assertEqual(a.pet_escolhido(loja, self.j(nivel=30)), "cervo")
+
+    def test_novos_pets_avisa_uma_vez_e_nao_na_primeira_leitura(self):
+        loja = {}
+        self.assertEqual(a.novos_pets(loja, self.j(nivel=5)), [])  # o que já tinha conta como visto
+        self.assertEqual(a.novos_pets(loja, self.j(nivel=15)), ["dragao"])
+        self.assertEqual(a.novos_pets(loja, self.j(nivel=15)), [])
+
+    def test_todos_os_pets_desenham_sem_erro(self):
+        import cairo
+        for ident in a.PETS:
+            for dormindo in (False, True):
+                p = a.PetDeMesa(lambda *_: None)
+                a.GLib.source_remove(p.timer)
+                p.ident, p.dormindo, p.coracao, p.altura_do_pulo = ident, dormindo, 5, 3.0
+                cr = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 200, 80))
+                p.desenhar(None, cr)
+
+
 class AtividadeDoDia(unittest.TestCase):
     def test_uma_por_dia_e_estavel(self):
         self.assertEqual(a.atividade_do_dia(HOJE), a.atividade_do_dia(HOJE))

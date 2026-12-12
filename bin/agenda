@@ -4871,7 +4871,9 @@ class Janela(Gtk.ApplicationWindow):
         linha_vida.pack_start(self.vida, False, False, 0)
         linha_vida.pack_start(self.rival, True, True, 0)
         self.nivel.get_style_context().add_class("hora")
-        for peca in (linha_nivel, linha_vida, self.barra_xp, linha_ganhos, janelas):
+        self.pet = PetDeMesa(self.abrir_pets)
+        self.pet.set_tooltip_text("Seu companheiro. Clique para trocar.")
+        for peca in (linha_nivel, linha_vida, self.barra_xp, linha_ganhos, self.pet, janelas):
             placar.pack_start(peca, False, False, 5)
 
         legenda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)  # glossário + instruções, acima do campo de entrada
@@ -5164,6 +5166,7 @@ class Janela(Gtk.ApplicationWindow):
         self.trazer.set_visible(bool(atrasadas))
         j = jogo(self.eventos, date.today(), carregar_loja())
         self.atualizar_passe()
+        self.atualizar_pet(j)
         self.nivel.set_text(f"Nível {j['nivel']} · {com_titulo(j)}")
         self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
@@ -5234,6 +5237,39 @@ class Janela(Gtk.ApplicationWindow):
         for titulo, corpo in avisos + subidas(antes, jogo(self.eventos, date.today())):
             subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo])
 
+    def atualizar_pet(self, j):
+        loja = carregar_loja()
+        novos = novos_pets(loja, j)
+        if novos:
+            salvar_loja(loja)
+            self.recado("Novo companheiro: " + ", ".join(PETS[i][0] for i in novos) + ". Clique no bichinho para trocar.")
+        ident = pet_escolhido(loja, j)
+        if ident != self.pet.ident:
+            self.pet.ident = ident
+        self.ultimo_j = j
+
+    def abrir_pets(self, pet):
+        j = getattr(self, "ultimo_j", None) or jogo(self.eventos, date.today(), carregar_loja())
+        pop = Gtk.Popover(relative_to=pet)
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=10)
+        caixa.pack_start(rotulo("Companheiros", "hora"), False, False, 2)
+        liberados = pets_liberados(j)
+        for ident, (nome, como, *_) in PETS.items():
+            tem = ident in liberados
+            botao = Gtk.Button(label=nome if tem else f"{nome}: {como}", sensitive=tem)
+            botao.connect("clicked", lambda _, i=ident, p=pop: self.escolher_pet(i, p))
+            caixa.pack_start(botao, False, False, 0)
+        pop.add(caixa)
+        caixa.show_all()
+        pop.popup()
+
+    def escolher_pet(self, ident, pop):
+        loja = carregar_loja()
+        loja.setdefault("pet", {})["escolhido"] = ident
+        salvar_loja(loja)
+        self.pet.mudar(ident)
+        pop.popdown()
+
     def atualizar_passe(self):
         """O botão do Passe mostra quantas recompensas e missões esperam você (e quantas fichas há)."""
         hoje, loja, historico = date.today(), carregar_loja(), carregar_historico()
@@ -5262,6 +5298,7 @@ class Janela(Gtk.ApplicationWindow):
             contexto.remove_class("critico")
         self.ganho.set_text(texto)
         self.ganho.set_opacity(1)
+        self.pet.pular()
         if self.fade:
             GLib.source_remove(self.fade)
         passos = {"n": 0}
@@ -8055,6 +8092,433 @@ def invocar(loja, x, tier_maximo, moedas, dez=False, sorte=None, destaque=()):
         garantir = dez and n == 9 and not any(ORDEM_DA_RARIDADE.index(r["raridade"]) >= 2 for r in saida)
         saida += _com_extras(loja, x, tier_maximo, sorte, destaque, minimo=2 if garantir else 0)
     return saida
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# Companheiros: bichinhos que moram no placar da agenda. Cada um se desbloqueia por uma conquista do jogo.
+# Personagens originais no estilo de gachas de anime (Genshin, Honkai: Star Rail, Zenless Zone Zero): cabeção chibi,
+# olhos grandes, contorno, brilho de elemento e faíscas. Nada aqui copia personagem de ninguém.
+# ------------------------------------------------------------------------------------------------------------------
+# id -> (nome, como desbloquear, condição sobre o jogo(), cor do corpo, cor do elemento, forma, elemento, flutua)
+PETS = {
+    "gato": ("Mimi, condutora", "já é sua", lambda j: True, (0.93, 0.80, 0.62), (0.98, 0.76, 0.40), "gato", "estelar", False),
+    "slime": ("Gota", "50 quests concluídas", lambda j: j["feitas"] >= 50, (0.62, 0.84, 0.92), (0.30, 0.66, 0.92), "slime", "agua", False),
+    "guia": ("Lumi, a guia", "nível 5", lambda j: j["nivel"] >= 5, (0.96, 0.92, 0.88), (0.42, 0.80, 0.74), "guia", "vento", True),
+    "raposa": ("Kitsu", "recorde de 7 dias seguidos", lambda j: j["recorde"] >= 7, (0.96, 0.66, 0.40), (0.95, 0.38, 0.22), "raposa", "fogo", False),
+    "bangboo": ("Bipbop", "derrotar 3 chefes", lambda j: j["vitorias"] >= 3, (0.90, 0.90, 0.94), (0.60, 0.95, 0.30), "bangboo", "chip", False),
+    "dragao": ("Draco", "nível 15", lambda j: j["nivel"] >= 15, (0.66, 0.60, 0.88), (0.78, 0.46, 0.96), "dragao", "raio", False),
+    "espectro": ("Nimbo", "recorde de 30 dias seguidos", lambda j: j["recorde"] >= 30, (0.88, 0.94, 0.98), (0.55, 0.80, 0.96), "espectro", "gelo", True),
+    "cervo": ("Aurora", "nível 30", lambda j: j["nivel"] >= 30, (0.98, 0.92, 0.72), (0.96, 0.78, 0.28), "cervo", "luz", True),
+}
+
+
+def pets_liberados(j):
+    return [i for i, p in PETS.items() if p[2](j)]
+
+
+def pet_escolhido(loja, j):
+    """O companheiro ativo; se o escolhido não está liberado, volta para a Mimi."""
+    ident = loja.get("pet", {}).get("escolhido", "gato")
+    return ident if ident in pets_liberados(j) else "gato"
+
+
+def novos_pets(loja, j):
+    """Companheiros liberados que o jogador ainda não viu. Na primeira vez, tudo o que já tinha conta como visto."""
+    estado_ = loja.setdefault("pet", {})
+    liberados = pets_liberados(j)
+    if "vistos" not in estado_:
+        estado_["vistos"] = liberados
+        return []
+    novos = [i for i in liberados if i not in estado_["vistos"]]
+    estado_["vistos"] = liberados
+    return novos
+
+
+CONTORNO = (0.20, 0.13, 0.12)
+
+
+def _sigilo(cr, elemento, r, cor, t):
+    """O emblema do elemento que paira sobre a cabeça, como nas telas de personagem dos gachas."""
+    cr.save()
+    cr.set_line_join(cairo.LINE_JOIN_ROUND)
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    if elemento == "fogo":
+        cr.move_to(0, -r * 1.2)
+        cr.curve_to(r * 0.2, -r * 0.5, r * 0.9, -r * 0.2, r * 0.7, r * 0.5)
+        cr.curve_to(r * 0.5, r * 1.1, -r * 0.5, r * 1.1, -r * 0.7, r * 0.5)
+        cr.curve_to(-r * 0.9, -r * 0.1, -r * 0.2, -r * 0.4, 0, -r * 1.2)
+    elif elemento == "agua":
+        cr.move_to(0, -r * 1.2)
+        cr.curve_to(r * 0.4, -r * 0.4, r * 0.85, 0, r * 0.7, r * 0.5)
+        cr.curve_to(r * 0.5, r * 1.1, -r * 0.5, r * 1.1, -r * 0.7, r * 0.5)
+        cr.curve_to(-r * 0.85, 0, -r * 0.4, -r * 0.4, 0, -r * 1.2)
+    elif elemento == "raio":
+        for x_, y_ in ((r * 0.2, -r * 1.2), (-r * 0.7, r * 0.1), (-r * 0.05, r * 0.1), (-r * 0.3, r * 1.2),
+                       (r * 0.7, -r * 0.2), (r * 0.05, -r * 0.2)):
+            cr.line_to(x_, y_)
+        cr.close_path()
+    elif elemento == "gelo":
+        for k in range(3):
+            a = k * math.pi / 3
+            cr.move_to(-r * math.cos(a), -r * math.sin(a))
+            cr.line_to(r * math.cos(a), r * math.sin(a))
+        cr.set_line_width(2)
+        cr.set_source_rgb(*cor)
+        cr.stroke()
+        cr.restore()
+        return
+    elif elemento == "vento":
+        for k in range(30):
+            a = k / 29 * 3.5 * math.pi
+            rr = r * (0.15 + 0.85 * k / 29)
+            (cr.move_to if k == 0 else cr.line_to)(rr * math.cos(a), rr * math.sin(a))
+        cr.set_line_width(2.2)
+        cr.set_source_rgb(*cor)
+        cr.stroke()
+        cr.restore()
+        return
+    elif elemento == "luz":
+        for k in range(8):
+            a = k * math.pi / 4
+            rr = r * 1.1 if k % 2 == 0 else r * 0.45
+            cr.line_to(rr * math.cos(a), rr * math.sin(a))
+        cr.close_path()
+    elif elemento == "chip":
+        cr.rectangle(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4)
+    else:  # estelar: a estrela de quatro pontas
+        for k in range(8):
+            a = k * math.pi / 4 - math.pi / 2
+            rr = r * 1.25 if k % 2 == 0 else r * 0.38
+            cr.line_to(rr * math.cos(a), rr * math.sin(a))
+        cr.close_path()
+    cr.set_source_rgb(*cor)
+    cr.fill_preserve()
+    cr.set_source_rgba(*CONTORNO, 0.9)
+    cr.set_line_width(1.2)
+    cr.stroke()
+    cr.restore()
+
+
+class PetDeMesa(Gtk.DrawingArea):
+    """O companheiro: anda de um lado a outro, pisca, dorme de madrugada, pula quando você ganha algo e responde ao clique."""
+
+    ALTURA = 76
+
+    def __init__(self, ao_clicar):
+        super().__init__()
+        self.set_size_request(-1, self.ALTURA)
+        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        self.connect("draw", self.desenhar)
+        self.connect("button-press-event", lambda *_: ao_clicar(self))
+        self.ident, self.x, self.sentido, self.t = "gato", 40.0, 1, 0
+        self.altura_do_pulo, self.vel, self.parado, self.alvo = 0.0, 0.0, 0, None
+        self.coracao = 0
+        self.dormindo = False
+        self.timer = GLib.timeout_add(70, self.tique)
+
+    def mudar(self, ident):
+        self.ident = ident
+        self.pular()
+
+    def pular(self, coracao=True):
+        if self.altura_do_pulo == 0:
+            self.vel = 7.0
+        self.coracao = 14 if coracao else 0
+
+    def tique(self):
+        if not self.get_mapped():
+            return True
+        self.t += 1
+        agora = datetime.now().hour
+        self.dormindo = agora >= 23 or agora < 6
+        largura = max(self.get_allocated_width(), 120)
+        if self.vel or self.altura_do_pulo:
+            self.altura_do_pulo = max(0.0, self.altura_do_pulo + self.vel)
+            self.vel -= 1.1
+            if self.altura_do_pulo == 0:
+                self.vel = 0
+        if self.coracao:
+            self.coracao -= 1
+        if not self.dormindo:
+            if self.parado:
+                self.parado -= 1
+            elif self.alvo is None:
+                if random.random() < 0.04:  # de vez em quando decide ir a algum lugar
+                    self.alvo = random.uniform(30, largura - 30)
+            else:
+                self.sentido = 1 if self.alvo > self.x else -1
+                self.x += 2.2 * self.sentido
+                if abs(self.alvo - self.x) < 3:
+                    self.alvo, self.parado = None, random.randint(10, 60)
+        self.x = min(max(self.x, 30), largura - 30)
+        self.queue_draw()
+        return True
+
+    def desenhar(self, _, cr):
+        nome, _, _, corpo, elem, forma, elemento, flutua = PETS[self.ident]
+        chao = self.ALTURA - 8
+        andando = self.alvo is not None and not self.dormindo
+        pulo = self.altura_do_pulo
+        pairar = (6 + math.sin(self.t / 7) * 3) if flutua else 0
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.translate(self.x, chao)
+        # sombra no chão
+        cr.save()
+        cr.scale(1, 0.25)
+        cr.arc(0, 0, max(8, 17 - (pulo + pairar) * 0.25), 0, 2 * math.pi)
+        cr.set_source_rgba(0, 0, 0, 0.28)
+        cr.fill()
+        cr.restore()
+        cr.translate(0, -pulo - pairar - (abs(math.sin(self.t / 2)) * 2.5 if andando else 0))
+        cr.scale(self.sentido, 1 + math.sin(self.t / 4) / 45)
+        claro, escuro = (1.0, 0.98, 0.94), CONTORNO
+        mais_escuro = tuple(c * 0.82 for c in corpo)
+
+        def contorno(alfa=0.95, largura=1.5):
+            cr.set_source_rgba(*escuro, alfa)
+            cr.set_line_width(largura)
+            cr.stroke()
+
+        def elipse(cx, cy, rx, ry, cor, alfa=1.0, borda=True):
+            cr.save()
+            cr.translate(cx, cy)
+            cr.scale(rx, ry)
+            cr.arc(0, 0, 1, 0, 2 * math.pi)
+            cr.restore()
+            cr.set_source_rgba(*cor, alfa)
+            if borda:
+                cr.fill_preserve()
+                contorno()
+            else:
+                cr.fill()
+
+        def poligono(pontos, cor, alfa=1.0, borda=True):
+            cr.move_to(*pontos[0])
+            for ponto in pontos[1:]:
+                cr.line_to(*ponto)
+            cr.close_path()
+            cr.set_source_rgba(*cor, alfa)
+            if borda:
+                cr.fill_preserve()
+                contorno()
+            else:
+                cr.fill()
+
+        def sobre_a_cabeca(y):
+            cr.save()
+            cr.translate(0, y + math.sin(self.t / 6) * 2)
+            _sigilo(cr, elemento, 5.5, elem, self.t)
+            cr.restore()
+
+        # aura do elemento, pulsando de leve
+        brilho = cairo.RadialGradient(0, -24, 4, 0, -24, 34)
+        brilho.add_color_stop_rgba(0, *elem, 0.30 + 0.08 * math.sin(self.t / 8))
+        brilho.add_color_stop_rgba(1, *elem, 0)
+        cr.set_source(brilho)
+        cr.arc(0, -24, 34, 0, 2 * math.pi)
+        cr.fill()
+
+        # ---- atrás do corpo ----
+        cabeca_y = -28
+        if forma == "gato":
+            cr.move_to(-9, -10)
+            cr.curve_to(-26, -8, -28, -30, -18, -26)
+            cr.set_source_rgb(*escuro)
+            cr.set_line_width(7)
+            cr.stroke_preserve()
+            cr.set_source_rgb(*mais_escuro)
+            cr.set_line_width(4.5)
+            cr.stroke()
+        elif forma == "raposa":
+            elipse(-20, -14, 11, 6.5, elem)  # cauda em chamas
+            elipse(-27, -15, 5, 3.8, claro)
+        elif forma == "dragao":
+            poligono([(-4, -22), (-26, -44), (-22, -22)], elem, 0.85)
+            poligono([(-8, -12), (-28, -6), (-24, -18)], corpo)
+        elif forma == "guia":
+            poligono([(-12, -22), (12, -22), (16, -2), (-16, -2)], elem, 0.9)  # a capa
+        elif forma == "cervo":
+            for lado in (-1, 1):
+                cr.move_to(lado * 7, -42)
+                cr.line_to(lado * 13, -58)
+                cr.move_to(lado * 10, -50)
+                cr.line_to(lado * 18, -53)
+                cr.move_to(lado * 12, -55)
+                cr.line_to(lado * 16, -63)
+            cr.set_source_rgb(*escuro)
+            cr.set_line_width(4.2)
+            cr.stroke_preserve()
+            cr.set_source_rgb(*elem)
+            cr.set_line_width(2.4)
+            cr.stroke()
+        elif forma == "bangboo":
+            for lado in (-1, 1):  # as orelhas longas de coelho
+                elipse(lado * 8, -52, 4.2, 12, corpo)
+                elipse(lado * 8, -52, 1.8, 8, elem, 0.8, borda=False)
+
+        # ---- corpo ----
+        if forma == "slime":
+            cr.move_to(-21, -3)
+            cr.curve_to(-24, -40, 24, -40, 21, -3)
+            cr.curve_to(10, 1, -10, 1, -21, -3)
+            cr.set_source_rgba(*corpo, 0.92)
+            cr.fill_preserve()
+            contorno()
+            elipse(-9, -28, 5, 2.6, claro, 0.75, borda=False)
+        elif forma == "espectro":
+            cr.move_to(-14, -4)
+            cr.curve_to(-18, -20, -10, -22, 0, -22)
+            cr.curve_to(10, -22, 18, -20, 14, -4)
+            for k in range(4):
+                cr.line_to(14 - (k + 0.5) * 7, -9 if k % 2 == 0 else -1)
+            cr.close_path()
+            cr.set_source_rgba(*corpo, 0.92)
+            cr.fill_preserve()
+            contorno()
+        else:
+            elipse(0, -10, 10, 9, elem if forma in ("guia", "bangboo", "dragao") else corpo)
+            if not flutua:
+                for lado in (-1, 1):
+                    elipse(lado * 5, -1.5, 3.6, 2.6, mais_escuro)
+
+        # ---- cabeça (o cabeção chibi) ----
+        if forma == "bangboo":
+            cr.save()
+            cr.translate(0, cabeca_y)
+            r_, w_, h_ = 7, 36, 28
+            cr.new_sub_path()
+            cr.arc(-w_ / 2 + r_, -h_ / 2 + r_, r_, math.pi, 1.5 * math.pi)
+            cr.arc(w_ / 2 - r_, -h_ / 2 + r_, r_, 1.5 * math.pi, 2 * math.pi)
+            cr.arc(w_ / 2 - r_, h_ / 2 - r_, r_, 0, 0.5 * math.pi)
+            cr.arc(-w_ / 2 + r_, h_ / 2 - r_, r_, 0.5 * math.pi, math.pi)
+            cr.close_path()
+            cr.set_source_rgb(*corpo)
+            cr.fill_preserve()
+            contorno()
+            cr.restore()
+        elif forma != "slime":
+            elipse(0, cabeca_y, 18, 15.5, corpo)
+        # orelhas, chapéus e chifres
+        if forma in ("gato", "raposa"):
+            tam = 13 if forma == "raposa" else 10
+            poligono([(-15, -35), (-13, -35 - tam - 3), (-4, -41)], corpo)
+            poligono([(15, -35), (13, -35 - tam - 3), (4, -41)], corpo)
+            poligono([(-12.5, -37), (-12, -35 - tam), (-7, -40)], elem, 0.75, borda=False)
+        if forma == "gato":  # o boné de condutora com a estrela
+            poligono([(-14, -41), (14, -41), (11, -49), (-11, -49)], (0.25, 0.28, 0.45))
+            elipse(0, -42, 15, 3, (0.18, 0.20, 0.35))
+            cr.save()
+            cr.translate(0, -45.5)
+            _sigilo(cr, "estelar", 2.6, elem, 0)
+            cr.restore()
+        elif forma == "dragao":
+            poligono([(-9, -40), (-7, -52), (-2, -42)], elem)
+            poligono([(9, -40), (7, -52), (2, -42)], elem)
+        elif forma == "guia":
+            cr.set_source_rgba(*elem, 0.95)  # a auréola de estrela e o laço
+            cr.save()
+            cr.translate(0, -47)
+            cr.scale(1, 0.32)
+            cr.arc(0, 0, 11, 0, 2 * math.pi)
+            cr.restore()
+            cr.set_line_width(2)
+            cr.stroke()
+            poligono([(-13, -36), (-20, -40), (-20, -32)], elem)
+            poligono([(13, -36), (20, -40), (20, -32)], elem)
+
+        # ---- rosto ----
+        piscando = (self.t % 64) < 3
+        if forma == "slime":
+            olhos_y = -17
+        else:
+            olhos_y = cabeca_y + 2
+        if forma == "bangboo":  # a tela do rosto, com olhos de pixel neon
+            cr.rectangle(-14, cabeca_y - 9, 28, 19)
+            cr.set_source_rgb(0.08, 0.10, 0.12)
+            cr.fill()
+            cr.set_source_rgb(*elem)
+            if self.dormindo or piscando:
+                cr.set_line_width(2)
+                for dx in (-7, 7):
+                    cr.move_to(dx - 3, cabeca_y + 1)
+                    cr.line_to(dx + 3, cabeca_y + 1)
+                cr.stroke()
+            else:
+                for dx in (-7, 7):
+                    cr.move_to(dx - 3.5, cabeca_y + 2)
+                    cr.line_to(dx, cabeca_y - 4)
+                    cr.line_to(dx + 3.5, cabeca_y + 2)
+                cr.set_line_width(2.4)
+                cr.stroke()
+                cr.move_to(-3, cabeca_y + 6)
+                cr.line_to(3, cabeca_y + 6)
+                cr.set_line_width(1.6)
+                cr.stroke()
+            cr.set_source_rgb(*elem)  # a antena
+            cr.move_to(0, cabeca_y - 14)
+            cr.line_to(0, cabeca_y - 19)
+            cr.set_line_width(2)
+            cr.stroke()
+            elipse(0, cabeca_y - 21, 2.6, 2.6, elem)
+        elif self.dormindo or piscando:
+            cr.set_source_rgb(*escuro)
+            cr.set_line_width(2)
+            for dx in (-7, 7):
+                cr.arc(dx, olhos_y, 3.2, 0.15 * math.pi, 0.85 * math.pi)
+                cr.stroke()
+        else:
+            for dx in (-7, 7):  # olhos de anime: íris na cor do elemento e dois brilhos
+                elipse(dx, olhos_y, 4.4, 5.6, claro)
+                elipse(dx, olhos_y + 0.4, 3.5, 4.8, elem)
+                elipse(dx, olhos_y + 1, 2, 3, escuro, borda=False)
+                elipse(dx - 1.3, olhos_y - 1.8, 1.3, 1.3, claro, borda=False)
+                elipse(dx + 1.2, olhos_y + 2, 0.7, 0.7, claro, borda=False)
+        if forma != "bangboo":
+            for dx in (-12, 12):  # bochechas coradas
+                elipse(dx, olhos_y + 6, 3.2, 1.8, (0.98, 0.55, 0.55), 0.45, borda=False)
+            cr.set_source_rgb(*escuro)
+            cr.set_line_width(1.3)
+            cr.arc(0, olhos_y + 6.5, 2, 0.15 * math.pi, 0.85 * math.pi)
+            cr.stroke()
+        if forma in ("gato", "raposa") and not self.dormindo:
+            cr.set_source_rgba(*escuro, 0.6)
+            cr.set_line_width(0.9)
+            for dy in (0, 3):
+                cr.move_to(13, olhos_y + 4 + dy)
+                cr.line_to(21, olhos_y + 3 + dy * 1.6)
+                cr.move_to(-13, olhos_y + 4 + dy)
+                cr.line_to(-21, olhos_y + 3 + dy * 1.6)
+            cr.stroke()
+
+        # ---- o emblema do elemento e as faíscas ----
+        if forma != "guia" or True:
+            sobre_a_cabeca(-64 if forma in ("cervo", "bangboo") else -58)
+        cr.identity_matrix()
+        for k in range(3):  # faíscas orbitando
+            a = self.t / 14 + k * 2.1
+            fx, fy = self.x + math.cos(a) * 30, chao - pulo - pairar - 30 + math.sin(a) * 14
+            tam = 2 + 1.6 * math.sin(self.t / 5 + k)
+            cr.set_source_rgba(*elem, 0.85)
+            for ponto in ((0, -tam * 1.6), (tam * 0.4, -tam * 0.4), (tam * 1.6, 0), (tam * 0.4, tam * 0.4),
+                          (0, tam * 1.6), (-tam * 0.4, tam * 0.4), (-tam * 1.6, 0), (-tam * 0.4, -tam * 0.4)):
+                cr.line_to(fx + ponto[0], fy + ponto[1])
+            cr.close_path()
+            cr.fill()
+        cr.select_font_face("sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        if self.dormindo:
+            cr.set_font_size(13)
+            cr.set_source_rgba(0.80, 0.66, 0.45, 0.5 + 0.5 * math.sin(self.t / 6))
+            cr.move_to(self.x + 14, chao - 44 - (self.t % 20) / 3)
+            cr.show_text("z")
+        if self.coracao:
+            cr.set_source_rgba(0.90, 0.35, 0.40, min(1, self.coracao / 6))
+            cx, cy = self.x + 18, chao - pulo - pairar - 56 - (14 - self.coracao)
+            cr.move_to(cx, cy + 6)
+            cr.curve_to(cx - 10, cy - 2, cx - 4, cy - 10, cx, cy - 3)
+            cr.curve_to(cx + 4, cy - 10, cx + 10, cy - 2, cx, cy + 6)
+            cr.fill()
+        return False
 
 
 class JanelaAvulsa(Ficha):
