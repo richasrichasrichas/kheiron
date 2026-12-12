@@ -265,17 +265,20 @@ grandes, contorno, brilho e emblema de elemento, faíscas). Desbloqueio por marc
 - **Fim do dia (segurança por desenho):** o SHARP-G-R lista "sem ponto final" e login repetido como fatores de risco. Por isso há
   "Dia completo" ao resgatar as 3 missões e um teto de 30 invocações por dia (`INVOCACOES_POR_DIA`).
 
-## Ranqueada do sono
+## Elo geral (comparado com a média mundial)
 
-Cada noite registrada (botão Sono) é uma partida contra a sua própria meta de deitar (`deitar` no estudo, 23:00 por padrão).
-- **Vitória:** deitou dentro da janela do seu elo **e** dormiu 7 h ou mais. **Empate:** cumpriu só uma das duas. **Derrota:** nenhuma.
-- **Dificuldade sobe com o elo:** a janela encolhe (Ferro 60 min, Bronze 45, Prata 30, Ouro 20, Platina 15, Diamante 10, Mestre 5),
-  a derrota dói mais e a vitória e a promoção pagam mais (moedas, cristais e fichas).
-- **PDL:** vitória +20, mais bônus de sequência (até +15) e +3 com sono nota 4 ou 5; derrota -(12 + 2 por elo). 100 PDL sobe de
-  divisão (IV, III, II, I); ao fim do elo abre uma **série de promoção** (2 vitórias antes de 2 derrotas, empate não conta).
-  Série perdida volta para 75 PDL. Mestre não tem divisões.
-- **Sem decaimento:** noite sem registro não é partida e não tira PDL. O estado é recalculado do `sono.json`.
-- Ajustes: `JANELA_DO_ELO`, `HORAS_PARA_VENCER`, `premio_da_partida` em `bin/agenda`.
+O elo é **um só e geral**: a média dos percentis dos seus indicadores frente à população mundial. Hoje entram:
+- **Sono** (média de 14 dias, precisa de 3 noites): percentil numa curva normal de média 7,2 h e desvio 1,1 h.
+- **Atividade** (semana, padrão OMS, precisa de algum treino nos últimos 28 dias): 31,3% do mundo fica abaixo de 150 min;
+  acima disso o percentil sobe por um modelo exponencial (350 min já passa de 74%; 600, de 93%). É suposição de modelagem.
+
+O percentil vira o elo: Ferro até 20%, Bronze 40%, Prata 60%, Ouro 75%, Platina 88%, Diamante 96%, Mestre acima disso. Cada elo
+tem 4 divisões (IV a I) e o PDL é o avanço dentro da divisão. O elo sobe e desce com os seus dados recentes.
+- **Promoção:** chegar pela primeira vez a uma divisão nova paga cristais; a um elo novo paga mais cristais e fichas. Cair e
+  voltar não paga de novo (guarda o máximo).
+- **Partida da noite:** ao registrar o sono, vitória (deitou na janela do seu elo e dormiu 7 h ou mais), empate ou derrota. A
+  janela aperta com o elo (Ferro 60 min ... Mestre 5) e a vitória paga mais (10 moedas no Ferro, +6 por elo).
+- Para somar um indicador novo, acrescente-o em `indicadores()` com um percentil mundial e uma fonte.
 
 ## Comparativo com populações de referência (Estatísticas, categoria "Comparativo")
 

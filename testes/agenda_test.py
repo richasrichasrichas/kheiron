@@ -2050,82 +2050,82 @@ class ComparativoSocial(unittest.TestCase):
         self.assertTrue(any("bate a meta" in v for _, v in r["numeros"]))
 
 
-class RanqueadaDoSono(unittest.TestCase):
-    def noites(self, *regs):
-        """regs: (deitou, acordou, qualidade) por dia consecutivo."""
-        return {(date(2026, 1, 1) + timedelta(n)).isoformat(): {"deitou": d, "acordou": w, "qualidade": q}
-                for n, (d, w, q) in enumerate(regs)}
+class EloGeral(unittest.TestCase):
+    HOJE = date(2026, 1, 10)
 
-    VENCE = ("23:00", "07:00", 3)   # na hora e 8 h
-    EMPATA = ("23:00", "05:00", 3)  # na hora, mas 6 h
-    PERDE = ("02:00", "07:00", 3)   # tarde (3 h de atraso) e 5 h
+    def sono(self, deitou="23:00", acordou="07:00", n=5):
+        return {(self.HOJE - timedelta(k)).isoformat(): {"deitou": deitou, "acordou": acordou, "qualidade": 3} for k in range(n)}
 
-    def test_resultados_dependem_da_janela_do_elo(self):
+    def test_percentil_vira_posicao_e_pdl(self):
+        self.assertEqual(a.posicao_do_percentil(0.0), (0, 0))
+        self.assertEqual(a.posicao_do_percentil(0.20)[0], 4)    # começa o Bronze
+        self.assertEqual(a.posicao_do_percentil(0.96)[0], a.POSICAO_MESTRE)
+        self.assertEqual(a.posicao_do_percentil(1.0)[0], a.POSICAO_MESTRE)
+        antes = [a.posicao_do_percentil(p / 100)[0] for p in range(101)]
+        self.assertEqual(antes, sorted(antes))  # nunca desce ao subir o percentil
+        self.assertEqual(a.nome_do_elo(a.posicao_do_percentil(0.5)[0]).split()[0], "Prata")
+
+    def test_atividade_contra_o_mundo(self):
+        self.assertEqual(a.percentil_de_atividade(0), 0)
+        self.assertAlmostEqual(a.percentil_de_atividade(a.META_DA_OMS), a.INSUFICIENTES_NO_MUNDO)
+        self.assertGreater(a.percentil_de_atividade(350), 0.74)
+        self.assertLess(a.percentil_de_atividade(10 ** 5), 1.0001)
+
+    def test_sem_dados_sem_classificacao(self):
+        self.assertIsNone(a.elo_geral({}, {}, self.HOJE))
+        self.assertIsNone(a.elo_geral(self.sono(n=2), {}, self.HOJE))  # precisa de 3 noites
+
+    def test_elo_e_a_media_dos_indicadores(self):
+        sono = self.sono()
+        so_sono = a.elo_geral(sono, {}, self.HOJE)
+        treinos = {self.HOJE.isoformat(): [{"minutos": 500, "intensidade": 5}]}
+        com_treino = a.elo_geral(sono, treinos, self.HOJE)
+        self.assertEqual(len(so_sono["indicadores"]), 1)
+        self.assertEqual(len(com_treino["indicadores"]), 2)
+        ps = [p for _, p, _ in com_treino["indicadores"]]
+        self.assertAlmostEqual(com_treino["percentil"], sum(ps) / 2)
+        pior = a.elo_geral(self.sono("04:00", "08:00"), {}, self.HOJE)  # 4 h por noite
+        self.assertLess(pior["posicao"], so_sono["posicao"])
+
+    def test_janela_aperta_com_o_elo_e_resultados(self):
         r = {"deitou": "23:50", "acordou": "07:50", "qualidade": 3}
-        self.assertEqual(a.resultado_da_noite(r, "23:00", 0), "vitoria")  # 50 min cabem na janela de 60 do Ferro
-        self.assertEqual(a.resultado_da_noite(r, "23:00", 3), "empate")   # no Ouro a janela é de 20 min: mais difícil
+        self.assertEqual(a.resultado_da_noite(r, "23:00", 0), "vitoria")
+        self.assertEqual(a.resultado_da_noite(r, "23:00", 3), "empate")
         self.assertEqual(a.resultado_da_noite({"deitou": "02:00", "acordou": "07:00"}, "23:00", 0), "derrota")
+        self.assertLess(a.premio_da_noite("vitoria", 0)["moedas"], a.premio_da_noite("vitoria", 5)["moedas"])
 
-    def test_vitoria_da_pdl_com_bonus_de_sequencia_e_nota(self):
-        f = a.ranqueada(self.noites(self.VENCE, ("23:00", "07:00", 5), self.VENCE), "23:00")
-        self.assertEqual([p["delta"] for p in f["partidas"]], [20, 25 + 3, 30])
-        self.assertEqual(f["sequencia"], 3)
-
-    def test_derrota_tira_pdl_e_nao_rebaixa_no_inicio_do_elo(self):
-        f = a.ranqueada(self.noites(self.VENCE, self.PERDE, self.PERDE), "23:00")
-        self.assertEqual(f["pdl"], 0)
-        self.assertEqual(f["nome"], "Ferro IV")
-
-    def test_sobe_de_divisao_e_abre_serie_no_fim_do_elo(self):
-        regs = [self.VENCE] * 20
-        f = a.ranqueada(self.noites(*regs), "23:00")
-        self.assertGreater(f["posicao"], 0)
-        # forçar a série: posição 3 (Ferro I) com 100 PDL
-        f = a.ranqueada(self.noites(*[self.VENCE] * 40), "23:00")
-        series = [p for p in f["partidas"] if p["serie_vencida"]]
-        self.assertTrue(series)
-        self.assertTrue(series[0]["novo_elo"])
-        self.assertEqual(series[0]["depois"].split()[0], "Bronze")
-
-    def test_serie_perdida_volta_para_75(self):
-        regs = [self.VENCE] * 30
-        base = a.ranqueada(self.noites(*regs), "23:00")
-        while not base["serie"]:
-            regs.append(self.VENCE)
-            base = a.ranqueada(self.noites(*regs), "23:00")
-        perdida = a.ranqueada(self.noites(*regs, self.PERDE, self.PERDE), "23:00")
-        self.assertIsNone(perdida["serie"])
-        self.assertEqual(perdida["pdl"], 75)
-        self.assertEqual(perdida["posicao"], base["posicao"])
-
-    def test_rebaixa_de_divisao_quando_pdl_zera(self):
-        regs = [self.VENCE] * 8 + [self.PERDE] * 6
-        f = a.ranqueada(self.noites(*regs), "23:00")
-        self.assertTrue(any(p["rebaixou"] for p in f["partidas"]) or f["posicao"] == 0)
-
-    def test_premio_cresce_com_o_elo_e_paga_so_uma_vez(self):
-        e = {"resultado": "vitoria", "promoveu": False, "novo_elo": False}
-        self.assertLess(a.premio_da_partida(e, 0)["moedas"], a.premio_da_partida(e, 5)["moedas"])
-        promo = {"resultado": "vitoria", "promoveu": True, "novo_elo": True}
-        self.assertGreater(a.premio_da_partida(promo, 3)["cristais"], a.premio_da_partida(promo, 0)["cristais"])
+    def test_promocao_paga_so_ao_chegar_em_posicao_nova(self):
         loja = {}
-        sono = self.noites(self.VENCE)
-        dia = date(2026, 1, 1)
-        _, noite = a.pagar_noites(loja, sono, "23:00", dia)
+        baixo = {"posicao": 2, "elo": 0, "nome": a.nome_do_elo(2), "pdl": 10}
+        r = a.pagar_elo(loja, baixo, None, self.HOJE, "23:00")
+        self.assertEqual(r["promocoes"], [])  # a primeira leitura só marca o ponto de partida
+        alto = {"posicao": 8, "elo": 2, "nome": a.nome_do_elo(8), "pdl": 0}
+        r = a.pagar_elo(loja, alto, None, self.HOJE, "23:00")
+        self.assertEqual(len(r["promocoes"]), 6)  # posições 3 a 8, uma por uma
+        cristais = a.extras_da(loja)["cristais"]
+        self.assertGreater(cristais, 0)
+        r = a.pagar_elo(loja, baixo, None, self.HOJE, "23:00")  # cair não paga nada
+        r = a.pagar_elo(loja, alto, None, self.HOJE, "23:00")   # e voltar também não repete
+        self.assertEqual(r["promocoes"], [])
+        self.assertEqual(a.extras_da(loja)["cristais"], cristais)
+
+    def test_noite_paga_so_uma_vez(self):
+        loja = {}
+        sono = self.sono(n=1)
+        reg = sono[self.HOJE.isoformat()]
+        a.pagar_elo(loja, None, reg, self.HOJE, "23:00")
         moedas = a.extras_da(loja)["moedas"]
         self.assertGreater(moedas, 0)
-        _, de_novo = a.pagar_noites(loja, sono, "23:00", dia)
-        self.assertIsNone(de_novo)  # já pago
+        r = a.pagar_elo(loja, None, reg, self.HOJE, "23:00")
+        self.assertIsNone(r["noite"])
         self.assertEqual(a.extras_da(loja)["moedas"], moedas)
-        self.assertIn("VITÓRIA", a.texto_da_partida(noite))
 
-    def test_historico_antigo_nao_paga_retroativo(self):
-        sono = self.noites(self.VENCE, self.VENCE, self.VENCE)
-        loja = {}
-        a.pagar_noites(loja, sono, "23:00", date(2026, 1, 3))
-        self.assertEqual(a.extras_da(loja)["moedas"], 10)  # só a noite de hoje
-
-    def test_nomes_e_posicoes_batem(self):
+    def test_resumo_e_nomes(self):
+        linhas, g = a.resumo_do_elo(self.sono(), {}, self.HOJE, "23:00")
+        self.assertTrue(g)
+        self.assertIn("população mundial", linhas[1])
+        linhas, g = a.resumo_do_elo({}, {}, self.HOJE, "23:00")
+        self.assertIsNone(g)
         for pos in range(a.POSICAO_MESTRE + 1):
             self.assertEqual(a.posicao_por_nome(a.nome_do_elo(pos)), pos)
 
