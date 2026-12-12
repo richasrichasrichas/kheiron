@@ -897,6 +897,7 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 .hora { color: #e6c88a; font-weight: 600; }
 .streak { font-size: 22px; font-weight: 800; color: #f2c46a; }
 .mini { font-size: 13px; }
+.erro { color: #f0907e; font-weight: 600; }
 .secao { font-size: 13px; font-weight: 600; color: @accent; }
 expander title { color: @muted; font-size: 13px; }
 expander title:hover { color: @ink; }
@@ -916,7 +917,7 @@ textview, textview text { background-color: transparent; color: #f0e4cc; }
 .compacto entry { min-height: 28px; }
 button.talento { padding: 2px 6px; border-width: 2px; }
 button.talento.fechado { background-color: rgba(0,0,0,0.45); border-color: rgba(245,236,217,0.10); }
-button.talento.fechado label { color: #80725c; }
+button.talento.fechado label { color: #9a8c74; }
 button.talento.aberto { background-color: rgba(0,0,0,0.30); border-color: #b8955a; }
 button.talento.pronto { background-color: rgba(230,200,138,0.25); border-color: #f1d9a3; border-style: dashed; }
 button.talento.estudando { background-color: rgba(143,113,66,0.35); border-color: #d9b573; }
@@ -926,7 +927,7 @@ button.talento.escolhido { border-color: #fff6e2; }
 button.skill { background: transparent; border-color: transparent; padding: 0 4px; min-height: 0; font-weight: normal; }
 button.skill:hover { background: rgba(230,200,138,0.16); }
 .assuntos button { min-width: 0; padding-left: 8px; padding-right: 8px; }
-.feito { color: #8a7a60; }
+.feito { color: #9c8c72; }
 .ferrugem { color: #d08a5c; }
 progressbar trough { min-height: 8px; border-radius: 999px; background-color: rgba(0,0,0,0.35);
     border: 1px solid rgba(245,236,217,0.07); border-top-color: rgba(245,236,217,0.30); }
@@ -938,7 +939,7 @@ button.marca { background: transparent; border-color: transparent; padding: 0; m
 calendar { background: transparent; color: #f0e4cc; border: none; padding: 4px; font-size: 15px; }
 calendar.header, calendar.button { color: #e6c88a; background: transparent; border: none; }
 calendar:selected { background-color: #b8955a; color: #1f1810; border-radius: 8px; }
-calendar:indeterminate { color: #5a4c36; }
+calendar:indeterminate { color: #86785f; }
 calendar.highlight { color: #a8987a; }
 list { background: transparent; }
 row { border-radius: 8px; padding: 1px 6px; border: 1px solid transparent; outline: none; }
@@ -955,7 +956,7 @@ button:hover { background-color: rgba(230,200,138,0.22); }
 button:active { background-color: rgba(230,200,138,0.38); }
 button:focus { border-color: rgba(230,200,138,0.70); }
 row:hover { background-color: rgba(230,200,138,0.08); }
-button:disabled, button:disabled label { color: #6f6250; border-top-color: rgba(245,236,217,0.10); }
+button:disabled, button:disabled label { color: #8a7c66; border-top-color: rgba(245,236,217,0.10); }
 button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
 stacksidebar row label { color: #d8c8a8; }
@@ -964,7 +965,7 @@ popover, popover.background { background-color: rgb(30, 22, 15); background-imag
                               border: 1px solid rgba(230,200,138,0.35); border-radius: 12px; }
 popover label, popover checkbutton, popover calendar { color: #f0e4cc; }
 popover calendar { background-color: transparent; }
-popover calendar:indeterminate, popover calendar.other-month { color: #7d6f58; }
+popover calendar:indeterminate, popover calendar.other-month { color: #968870; }
 popover calendar:selected { background-color: rgba(230,200,138,0.45); color: #1b130c; }
 popover entry, popover combobox button { color: #f0e4cc; background-color: rgba(0,0,0,0.35); }
 button.casa { padding: 2px; border-width: 2px; border-color: rgba(245,236,217,0.16); border-radius: 8px;
@@ -4628,6 +4629,20 @@ def botao_de_icone(nome, dica, texto="", tamanho=20):
     return botao
 
 
+def dizer_erro(recado, texto):
+    """Erro junto do campo: vermelho e com "Erro:" antes (a cor sozinha não basta), que some na próxima mensagem."""
+    recado.get_style_context().remove_class("apagado")
+    recado.get_style_context().add_class("erro")
+    recado.set_text(f"Erro: {texto}")
+
+
+def dizer(recado, texto):
+    """Mensagem neutra no mesmo lugar dos erros."""
+    recado.get_style_context().remove_class("erro")
+    recado.get_style_context().add_class("apagado")
+    recado.set_text(texto)
+
+
 def com_nome_embaixo(botao, nome):
     """Ícone com o nome escrito embaixo: botão que só tem desenho obriga a passar o mouse para entender."""
     botao.set_label(nome)
@@ -4976,13 +4991,13 @@ class Janela(Gtk.ApplicationWindow):
             a, m_, d = calendario.get_date()
             texto_hora = hora_valida(hora.get_text())
             if texto_hora is None:
-                recado_.set_text("Hora inválida: use 19:00.")
+                dizer_erro(recado_, "Hora inválida: use 19:00.")
                 return
             quem = nomes_de_pessoas(", ".join([n for n, c in marcas.items() if c.get_active()] + [outras.get_text()]))
             novo = evento_rapido(titulo.get_text(), date(a, m_ + 1, d), texto_hora, ocasiao.get_active_id(), quem,
                                  "ano" if ano_a_ano.get_active() else "", int(avisar.get_active_id()))
             if not novo:
-                recado_.set_text("Dê um nome ao evento.")
+                dizer_erro(recado_, "Dê um nome ao evento.")
                 return
             novas = pessoas_novas(nomes_de_pessoas(outras.get_text()), carregar_pessoas())
             self.eventos.append(novo)
@@ -5201,7 +5216,7 @@ class Janela(Gtk.ApplicationWindow):
             try:
                 texto = anotar_sono(hoje, deitou.get_text().strip(), acordou.get_text().strip(), nota.get_value_as_int())
             except ValueError as erro:
-                recado_.set_text(str(erro))
+                dizer_erro(recado_, str(erro))
                 return
             self.eventos = carregar()
             self.atualizar()
@@ -5251,7 +5266,7 @@ class Janela(Gtk.ApplicationWindow):
                 registrar_treino(treinos, hoje, tipo.get_active_id(), minutos.get_text(), intensidade.get_value_as_int(),
                                  nota.get_text())
             except ValueError as erro:
-                recado_.set_text(str(erro))
+                dizer_erro(recado_, str(erro))
                 return
             gravar_json(TREINO, treinos)
             self.abrir_treino()
@@ -5361,9 +5376,9 @@ class Janela(Gtk.ApplicationWindow):
             lista_.show_all()
             rola.set_visible(bool(achados))
             if consulta and not achados:
-                recado_.set_text("Não achei na TACO nem entre os seus: crie o alimento abaixo.")
+                dizer_erro(recado_, "Não achei na TACO nem entre os seus: crie o alimento abaixo.")
             elif not achados:
-                recado_.set_text("")
+                dizer(recado_, "")
 
         def escolher(_, linha_):
             escolhido["a"] = linha_.alimento if linha_ else None
@@ -5381,13 +5396,13 @@ class Janela(Gtk.ApplicationWindow):
                 porcao = nutrientes_da_porcao(a_, g)
                 atuais = {k: _numero(c.get_text(), NUTRIENTES[k][0]) for k, c in campos.items()}
             except ValueError as erro:
-                recado_.set_text(str(erro))
+                dizer_erro(recado_, str(erro))
                 return
             for k, c in campos.items():
                 c.set_text(f"{round(atuais[k] + porcao[k], 1):g}")
             antes = texto.get_text().strip()
             texto.set_text((antes + "; " if antes else "") + f"{a_['nome']} {g:g} g")
-            recado_.set_text(f"Somado: {porcao['kcal']:g} kcal. Busque outro alimento ou registre a refeição.")
+            dizer(recado_, f"Somado: {porcao['kcal']:g} kcal. Busque outro alimento ou registre a refeição.")
 
         def apagar(*_):
             a_ = escolhido["a"]
@@ -5417,7 +5432,7 @@ class Janela(Gtk.ApplicationWindow):
             try:
                 novo = novo_alimento(nome_c.get_text(), **{k: c.get_text() for k, c in campos_c.items()})
             except ValueError as erro:
-                recado_.set_text(str(erro))
+                dizer_erro(recado_, str(erro))
                 return
             gravar_json(ALIMENTOS, ler_json(ALIMENTOS, []) + [novo])
             nome_c.set_text("")
@@ -5429,7 +5444,7 @@ class Janela(Gtk.ApplicationWindow):
             primeira = lista_.get_row_at_index(0)
             if primeira:
                 lista_.select_row(primeira)
-            recado_.set_text(f"Alimento salvo: {novo['nome']} ({novo['kcal']:g} kcal/100 g). Ponha a quantidade e some.")
+            dizer(recado_, f"Alimento salvo: {novo['nome']} ({novo['kcal']:g} kcal/100 g). Ponha a quantidade e some.")
 
         guardar_c = Gtk.Button(label="Salvar alimento (valores por 100 g)")
         guardar_c.connect("clicked", salvar_alimento)
@@ -5447,7 +5462,7 @@ class Janela(Gtk.ApplicationWindow):
                 registrar_refeicao(dieta, hoje, refeicao.get_active_id(), texto.get_text(), nota.get_value_as_int(),
                                    **{k: c.get_text() for k, c in campos.items()})
             except ValueError as erro:
-                recado_.set_text(str(erro))
+                dizer_erro(recado_, str(erro))
                 return
             gravar_json(DIETA, dieta)
             self.abrir_dieta()
@@ -5483,7 +5498,7 @@ class Janela(Gtk.ApplicationWindow):
             try:
                 definir_metas(dieta, **{k: e.get_text() for k, e in entradas.items()})
             except ValueError as erro:
-                aviso_.set_text(str(erro))
+                dizer_erro(aviso_, str(erro))
                 return
             gravar_json(DIETA, dieta)
             self.abrir_dieta()
