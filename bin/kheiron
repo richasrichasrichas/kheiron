@@ -1027,6 +1027,203 @@ button.casa.vazio { border-color: rgba(245,236,217,0.09); background-color: rgba
 """
 
 
+# ------------------------------------------------------------------------------------------------------------------
+# Aparência e ajustes. O CSS acima é o tema Sépia. Os outros temas são o mesmo CSS com as cores da família sépia trocadas de
+# matiz (o brilho de cada cor se mantém, então o contraste também); as cores com significado (raridades, vida, erro) não mudam.
+# ------------------------------------------------------------------------------------------------------------------
+CONFIG = os.path.expanduser("~/.local/share/kheiron/config.json")
+CONFIG_PADRAO = {"tema": "sepia", "acento": "tema", "transparencia": 90, "texto": 100, "fonte": "Inter", "densidade": "confortavel",
+                 "pet": True, "meta_agua": 8}
+# tema: nome, matiz dos neutros (graus), fator de saturação dos neutros, matiz do destaque (None = o do tema sépia), textos opcionais
+TEMAS = {
+    "sepia": {"nome": "Sépia", "matiz": None, "sat": 1.0, "destaque": None},
+    "grafite": {"nome": "Grafite", "matiz": 35, "sat": 0.06, "destaque": None},
+    "oceano": {"nome": "Oceano", "matiz": 205, "sat": 0.75, "destaque": 190},
+    "floresta": {"nome": "Floresta", "matiz": 140, "sat": 0.55, "destaque": 80},
+    "ameixa": {"nome": "Ameixa", "matiz": 285, "sat": 0.55, "destaque": 325},
+    "contraste": {"nome": "Alto contraste", "matiz": 35, "sat": 0.0, "destaque": 50, "alfa_minimo": 0.97,
+                  "trocas": {"#f0e4cc": "#ffffff", "#f5ecd9": "#ffffff", "#a8987a": "#d4d4d4", "#9a8c74": "#c4c4c4",
+                             "#9c8c72": "#c4c4c4", "#8a7c66": "#b0b0b0", "#86785f": "#b0b0b0", "#968870": "#b8b8b8"}},
+}
+ACENTOS = {"tema": ("Do tema", None), "dourado": ("Dourado", 41), "ambar": ("Âmbar", 24), "rosa": ("Rosa", 340),
+           "verde": ("Verde", 120), "azul": ("Azul", 215), "lilas": ("Lilás", 270)}
+FONTES = {"Inter": "Inter", "Sistema": "sans-serif", "Serifada": "serif", "Monoespaçada": "monospace"}
+DENSIDADES = {"confortavel": "Confortável", "compacta": "Compacta"}
+ESCALAS_DE_TEXTO = (90, 100, 110, 125, 140)
+_COR = re.compile(r"#[0-9a-fA-F]{6}\b|rgba?\([^)]*\)")
+# o que é destaque (os dourados) e o que não deve mudar nunca (raridades e cores de estado)
+_DESTAQUE = {(230, 200, 138), (241, 217, 163), (201, 165, 102), (184, 149, 90), (143, 113, 66), (242, 196, 106), (255, 224, 138),
+             (255, 246, 226), (217, 181, 115)}
+_PROTEGIDAS = {(214, 207, 192), (217, 140, 166), (127, 174, 106), (111, 147, 184), (169, 127, 208), (176, 71, 58), (208, 138, 92),
+               (200, 88, 76), (122, 47, 42), (240, 144, 126), (224, 112, 126)}
+
+
+def _recolorir(rgb, matiz, sat):
+    import colorsys
+    h, l, s = colorsys.rgb_to_hls(*(v / 255 for v in rgb))
+    if matiz is not None:
+        h = matiz / 360
+    novo = colorsys.hls_to_rgb(h, l, max(0.0, min(1.0, s * sat)))
+    return tuple(round(v * 255) for v in novo)
+
+
+def _tipo_de_cor(rgb):
+    """'destaque', 'neutro' (família sépia) ou None (não mexer)."""
+    import colorsys
+    if rgb in _PROTEGIDAS:
+        return None
+    if rgb in _DESTAQUE:
+        return "destaque"
+    h, l, s = colorsys.rgb_to_hls(*(v / 255 for v in rgb))
+    return "neutro" if 15 / 360 <= h <= 60 / 360 and s > 0.05 and 0.02 < l < 0.98 else None
+
+
+def normalizar_config(bruta):
+    """A configuração com tudo no lugar: valor desconhecido ou fora do limite volta ao padrão."""
+    c = {**CONFIG_PADRAO, **(bruta if isinstance(bruta, dict) else {})}
+    if c["tema"] not in TEMAS:
+        c["tema"] = CONFIG_PADRAO["tema"]
+    if c["acento"] not in ACENTOS:
+        c["acento"] = "tema"
+    if c["fonte"] not in FONTES:
+        c["fonte"] = "Inter"
+    if c["densidade"] not in DENSIDADES:
+        c["densidade"] = "confortavel"
+    for chave, minimo, maximo in (("transparencia", 55, 100), ("meta_agua", 1, 20)):
+        try:
+            c[chave] = int(max(minimo, min(maximo, round(float(c[chave])))))
+        except (TypeError, ValueError):
+            c[chave] = CONFIG_PADRAO[chave]
+    c["texto"] = c["texto"] if c["texto"] in ESCALAS_DE_TEXTO else 100
+    c["pet"] = bool(c["pet"])
+    return c
+
+
+def carregar_config():
+    return normalizar_config(ler_json(CONFIG, {}))
+
+
+def meta_de_agua():
+    return carregar_config()["meta_agua"]
+
+
+def css_do_tema(config, base_px=14.0, css=None):
+    """O CSS da aplicação para esta configuração. Com a configuração padrão devolve o CSS original, byte a byte."""
+    c = normalizar_config(config)
+    texto = (css if css is not None else CSS).decode("ascii")
+    tema, matiz_do_acento = TEMAS[c["tema"]], ACENTOS[c["acento"]][1]
+    if matiz_do_acento is None:
+        matiz_do_acento = tema["destaque"]
+    alfa = max(c["transparencia"] / 100, tema.get("alfa_minimo", 0))
+    if alfa != 0.90:
+        texto = texto.replace("rgba(22, 16, 10, 0.90)", f"rgba(22, 16, 10, {alfa:.2f})")
+
+    def trocar(m):
+        token = m.group(0)
+        if token.startswith("#"):
+            rgb, resto = tuple(int(token[k:k + 2], 16) for k in (1, 3, 5)), None
+        else:
+            numeros = [p.strip() for p in token[token.index("(") + 1:-1].split(",")]
+            rgb, resto = tuple(int(float(p)) for p in numeros[:3]), numeros[3:]
+        tipo = _tipo_de_cor(rgb)
+        if tipo is None or (tipo == "neutro" and tema["matiz"] is None) or (tipo == "destaque" and matiz_do_acento is None):
+            return token
+        novo = _recolorir(rgb, tema["matiz"], tema["sat"]) if tipo == "neutro" else _recolorir(rgb, matiz_do_acento, 1.0)
+        if token.startswith("#"):
+            return "#%02x%02x%02x" % novo
+        corpo = ",".join([str(v) for v in novo] + resto) if "," in token and ", " not in token else ", ".join([str(v) for v in novo] + resto)
+        return f"rgba({corpo})" if resto else f"rgb({corpo})"
+
+    for de, para in tema.get("trocas", {}).items():  # primeiro as trocas exatas, sobre as cores originais
+        texto = re.sub(re.escape(de), para, texto, flags=re.I)
+    if tema["matiz"] is not None or matiz_do_acento is not None:
+        texto = _COR.sub(trocar, texto)
+    fonte, escala = FONTES[c["fonte"]], c["texto"] / 100
+    if escala != 1:  # todos os tamanhos escritos no CSS crescem junto; depois entra o tamanho base da janela
+        texto = re.sub(r"font-size:\s*(\d+(?:\.\d+)?)px", lambda m: f"font-size: {float(m.group(1)) * escala:.1f}px", texto)
+    if fonte != "Inter" or escala != 1:
+        tamanho = f" font-size: {base_px * escala:.1f}px;" if escala != 1 else ""
+        texto = texto.replace("font-family: Inter;", f"font-family: {fonte};{tamanho}", 1)
+    if c["densidade"] == "compacta":
+        texto += "\n.placa { padding: 10px; }\nrow { padding: 0 6px; }\n"
+    return texto.encode("ascii")
+
+
+def cor_do_tema(tema, acento, rgb):
+    """Uma cor (r, g, b em 0..1) da família sépia, já no tema e no destaque escolhidos (para os gráficos desenhados à mão)."""
+    t = TEMAS[tema]
+    inteiro = tuple(round(v * 255) for v in rgb)
+    tipo = _tipo_de_cor(inteiro)
+    matiz_do_acento = ACENTOS[acento][1] if ACENTOS[acento][1] is not None else t["destaque"]
+    if tipo == "neutro" and t["matiz"] is not None:
+        inteiro = _recolorir(inteiro, t["matiz"], t["sat"])
+    elif tipo == "destaque" and matiz_do_acento is not None:
+        inteiro = _recolorir(inteiro, matiz_do_acento, 1.0)
+    return tuple(v / 255 for v in inteiro)
+
+_ESTILO = None  # o CssProvider da aplicação (criado em do_startup)
+_PALETA_DO_GRAFICO = None
+
+
+def aplicar_aparencia(config=None):
+    """Carrega o CSS do tema escolhido na tela inteira, sem reiniciar: as janelas abertas mudam na hora."""
+    global _PALETA_DO_GRAFICO
+    c = normalizar_config(config if config is not None else ler_json(CONFIG, {}))
+    configuracoes = Gtk.Settings.get_default()
+    base = 14.0
+    try:
+        dpi = configuracoes.get_property("gtk-xft-dpi") / 1024 or 96
+        base = Pango.FontDescription(configuracoes.get_property("gtk-font-name")).get_size() / Pango.SCALE * dpi / 72
+    except Exception:
+        pass
+    if _ESTILO is not None:
+        _ESTILO.load_from_data(css_do_tema(c, base if base > 6 else 14.0))
+    if _PALETA_DO_GRAFICO is None:  # a paleta sépia original dos gráficos, para recalcular a partir dela
+        _PALETA_DO_GRAFICO = (Grafico.TEXTO, Grafico.BARRA, Grafico.DESTAQUE)
+    Grafico.TEXTO, Grafico.BARRA, Grafico.DESTAQUE = (cor_do_tema(c["tema"], c["acento"], cor) for cor in _PALETA_DO_GRAFICO)
+    return c
+
+
+def cobranca_ativa():
+    """True se o timer de cobrança do systemd está ligado."""
+    try:
+        return subprocess.run(["systemctl", "--user", "is-enabled", "kheiron-cobranca.timer"], capture_output=True,
+                              timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def ligar_cobranca(ligar):
+    """Liga ou desliga o timer de cobrança. ValueError com a mensagem se o systemd não aceitar."""
+    acao = ["enable", "--now"] if ligar else ["disable", "--now"]
+    try:
+        r = subprocess.run(["systemctl", "--user", *acao, "kheiron-cobranca.timer"], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError) as erro:
+        raise ValueError(f"Não consegui falar com o systemd: {erro}") from None
+    if r.returncode != 0:
+        raise ValueError((r.stderr or "O systemd recusou.").strip()[:200])
+
+
+def salvar_ajuste_de_sono(deitar, acordar, alvo):
+    """Grava a hora de deitar, a de acordar e a meta de horas de sono (estudo.json). ValueError com a mensagem para a tela."""
+    for nome, hora in (("deitar", deitar), ("acordar", acordar)):
+        try:
+            minutos_de(hora.strip())
+        except (ValueError, AttributeError):
+            raise ValueError(f"Hora de {nome} no formato 23:00.") from None
+    try:
+        horas = float(str(alvo).replace(",", "."))
+    except ValueError:
+        raise ValueError("Meta de sono: um número de horas.") from None
+    if not 4 <= horas <= 12:
+        raise ValueError("Meta de sono entre 4 e 12 horas.")
+    dados = ler_json(ESTUDO, {})
+    dados.update(deitar=deitar.strip(), acordar=acordar.strip(), alvo_horas=round(horas, 1))
+    gravar_json(ESTUDO, dados)
+    return dados
+
+
+
 def carregar():
     try:
         with open(ARQUIVO, encoding="utf-8") as f:
@@ -3431,7 +3628,7 @@ def estatisticas(j, historico, eventos, pessoas, sono, diario, progresso, hoje, 
         ("Média de kcal (dias com registro, 7 dias)", f"{rd['kcal_media']:.0f} kcal" if rd["kcal_media"] else "–"),
         ("Refeições registradas", len(refeicoes)), ("Dias com registro", sum(bool(v.get("refeicoes")) for v in dieta.values() if isinstance(v, dict))),
                     ("Qualidade média", f"{_media(r['qualidade'] for r in refeicoes):.1f} de 5" if refeicoes else "–"),
-                    ("Água hoje", f"{rd['agua']} de {META_DE_AGUA} copos"),
+                    ("Água hoje", f"{rd['agua']} de {meta_de_agua()} copos"),
                     ("Dias na meta de água (7 dias)", f"{rd['dias_na_meta']} de 7")] + [
         (nome, sum(r["refeicao"] == k for r in refeicoes)) for k, nome in REFEICOES.items() if any(r["refeicao"] == k for r in refeicoes)]
     ciclo = ler_json(CICLO, {})
@@ -3490,7 +3687,7 @@ def graficos(j, historico, pessoas, sono, progresso, hoje, treinos=None, dieta=N
                     ("Volume de força por semana (kg) · últimas 8", "barras", volume_semana, None)],
          "Dieta": [("Calorias por dia · últimos 14 dias", "barras", kcal_dia, None),
                    ("Macros de hoje contra a meta (g)", "horizontal", macros_hoje, None),
-                   ("Copos de água · últimos 14 dias", "barras", agua, META_DE_AGUA)],
+                   ("Copos de água · últimos 14 dias", "barras", agua, meta_de_agua())],
          "Geral": [("XP por dia · últimos 30 dias", "barras", dias, None),
                    ("Quests por dificuldade", "horizontal", por_dif, None)],
          "Quests": [("XP por semana · últimas 8", "barras", semanas, None),
@@ -4080,7 +4277,7 @@ DIETA = os.path.expanduser("~/.local/share/kheiron/dieta.json")  # {dia: {"refei
 TIPOS_DE_TREINO = {"musculacao": "Musculação", "corrida": "Corrida", "caminhada": "Caminhada", "esporte": "Esporte",
                    "mobilidade": "Alongamento ou yoga", "outro": "Outro"}
 REFEICOES = {"cafe": "Café da manhã", "almoco": "Almoço", "lanche": "Lanche", "jantar": "Jantar", "ceia": "Ceia"}
-META_DE_AGUA = 8  # copos por dia
+META_DE_AGUA = 8  # copos por dia, o padrão: a meta de verdade vem da configuração (meta_de_agua())
 
 
 def registrar_treino(treinos, dia, tipo, minutos, intensidade=3, nota=""):
@@ -4676,7 +4873,7 @@ def resumo_da_dieta(dieta, hoje):
     return {"hoje": len(refeicoes), "agua": d.get("agua", 0), "qualidade": sum(notas) / len(notas) if notas else None,
             "kcal_media": sum(com_kcal) / len(com_kcal) if com_kcal else None,
             "dias_com_registro": sum(bool(x.get("refeicoes")) for x in sete),
-            "dias_na_meta": sum(x.get("agua", 0) >= META_DE_AGUA for x in sete)}
+            "dias_na_meta": sum(x.get("agua", 0) >= meta_de_agua() for x in sete)}
 
 
 def gravar_json(caminho, dados):
@@ -6008,6 +6205,8 @@ class Janela(Gtk.ApplicationWindow):
         linha_vida.pack_start(self.rival, True, True, 0)
         self.nivel.get_style_context().add_class("hora")
         self.pet = PetDeMesa(self.abrir_pets)
+        self.pet.set_no_show_all(True)
+        self.pet.set_visible(carregar_config()["pet"])
         self.pet.set_tooltip_text("Seu companheiro. Clique para trocar.")
         # nome, vida, moedas e streak em cima; a barra de XP desce e fica colada nos botões das janelas
         for peca in (linha_nivel, linha_vida, linha_ganhos):
@@ -6666,7 +6865,7 @@ class Janela(Gtk.ApplicationWindow):
             gravar_json(DIETA, dieta)
             self.abrir_dieta()
 
-        mais, menos = Gtk.Button(label=f"+ copo d'água ({r['agua']}/{META_DE_AGUA})"), Gtk.Button(label="−", tooltip_text="Tirar um copo")
+        mais, menos = Gtk.Button(label=f"+ copo d'água ({r['agua']}/{meta_de_agua()})"), Gtk.Button(label="−", tooltip_text="Tirar um copo")
         mais.connect("clicked", lambda *_: mexer_agua(1))
         menos.connect("clicked", lambda *_: mexer_agua(-1))
         agua.pack_start(mais, True, True, 0)
@@ -10624,16 +10823,211 @@ class JanelaAvulsa(Ficha):
         pagina.pack_start(pilha, True, True, 0)
         return pagina
 
+    def pagina_ajustes(self):
+        """Ajustes rápidos: o que se liga e desliga sem procurar (som, companheiro, avisos), a meta de água e os horários de sono."""
+        config = carregar_config()
+        recado_ = rotulo("", "hora", wrap=True, max_width_chars=70)
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=14)
+
+        def grupo(titulo, *linhas_):
+            bloco = self.coluna(titulo)
+            for w in linhas_:
+                bloco.pack_start(w, False, False, 3)
+            caixa.pack_start(bloco, False, False, 0)
+
+        def guardar(**mudancas):
+            nova = normalizar_config({**carregar_config(), **mudancas})
+            gravar_json(CONFIG, nova)
+            return nova
+
+        som = Gtk.CheckButton(label="Tocar um som curto ao concluir uma quest", active=self.loja.get("som", True))
+        som.connect("toggled", lambda b: (self.loja.__setitem__("som", b.get_active()), salvar_loja(self.loja)))
+        pet = Gtk.CheckButton(label="Mostrar o companheiro na tela principal", active=config["pet"])
+
+        def mudar_pet(b):
+            guardar(pet=b.get_active())
+            self.dona.pet.set_visible(b.get_active())
+
+        pet.connect("toggled", mudar_pet)
+        cobranca = Gtk.CheckButton(label="Avisos de cobrança às 8h, 12h, 18h e 22h (timer do systemd)", active=cobranca_ativa())
+
+        def mudar_cobranca(b):
+            try:
+                ligar_cobranca(b.get_active())
+            except ValueError as erro:
+                dizer_erro(recado_, str(erro))
+                b.handler_block_by_func(mudar_cobranca)
+                b.set_active(not b.get_active())
+                b.handler_unblock_by_func(mudar_cobranca)
+                return
+            recado_.set_text("Avisos ligados." if b.get_active() else "Avisos desligados.")
+
+        cobranca.connect("toggled", mudar_cobranca)
+        grupo("Jogo e avisos", som, pet, cobranca)
+
+        agua = Gtk.SpinButton.new_with_range(1, 20, 1)
+        agua.set_value(config["meta_agua"])
+
+        def mudar_agua(b):
+            guardar(meta_agua=b.get_value_as_int())
+            self.dona.atualizar()
+
+        agua.connect("value-changed", mudar_agua)
+        linha_agua = Gtk.Box(spacing=8)
+        linha_agua.pack_start(rotulo("Meta de água por dia (copos)", "apagado"), False, False, 0)
+        linha_agua.pack_start(agua, False, False, 0)
+        grupo("Metas", linha_agua)
+
+        estudo = carregar_estudo()
+        deitar = Gtk.Entry(text=estudo["deitar"], width_chars=6, max_length=5)
+        acordar = Gtk.Entry(text=estudo["acordar"], width_chars=6, max_length=5)
+        alvo = Gtk.Entry(text=f"{estudo['alvo_horas']:g}".replace(".", ","), width_chars=5, max_length=4)
+        linha_sono = Gtk.Box(spacing=8)
+        for nome, w in (("Deitar", deitar), ("Acordar", acordar), ("Meta de horas", alvo)):
+            linha_sono.pack_start(rotulo(nome, "apagado"), False, False, 0)
+            linha_sono.pack_start(w, False, False, 0)
+
+        def salvar_sono(*_):
+            try:
+                salvar_ajuste_de_sono(deitar.get_text(), acordar.get_text(), alvo.get_text())
+            except ValueError as erro:
+                dizer_erro(recado_, str(erro))
+                return
+            recado_.set_text("Horários de sono salvos.")
+            self.dona.atualizar()
+
+        botao = botao_primario("Salvar horários de sono")
+        botao.connect("clicked", salvar_sono)
+        for w in (deitar, acordar, alvo):
+            w.connect("activate", salvar_sono)
+        grupo("Sono", linha_sono, botao)
+        caixa.pack_start(recado_, False, False, 0)
+        return self.dona.rolagem(caixa)
+
+    def pagina_aparencia(self):
+        """Tema, cor de destaque, transparência, tamanho do texto, fonte e densidade: tudo muda na hora."""
+        config = carregar_config()
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=14)
+        pendente = {"id": 0}
+
+        def guardar(**mudancas):
+            nova = normalizar_config({**carregar_config(), **mudancas})
+            gravar_json(CONFIG, nova)
+            aplicar_aparencia(nova)
+            return nova
+
+        # ---- tema: um botão com as três cores de cada um ----
+        temas = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, min_children_per_line=3,
+                            column_spacing=8, row_spacing=8, homogeneous=True)
+        botoes = {}
+        for chave, t in TEMAS.items():
+            amostra = Gtk.DrawingArea()
+            amostra.set_size_request(96, 34)
+            fundo, tinta, destaque = (cor_do_tema(chave, "tema", cor) for cor in ((22 / 255, 16 / 255, 10 / 255), (0.94, 0.89, 0.80),
+                                                                                  (0.90, 0.78, 0.54)))
+
+            def desenhar(w, cr, fundo=fundo, tinta=tinta, destaque=destaque):
+                largura, altura = w.get_allocated_width(), w.get_allocated_height()
+                cr.set_source_rgb(*fundo)
+                cr.rectangle(0, 0, largura, altura)
+                cr.fill()
+                cr.set_source_rgb(*tinta)
+                cr.rectangle(8, 9, largura * 0.5, 5)
+                cr.fill()
+                cr.rectangle(8, 20, largura * 0.32, 5)
+                cr.fill()
+                cr.set_source_rgb(*destaque)
+                cr.rectangle(largura - 26, 9, 18, 16)
+                cr.fill()
+                return False
+
+            amostra.connect("draw", desenhar)
+            botao = Gtk.ToggleButton(active=config["tema"] == chave)
+            conteudo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            conteudo.pack_start(amostra, False, False, 0)
+            conteudo.pack_start(rotulo(t["nome"]), False, False, 0)
+            botao.add(conteudo)
+            botoes[chave] = botao
+            temas.add(botao)
+
+        def escolher_tema(b, chave):
+            if not b.get_active():
+                if not any(x.get_active() for x in botoes.values()):
+                    b.set_active(True)  # sempre há um tema marcado
+                return
+            for k, x in botoes.items():
+                if k != chave and x.get_active():
+                    x.handler_block_by_func(escolher_tema)
+                    x.set_active(False)
+                    x.handler_unblock_by_func(escolher_tema)
+            guardar(tema=chave)
+
+        for chave, b in botoes.items():
+            b.connect("toggled", escolher_tema, chave)
+        bloco = self.coluna("Tema")
+        bloco.pack_start(temas, False, False, 4)
+        caixa.pack_start(bloco, False, False, 0)
+
+        # ---- o resto ----
+        def combo(opcoes, ativo, ao_mudar):
+            c = Gtk.ComboBoxText()
+            for chave, nome in opcoes:
+                c.append(chave, nome)
+            c.set_active_id(ativo)
+            c.connect("changed", lambda w: w.get_active_id() and ao_mudar(w.get_active_id()))
+            return c
+
+        def linha_com(nome, w):
+            l_ = Gtk.Box(spacing=10)
+            l_.pack_start(rotulo(nome, "apagado", width_chars=22), False, False, 0)
+            l_.pack_start(w, False, False, 0)
+            return l_
+
+        transparencia = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 55, 100, 1)
+        transparencia.set_value(config["transparencia"])
+        transparencia.set_size_request(220, -1)
+        transparencia.set_draw_value(True)
+
+        def mudou_transparencia(s):
+            pendente["id"] += 1
+            n = pendente["id"]
+            GLib.timeout_add(180, lambda: (guardar(transparencia=int(s.get_value())) if n == pendente["id"] else None) and False)
+
+        transparencia.connect("value-changed", mudou_transparencia)
+        escala = combo([(str(v), f"{v}%") for v in ESCALAS_DE_TEXTO], str(config["texto"]), lambda v: guardar(texto=int(v)))
+        bloco = self.coluna("Ajustes")
+        for nome, w in (("Cor de destaque", combo([(k, v[0]) for k, v in ACENTOS.items()], config["acento"],
+                                                  lambda v: guardar(acento=v))),
+                        ("Transparência da janela", transparencia), ("Tamanho do texto", escala),
+                        ("Fonte", combo(list(zip(FONTES, FONTES)), config["fonte"], lambda v: guardar(fonte=v))),
+                        ("Densidade", combo(list(DENSIDADES.items()), config["densidade"], lambda v: guardar(densidade=v)))):
+            bloco.pack_start(linha_com(nome, w), False, False, 4)
+        caixa.pack_start(bloco, False, False, 0)
+
+        def restaurar(*_):
+            gravar_json(CONFIG, {**CONFIG_PADRAO, "pet": carregar_config()["pet"], "meta_agua": carregar_config()["meta_agua"]})
+            aplicar_aparencia()
+            self.montar()
+
+        voltar = Gtk.Button(label="Restaurar a aparência padrão", halign=Gtk.Align.START)
+        voltar.connect("clicked", restaurar)
+        caixa.pack_start(voltar, False, False, 0)
+        caixa.pack_start(rotulo("Os gráficos desenhados à mão (radar, mapa, companheiro) mantêm o desenho sépia.", "apagado", wrap=True,
+                                max_width_chars=70), False, False, 0)
+        return self.dona.rolagem(caixa)
+
     def pagina_configuracoes(self):
-        """Abas de configuração; por enquanto só a Ajuda (as regras do jogo e os atalhos)."""
+        """Configurações: ajustes rápidos, aparência (tema e personalização) e a Ajuda (as regras do jogo e os atalhos)."""
         if getattr(self, "abas_de_config", None):
-            self.assunto = self.assuntos.get_visible_child_name()
+            self.assunto = self.assuntos.get_visible_child_name() or self.assunto
         self.abas_de_config = Gtk.Stack()
+        self.abas_de_config.add_titled(self.pagina_ajustes(), "ajustes", "Ajustes rápidos")
+        self.abas_de_config.add_titled(self.pagina_aparencia(), "aparencia", "Aparência")
         self.abas_de_config.add_titled(self.pagina_ajuda(), "ajuda", "Ajuda")
         pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         pagina.pack_start(Gtk.StackSwitcher(stack=self.abas_de_config, halign=Gtk.Align.CENTER), False, False, 0)
         pagina.pack_start(self.abas_de_config, True, True, 0)
-        GLib.idle_add(lambda: self.assuntos.set_visible_child_name(self.assunto) and False)
+        GLib.idle_add(lambda: (self.assuntos.set_visible_child_name(self.assunto) if self.assunto else None) and False)
         return pagina
 
     def montar(self):
@@ -10837,10 +11231,11 @@ class Agenda(Gtk.Application):
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
-        estilo = Gtk.CssProvider()
-        estilo.load_from_data(CSS)
-        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), estilo,
+        global _ESTILO
+        _ESTILO = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), _ESTILO,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        aplicar_aparencia()
 
     def do_activate(self):
         janela = self.get_active_window()

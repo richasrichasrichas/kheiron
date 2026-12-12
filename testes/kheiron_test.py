@@ -2259,6 +2259,87 @@ class TreinoAerobicoEForca(unittest.TestCase):
         self.assertIn("intensidade", a.descricao_da_sessao({"tipo": "esporte", "minutos": 30, "intensidade": 3}))
 
 
+class ConfiguracaoETemas(unittest.TestCase):
+    def test_padrao_devolve_o_css_original_sem_mudar_um_byte(self):
+        self.assertEqual(a.css_do_tema(a.CONFIG_PADRAO), a.CSS)
+        self.assertEqual(a.css_do_tema({}), a.CSS)
+        self.assertEqual(a.css_do_tema({"tema": "inexistente", "texto": 77}), a.CSS)  # valor ruim vira o padrao
+
+    def test_todos_os_temas_geram_css_ascii_e_valido(self):
+        for tema in a.TEMAS:
+            for acento in a.ACENTOS:
+                css = a.css_do_tema({"tema": tema, "acento": acento})
+                css.decode("ascii")
+                self.assertEqual(css.count(b"{"), css.count(b"}"), (tema, acento))
+                self.assertEqual(css.count(b"@define-color"), a.CSS.count(b"@define-color"))
+
+    def test_tema_muda_a_familia_sepia_e_poupa_as_cores_de_significado(self):
+        css = a.css_do_tema({"tema": "oceano"}).decode()
+        self.assertNotIn("#f0e4cc", css)  # a tinta sepia saiu
+        self.assertNotIn("rgba(22, 16, 10", css)
+        for protegida in ("#d98ca6", "#7fae6a", "#6f93b8", "#a97fd0", "#b0473a", "#f0907e", "#e0707e", "#d6cfc0"):
+            self.assertIn(protegida, css)  # raridades e cores de estado continuam iguais
+        self.assertIn("rgba(214,207,192,0.28)", css)
+
+    def test_o_brilho_das_cores_nao_muda(self):
+        import colorsys
+        for tema in ("oceano", "floresta", "ameixa", "grafite"):
+            for rgb in ((240, 228, 204), (168, 152, 122), (230, 200, 138)):
+                novo = a.cor_do_tema(tema, "tema", tuple(v / 255 for v in rgb))
+                antes = colorsys.rgb_to_hls(*(v / 255 for v in rgb))[1]
+                depois = colorsys.rgb_to_hls(*novo)[1]
+                self.assertAlmostEqual(antes, depois, delta=0.02, msg=tema)
+
+    def test_acento_troca_so_os_dourados(self):
+        css = a.css_do_tema({"acento": "azul"}).decode()
+        self.assertNotIn("#e6c88a", css)
+        self.assertIn("#f0e4cc", css)  # a tinta fica sepia: so o destaque mudou
+        self.assertNotIn("230,200,138", css)
+
+    def test_transparencia_escala_fonte_e_densidade(self):
+        self.assertIn("rgba(22, 16, 10, 0.70)", a.css_do_tema({"transparencia": 70}).decode())
+        self.assertIn("rgba(22, 16, 10, 1.00)", a.css_do_tema({"transparencia": 100}).decode())
+        css = a.css_do_tema({"texto": 125}, base_px=14).decode()
+        self.assertIn(".titulo { font-size: 25.0px", css)  # 20 px x 125%
+        self.assertIn("font-size: 17.5px", css)  # o tamanho base da janela
+        self.assertIn("font-family: serif", a.css_do_tema({"fonte": "Serifada"}).decode())
+        self.assertIn(".placa { padding: 10px; }", a.css_do_tema({"densidade": "compacta"}).decode())
+
+    def test_alto_contraste_usa_branco_puro_e_fundo_quase_opaco(self):
+        css = a.css_do_tema({"tema": "contraste", "transparencia": 60}).decode()
+        self.assertIn("@define-color ink #ffffff", css)
+        self.assertIn("0.97)", css)  # nao deixa ficar transparente a ponto de perder contraste
+
+    def test_normalizar_config(self):
+        c = a.normalizar_config({"transparencia": "abc", "meta_agua": 500, "texto": 99, "tema": 3, "pet": 0})
+        self.assertEqual((c["transparencia"], c["meta_agua"], c["texto"], c["tema"], c["pet"]), (90, 20, 100, "sepia", False))
+        self.assertEqual(a.normalizar_config("lixo"), a.normalizar_config({}))
+        self.assertEqual(a.normalizar_config({"transparencia": 10})["transparencia"], 55)
+
+    def test_meta_de_agua_vem_da_configuracao(self):
+        antes = a.ler_json(a.CONFIG, None)
+        try:
+            a.gravar_json(a.CONFIG, {"meta_agua": 12})
+            self.assertEqual(a.meta_de_agua(), 12)
+        finally:
+            a.gravar_json(a.CONFIG, antes or {})
+        self.assertEqual(a.meta_de_agua(), 8)
+
+    def test_ajuste_de_sono_valida_e_grava(self):
+        antes = a.ler_json(a.ESTUDO, None)
+        try:
+            d = a.salvar_ajuste_de_sono("23:30", "07:15", "7,5")
+            self.assertEqual((d["deitar"], d["acordar"], d["alvo_horas"]), ("23:30", "07:15", 7.5))
+            self.assertEqual(a.carregar_estudo()["alvo_horas"], 7.5)
+            self.assertIn("ciclo", a.carregar_estudo())  # o resto do arquivo continua la
+            for ruim in (("25:00", "07:00", "8"), ("23:00", "7h", "8"), ("23:00", "07:00", "oito"), ("23:00", "07:00", "2"),
+                         ("23:00", "07:00", "20")):
+                with self.assertRaises(ValueError):
+                    a.salvar_ajuste_de_sono(*ruim)
+        finally:
+            a.gravar_json(a.ESTUDO, antes or {})
+
+
 class MigracaoDoNomeAntigo(unittest.TestCase):
     def test_renomeia_as_pastas_e_deixa_atalho(self):
         casa = tempfile.mkdtemp(prefix="kheiron-migra-")

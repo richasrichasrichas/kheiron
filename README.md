@@ -423,3 +423,16 @@ O botão Corpo (Ctrl+M) agora tem três abas: Resultados, Medidas e Perfil.
 - **Meta calórica:** pelo objetivo (manter, perder ou ganhar, em % do peso por semana), com proteína de 2 g/kg. O déficit nunca passa
   de 25% do gasto nem fica abaixo de 1500 kcal (homem) ou 1200 kcal (mulher). Um botão aplica o alvo às metas da dieta.
 - Não dá recompensa por resultado, de propósito.
+
+## Configurações: ajustes rápidos e aparência
+
+O botão de engrenagem (Ctrl+,) agora tem três abas.
+- **Ajustes rápidos:** som ao concluir, companheiro visível, avisos de cobrança (liga e desliga o timer do systemd), meta de água
+  (1 a 20 copos) e os horários de deitar, acordar e a meta de horas de sono.
+- **Aparência:** seis temas (Sépia, Grafite, Oceano, Floresta, Ameixa e Alto contraste), cor de destaque (Dourado, Âmbar, Rosa,
+  Verde, Azul, Lilás), transparência da janela (55% a 100%), tamanho do texto (90% a 140%), fonte e densidade. Tudo muda na hora,
+  sem reiniciar. Os temas trocam o matiz das cores da família sépia e mantêm o brilho de cada uma, então o contraste se preserva;
+  raridades, vida e erro não mudam de cor. Os desenhos feitos à mão (radar, mapa, companheiro) continuam sépia.
+- **Ajuda:** as regras do jogo e os atalhos, como antes.
+
+Fica em `~/.local/share/kheiron/config.json`. O tema Sépia com tudo no padrão gera exatamente o CSS original.
