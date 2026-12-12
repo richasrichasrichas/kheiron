@@ -1900,6 +1900,113 @@ class EmbalaDoJogo(unittest.TestCase):
         self.assertTrue(all(HOJE.isoformat() in p["feitas"] for p in pessoas))  # o afeto soma para todos
 
 
+class PasseMissoesESorte(unittest.TestCase):
+    def loja(self):
+        return {"premios": [], "compras": []}
+
+    def test_passe_degraus_e_resgate_unico(self):
+        hist = [{"dia": HOJE.isoformat(), "xp": 250}]
+        loja = self.loja()
+        self.assertEqual(a.nivel_do_passe(a.pontos_do_passe(hist, loja, HOJE)), 2)
+        self.assertEqual(a.passe_a_resgatar(hist, loja, HOJE), [1, 2])
+        self.assertEqual(a.resgatar_passe(hist, loja, HOJE, 1), ("moedas", 17))
+        self.assertIsNone(a.resgatar_passe(hist, loja, HOJE, 1))  # só uma vez
+        self.assertIsNone(a.resgatar_passe(hist, loja, HOJE, 5))  # ainda não alcançado
+        self.assertEqual(a.extras_da(loja)["moedas"], 17)
+        self.assertEqual(a.nivel_do_passe(10 ** 6), a.PASSE_NIVEIS)  # teto
+
+    def test_recompensas_do_passe_somam_o_esperado(self):
+        tipos = [a.recompensa_do_passe(n) for n in range(1, a.PASSE_NIVEIS + 1)]
+        self.assertEqual(tipos[9], ("fichas", 3))
+        self.assertEqual(tipos[4], ("cristais", 30))
+        self.assertEqual(sum(q for t, q in tipos if t == "fichas"), 3 * 3 + 8)  # 10, 20 e 30 dão 3; os 8 múltiplos de 3 que não são de 5 dão 1
+
+    def test_ficha_do_dia_so_uma_vez(self):
+        loja = self.loja()
+        self.assertTrue(a.ficha_do_dia(loja, HOJE))
+        self.assertFalse(a.ficha_do_dia(loja, HOJE))
+        self.assertEqual(a.extras_da(loja)["fichas"], 1)
+        self.assertTrue(a.ficha_do_dia(loja, HOJE + timedelta(1)))
+
+    def test_missoes_do_dia_sao_tres_distintas_e_fixas(self):
+        m = a.missoes_do_dia(HOJE)
+        self.assertEqual(len(set(m)), a.MISSOES_POR_DIA)
+        self.assertEqual(m, a.missoes_do_dia(HOJE))
+
+    def test_resgate_de_missao_paga_pontos_e_ficha_nas_tres(self):
+        loja = self.loja()
+        feitas = [{"id": f"q{n}", "dia": HOJE.isoformat(), "xp": 50, "dificuldade": "dificil",
+                   "registrado_em": HOJE.isoformat() + "T08:00:00"} for n in range(6)]
+        contexto = {"treino": True, "dieta": True, "sono": True}
+        andamento = a.andamento_das_missoes(feitas, loja, HOJE, contexto)
+        do_dia = [m for m in andamento if not m[0].startswith("semana:")]
+        self.assertTrue(all(f >= meta for _, _, f, meta, _ in do_dia))
+        for ident, *_ in do_dia:
+            self.assertTrue(a.resgatar_missao(feitas, loja, HOJE, contexto, ident))
+            self.assertIsNone(a.resgatar_missao(feitas, loja, HOJE, contexto, ident))  # não paga duas vezes
+        self.assertEqual(loja["passe"][a.temporada_de(HOJE)]["bonus"], 3 * a.PONTOS_DA_MISSAO)
+        self.assertEqual(a.extras_da(loja)["fichas"], 1)  # a ficha de bônus pelas três
+
+    def test_sorte_gasta_ficha_e_da_peca_ou_cristais(self):
+        import random
+        x = a.nova_expedicao(HOJE)
+        loja = self.loja()
+        self.assertIsNone(a.girar_sorte(loja, x, 8))  # sem ficha
+        a.dar(loja, "fichas", 30)
+        for _ in range(30):
+            r = a.girar_sorte(loja, x, 8, random.Random(3))
+        self.assertEqual(a.extras_da(loja)["fichas"], 0)
+        self.assertEqual(loja["sorte"]["giros"], 30)
+        self.assertTrue(r["repetida"] or ("eq:" + r["ident"]) in {c["premio"] for c in loja["compras"]})
+
+    def test_garantia_de_azul(self):
+        import random
+        x = a.nova_expedicao(HOJE)
+        loja = self.loja()
+        a.dar(loja, "fichas", 1)
+        loja["sorte"] = {"giros": 9, "sem_azul": a.GARANTIA_DE_AZUL - 1}
+        r = a.girar_sorte(loja, x, 8, random.Random(1))
+        self.assertGreaterEqual(a.ORDEM_DA_RARIDADE.index(r["raridade"]), 3)
+
+    def test_tigrinho_linhas_curinga_e_painel_cheio(self):
+        T = a.TIGRE
+        cheio = [["ouro"] * 3 for _ in range(3)]
+        ganhos = a.avaliar_painel(cheio)
+        self.assertEqual(len(ganhos), 5)  # as 5 linhas pagam
+        curinga = [[T, "jade", "ouro"], ["moeda", T, "petardo"], ["laranja", "envelope", T]]
+        self.assertIn((3, T, a.PAGA[T]), a.avaliar_painel(curinga))  # diagonal só de tigres
+        sem = [["ouro", "jade", "moeda"], ["jade", "moeda", "ouro"], ["ouro", "moeda", "jade"]]
+        self.assertEqual(a.avaliar_painel(sem), [])
+        self.assertEqual(a.avaliar_painel([[None] * 3] * 3), [])
+
+    def test_tigrinho_rtp_perto_de_97_por_cento(self):
+        import random
+        sorte, n, total = random.Random(11), 150000, 0
+        for _ in range(n):
+            total += a.girar_tigrinho(sorte)["total"]
+        self.assertTrue(0.90 < total / n < 1.05, total / n)
+
+    def test_tigrinho_pede_ficha_e_respeita_limite_diario(self):
+        import random
+        loja = self.loja()
+        self.assertIsNone(a.jogar_tigrinho(loja, HOJE))
+        a.dar(loja, "fichas", a.GIROS_POR_DIA + 5)
+        for _ in range(a.GIROS_POR_DIA):
+            self.assertIsNotNone(a.jogar_tigrinho(loja, HOJE, random.Random(2)))
+        self.assertIsNone(a.jogar_tigrinho(loja, HOJE))  # limite do dia
+        self.assertEqual(a.extras_da(loja)["fichas"], 5)
+        self.assertIsNotNone(a.jogar_tigrinho(loja, HOJE + timedelta(1), random.Random(2)))
+
+    def test_jogo_soma_os_extras(self):
+        loja = self.loja()
+        a.dar(loja, "moedas", 100)
+        a.dar(loja, "cristais", 7)
+        a.dar(loja, "fichas", 2)
+        j = a.jogo([], HOJE, loja, [])
+        self.assertEqual((j["fichas"], j["cristais"]), (2, 7))
+        self.assertGreaterEqual(j["moedas"], 100)
+
+
 class AtividadeDoDia(unittest.TestCase):
     def test_uma_por_dia_e_estavel(self):
         self.assertEqual(a.atividade_do_dia(HOJE), a.atividade_do_dia(HOJE))

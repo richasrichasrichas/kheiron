@@ -234,6 +234,7 @@ ITENS_NOVOS = {
 }
 UI["novo-evento"] = lambda: miolo("M6.500 5h11A3 3 0 0 1 20.500 8v9.500a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z") + linha("M3.500 10h17M8 3v4M16 3v4M12 12.500v5M9.500 15h5")
 UI["loja"] = lambda: miolo("M3.500 9.500L5 4h14l1.500 5.500z") + linha("M3.500 9.500c0 2.200 2.200 2.200 2.800 0 .6 2.200 2.600 2.200 2.800 0 .2 2.200 2.600 2.200 2.800 0 .2 2.200 2.200 2.200 2.800 0 .6 2.200 2.800 2.200 2.800 0M5 12.500V20h14v-7.500") + miolo("M10 20v-4.500h4V20z")
+UI["passe"] = lambda: miolo(estrela(5, 9.500, 4.200)) + circulo(12, 12, 1.200)
 UI["configuracoes"] = lambda: miolo(estrela(8, 10.500, 8)) + circulo(12, 12, 3.200, False)
 SLOTS.update(SLOTS_NOVOS)
 ITENS.update(ITENS_NOVOS)

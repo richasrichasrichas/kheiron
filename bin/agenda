@@ -902,6 +902,7 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 .ganho.critico { font-size: 18px; font-weight: 800; color: #ffe08a; }
 progressbar.pulso progress { background-image: linear-gradient(to right, #e6c88a, #fff6e2); }
 .foco { font-weight: 700; }
+button.pronto { border-color: #e6c88a; background-color: rgba(230,200,138,0.22); font-weight: 700; }
 .secao { font-size: 13px; font-weight: 600; color: @accent; }
 expander title { color: @muted; font-size: 13px; }
 expander title:hover { color: @ink; }
@@ -1080,7 +1081,7 @@ def multiplicador_do_combo(elos):
 
 def bonus_de_conclusao(banco, e, dia, agora, xp, moedas):
     """(xp, moedas, info) com crítico e combo aplicados. Rotina e quest de pessoa não ganham bônus."""
-    info = {"xp_base": xp, "critico": False, "combo": 1.0}
+    info = {"xp_base": xp, "critico": False, "combo": 1.0, "semana": False}
     if not xp or str(e["id"]).startswith("pessoa:") or dia != agora.date().isoformat():
         return xp, moedas, info
     linhas = banco.execute("SELECT id, xp, dificuldade, registrado_em FROM historico WHERE dia = ?", (dia,)).fetchall()
@@ -1092,14 +1093,15 @@ def bonus_de_conclusao(banco, e, dia, agora, xp, moedas):
     info["combo"] = multiplicador_do_combo(elos)
     criticos = sum(1 for r in linhas if r[1] > DIFICULDADES.get(r[2], DIFICULDADES["facil"])[2])
     info["critico"] = criticos < CRITICOS_POR_DIA and e_critico(e["id"], dia)
-    fator = info["combo"] * (2 if info["critico"] else 1)
+    info["semana"] = bool(e.get("subeixo")) and e.get("subeixo") == skill_da_semana(agora.date())
+    fator = info["combo"] * (2 if info["critico"] else 1) * (BONUS_DA_SEMANA if info["semana"] else 1)
     return round(xp * fator), round(moedas * fator), info
 
 
 def inserir_no_historico(banco, e, dia, agora=None):
     """Congela o que a quest valia no momento em que foi concluída. Com `agora`, entram crítico e combo; devolve o resumo."""
     xp, moedas = premio(e)
-    info = {"xp_base": xp, "critico": False, "combo": 1.0}
+    info = {"xp_base": xp, "critico": False, "combo": 1.0, "semana": False}
     if agora is not None:
         xp, moedas, info = bonus_de_conclusao(banco, e, dia, agora, xp, moedas)
     banco.execute("INSERT OR IGNORE INTO historico VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -3296,6 +3298,10 @@ def jogo(eventos, hoje, loja=None, historico=None):
     j["conquistas"] = [nome for nome, _, medida, meta, _, _ in CONQUISTAS if medida(j) >= meta]
     j["recompensas"] = sum(c[4] for c in CONQUISTAS if c[0] in j["conquistas"])
     j["moedas"] += j["recompensas"]
+    ex = loja.get("extras", {})  # passe, missões e sorte
+    j["moedas"] += ex.get("moedas", 0)
+    j["cristais"] += ex.get("cristais", 0)
+    j["fichas"] = ex.get("fichas", 0)
     j["epiteto"] = titulo_equipado(loja, j)
     return j
 
@@ -4846,9 +4852,12 @@ class Janela(Gtk.ApplicationWindow):
         for nome, aba, dica in (("Ficha", "personagem", "Ficha, skills e equipamento (Ctrl+F)"),
                                 ("Expedição", "expedicao", "Expedição (Ctrl+E)"),
                                 ("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
-                                ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)")):
+                                ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)"),
+                                ("Passe", "passe", "Passe de temporada, missões, sorte e Tigrinho (Ctrl+P)")):
             botao = com_nome_embaixo(botao_de_icone({"personagem": "ficha"}.get(aba, aba), dica, nome), nome)
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
+            if aba == "passe":
+                self.botao_passe = botao
             janelas.pack_start(botao, True, True, 0)
         linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição fica ao lado do nível
         linha_nivel.pack_start(self.nivel, True, True, 0)
@@ -5153,6 +5162,7 @@ class Janela(Gtk.ApplicationWindow):
                                   else f"Próximos {PROXIMOS_DIAS} dias")
         self.trazer.set_visible(bool(atrasadas))
         j = jogo(self.eventos, date.today(), carregar_loja())
+        self.atualizar_passe()
         self.nivel.set_text(f"Nível {j['nivel']} · {com_titulo(j)}")
         self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
@@ -5216,14 +5226,32 @@ class Janela(Gtk.ApplicationWindow):
         self.selecionar(evento["id"])
         if ganho:
             self.mostrar_ganho(ganho)
+            loja_ = carregar_loja()
+            if ficha_do_dia(loja_, date.today()):
+                salvar_loja(loja_)
+                self.recado("Ficha do dia ganha! Use no Passe (Ctrl+P): sorte ou Tigrinho.")
         for titulo, corpo in avisos + subidas(antes, jogo(self.eventos, date.today())):
             subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo])
+
+    def atualizar_passe(self):
+        """O botão do Passe mostra quantas recompensas e missões esperam você (e quantas fichas há)."""
+        hoje, loja, historico = date.today(), carregar_loja(), carregar_historico()
+        contexto = contexto_das_missoes(hoje, ler_json(TREINO, {}), ler_json(DIETA, {}), ler_json(SONO, {}))
+        prontas = len(passe_a_resgatar(historico, loja, hoje)) + sum(
+            1 for _, _, feito, meta, resgatada in andamento_das_missoes(historico, loja, hoje, contexto)
+            if feito >= meta and not resgatada)
+        fichas = extras_da(loja)["fichas"]
+        rotulo_ = "Passe" + (f" ({prontas})" if prontas else "")
+        self.botao_passe.set_label(rotulo_)
+        self.botao_passe.set_tooltip_text(f"Passe, missões, sorte e Tigrinho (Ctrl+P). Fichas: {fichas}. Prontas: {prontas}.")
 
     def mostrar_ganho(self, g):
         """O que a conclusão rendeu, em letras que aparecem e somem; a barra de XP pisca. Crítico fica maior e dourado."""
         partes = [f"+{g['xp']} XP", f"+{g['moedas']} moedas"]
         if g["combo"] > 1:
             partes.append(f"combo ×{g['combo']:g}")
+        if g.get("semana"):
+            partes.append("skill da semana")
         texto = " · ".join(partes)
         contexto = self.ganho.get_style_context()
         if g["critico"]:
@@ -5857,6 +5885,8 @@ class Janela(Gtk.ApplicationWindow):
             self.abrir_balanco() if datetime.now().hour >= HORA_DO_BALANCO else self.abrir_planejamento()
         elif ctrl and ev.keyval == Gdk.KEY_l:
             self.abrir_ficha("loja")
+        elif ctrl and ev.keyval == Gdk.KEY_p:
+            self.abrir_ficha("passe")
         elif ctrl and ev.keyval == Gdk.KEY_comma:
             self.abrir_ficha("configuracoes")
         elif ctrl and ev.keyval == Gdk.KEY_g:
@@ -7712,15 +7742,453 @@ class JanelaDaSkill(Gtk.Window):
         GLib.idle_add(self.pintar)
 
 
+# ------------------------------------------------------------------------------------------------------------------
+# Recompensas: passe de temporada, missões, ficha do dia, sorte (itens) e o Tigrinho (caça-níquel de fichas ganhas).
+# Tudo é moeda do jogo, ganha com quests; nada aqui compra, vende nem aposta dinheiro de verdade.
+# ------------------------------------------------------------------------------------------------------------------
+PASSE_NIVEIS, PASSE_PONTOS = 30, 100  # 30 degraus de 100 pontos por mês (1 XP = 1 ponto; missões somam)
+BONUS_DA_SEMANA = 1.25  # a skill da semana rende +25% de XP
+MOEDAS_POR_FICHA = 20   # o que 1 ficha vale em moedas (referência para o Tigrinho)
+
+
+def temporada_de(dia):
+    return f"{dia.year}-{dia.month:02d}"
+
+
+def extras_da(loja):
+    """Saldo de moedas, cristais e fichas vindos de passe, missões e sorte (ficam no loja.json)."""
+    e = loja.setdefault("extras", {})
+    for chave in ("moedas", "cristais", "fichas"):
+        e.setdefault(chave, 0)
+    return e
+
+
+def skill_da_semana(dia):
+    chaves = sorted(SUBEIXOS)
+    ano, semana, _ = dia.isocalendar()
+    return random.Random(f"semana:{ano}-{semana}").choice(chaves)
+
+
+def pontos_do_passe(historico, loja, dia):
+    t = temporada_de(dia)
+    return sum(r["xp"] for r in historico if r["dia"][:7] == t) + loja.get("passe", {}).get(t, {}).get("bonus", 0)
+
+
+def nivel_do_passe(pontos):
+    return min(PASSE_NIVEIS, max(0, pontos) // PASSE_PONTOS)
+
+
+def recompensa_do_passe(n):
+    """(tipo, quantidade) do degrau n (1 a 30): moedas no comum, fichas a cada 3, cristais a cada 5 e mais fichas a cada 10."""
+    if n % 10 == 0:
+        return "fichas", 3
+    if n % 5 == 0:
+        return "cristais", 30
+    if n % 3 == 0:
+        return "fichas", 1
+    return "moedas", 15 + 2 * n
+
+
+def texto_da_recompensa(tipo, quantidade):
+    return f"{quantidade} {'ficha' if tipo == 'fichas' and quantidade == 1 else tipo}"
+
+
+def dar(loja, tipo, quantidade):
+    extras_da(loja)[tipo] += quantidade
+
+
+def passe_a_resgatar(historico, loja, dia):
+    feito = set(loja.get("passe", {}).get(temporada_de(dia), {}).get("resgatados", []))
+    return [n for n in range(1, nivel_do_passe(pontos_do_passe(historico, loja, dia)) + 1) if n not in feito]
+
+
+def resgatar_passe(historico, loja, dia, n):
+    """Entrega o degrau n se ele já foi alcançado e ainda não foi resgatado. Devolve (tipo, quantidade) ou None."""
+    if n not in passe_a_resgatar(historico, loja, dia):
+        return None
+    tipo, qtd = recompensa_do_passe(n)
+    dar(loja, tipo, qtd)
+    loja.setdefault("passe", {}).setdefault(temporada_de(dia), {}).setdefault("resgatados", []).append(n)
+    return tipo, qtd
+
+
+def ficha_do_dia(loja, dia):
+    """A primeira quest concluída do dia dá 1 ficha. True se deu agora."""
+    if loja.get("ficha_do_dia") == dia.isoformat():
+        return False
+    loja["ficha_do_dia"] = dia.isoformat()
+    dar(loja, "fichas", 1)
+    return True
+
+
+# missões: id -> (texto, pontos de passe, quanto falta: função de (quests do dia, contexto) -> (feito, meta))
+def _contagem(minimo):
+    return lambda q, c: (min(len(q), minimo), minimo)
+
+
+def _xp(minimo):
+    return lambda q, c: (min(sum(r["xp"] for r in q), minimo), minimo)
+
+
+def _alguma(dificuldades):
+    return lambda q, c: (int(any(r["dificuldade"] in dificuldades for r in q)), 1)
+
+
+MISSOES = {
+    "tres": ("Conclua 3 quests", _contagem(3)), "cinco": ("Conclua 5 quests", _contagem(5)),
+    "media": ("Conclua uma quest média ou mais", _alguma(("media", "dificil", "epica"))),
+    "dificil": ("Conclua uma quest difícil", _alguma(("dificil", "epica"))),
+    "xp": ("Junte 40 XP hoje", _xp(40)),
+    "manha": ("Conclua algo antes das 10h", lambda q, c: (int(any(r["registrado_em"][11:13] < "10" for r in q)), 1)),
+    "treino": ("Registre um treino", lambda q, c: (int(c["treino"]), 1)),
+    "dieta": ("Registre uma refeição", lambda q, c: (int(c["dieta"]), 1)),
+    "sono": ("Registre o sono", lambda q, c: (int(c["sono"]), 1)),
+    "pessoa": ("Fale com alguém (Pessoas)", lambda q, c: (int(any(str(r["id"]).startswith("pessoa:") for r in q)), 1)),
+}
+PONTOS_DA_MISSAO, MISSOES_POR_DIA = 40, 3
+SEMANAIS = {"vinte": ("20 quests na semana", 20, lambda q: len(q)), "cinco_dias": ("Quests em 5 dias da semana", 5, lambda q: len({r["dia"] for r in q})),
+            "quatro_dificeis": ("4 quests difíceis na semana", 4, lambda q: sum(r["dificuldade"] in ("dificil", "epica") for r in q))}
+PONTOS_DA_SEMANAL, FICHAS_DA_SEMANAL = 150, 2
+
+
+def missoes_do_dia(dia):
+    return random.Random(f"missoes:{dia.isoformat()}").sample(sorted(MISSOES), MISSOES_POR_DIA)
+
+
+def semanal_da(dia):
+    ano, semana, _ = dia.isocalendar()
+    return random.Random(f"semanal:{ano}-{semana}").choice(sorted(SEMANAIS))
+
+
+def contexto_das_missoes(hoje, treino=None, dieta=None, sono=None):
+    iso = hoje.isoformat()
+    return {"treino": bool((treino or {}).get(iso)), "dieta": bool((dieta or {}).get(iso, {}).get("refeicoes")),
+            "sono": bool(sono) and any(r.get("dia", iso) == iso for r in (sono or {}).values()) or iso in (sono or {})}
+
+
+def andamento_das_missoes(historico, loja, hoje, contexto):
+    """[(id, texto, feito, meta, resgatada)] das três do dia, mais a da semana (id começa com 'semana:')."""
+    iso = hoje.isoformat()
+    do_dia = [r for r in historico if r["dia"] == iso and r["xp"]]
+    resgatadas = set(loja.get("missoes", {}).get(iso, []))
+    lista = []
+    for chave in missoes_do_dia(hoje):
+        texto, medida = MISSOES[chave]
+        feito, meta = medida(do_dia, contexto)
+        lista.append((chave, texto, feito, meta, chave in resgatadas))
+    inicio = hoje - timedelta(days=hoje.weekday())
+    da_semana = [r for r in historico if inicio.isoformat() <= r["dia"] <= (inicio + timedelta(6)).isoformat() and r["xp"]]
+    chave = semanal_da(hoje)
+    texto, meta, medida = SEMANAIS[chave]
+    lista.append(("semana:" + chave, texto, min(medida(da_semana), meta), meta, "semana:" + chave in resgatadas_da_semana(loja, hoje)))
+    return lista
+
+
+def resgatadas_da_semana(loja, hoje):
+    ano, semana, _ = hoje.isocalendar()
+    return set(loja.get("semanais", {}).get(f"{ano}-{semana}", []))
+
+
+def resgatar_missao(historico, loja, hoje, contexto, chave):
+    """Paga a missão concluída e ainda não resgatada: pontos de passe (e, na semanal, fichas). Devolve o texto ou None."""
+    for ident, texto, feito, meta, resgatada in andamento_das_missoes(historico, loja, hoje, contexto):
+        if ident != chave or resgatada or feito < meta:
+            continue
+        t = temporada_de(hoje)
+        passe = loja.setdefault("passe", {}).setdefault(t, {})
+        if ident.startswith("semana:"):
+            ano, semana, _ = hoje.isocalendar()
+            loja.setdefault("semanais", {}).setdefault(f"{ano}-{semana}", []).append(ident)
+            passe["bonus"] = passe.get("bonus", 0) + PONTOS_DA_SEMANAL
+            dar(loja, "fichas", FICHAS_DA_SEMANAL)
+            return f"+{PONTOS_DA_SEMANAL} pontos e {FICHAS_DA_SEMANAL} fichas"
+        loja.setdefault("missoes", {}).setdefault(hoje.isoformat(), []).append(ident)
+        passe["bonus"] = passe.get("bonus", 0) + PONTOS_DA_MISSAO
+        extra = ""
+        if len(loja["missoes"][hoje.isoformat()]) == MISSOES_POR_DIA:  # as três do dia: ficha de bônus
+            dar(loja, "fichas", 1)
+            extra = " e 1 ficha pelas três"
+        return f"+{PONTOS_DA_MISSAO} pontos{extra}"
+    return None
+
+
+# --- sorte: gira uma ficha e ganha uma peça de equipamento (a repetida vira cristais) ---
+PESOS_DO_GIRO = {"branco": 55, "rosa": 25, "verde": 13, "azul": 6, "roxo": 1}
+ORDEM_DA_RARIDADE = ("branco", "rosa", "verde", "azul", "roxo")
+CRISTAIS_DA_REPETIDA = {"branco": 5, "rosa": 10, "verde": 25, "azul": 60, "roxo": 150}
+GARANTIA_DE_AZUL = 10  # a cada 10 giros sem azul ou melhor, o próximo vem com azul no mínimo
+
+
+def girar_sorte(loja, x, tier_maximo, sorte=None):
+    """Gasta 1 ficha. Devolve {"ident", "raridade", "repetida", "cristais"} ou None se não houver ficha."""
+    sorte = sorte or random.SystemRandom()
+    extras = extras_da(loja)
+    if extras["fichas"] < 1:
+        return None
+    extras["fichas"] -= 1
+    estado_ = loja.setdefault("sorte", {"giros": 0, "sem_azul": 0})
+    pesos = dict(PESOS_DO_GIRO)
+    if estado_["sem_azul"] >= GARANTIA_DE_AZUL - 1:
+        pesos = {k: (v if ORDEM_DA_RARIDADE.index(k) >= 3 else 0) for k, v in pesos.items()}
+    venda = [i for i, p in EQUIPAMENTOS.items() if p[7] and i not in MALDITOS and tier_de(i) <= tier_maximo]
+    por_raridade = {r: [i for i in venda if raridade_de(i) == r] for r in ORDEM_DA_RARIDADE}
+    disponiveis = {r: p for r, p in pesos.items() if por_raridade[r] and p}
+    raridade = sorte.choices(list(disponiveis), list(disponiveis.values()))[0]
+    ja_tem = posses(loja, x)
+    novas = [i for i in por_raridade[raridade] if i not in ja_tem]
+    estado_["giros"] += 1
+    estado_["sem_azul"] = 0 if ORDEM_DA_RARIDADE.index(raridade) >= 3 else estado_["sem_azul"] + 1
+    if novas:
+        ident = sorte.choice(novas)
+        gastar(loja, EQUIPAMENTOS[ident][1], 0, "eq:" + ident, tipo="equipamento", unico=True)
+        return {"ident": ident, "raridade": raridade, "repetida": False, "cristais": 0}
+    dar(loja, "cristais", CRISTAIS_DA_REPETIDA[raridade])
+    return {"ident": None, "raridade": raridade, "repetida": True, "cristais": CRISTAIS_DA_REPETIDA[raridade]}
+
+
+# --- Tigrinho: 3 colunas × 3 linhas, 5 linhas de pagamento, tigre curinga, respin e ×10 no painel cheio ---
+TIGRE = "tigre"
+SIMBOLOS = ("ouro", "jade", "moeda", "laranja", "petardo", "envelope")
+PESOS_DOS_SIMBOLOS = {TIGRE: 4, "ouro": 6, "jade": 8, "moeda": 12, "laranja": 16, "petardo": 20, "envelope": 24}
+PAGA = {TIGRE: 14, "ouro": 7, "jade": 4, "moeda": 2.3, "laranja": 1.5, "petardo": 0.9, "envelope": 0.6}  # × a aposta, por linha
+LINHAS = (((0, 0), (0, 1), (0, 2)), ((1, 0), (1, 1), (1, 2)), ((2, 0), (2, 1), (2, 2)),
+          ((0, 0), (1, 1), (2, 2)), ((2, 0), (1, 1), (0, 2)))  # (linha, coluna): 3 retas e 2 diagonais
+CHANCE_DE_RESPIN, MAX_RESPINS, MULTIPLICADOR_CHEIO = 0.04, 8, 10
+PESOS_DO_RESPIN = ((2, 1, 7), (1.5, 0.5, 8))  # (escolhido, tigre, vazio): painel do respin e cada nova rodada
+GIROS_POR_DIA = 10
+
+
+def _sortear_celula(sorte):
+    return sorte.choices(list(PESOS_DOS_SIMBOLOS), list(PESOS_DOS_SIMBOLOS.values()))[0]
+
+
+def avaliar_painel(painel):
+    """[(linha, símbolo, pagamento)] das linhas que fecham. O tigre vale por qualquer símbolo; três tigres pagam como tigre."""
+    ganhos = []
+    for n, linha_ in enumerate(LINHAS):
+        simbolos = [painel[r][c] for r, c in linha_]
+        if None in simbolos:
+            continue
+        sem_curinga = {s for s in simbolos if s != TIGRE}
+        if len(sem_curinga) <= 1:
+            simbolo = next(iter(sem_curinga), TIGRE)
+            ganhos.append((n, simbolo, PAGA[simbolo]))
+    return ganhos
+
+
+def girar_tigrinho(sorte=None):
+    """Um giro: {"painel", "ganhos", "respins", "cheio", "multiplicador"} com o total em unidades da aposta."""
+    sorte = sorte or random.SystemRandom()
+    painel = [[_sortear_celula(sorte) for _ in range(3)] for _ in range(3)]
+    respins = 0
+    if sorte.random() < CHANCE_DE_RESPIN:  # o respin: um símbolo sorteado enche o painel de si, de tigres e de vazios
+        escolhido = sorte.choice(SIMBOLOS)
+        painel = [[sorte.choices([escolhido, TIGRE, None], PESOS_DO_RESPIN[0])[0] for _ in range(3)] for _ in range(3)]
+        while respins < MAX_RESPINS:
+            vazios = [(r, c) for r in range(3) for c in range(3) if painel[r][c] is None]
+            novos = 0
+            for r, c in vazios:
+                nova = sorte.choices([escolhido, TIGRE, None], PESOS_DO_RESPIN[1])[0]
+                painel[r][c] = nova
+                novos += nova is not None
+            if not novos:
+                break
+            respins += 1
+        for r in range(3):  # o que sobrou vazio sai do painel como um símbolo comum
+            for c in range(3):
+                if painel[r][c] is None:
+                    painel[r][c] = _sortear_celula(sorte)
+    ganhos = avaliar_painel(painel)
+    em_ganho = {cel for n, _, _ in ganhos for cel in LINHAS[n]}
+    cheio = len(em_ganho) == 9
+    total = sum(p for _, _, p in ganhos) * (MULTIPLICADOR_CHEIO if cheio else 1)
+    return {"painel": painel, "ganhos": ganhos, "respins": respins, "cheio": cheio, "total": round(total, 2)}
+
+
+def giros_de_hoje(loja, dia):
+    return loja.get("tigrinho", {}).get(dia.isoformat(), 0)
+
+
+def jogar_tigrinho(loja, dia, sorte=None):
+    """Gasta 1 ficha e paga em moedas (total × MOEDAS_POR_FICHA). Devolve o giro, ou None sem ficha ou com o limite do dia."""
+    extras = extras_da(loja)
+    if extras["fichas"] < 1 or giros_de_hoje(loja, dia) >= GIROS_POR_DIA:
+        return None
+    extras["fichas"] -= 1
+    giro = girar_tigrinho(sorte)
+    pago = int(giro["total"] * MOEDAS_POR_FICHA)
+    extras["moedas"] += pago
+    giro["moedas"] = pago
+    loja.setdefault("tigrinho", {})[dia.isoformat()] = giros_de_hoje(loja, dia) + 1
+    return giro
+
+
+
+
 class JanelaAvulsa(Ficha):
     """Expedição, Hábitos e Pessoas, cada uma na sua janela, fora da ficha."""
     TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas", "loja": "Loja",
-               "configuracoes": "Configurações", "estatisticas": "Estatísticas"}
+               "configuracoes": "Configurações", "estatisticas": "Estatísticas",
+               "passe": "Passe e sorte"}
 
     def __init__(self, dona, qual):
         super().__init__(dona, qual)
         self.set_title(self.TITULOS[qual])
         self.connect("delete-event", lambda *_: self.salvar_perfil() and False)
+
+    def pagina_passe(self):
+        """Temporada do mês (degraus de recompensa), missões, sorte (itens) e o Tigrinho."""
+        hoje, loja = date.today(), self.loja
+        historico = carregar_historico()
+        extras = extras_da(loja)
+        pontos = pontos_do_passe(historico, loja, hoje)
+        nivel = nivel_do_passe(pontos)
+        pendentes_ = passe_a_resgatar(historico, loja, hoje)
+        feitos = set(loja.get("passe", {}).get(temporada_de(hoje), {}).get("resgatados", []))
+
+        def guardar_e_redesenhar(*_):
+            salvar_loja(loja)
+            self.dona.atualizar()
+            self.montar()
+
+        corpo = Gtk.Box(spacing=16, margin=4)
+        # ---- coluna do passe ----
+        esq = self.coluna(f"Temporada de {MESES[hoje.month - 1]} · degrau {nivel} de {PASSE_NIVEIS}")
+        barra = Gtk.ProgressBar(fraction=1.0 if nivel >= PASSE_NIVEIS else (pontos % PASSE_PONTOS) / PASSE_PONTOS)
+        esq.pack_start(barra, False, False, 4)
+        esq.pack_start(rotulo(f"{pontos} pontos no mês: 1 XP = 1 ponto; missões somam. Cada degrau pede {PASSE_PONTOS}.",
+                              "apagado", wrap=True, max_width_chars=48), False, False, 0)
+        if pendentes_:
+            tudo = botao_primario(f"Resgatar {len(pendentes_)} recompensa(s)")
+            tudo.connect("clicked", lambda *_: ([resgatar_passe(historico, loja, hoje, n) for n in list(pendentes_)],
+                                                guardar_e_redesenhar()))
+            esq.pack_start(tudo, False, False, 4)
+        grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, min_children_per_line=5, max_children_per_line=5,
+                            column_spacing=6, row_spacing=6, homogeneous=True)
+        for n in range(1, PASSE_NIVEIS + 1):
+            tipo, qtd = recompensa_do_passe(n)
+            botao = Gtk.Button(label=f"{n}\n{texto_da_recompensa(tipo, qtd)}")
+            botao.get_child().set_justify(Gtk.Justification.CENTER)
+            if n in feitos:
+                botao.set_label(f"{n}\nresgatado")
+                botao.set_sensitive(False)
+            elif n in pendentes_:
+                botao.get_style_context().add_class("pronto")
+                botao.connect("clicked", lambda _, n=n: (resgatar_passe(historico, loja, hoje, n), guardar_e_redesenhar()))
+            else:
+                botao.set_sensitive(False)
+            grade.add(botao)
+        esq.pack_start(grade, False, False, 4)
+        corpo.pack_start(esq, True, True, 0)
+
+        # ---- coluna das missões e da sorte ----
+        dir_ = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        saldo = rotulo(f"Fichas: {extras['fichas']}  ·  moedas extras: {extras['moedas']}  ·  cristais extras: {extras['cristais']}", "hora")
+        dir_.pack_start(saldo, False, False, 0)
+        skill = skill_da_semana(hoje)
+        dir_.pack_start(rotulo(f"Skill da semana: {SUBEIXOS[skill]} (+{round((BONUS_DA_SEMANA - 1) * 100)}% de XP)", "apagado"),
+                        False, False, 0)
+        missoes = self.coluna("Missões (resgate para ganhar pontos do passe)")
+        contexto = contexto_das_missoes(hoje, ler_json(TREINO, {}), ler_json(DIETA, {}), ler_json(SONO, {}))
+        for ident, texto, feito, meta, resgatada in andamento_das_missoes(historico, loja, hoje, contexto):
+            linha_ = Gtk.Box(spacing=8)
+            rotulo_ = rotulo(f"{'Semana: ' if ident.startswith('semana:') else ''}{texto}  ({feito}/{meta})",
+                             "feito" if resgatada else "")
+            linha_.pack_start(rotulo_, True, True, 0)
+            if resgatada:
+                linha_.pack_end(rotulo("resgatada", "apagado"), False, False, 0)
+            elif feito >= meta:
+                botao = Gtk.Button(label="Resgatar")
+                botao.get_style_context().add_class("pronto")
+                botao.connect("clicked", lambda _, i=ident: (self.avisar(resgatar_missao(historico, loja, hoje, contexto, i)),
+                                                              guardar_e_redesenhar()))
+                linha_.pack_end(botao, False, False, 0)
+            missoes.pack_start(linha_, False, False, 0)
+        dir_.pack_start(missoes, False, False, 0)
+
+        sorte_ = self.coluna("Sorte e Tigrinho (só com fichas que você ganhou)")
+        self.mensagem = rotulo(getattr(self, "resultado", "Gire para ganhar uma peça de equipamento (a repetida vira cristais)."),
+                               wrap=True, max_width_chars=48)
+        sorte_.pack_start(self.mensagem, False, False, 0)
+        girar = Gtk.Button(label="Girar a sorte (1 ficha)", sensitive=extras["fichas"] >= 1)
+        girar.connect("clicked", lambda *_: self.girar_a_sorte(loja, guardar_e_redesenhar))
+        sorte_.pack_start(girar, False, False, 0)
+        sorte_.pack_start(rotulo(f"Garantia: a cada {GARANTIA_DE_AZUL} giros sem azul, o próximo vem azul ou melhor. "
+                                 f"Giros até agora: {loja.get('sorte', {}).get('giros', 0)}.", "apagado", wrap=True,
+                                 max_width_chars=48), False, False, 0)
+        self.casas = [[rotulo("-", "titulo", width_chars=9) for _ in range(3)] for _ in range(3)]
+        painel_ = Gtk.Grid(column_spacing=10, row_spacing=4, halign=Gtk.Align.CENTER)
+        for r in range(3):
+            for c in range(3):
+                painel_.attach(self.casas[r][c], c, r, 1, 1)
+        ultimo = getattr(self, "ultimo_giro", None)
+        if ultimo:
+            self.pintar_painel(ultimo["painel"], ultimo["ganhos"])
+        sorte_.pack_start(rotulo("Tigrinho: 3 linhas e 2 diagonais; o tigre vale por qualquer símbolo; às vezes há respin; "
+                                 f"painel cheio paga ×{MULTIPLICADOR_CHEIO}. Cada ficha vale {MOEDAS_POR_FICHA} moedas na aposta.",
+                                 "apagado", wrap=True, max_width_chars=48), False, False, 0)
+        sorte_.pack_start(painel_, False, False, 6)
+        usados = giros_de_hoje(loja, hoje)
+        tigre = Gtk.Button(label=f"Tigrinho (1 ficha) · {usados}/{GIROS_POR_DIA} hoje",
+                           sensitive=extras["fichas"] >= 1 and usados < GIROS_POR_DIA)
+        tigre.connect("clicked", lambda *_: self.girar_o_tigrinho(loja, guardar_e_redesenhar))
+        sorte_.pack_start(tigre, False, False, 0)
+        self.resultado_tigre = rotulo(getattr(self, "texto_do_tigre", ""), wrap=True, max_width_chars=48)
+        sorte_.pack_start(self.resultado_tigre, False, False, 0)
+        dir_.pack_start(sorte_, False, False, 0)
+        corpo.pack_start(self.dona.rolagem(dir_), True, True, 0)
+        return corpo
+
+    def avisar(self, texto):
+        if texto:
+            subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", "Missão resgatada", texto])
+
+    def pintar_painel(self, painel, ganhos=()):
+        vencedoras = {cel for n, _, _ in ganhos for cel in LINHAS[n]}
+        for r in range(3):
+            for c in range(3):
+                simbolo = painel[r][c]
+                self.casas[r][c].set_text((simbolo or "-").upper())
+                contexto = self.casas[r][c].get_style_context()
+                (contexto.add_class if (r, c) in vencedoras else contexto.remove_class)("critico")
+
+    def girar_a_sorte(self, loja, depois):
+        resultado = girar_sorte(loja, carregar_expedicao(date.today()), tier_liberado(carregar_progresso()))
+        if not resultado:
+            return
+        if resultado["repetida"]:
+            self.resultado = f"{RARIDADES[resultado['raridade']]}: repetida, virou {resultado['cristais']} cristais."
+        else:
+            self.resultado = (f"{RARIDADES[resultado['raridade']].upper()}: {EQUIPAMENTOS[resultado['ident']][1]}! "
+                              "Já está na sua mochila (Ficha, aba Equipamento).")
+        depois()
+
+    def girar_o_tigrinho(self, loja, depois):
+        giro = jogar_tigrinho(loja, date.today())
+        if not giro:
+            return
+        quadros = {"n": 0}
+
+        def quadro():
+            quadros["n"] += 1
+            if quadros["n"] <= 8:  # o painel embaralha antes de parar
+                falso = [[random.choice(list(PESOS_DOS_SIMBOLOS)) for _ in range(3)] for _ in range(3)]
+                self.pintar_painel(falso)
+                return True
+            self.ultimo_giro = giro
+            if giro["total"] > 0:
+                partes = [f"{giro['moedas']} moedas ({giro['total']:g}× a aposta)"]
+                if giro["respins"]:
+                    partes.append(f"{giro['respins']} respin(s)")
+                if giro["cheio"]:
+                    partes.append(f"PAINEL CHEIO ×{MULTIPLICADOR_CHEIO}")
+                self.texto_do_tigre = "Ganhou: " + ", ".join(partes) + "."
+            else:
+                self.texto_do_tigre = "Nada desta vez. A próxima ficha pode ser a boa; o jogo é só diversão com moedas do jogo."
+            depois()
+            return False
+
+        GLib.timeout_add(90, quadro)
 
     def pagina_estatisticas(self):
         """O que a agenda guarda, uma categoria por vez (lista à esquerda, números à direita)."""
@@ -7789,6 +8257,8 @@ class JanelaAvulsa(Ficha):
             pagina = self.pagina_configuracoes()
         elif self.aba == "estatisticas":
             pagina = self.pagina_estatisticas()
+        elif self.aba == "passe":
+            pagina = self.pagina_passe()
         else:
             pagina = self.pagina_habitos() if self.aba == "habitos" else self.pagina_pessoas()
         self.raiz.pack_start(pagina, True, True, 0)
