@@ -1786,6 +1786,25 @@ def estilo_da_arma(ident):
     return next((estilo for estilo, (_, tipos) in ESTILOS.items() if TIPO_DE.get(ident) in tipos), None)
 
 
+NOMES_DE_ESCUDO = {"broquel": "Broquel", "escudo": "Escudo", "paves": "Pavês", "grimorio": "Grimório",
+                   "lanterna": "Lanterna", "orbe": "Orbe"}
+
+
+def subtipo_do_item(ident):
+    """O que a peça é dentro do seu espaço: o estilo da arma, o modelo do escudo, o peso ou a função da armadura."""
+    espaco, tipo = EQUIPAMENTOS[ident][0], TIPO_DE[ident]
+    if espaco == "arma":
+        estilo = estilo_da_arma(ident)
+        return ESTILOS[estilo][0] if estilo else tipo.capitalize()
+    if espaco == "escudo":
+        return NOMES_DE_ESCUDO.get(tipo, tipo.capitalize())
+    if tipo in TIPOS_NOMEADOS:
+        return TIPOS_NOMEADOS[tipo]
+    if tipo in PESOS:
+        return PESOS[tipo].capitalize()
+    return tipo.capitalize()
+
+
 def peso_da_armadura(ident):
     """Leve, média ou pesada, pelo que vai no corpo; sem nada, leve."""
     tipo = TIPO_DE.get(ident)
@@ -3479,7 +3498,9 @@ def nome_do_dia(dia):
 
 PASTA_DE_ICONES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "icones")
 _PIXBUFS = {}
-_FICHA_DE_ICONE = re.compile(r"\{([a-z0-9-]+)\}")
+_FICHA_DE_ICONE = re.compile(r"\{([a-z0-9-]+)(?:\|([a-z]+))?\}")  # {icone} ou {icone|raridade}
+COR_DA_RARIDADE = {"branco": (0.84, 0.81, 0.75), "rosa": (0.85, 0.55, 0.65), "verde": (0.50, 0.68, 0.42),
+                   "azul": (0.44, 0.58, 0.72), "roxo": (0.66, 0.50, 0.82), "maldito": (0.69, 0.28, 0.23)}
 
 
 def pixbuf_do_icone(nome, tamanho):
@@ -3494,8 +3515,36 @@ def pixbuf_do_icone(nome, tamanho):
     return _PIXBUFS[chave]
 
 
-def imagem_do_icone(nome, tamanho=14):
-    pixbuf = pixbuf_do_icone(nome, tamanho)
+def pixbuf_com_sombra(nome, tamanho, raridade):
+    """O ícone com um brilho da cor da raridade atrás (a silhueta repetida em volta, esmaecendo)."""
+    chave = (nome, tamanho, raridade)
+    if chave not in _PIXBUFS:
+        base, folga = pixbuf_do_icone(nome, tamanho), max(3, tamanho // 6)
+        if base is None or raridade not in COR_DA_RARIDADE:
+            _PIXBUFS[chave] = base
+        else:
+            lado = tamanho + 2 * folga
+            superficie = cairo.ImageSurface(cairo.FORMAT_ARGB32, lado, lado)
+            c = cairo.Context(superficie)
+            silhueta = cairo.ImageSurface(cairo.FORMAT_ARGB32, lado, lado)
+            Gdk.cairo_set_source_pixbuf(cairo.Context(silhueta), base, folga, folga)
+            cs = cairo.Context(silhueta)
+            Gdk.cairo_set_source_pixbuf(cs, base, folga, folga)
+            cs.paint()
+            r, g, b = COR_DA_RARIDADE[raridade]
+            for raio in range(folga, 0, -1):
+                for passo in range(16):
+                    ang = passo * math.pi / 8
+                    c.set_source_rgba(r, g, b, 0.16 * (1 - raio / (folga + 1)) + 0.05)
+                    c.mask_surface(silhueta, math.cos(ang) * raio, math.sin(ang) * raio)
+            Gdk.cairo_set_source_pixbuf(c, base, folga, folga)
+            c.paint()
+            _PIXBUFS[chave] = Gdk.pixbuf_get_from_surface(superficie, 0, 0, lado, lado)
+    return _PIXBUFS[chave]
+
+
+def imagem_do_icone(nome, tamanho=14, raridade=None):
+    pixbuf = pixbuf_com_sombra(nome, tamanho, raridade) if raridade else pixbuf_do_icone(nome, tamanho)
     return Gtk.Image.new_from_pixbuf(pixbuf) if pixbuf else Gtk.Label(label="•")
 
 
@@ -3511,10 +3560,15 @@ class Fila(Gtk.Box):
     def set_text(self, texto):
         for filho in self.get_children():
             self.remove(filho)
-        partes = _FICHA_DE_ICONE.split(texto)
-        for n, parte in enumerate(partes):
-            if n % 2:
-                self.pack_start(imagem_do_icone(parte, self.tamanho), False, False, 0)
+        partes, fim = [], 0
+        for achado in _FICHA_DE_ICONE.finditer(texto):
+            partes += [(texto[fim:achado.start()], None), (achado.group(1), achado.group(2) or True)]
+            fim = achado.end()
+        partes.append((texto[fim:], None))
+        for parte, icone in partes:
+            if icone:
+                raridade = None if icone is True else icone
+                self.pack_start(imagem_do_icone(parte, self.tamanho, raridade), False, False, 0)
             elif parte.strip() or len(partes) == 1:
                 texto_ = Gtk.Label(label=parte.strip(" ") if len(partes) > 1 else parte, xalign=0, **self.opcoes)
                 if self.classe:
@@ -4783,7 +4837,7 @@ class Ficha(Gtk.Window):
         for classe in ("casa",) + tuple(classes):
             botao.get_style_context().add_class(classe)
         dentro = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
-        figura = imagem_do_icone(icone, 30)
+        figura = imagem_do_icone(icone, 30, next((c for c in classes if c in COR_DA_RARIDADE), None))
         figura.set_opacity(0.30 if "vazio" in classes else 1)
         dentro.pack_start(figura, False, False, 0)
         dentro.pack_start(Gtk.Label(use_markup=True, label=f"<span size='7800'>{GLib.markup_escape_text(nome)}</span>",
@@ -4801,9 +4855,7 @@ class Ficha(Gtk.Window):
 
     def ficha_do_item(self, ident):
         espaco, nome = EQUIPAMENTOS[ident][:2]
-        tipo = TIPOS_NOMEADOS.get(TIPO_DE[ident])
-        onde = f"{ESPACOS[espaco]} ({tipo})" if tipo else ESPACOS[espaco]
-        texto = f"{nome} · {RARIDADES[raridade_de(ident)]} · {onde}\n" + efeitos(ident).replace(" · ", "\n")
+        texto = f"{' · '.join(dict.fromkeys([nome, subtipo_do_item(ident), ESPACOS[espaco]]))}\n" + efeitos(ident).replace(" · ", "\n")
         if espaco == "arma":
             estilo = estilo_da_arma(ident)
             nomes = ", ".join(f"{t} {h[0]}" for t, h in zip("QWE", HABILIDADES_DA_ARMA[estilo]))
@@ -4888,11 +4940,10 @@ class Ficha(Gtk.Window):
     def vitrine(self, ident, meus, j):
         """Uma peça à venda: o que faz, quanto custa e o que falta para levar."""
         espaco, nome, *_, preco, requisito = EQUIPAMENTOS[ident]
-        raridade = RARIDADES[raridade_de(ident)]
         falta = falta_para({"requisito": requisito}, j)
-        detalhes = [raridade, ESPACOS[espaco]] + ([falta] if falta and ident not in meus else [])
+        detalhes = list(dict.fromkeys([subtipo_do_item(ident), ESPACOS[espaco]])) + ([falta] if falta and ident not in meus else [])
         linha_ = self.linha_da_loja(
-            f"{{{ICONES[ident]}}} {nome}", " · ".join(detalhes), "{estrela} seu" if ident in meus else f"{{moeda}} {preco}",
+            f"{{{ICONES[ident]}|{raridade_de(ident)}}} {nome}", " · ".join(detalhes), "{estrela} seu" if ident in meus else f"{{moeda}} {preco}",
             ident not in meus and not falta and j["moedas"] >= preco, lambda: self.adquirir(ident))
         linha_.set_tooltip_text(self.ficha_do_item(ident))
         return linha_
