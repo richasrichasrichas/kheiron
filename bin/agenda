@@ -15,6 +15,8 @@ No item selecionado (↓ sai do campo):
   * prioridade       Delete apaga
 Alt+← → muda o dia · Ctrl+H hoje · Esc fecha.
 
+Sono e ciclo de estudo: `agenda --sono 23:30 07:00 4` anota a noite (deitou, acordou, qualidade 1-5); `agenda --ciclo` mostra
+o ciclo de estudo e a carga do dia (plena, leve ou recuperacao, conforme o sono). Metas e frentes do ciclo: ~/.local/share/agenda/estudo.json.
 Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e a cada 2h de uso;
 às 22h, se sobrar tarefa, a janela abre sozinha. Opções: --cobrar, --avisar, --barra.
 
@@ -98,6 +100,9 @@ FOLGA = 15           # minutos mínimos entre dois avisos
 SINAL_BARRA = 10     # "signal" do custom/agenda no waybar
 BANCO = os.path.expanduser("~/.local/share/agenda/agenda.db")
 GOOGLE = os.path.expanduser("~/.local/state/agenda/google.json")  # escrito pelo agenda-google
+SONO = os.path.expanduser("~/.local/share/agenda/sono.json")  # {dia que acordou: {deitou, acordou, qualidade}}
+ESTUDO = os.path.expanduser("~/.local/share/agenda/estudo.json")  # metas de sono e o ciclo de estudo (editável)
+CICLO = os.path.expanduser("~/.local/share/agenda/ciclo.json")  # {inicio, numero} do ciclo em andamento
 ORIGEM = {"aniversario": "♥", "feriado": "⚑", "google": "◇"}
 # Skills como no RuneScape: níveis 1–99 com a mesma curva de XP, e uma patente que muda
 # nos níveis 1, 10, 25, 50 e 99 (a capa).
@@ -1480,14 +1485,18 @@ def etapa_do_talento(progresso, skill, talento):
     return "aprender" if a.get("praticou") else "praticar" if a.get("estudou") else "estudar"
 
 
-def revisoes_vencidas(progresso, skill, hoje):
-    """Talentos aprendidos cuja revisão espaçada venceu, os mais atrasados primeiro."""
+def revisoes_vencidas(progresso, skill, hoje, sono=None):
+    """Talentos aprendidos cuja revisão espaçada venceu, os mais atrasados primeiro. Noite curta logo depois de
+    aprender (menos de 6 h) adianta a revisão em 1 dia."""
     d = da_skill(progresso, skill)
     vencidas = []
     for talento, dia in d["feitos"].items():
         a = d["andamento"].get(talento, {})
         ultimo = date.fromisoformat(max(dia, a.get("revisou", dia)))
         prazo = INTERVALOS_DE_REVISAO[min(a.get("revisoes", 0), len(INTERVALOS_DE_REVISAO) - 1)]
+        noite = (sono or {}).get((date.fromisoformat(dia) + timedelta(days=1)).isoformat())
+        if noite and horas_de_sono(noite) < 6:
+            prazo = max(1, prazo - 1)  # dormiu mal depois de aprender: consolidou menos, revisa antes
         atraso = (hoje - ultimo).days - prazo
         if atraso >= 0:
             vencidas.append((-atraso, talento))
@@ -1553,10 +1562,12 @@ def avancar_talento(progresso, roadmaps, skill, talento, etapa, hoje, nivel=None
     return False
 
 
-def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3, roadmaps=None, progresso=None, niveis=None):
+def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3, roadmaps=None, progresso=None, niveis=None,
+                    carga="plena", sono=None):
     """Tarefas prontas: a fraqueza do chefe, a skill parada há mais tempo e uma nunca treinada;
     o que faltar sai no sorteio. Com a árvore de talentos, a skill também pode propor revisar, estudar
-    ou praticar um talento. A mesma rolagem no mesmo dia repete o resultado."""
+    ou praticar um talento. `carga` (do sono) tira as tarefas pesadas: leve sem as difíceis, recuperacao só as fáceis.
+    A mesma rolagem no mesmo dia repete o resultado."""
     sorte = random.Random(f"gerador:{hoje.isoformat()}:{rolagem}")
     progresso = progresso if progresso is not None else {}
     ultima = {}
@@ -1581,7 +1592,7 @@ def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3, ro
                   if sem_acento(t) not in ocupados]
         if roadmaps:
             da_arvore = []
-            vencidas = revisoes_vencidas(progresso, skill, hoje)
+            vencidas = revisoes_vencidas(progresso, skill, hoje, sono)
             for talento, etapa in [(t, "revisar") for t in vencidas[:1]] + \
                     [(t, etapa_do_talento(progresso, skill, t)) for t in proximos_da_arvore(roadmaps, progresso, skill)]:
                 if etapa == "aprender" and niveis is not None and pontos_livres(
@@ -1594,6 +1605,10 @@ def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3, ro
                 livres = da_arvore[:1]  # revisão vencida passa na frente
             else:
                 livres += da_arvore
+        if carga == "recuperacao":
+            livres = [x for x in livres if x[1] == "facil"]  # pouco sono: só o leve (revisão, cartões)
+        elif carga == "leve":
+            livres = [x for x in livres if x[1] != "dificil"]
         if skill in usadas or not livres:
             continue
         titulo, dificuldade, talento, etapa, leitura = sorte.choice(livres)
@@ -3153,7 +3168,169 @@ def novidades(externos, hoje):
     return linhas
 
 
-def mensagem(eventos, hoje, externos=(), manha=False):
+PADRAO_DE_ESTUDO = {
+    "deitar": "23:00", "acordar": "07:00", "alvo_horas": 8.0,
+    # frentes do ciclo: cada bloco concluído (tarefa que começa com o nome) conta; o ciclo fecha quando todas batem a meta
+    "ciclo": [{"nome": "TCC", "blocos": 4}, {"nome": "Topografia", "blocos": 4}, {"nome": "Resistência dos Materiais", "blocos": 4}],
+}
+QUEST_DE_SONO = "Dormir bem (7h ou mais)"
+DICA_DE_CARGA = {
+    "plena": "Sono em dia: rotina completa. Conteúdo novo rende mais na primeira metade da manhã.",
+    "leve": "Sono curto: priorize prática e revisão; deixe o conteúdo novo mais pesado para outro dia.",
+    "recuperacao": "Pouco sono: hoje só revisão e cartões, sem conteúdo novo; cochilo de até 20 min antes das 15h e deite cedo.",
+}
+
+
+def ler_json(caminho, padrao):
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return padrao
+    except (OSError, ValueError):
+        os.replace(caminho, caminho + ".estragado")
+        return padrao
+
+
+def gravar_json(caminho, dados):
+    os.makedirs(os.path.dirname(caminho), mode=0o700, exist_ok=True)
+    with open(caminho + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False, indent=1)
+    os.replace(caminho + ".tmp", caminho)
+
+
+def carregar_estudo():
+    return {**PADRAO_DE_ESTUDO, **ler_json(ESTUDO, {})}
+
+
+def minutos_de(hora):
+    h, m = hora.split(":")
+    if not (h.isdigit() and m.isdigit() and 0 <= int(h) < 24 and 0 <= int(m) < 60):
+        raise ValueError(f"hora inválida: {hora}")
+    return int(h) * 60 + int(m)
+
+
+def horas_de_sono(registro):
+    """Horas entre deitar e acordar (atravessa a meia-noite)."""
+    return ((minutos_de(registro["acordou"]) - minutos_de(registro["deitou"])) % 1440) / 60
+
+
+def registrar_sono(sono, dia, deitou, acordou, qualidade=3):
+    """Anota a noite que terminou em `dia`. Devolve as horas dormidas."""
+    registro = {"deitou": deitou, "acordou": acordou, "qualidade": max(1, min(5, int(qualidade)))}
+    horas = horas_de_sono(registro)
+    sono[dia.isoformat()] = registro
+    return horas
+
+
+def divida_de_sono(sono, hoje, alvo=8.0, dias=7):
+    """Horas que faltaram, somadas nas noites registradas dos últimos `dias` dias."""
+    total = 0.0
+    for n in range(dias):
+        registro = sono.get((hoje - timedelta(days=n)).isoformat())
+        if registro:
+            total += max(0.0, alvo - horas_de_sono(registro))
+    return total
+
+
+def estado_do_sono(sono, hoje, alvo=8.0):
+    """bom, regular, ruim ou sem_registro, pela noite de hoje e pela dívida da semana."""
+    registro = sono.get(hoje.isoformat())
+    if not registro:
+        return "sem_registro"
+    horas, divida = horas_de_sono(registro), divida_de_sono(sono, hoje, alvo)
+    if horas < 6 or divida >= 10:
+        return "ruim"
+    if horas < 7 or registro["qualidade"] <= 2 or divida >= 5:
+        return "regular"
+    return "bom"
+
+
+def carga_do_dia(sono, hoje, alvo=8.0):
+    """(carga, dica): plena, leve ou recuperacao. Sem registro não muda nada."""
+    carga = {"bom": "plena", "sem_registro": "plena", "regular": "leve", "ruim": "recuperacao"}[estado_do_sono(sono, hoje, alvo)]
+    return carga, DICA_DE_CARGA[carga]
+
+
+def linha_de_sono(estudo):
+    return (f"Meta de sono: deitar às {estudo['deitar']} e acordar às {estudo['acordar']} ({estudo['alvo_horas']:g} h). "
+            "Revise uns 10 min de cartões e fique 30 min sem tela antes de deitar: o sono consolida o que você estudou.")
+
+
+def marcar_sono_na_agenda(eventos, dia, horas):
+    """Quest de saúde: dormir 7h ou mais conta como feita (e vira hábito diário). Devolve True se marcou."""
+    if horas < 7:
+        return False
+    quest = next((e for e in eventos if e["titulo"] == QUEST_DE_SONO and e.get("repete") == "dia"), None)
+    if not quest:
+        quest = {"id": uuid.uuid4().hex, "data": dia.isoformat(), "hora": "", "tipo": "tarefa", "prioridade": False,
+                 "titulo": QUEST_DE_SONO, "subeixo": "saude", "dificuldade": "facil", "atributo": "con", "repete": "dia"}
+        eventos.append(quest)
+    if recusa(quest, dia, "feito", date.today()) or estado(quest, dia) == "feito":
+        return False
+    marcar_estado(quest, dia, "feito")
+    atualizar_historico(quest, dia)
+    return True
+
+
+def anotar_sono(hoje, deitou, acordou, qualidade=3):
+    """Grava a noite, marca a quest de saúde se dormiu 7 h ou mais e devolve a mensagem."""
+    sono = ler_json(SONO, {})
+    horas = registrar_sono(sono, hoje, deitou, acordou, qualidade)
+    gravar_json(SONO, sono)
+    eventos = carregar()
+    marcou = marcar_sono_na_agenda(eventos, hoje, horas)
+    salvar(eventos)
+    return f"Sono registrado: {horas:.1f} h." + (" Quest de saúde concluída." if marcou else "")
+
+
+def ciclo_de_estudo(historico, estudo, estado_do_ciclo, hoje):
+    """Progresso do ciclo atual: quantos blocos de cada frente já foram feitos desde o início dele."""
+    inicio = estado_do_ciclo.get("inicio") or hoje.isoformat()
+    frentes = []
+    for f in estudo["ciclo"]:
+        feitos = sum(1 for r in historico if r["dia"] >= inicio and r["titulo"].startswith(f["nome"]))
+        frentes.append({"nome": f["nome"], "feitos": feitos, "meta": f["blocos"]})
+    completo = bool(frentes) and all(f["feitos"] >= f["meta"] for f in frentes)
+    pendentes_ = [f for f in frentes if f["feitos"] < f["meta"]]
+    proxima = min(pendentes_, key=lambda f: f["feitos"] / f["meta"])["nome"] if pendentes_ else None
+    return {"numero": estado_do_ciclo.get("numero", 1), "inicio": inicio, "frentes": frentes, "completo": completo,
+            "proxima": proxima}
+
+
+def fechar_ciclo(historico, estudo, hoje):
+    """Se o ciclo acabou, começa o seguinte amanhã. Devolve o aviso ou None."""
+    estado_do_ciclo = ler_json(CICLO, {})
+    c = ciclo_de_estudo(historico, estudo, estado_do_ciclo, hoje)
+    if not estado_do_ciclo.get("inicio"):
+        gravar_json(CICLO, {"inicio": hoje.isoformat(), "numero": 1})
+    if c["completo"]:
+        gravar_json(CICLO, {"inicio": (hoje + timedelta(days=1)).isoformat(), "numero": c["numero"] + 1})
+        return f"Ciclo {c['numero']} de estudo completo. O próximo começa amanhã."
+    return None
+
+
+def texto_do_ciclo(c):
+    partes = " · ".join(f"{f['nome']} {min(f['feitos'], f['meta'])}/{f['meta']}" for f in c["frentes"])
+    return f"Ciclo {c['numero']}: {partes}" + (f" → próxima frente: {c['proxima']}" if c["proxima"] else " → completo")
+
+
+def resumo_de_estudo(hoje):
+    """Linhas do ciclo e do sono para o aviso e para --ciclo."""
+    estudo, sono = carregar_estudo(), ler_json(SONO, {})
+    linhas = [texto_do_ciclo(ciclo_de_estudo(carregar_historico(), estudo, ler_json(CICLO, {}), hoje))]
+    carga, dica = carga_do_dia(sono, hoje, estudo["alvo_horas"])
+    registro = sono.get(hoje.isoformat())
+    if registro:
+        linhas.append(f"Sono: {horas_de_sono(registro):.1f} h (qualidade {registro['qualidade']}/5), "
+                      f"dívida da semana {divida_de_sono(sono, hoje, estudo['alvo_horas']):.1f} h. Carga de hoje: {carga}.")
+    else:
+        linhas.append("Sono: sem registro de hoje (agenda --sono 23:30 07:00 4).")
+    linhas.append(dica)
+    return linhas
+
+
+def mensagem(eventos, hoje, externos=(), manha=False, noite=False):
     """(título, corpo) da cobrança, ou None quando não há o que cobrar."""
     if hoje in folgas(carregar_loja()):
         aniversarios = [e for e in eventos if e.get("origem") == "aniversario"]
@@ -3169,6 +3346,12 @@ def mensagem(eventos, hoje, externos=(), manha=False):
         extras += aviso_de_pessoas(carregar_pessoas(), eventos, hoje)
         extras.append("Porta de hoje: {}. {}".format(*SALAS[porta_do_dia(hoje)]))
         extras.append("Atividade do dia: " + atividade_do_dia(hoje)["titulo"])
+        try:
+            extras += resumo_de_estudo(hoje)
+        except (OSError, ValueError, KeyError, sqlite3.Error):
+            pass  # o aviso da manhã nunca falha por causa do estudo
+    if noite:
+        extras.append(linha_de_sono(carregar_estudo()))
     if total:
         titulo = "1 tarefa esperando você" if total == 1 else f"{total} tarefas esperando você"
         linhas = [f"• {t}" for t in de_hoje] + [f"• {t} (atrasada)" for t in atrasadas]
@@ -3199,7 +3382,7 @@ def decidir(agora, memoria, eventos, travado, externos=()):
         return None, False, m  # fica para a próxima volta
     m["faixas"] = m["faixas"] + novas  # horários perdidos saem juntos, num aviso só
     m["minutos"] = 0
-    aviso = mensagem(eventos, hoje, externos, FAIXAS[0] in novas)
+    aviso = mensagem(eventos, hoje, externos, FAIXAS[0] in novas, FAIXAS[-1] in novas)
     if aviso:
         m["ultimo"] = agora.isoformat(timespec="seconds")
     abrir = (bool(aviso) and FAIXAS[-1] in novas and any(abertas(eventos, hoje))
@@ -3236,6 +3419,12 @@ def cobrar():
             solto("notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo)
     except (OSError, ValueError, sqlite3.Error) as erro:
         print(f"agenda: expedição falhou: {erro}", file=sys.stderr)
+    try:
+        fim = fechar_ciclo(carregar_historico(), carregar_estudo(), date.today())
+        if fim:
+            solto("notify-send", "-a", "Agenda", "-i", "x-office-calendar", "Ciclo de estudo", fim)
+    except (OSError, ValueError, KeyError, sqlite3.Error) as erro:
+        print(f"agenda: ciclo falhou: {erro}", file=sys.stderr)
     travado = subprocess.run(["pgrep", "-x", "hyprlock"], capture_output=True).returncode == 0
     agora = datetime.now()
     antes = memoria.get("faixas", []) if memoria.get("dia") == agora.date().isoformat() else []
@@ -3386,6 +3575,10 @@ class Janela(Gtk.ApplicationWindow):
         sorte.connect("clicked", lambda *_: self.abrir_atividade())
         cabeca.pack_end(sorte, False, False, 0)
         self.balao_atividade = Gtk.Popover(relative_to=sorte, position=Gtk.PositionType.BOTTOM)
+        lua = Gtk.Button(label="🌙 Sono", tooltip_text="Sono, ciclo de estudo e carga do dia")
+        lua.connect("clicked", lambda *_: self.abrir_sono())
+        cabeca.pack_end(lua, False, False, 0)
+        self.balao_sono = Gtk.Popover(relative_to=lua, position=Gtk.PositionType.BOTTOM)
         do_dia_placa.pack_start(cabeca, False, False, 0)
         self.lista = Gtk.ListBox(activate_on_single_click=False)
         self.lista.connect("row-activated", lambda _, r: self.mudar(r.evento, "feito"))
@@ -3583,7 +3776,9 @@ class Janela(Gtk.ApplicationWindow):
         sugestoes = sugerir_tarefas(historico, [e["titulo"] for e in do_dia(self.eventos, dia)],
                                     chefe["skill"] if chefe and not chefe["derrotado"] else None,
                                     date.today(), self.rolagem_do_gerador, roadmaps=carregar_roadmaps(),
-                                    progresso=carregar_progresso(), niveis=jogo(self.eventos, date.today())["niveis"])
+                                    progresso=carregar_progresso(), niveis=jogo(self.eventos, date.today())["niveis"],
+                                    carga=carga_do_dia(ler_json(SONO, {}), date.today(), carregar_estudo()["alvo_horas"])[0],
+                                    sono=ler_json(SONO, {}))
         for s in sugestoes:
             botao = Gtk.Button()
             texto = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -3600,6 +3795,45 @@ class Janela(Gtk.ApplicationWindow):
         self.balao.add(caixa)
         caixa.show_all()
         self.balao.popup()
+
+    def abrir_sono(self):
+        for filho in self.balao_sono.get_children():
+            self.balao_sono.remove(filho)
+        estudo, hoje = carregar_estudo(), date.today()
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=360)
+        for linha_ in resumo_de_estudo(hoje):
+            caixa.pack_start(rotulo(linha_, "apagado", wrap=True, max_width_chars=44), False, False, 0)
+        caixa.pack_start(rotulo("Anotar a noite que passou", "hora"), False, False, 4)
+        campos = Gtk.Box(spacing=6)
+        deitou = Gtk.Entry(text=estudo["deitar"], width_chars=6, tooltip_text="Hora em que deitou")
+        acordou = Gtk.Entry(text=estudo["acordar"], width_chars=6, tooltip_text="Hora em que acordou")
+        nota = Gtk.SpinButton.new_with_range(1, 5, 1)
+        nota.set_value(3)
+        nota.set_tooltip_text("Qualidade do sono, de 1 a 5")
+        for w in (rotulo("deitou", "apagado"), deitou, rotulo("acordou", "apagado"), acordou, rotulo("nota", "apagado"), nota):
+            campos.pack_start(w, False, False, 0)
+        caixa.pack_start(campos, False, False, 0)
+        recado_ = rotulo("", "apagado", wrap=True, max_width_chars=44)
+
+        def registrar(*_):
+            try:
+                texto = anotar_sono(hoje, deitou.get_text().strip(), acordou.get_text().strip(), nota.get_value_as_int())
+            except ValueError as erro:
+                recado_.set_text(str(erro))
+                return
+            self.eventos = carregar()
+            self.atualizar()
+            self.abrir_sono()
+            self.balao_sono.get_children()[0].pack_start(rotulo(texto, "hora"), False, False, 0)
+            self.balao_sono.show_all()
+
+        botao = Gtk.Button(label="Registrar")
+        botao.connect("clicked", registrar)
+        caixa.pack_start(botao, False, False, 0)
+        caixa.pack_start(recado_, False, False, 0)
+        self.balao_sono.add(caixa)
+        caixa.show_all()
+        self.balao_sono.popup()
 
     def abrir_atividade(self):
         for filho in self.balao_atividade.get_children():
@@ -5624,6 +5858,15 @@ if __name__ == "__main__":
     if "--atividade" in sys.argv:
         x = atividade_do_dia(date.today())
         print(("[séria] " if x["seria"] else "[leve] ") + x["titulo"])
+        sys.exit()
+    if "--sono" in sys.argv:
+        resto = sys.argv[sys.argv.index("--sono") + 1:]
+        if len(resto) < 2:
+            sys.exit("uso: agenda --sono HORA_DE_DEITAR HORA_DE_ACORDAR [qualidade 1-5]  (ex.: --sono 23:30 07:00 4)")
+        print(anotar_sono(date.today(), resto[0], resto[1], resto[2] if len(resto) > 2 else 3))
+        sys.exit()
+    if "--ciclo" in sys.argv:
+        print("\n".join(resumo_de_estudo(date.today())))
         sys.exit()
     if "--numeros" in sys.argv:
         registrar(carregar())

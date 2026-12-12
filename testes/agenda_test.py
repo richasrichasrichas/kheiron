@@ -1127,6 +1127,93 @@ class PontosDeTalento(unittest.TestCase):
             self.assertEqual(achou, esperado, nivel)
 
 
+class SonoECiclo(unittest.TestCase):
+    def sono(self, **horas):
+        """{dia: horas dormidas} -> registros que terminam em HOJE - n."""
+        s = {}
+        for n, h in horas.items():
+            a.registrar_sono(s, HOJE - timedelta(days=int(n[1:])), "23:00", f"{int(23 + h) % 24:02d}:{int((h % 1) * 60):02d}", 4)
+        return s
+
+    def test_horas_atravessam_a_meia_noite_e_validam(self):
+        self.assertEqual(a.horas_de_sono({"deitou": "23:30", "acordou": "07:00"}), 7.5)
+        with self.assertRaises(ValueError):
+            a.registrar_sono({}, HOJE, "25:00", "07:00")
+
+    def test_estado_e_carga_do_sono(self):
+        self.assertEqual(a.estado_do_sono({}, HOJE), "sem_registro")
+        self.assertEqual(a.carga_do_dia({}, HOJE)[0], "plena")
+        for horas, estado_, carga in ((8, "bom", "plena"), (6.5, "regular", "leve"), (5, "ruim", "recuperacao")):
+            s = self.sono(d0=horas)
+            self.assertEqual(a.estado_do_sono(s, HOJE), estado_, horas)
+            self.assertEqual(a.carga_do_dia(s, HOJE)[0], carga, horas)
+
+    def test_divida_da_semana_rebaixa_a_carga(self):
+        s = self.sono(d0=7.5, d1=6, d2=6, d3=6)  # hoje 7,5 h, mas dívida de 7 h
+        self.assertAlmostEqual(a.divida_de_sono(s, HOJE), 0.5 + 2 * 3)
+        self.assertEqual(a.estado_do_sono(s, HOJE), "regular")
+
+    def test_dormir_bem_vira_quest_de_saude_uma_vez(self):
+        hoje = date.today()
+        ev = []
+        self.assertFalse(a.marcar_sono_na_agenda(ev, hoje, 6.5))
+        self.assertEqual(ev, [])
+        self.assertTrue(a.marcar_sono_na_agenda(ev, hoje, 7.5))
+        self.assertEqual((ev[0]["titulo"], ev[0]["subeixo"], ev[0]["repete"]), (a.QUEST_DE_SONO, "saude", "dia"))
+        self.assertEqual(a.estado(ev[0], hoje), "feito")
+        self.assertFalse(a.marcar_sono_na_agenda(ev, hoje, 8))  # já marcada
+        self.assertEqual(len(ev), 1)
+
+    def feitos(self, **blocos):
+        return [{"dia": "2026-12-10", "titulo": f"{nome}: bloco {n}"} for nome, q in blocos.items() for n in range(q)]
+
+    def test_ciclo_aponta_a_frente_mais_atrasada_e_fecha(self):
+        estudo = {"ciclo": [{"nome": "TCC", "blocos": 2}, {"nome": "Topografia", "blocos": 2}]}
+        c = a.ciclo_de_estudo(self.feitos(TCC=2, Topografia=1), estudo, {"inicio": "2026-12-08", "numero": 3}, HOJE)
+        self.assertEqual((c["numero"], c["proxima"], c["completo"]), (3, "Topografia", False))
+        self.assertIn("Topografia 1/2", a.texto_do_ciclo(c))
+        c = a.ciclo_de_estudo(self.feitos(TCC=2, Topografia=2), estudo, {"inicio": "2026-12-08"}, HOJE)
+        self.assertTrue(c["completo"])
+        antes = a.ciclo_de_estudo(self.feitos(TCC=2), estudo, {"inicio": "2026-12-11"}, HOJE)  # feitos antes do início não contam
+        self.assertEqual(antes["frentes"][0]["feitos"], 0)
+
+    def test_fechar_ciclo_abre_o_proximo_amanha(self):
+        estudo = {"ciclo": [{"nome": "TCC", "blocos": 1}]}
+        caminho = os.path.join(CASA, "ciclo-teste.json")
+        with mock.patch.object(a, "CICLO", caminho):
+            self.assertIsNone(a.fechar_ciclo([], estudo, HOJE))
+            self.assertEqual(a.ler_json(caminho, {})["numero"], 1)
+            aviso = a.fechar_ciclo([{"dia": HOJE.isoformat(), "titulo": "TCC: x"}], estudo, HOJE)
+            self.assertIn("Ciclo 1", aviso)
+            self.assertEqual(a.ler_json(caminho, {}), {"inicio": (HOJE + timedelta(days=1)).isoformat(), "numero": 2})
+
+    def test_noite_curta_depois_de_aprender_adianta_a_revisao(self):
+        prog = {"redes": {"feitos": {"Modelo OSI": HOJE.isoformat()}, "meus": [], "link": ""}}
+        amanha = HOJE + timedelta(days=1)
+        self.assertEqual(a.revisoes_vencidas(prog, "redes", amanha), ["Modelo OSI"])  # prazo de 1 dia
+        prog["redes"]["andamento"] = {"Modelo OSI": {"revisoes": 1}}  # agora o prazo é 3 dias
+        self.assertEqual(a.revisoes_vencidas(prog, "redes", HOJE + timedelta(days=2)), [])
+        mal = {(HOJE + timedelta(days=1)).isoformat(): {"deitou": "01:00", "acordou": "06:00", "qualidade": 2}}
+        self.assertEqual(a.revisoes_vencidas(prog, "redes", HOJE + timedelta(days=2), mal), ["Modelo OSI"])
+
+    def test_carga_tira_as_tarefas_pesadas_das_sugestoes(self):
+        prog = {"redes": {"feitos": {}, "meus": [], "link": "", "andamento": {"Modelo OSI": {"estudou": "2026-12-01"}}}}
+        titulos = {}
+        for carga in ("plena", "leve", "recuperacao"):
+            titulos[carga] = [x for r in range(60) for x in a.sugerir_tarefas(
+                [], [], None, HOJE, r, roadmaps=SugerirComArvore.ARVORE, progresso=prog, carga=carga)]
+        self.assertTrue(any(x["dificuldade"] == "dificil" for x in titulos["plena"]))
+        self.assertFalse(any(x["dificuldade"] == "dificil" for x in titulos["leve"]))
+        self.assertTrue(titulos["recuperacao"])
+        self.assertTrue(all(x["dificuldade"] == "facil" for x in titulos["recuperacao"]))
+
+    def test_resumo_traz_ciclo_sono_e_dica(self):
+        linhas = a.resumo_de_estudo(HOJE)
+        self.assertTrue(linhas[0].startswith("Ciclo 1:"))
+        self.assertIn("Sono: sem registro", linhas[1])
+        self.assertEqual(linhas[2], a.DICA_DE_CARGA["plena"])
+
+
 class AtividadeDoDia(unittest.TestCase):
     def test_uma_por_dia_e_estavel(self):
         self.assertEqual(a.atividade_do_dia(HOJE), a.atividade_do_dia(HOJE))
