@@ -5870,11 +5870,31 @@ def resumo_do_sono(hoje):
     return linhas + [dica]
 
 
+def resumo_de_ontem(eventos, hoje, sempre=True):
+    """Uma linha do dia anterior para o aviso da manhã: o que foi feito, o que ficou aberto e o que rendeu.
+    Com sempre=True devolve algo mesmo que o dia tenha passado em branco; sem, só quando houve o que contar."""
+    ontem = hoje - timedelta(days=1)
+    try:
+        feitas = [r for r in carregar_historico() if r["dia"] == ontem.isoformat()]
+    except (OSError, sqlite3.Error):
+        feitas = []
+    ficou = [e["titulo"] for e in do_dia(eventos, ontem)
+             if tipo_de(e) == "tarefa" and e.get("origem") != "aniversario" and not estado(e, ontem)]
+    if not feitas and not ficou:
+        return ["Ontem: nada registrado."] if sempre else []
+    partes = []
+    if feitas:
+        partes.append(f"{len(feitas)} concluída(s), +{sum(r['xp'] or 0 for r in feitas)} XP")
+    if ficou:
+        partes.append(f"{len(ficou)} sem solução ({ficou[0]}{'…' if len(ficou) > 1 else ''})")
+    return ["Ontem: " + "; ".join(partes) + "."]
+
+
 def mensagem(eventos, hoje, externos=(), manha=False, noite=False):
     """(título, corpo) da cobrança, ou None quando não há o que cobrar."""
     if hoje in folgas(carregar_loja()):
         aniversarios = [e for e in eventos if e.get("origem") == "aniversario"]
-        extras = novidades(list(externos) + aniversarios, hoje) if manha else []
+        extras = (novidades(list(externos) + aniversarios, hoje) + resumo_de_ontem(eventos, hoje, False)) if manha else []
         return ("Hoje é descanso", "\n".join(extras)) if extras else None
     de_hoje, atrasadas = abertas(eventos, hoje)
     total = len(de_hoje) + len(atrasadas)
@@ -5887,6 +5907,7 @@ def mensagem(eventos, hoje, externos=(), manha=False, noite=False):
         extras += aviso_de_pessoas(carregar_pessoas(), eventos, hoje)
         extras.append("Porta de hoje: {}. {}".format(*SALAS[porta_do_dia(hoje)]))
         extras.append("Atividade do dia: " + atividade_do_dia(hoje)["titulo"])
+        extras += resumo_de_ontem(eventos, hoje)
         for resumo in (resumo_do_ciclo, resumo_do_sono):
             try:
                 extras += resumo(hoje)

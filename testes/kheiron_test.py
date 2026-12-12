@@ -1675,6 +1675,14 @@ class EventoRapido(unittest.TestCase):
         titulo, corpo = a.mensagem([e], date(2026, 12, 14), manha=True)
         self.assertIn("em 4 dias: Confra da turma", corpo)
 
+    def test_aviso_da_manha_sempre_traz_algo_de_ontem(self):
+        corpo = a.mensagem([], date(2026, 12, 14), manha=True)[1]
+        self.assertIn("Ontem: nada registrado.", corpo)
+        e = {"id": "l", "data": "2026-12-13", "titulo": "Lavar a louça", "tipo": "tarefa", "repete": ""}
+        corpo = a.mensagem([e], date(2026, 12, 14), manha=True)[1]
+        self.assertIn("Ontem: 1 sem solução (Lavar a louça).", corpo)
+        self.assertNotIn("Ontem:", a.mensagem([e], date(2026, 12, 14), manha=False)[1])
+
 
 class TiersERaridades(unittest.TestCase):
     def test_tier_vem_do_degrau_e_fica_entre_1_e_10(self):
