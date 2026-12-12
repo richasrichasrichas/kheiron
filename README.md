@@ -436,3 +436,26 @@ O botão de engrenagem (Ctrl+,) agora tem três abas.
 - **Ajuda:** as regras do jogo e os atalhos, como antes.
 
 Fica em `~/.local/share/kheiron/config.json`. O tema Sépia com tudo no padrão gera exatamente o CSS original.
+
+## Modo sem travas (desligado por padrão)
+
+Em Configurações, Ajustes rápidos. Retira o teto de 30 invocações por dia e liga duas encenações de pressão psicológica:
+o "quase" falso na revelação da Gacha (um clarão de raridade maior antes de uma carta comum, e "Quase! Faltou pouco para Azul") e os
+avisos de perda (sequência em risco depois das 18h, "salvou a sequência por pouco" depois das 21h). Cada recurso liga e desliga sozinho.
+
+**Os riscos, sem enfeite:**
+- O "quase" é o truque das caça-níqueis. Em laboratório, perder por pouco ativa os mesmos circuitos cerebrais de ganhar e aumenta a
+  vontade de continuar, mesmo sendo desagradável
+  ([Clark et al., 2009, Neuron](https://pmc.ncbi.nlm.nih.gov/articles/PMC2658737)). Aqui ele é teatro: a peça já foi sorteada.
+- Sem teto, nada interrompe a sessão. Recompensa em momentos imprevisíveis é o padrão que mais faz o comportamento persistir.
+- TDAH está associado a mais risco de uso problemático de jogos.
+- O dano concreto é o jogo passar a mandar na rotina: tarefa só para ter ficha, sono e treino sacrificados.
+- Aviso de perda faz agir por medo, não por querer, e corrói a motivação própria.
+- Desligar é um clique, mas o hábito criado não desliga junto.
+
+**Como funciona a trava do próprio modo:** ligar exige marcar que leu os riscos e escrever a frase `EU ASSUMO O RISCO`. Enquanto ligado
+há uma faixa vermelha na tela principal, o contador de invocações e o gasto na Gacha ficam à vista, e a lista de sinais de alerta
+aparece na tela de desligar.
+
+**O que o modo não faz:** não existe dinheiro real no app, as chances da Gacha continuam as publicadas e o sorteio não é alterado
+(há teste que prova que a mesma semente dá as mesmas peças com o modo ligado ou desligado). Só muda a apresentação e o limite.

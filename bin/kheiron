@@ -1033,7 +1033,9 @@ button.casa.vazio { border-color: rgba(245,236,217,0.09); background-color: rgba
 # ------------------------------------------------------------------------------------------------------------------
 CONFIG = os.path.expanduser("~/.local/share/kheiron/config.json")
 CONFIG_PADRAO = {"tema": "sepia", "acento": "tema", "transparencia": 90, "texto": 100, "fonte": "Inter", "densidade": "confortavel",
-                 "pet": True, "meta_agua": 8}
+                 "pet": True, "meta_agua": 8,
+                 # modo sem travas: desligado por padrão; o interruptor geral e cada recurso são independentes
+                 "sem_travas": False, "sem_travas_desde": None, "sem_teto": True, "quase_vitoria": True, "aversao_a_perda": True}
 # tema: nome, matiz dos neutros (graus), fator de saturação dos neutros, matiz do destaque (None = o do tema sépia), textos opcionais
 TEMAS = {
     "sepia": {"nome": "Sépia", "matiz": None, "sat": 1.0, "destaque": None},
@@ -1095,7 +1097,9 @@ def normalizar_config(bruta):
         except (TypeError, ValueError):
             c[chave] = CONFIG_PADRAO[chave]
     c["texto"] = c["texto"] if c["texto"] in ESCALAS_DE_TEXTO else 100
-    c["pet"] = bool(c["pet"])
+    for chave in ("pet", "sem_travas", "sem_teto", "quase_vitoria", "aversao_a_perda"):
+        c[chave] = bool(c[chave])
+    c["sem_travas_desde"] = c["sem_travas_desde"] if isinstance(c["sem_travas_desde"], str) and c["sem_travas"] else None
     return c
 
 
@@ -1105,6 +1109,83 @@ def carregar_config():
 
 def meta_de_agua():
     return carregar_config()["meta_agua"]
+
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# Modo sem travas. Desligado por padrão. Tira o teto diário de invocações e liga duas encenações de pressão psicológica:
+# o "quase" falso na revelação da Gacha e os avisos de perda (sequência em risco). Só mexe na APRESENTAÇÃO: as chances reais
+# da Gacha e o sorteio de cada peça continuam os publicados, e o sorteio acontece antes de qualquer efeito de tela.
+# ------------------------------------------------------------------------------------------------------------------
+FRASE_DO_RISCO = "EU ASSUMO O RISCO"
+RISCOS_DO_MODO = (
+    "O \"quase\" é o truque das caça-níqueis. Em laboratório, perder por pouco ativa os mesmos circuitos cerebrais de ganhar e aumenta "
+    "a vontade de continuar, mesmo sendo desagradável (Clark et al., 2009, Neuron). Aqui o \"quase\" é teatro: a peça já foi sorteada "
+    "antes do clarão aparecer. Ele existe só para fazer você querer outra invocação.",
+    "Sem teto, nada interrompe a sessão. O dia deixa de ter fim, e cada invocação é uma recompensa que vem em momentos imprevisíveis, "
+    "o padrão que mais faz o comportamento persistir.",
+    "TDAH aparece associado a mais risco de uso problemático de jogos nos estudos que você me passou. Se esse é o seu caso, o risco "
+    "deste modo é maior para você do que para a média.",
+    "O dano concreto neste app é inverter a relação: fazer tarefa só para ter ficha, ou deixar de dormir, treinar ou fazer tarefa para "
+    "jogar. As moedas vêm de tarefas reais, então o jogo passa a mandar na sua rotina em vez de servir a ela.",
+    "Os avisos de sequência em risco usam a aversão à perda: você passa a agir por medo, não por querer. Isso corrói a motivação "
+    "própria que o resto do app tenta construir.",
+    "Desligar o modo é um clique. O hábito que ele cria não desliga junto.",
+)
+SINAIS_DE_ALERTA = ("perder hora de sono por causa do app", "abrir a Gacha sem querer, por impulso", "esconder ou minimizar quanto usa",
+                    "ansiedade quando não pode abrir", "fazer tarefa só para ganhar ficha")
+
+
+def travas(config=None):
+    """O que está liberado agora: {"teto": sem limite de invocações, "quase": quase-vitória falsa, "perda": avisos de perda}."""
+    c = normalizar_config(config if config is not None else ler_json(CONFIG, {}))
+    ligado = c["sem_travas"]
+    return {"teto": ligado and c["sem_teto"], "quase": ligado and c["quase_vitoria"], "perda": ligado and c["aversao_a_perda"]}
+
+
+def limite_de_invocacoes():
+    """Invocações por dia, ou None quando o teto foi retirado."""
+    return None if travas()["teto"] else INVOCACOES_POR_DIA
+
+
+def ligar_sem_travas(frase, agora=None):
+    """Liga o modo. Exige a frase exata (a fricção é de propósito). ValueError com a mensagem para a tela."""
+    if " ".join(str(frase).upper().split()) != FRASE_DO_RISCO:
+        raise ValueError(f"Para ligar, escreva exatamente: {FRASE_DO_RISCO}")
+    c = carregar_config()
+    c.update(sem_travas=True, sem_travas_desde=(agora or datetime.now()).isoformat(timespec="minutes"))
+    gravar_json(CONFIG, normalizar_config(c))
+
+
+def desligar_sem_travas():
+    c = carregar_config()
+    c.update(sem_travas=False, sem_travas_desde=None)
+    gravar_json(CONFIG, normalizar_config(c))
+
+
+def brilho_falso(resultados, sorte=None):
+    """Quais cartas ganham um clarão de raridade maior antes de revelar (o "quase"): {posição: raridade do clarão}. Só cartas comuns
+    (branco, rosa) e só em parte delas. É teatro: o resultado de cada carta já foi sorteado e não muda."""
+    sorte = sorte or random.SystemRandom()
+    falsos = {}
+    for n, r in enumerate(resultados):
+        if ORDEM_DA_RARIDADE.index(r["raridade"]) <= 1 and not r.get("personagem") and sorte.random() < 0.45:
+            falsos[n] = sorte.choice(("azul", "roxo"))
+    return falsos
+
+
+def aviso_de_perda(sequencia, hora, abertas, config=None):
+    """O aviso de sequência em risco (depois das 18h, com quests abertas), ou None."""
+    if not travas(config)["perda"] or sequencia < 2 or hora < 18 or abertas < 1:
+        return None
+    return f"Sua sequência de {sequencia} dias acaba à meia-noite. Faltam {abertas} quest(s)."
+
+
+def salvou_por_pouco(sequencia, hora, config=None):
+    """A frase de alívio quando a conclusão chega tarde, ou None."""
+    if not travas(config)["perda"] or sequencia < 2 or hora < 21:
+        return None
+    return "Salvou a sequência por pouco!"
 
 
 def css_do_tema(config, base_px=14.0, css=None):
@@ -6213,6 +6294,12 @@ class Janela(Gtk.ApplicationWindow):
             placar.pack_start(peca, False, False, 2)
         placar.pack_start(self.barra_xp, False, False, 5)
         placar.pack_start(janelas, False, False, 2)
+        # avisos do modo sem travas: ficam escondidos enquanto o modo está desligado
+        self.aviso_de_perda = rotulo("", "erro", wrap=True, max_width_chars=44, no_show_all=True)
+        self.aviso_sem_travas = rotulo("Modo sem travas ligado (Ctrl+, para ver os riscos e desligar)", "erro", wrap=True,
+                                       max_width_chars=44, no_show_all=True)
+        placar.pack_start(self.aviso_de_perda, False, False, 2)
+        placar.pack_start(self.aviso_sem_travas, False, False, 2)
 
         legenda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)  # glossário + instruções, acima do campo de entrada
         legenda.get_style_context().add_class("guia")
@@ -6512,6 +6599,13 @@ class Janela(Gtk.ApplicationWindow):
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
         self.sequencia.set_text(f"{{moeda}} {j['moedas']} · {{cristal}} {j['cristais']}")
         self.sequencia.set_tooltip_text("moedas (jogo) · cristais (recompensas)")
+        liberado = travas()
+        abertas = sum(1 for e in do_dia(self.todos(), date.today())
+                      if not estado(e, date.today()) and tipo_de(e) == "tarefa" and not e_rotina(e))
+        perda = aviso_de_perda(j["sequencia"], datetime.now().hour, abertas)
+        self.aviso_de_perda.set_text(perda or "")
+        self.aviso_de_perda.set_visible(bool(perda))
+        self.aviso_sem_travas.set_visible(any(liberado.values()))
         self.streak.set_text(f"{{chama}} {j['sequencia']}")
         self.streak.set_tooltip_text(f"Dias seguidos com quest: {j['sequencia']} (recorde {j['recorde']})")
         x, r = carregar_expedicao(date.today()), j["chefe"]
@@ -6645,6 +6739,9 @@ class Janela(Gtk.ApplicationWindow):
             partes.append(f"combo ×{g['combo']:g}")
         if g.get("semana"):
             partes.append("skill da semana")
+        alivio = salvou_por_pouco(jogo(self.eventos, date.today(), carregar_loja())["sequencia"], datetime.now().hour)
+        if alivio:
+            partes.append(alivio)
         texto = " · ".join(partes)
         contexto = self.ganho.get_style_context()
         if g["critico"]:
@@ -8078,6 +8175,8 @@ class Ficha(Gtk.Window):
         def concluir(resultado):
             self.resultados = resultado or []
             self.mostrados = 0  # a revelação sai uma carta por vez, como numa invocação de gacha
+            self.clarao = None
+            self.falsos = brilho_falso(self.resultados) if travas()["quase"] else {}  # só com o modo sem travas e o "quase" ligados
             for r in self.resultados:  # peça nova num espaço livre já sai vestida
                 if r.get("personagem") and not r["repetida"]:  # personagem novo vira o seu companheiro na hora
                     self.loja.setdefault("pet", {})["escolhido"] = r["personagem"]
@@ -8089,7 +8188,9 @@ class Ficha(Gtk.Window):
                 GLib.timeout_add(450, self.revelar)
 
         botoes = Gtk.Box(spacing=8)
-        restantes = INVOCACOES_POR_DIA - invocacoes_de_hoje(self.loja, hoje)
+        limite = limite_de_invocacoes()
+        feitas_hoje = invocacoes_de_hoje(self.loja, hoje)
+        restantes = 10 ** 6 if limite is None else limite - feitas_hoje
         um = botao_primario(f"Invocar ×1 · ◈ {CUSTO_DA_INVOCACAO}")
         um.set_sensitive(j["moedas"] >= CUSTO_DA_INVOCACAO and restantes >= 1)
         um.connect("clicked", lambda *_: concluir(invocar(self.loja, x, tier, j["moedas"], destaque=destaque)))
@@ -8100,9 +8201,13 @@ class Ficha(Gtk.Window):
         for b_ in (um, dez, ficha):
             botoes.pack_start(b_, False, False, 0)
         pagina.pack_start(botoes, False, False, 8)
-        pagina.pack_start(rotulo(f"Invocações de hoje: {INVOCACOES_POR_DIA - restantes} de {INVOCACOES_POR_DIA}. "
-                                 + ("A Gacha descansa até amanhã." if restantes < 1 else "O limite reinicia à meia-noite."),
-                                 "apagado"), False, False, 0)
+        if limite is None:  # sem teto: o contador fica à vista, para o número não passar despercebido
+            pagina.pack_start(rotulo(f"Invocações de hoje: {feitas_hoje} (sem teto). Gasto na Gacha até hoje: "
+                                     f"◈ {extras_da(self.loja).get('gasto_gacha', 0)}.", "erro"), False, False, 0)
+        else:
+            pagina.pack_start(rotulo(f"Invocações de hoje: {feitas_hoje} de {limite}. "
+                                     + ("A Gacha descansa até amanhã." if restantes < 1 else "O limite reinicia à meia-noite."),
+                                     "apagado"), False, False, 0)
         sem = self.loja.get("sorte", {}).get("sem_azul", 0)
         pagina.pack_start(rotulo(f"Garantia: azul ou melhor em até {max(1, GARANTIA_DE_AZUL - sem)} invocação(ões). "
                                  f"Invocações até agora: {self.loja.get('sorte', {}).get('giros', 0)}.", "apagado"),
@@ -8114,7 +8219,11 @@ class Ficha(Gtk.Window):
                               False, False, 6)
             for n, r in enumerate(resultados):
                 if n >= vistos:
-                    pagina.pack_start(rotulo("?   ?   ?", "titulo", halign=Gtk.Align.CENTER), False, False, 2)
+                    if n == vistos and getattr(self, "clarao", None):
+                        pagina.pack_start(self.linha_da_loja("*   ?   *", "", "", False, lambda: None, raridade=self.clarao),
+                                          False, False, 2)
+                    else:
+                        pagina.pack_start(rotulo("?   ?   ?", "titulo", halign=Gtk.Align.CENTER), False, False, 2)
                 elif r.get("personagem"):
                     nome_, _, _, _, _, _, _, _, ficha_ = PERSONAGENS[r["personagem"]]
                     pagina.pack_start(self.linha_da_loja(
@@ -8125,12 +8234,16 @@ class Ficha(Gtk.Window):
                 elif r["repetida"]:
                     pagina.pack_start(rotulo(f"{RARIDADES[r['raridade']]}: repetida, +{r['cristais']} cristais", "apagado"),
                                       False, False, 0)
+                    if n in getattr(self, "falsos", {}):
+                        pagina.pack_start(rotulo(f"Quase! Faltou pouco para {RARIDADES[self.falsos[n]]}.", "hora"), False, False, 0)
                 else:
                     pagina.pack_start(self.linha_da_loja(
                         EQUIPAMENTOS[r["ident"]][1] + ("  (destaque!)" if r["destaque"] else "")
                         + ("  (invocação extra!)" if r.get("extra") else ""),
                         f"{tier_do_item(r['ident'])} · {efeitos(r['ident'])}", "", False, lambda: None,
                         raridade=r["raridade"]), False, False, 2)
+                    if n in getattr(self, "falsos", {}):
+                        pagina.pack_start(rotulo(f"Quase! Faltou pouco para {RARIDADES[self.falsos[n]]}.", "hora"), False, False, 0)
         pagina.pack_start(rotulo("Suprimentos (vão para a bolsa)", "hora"), False, False, 10)
         fileira = Gtk.Box(spacing=4, halign=Gtk.Align.CENTER)
         for ident, (icone, nome, efeito, preco) in SUPRIMENTOS.items():
@@ -8146,7 +8259,15 @@ class Ficha(Gtk.Window):
         return self.dona.rolagem(pagina)
 
     def revelar(self):
-        self.mostrados = getattr(self, "mostrados", 0) + 1
+        n = getattr(self, "mostrados", 0)
+        falsos = getattr(self, "falsos", {})
+        if n in falsos and getattr(self, "clarao", None) is None:  # primeiro o clarão de uma raridade maior, depois a carta de verdade
+            self.clarao = falsos[n]
+            self.montar()
+            GLib.timeout_add(900, self.revelar)
+            return False
+        self.clarao = None
+        self.mostrados = n + 1
         self.montar()
         return self.mostrados < len(getattr(self, "resultados", []))
 
@@ -9414,7 +9535,8 @@ def invocar_ficha(loja, x, tier_maximo, sorte=None, destaque=(), dia=None):
     """Gasta 1 ficha numa invocação (com a chance de extras). None se não houver ficha."""
     extras = extras_da(loja)
     dia = dia or date.today()
-    if extras["fichas"] < 1 or invocacoes_de_hoje(loja, dia) >= INVOCACOES_POR_DIA:
+    limite = limite_de_invocacoes()
+    if extras["fichas"] < 1 or (limite is not None and invocacoes_de_hoje(loja, dia) >= limite):
         return None
     extras["fichas"] -= 1
     _contar_invocacoes(loja, dia, 1)
@@ -9435,7 +9557,8 @@ def invocar(loja, x, tier_maximo, moedas, dez=False, sorte=None, destaque=(), di
     None se o saldo não chega."""
     custo = CUSTO_DE_DEZ if dez else CUSTO_DA_INVOCACAO
     dia = dia or date.today()
-    if moedas < custo or invocacoes_de_hoje(loja, dia) + (10 if dez else 1) > INVOCACOES_POR_DIA:
+    limite = limite_de_invocacoes()
+    if moedas < custo or (limite is not None and invocacoes_de_hoje(loja, dia) + (10 if dez else 1) > limite):
         return None
     _contar_invocacoes(loja, dia, 10 if dez else 1)
     sorte = sorte or random.SystemRandom()
@@ -10901,6 +11024,80 @@ class JanelaAvulsa(Ficha):
         for w in (deitar, acordar, alvo):
             w.connect("activate", salvar_sono)
         grupo("Sono", linha_sono, botao)
+
+        # ---- modo sem travas: desligado por padrão, com os riscos escritos sem enfeite ----
+        c_ = carregar_config()
+        bloco = self.coluna("Modo sem travas")
+        recado_perigo = rotulo("", "hora", wrap=True, max_width_chars=70)
+        if not c_["sem_travas"]:
+            bloco.pack_start(rotulo("Retira o teto diário de invocações e liga os mindgames da Gacha e da sequência. Está DESLIGADO, "
+                                    "e o padrão do app é deixá-lo assim.", "apagado", wrap=True, max_width_chars=70), False, False, 2)
+            bloco.pack_start(rotulo("LEIA ANTES DE LIGAR", "erro"), False, False, 4)
+            for texto in RISCOS_DO_MODO:
+                bloco.pack_start(rotulo("• " + texto, wrap=True, max_width_chars=78), False, False, 3)
+            bloco.pack_start(rotulo("O que continua igual: não existe dinheiro real no app, as chances da Gacha são as publicadas e o "
+                                    "sorteio não é alterado. O modo muda só o que você vê e o que impede você de parar.", "apagado",
+                                    wrap=True, max_width_chars=70), False, False, 4)
+            li = Gtk.CheckButton(label="Li os riscos acima e quero ligar mesmo assim")
+            frase = Gtk.Entry(placeholder_text=f"escreva: {FRASE_DO_RISCO}", sensitive=False, width_chars=26)
+            ligar = Gtk.Button(label="Ligar o modo sem travas", sensitive=False)
+            li.connect("toggled", lambda b: (frase.set_sensitive(b.get_active()), ligar.set_sensitive(b.get_active())))
+
+            def ligar_modo(*_):
+                try:
+                    ligar_sem_travas(frase.get_text())
+                except ValueError as erro:
+                    dizer_erro(recado_perigo, str(erro))
+                    return
+                self.dona.atualizar()
+                self.montar()
+
+            ligar.connect("clicked", ligar_modo)
+            frase.connect("activate", ligar_modo)
+            linha_ligar = Gtk.Box(spacing=8)
+            linha_ligar.pack_start(frase, True, True, 0)
+            linha_ligar.pack_start(ligar, False, False, 0)
+            for w in (li, linha_ligar, recado_perigo):
+                bloco.pack_start(w, False, False, 3)
+        else:
+            desde = c_["sem_travas_desde"] or ""
+            try:
+                desde = datetime.fromisoformat(desde).strftime("%d/%m às %H:%M")
+            except ValueError:
+                pass
+            bloco.pack_start(rotulo(f"LIGADO desde {desde}. Os riscos continuam valendo enquanto estiver ligado.", "erro", wrap=True,
+                                    max_width_chars=70), False, False, 2)
+            for chave, texto in (("sem_teto", "Sem teto diário de invocações"),
+                                 ("quase_vitoria", "Quase-vitória falsa na revelação da Gacha"),
+                                 ("aversao_a_perda", "Avisos de sequência em risco e \"salvou por pouco\"")):
+                chk = Gtk.CheckButton(label=texto, active=c_[chave])
+
+                def mudar_recurso(b, chave=chave):
+                    nova = carregar_config()
+                    nova[chave] = b.get_active()
+                    gravar_json(CONFIG, normalizar_config(nova))
+                    self.dona.atualizar()
+
+                chk.connect("toggled", mudar_recurso)
+                bloco.pack_start(chk, False, False, 2)
+            hoje_ = date.today()
+            bloco.pack_start(rotulo(f"Invocações hoje: {invocacoes_de_hoje(self.loja, hoje_)} · total até agora: "
+                                    f"{self.loja.get('sorte', {}).get('giros', 0)} · gasto na Gacha: ◈ "
+                                    f"{extras_da(self.loja).get('gasto_gacha', 0)}", "apagado", wrap=True, max_width_chars=70),
+                             False, False, 4)
+            bloco.pack_start(rotulo("Sinais de que passou do ponto: " + "; ".join(SINAIS_DE_ALERTA) + ". Se reconhecer um deles, "
+                                    "desligue agora e converse com um profissional de saúde mental.", "apagado", wrap=True,
+                                    max_width_chars=70), False, False, 4)
+
+            def desligar(*_):
+                desligar_sem_travas()
+                self.dona.atualizar()
+                self.montar()
+
+            botao_desligar = botao_primario("Desligar o modo sem travas")
+            botao_desligar.connect("clicked", desligar)
+            bloco.pack_start(botao_desligar, False, False, 4)
+        caixa.pack_start(bloco, False, False, 0)
         caixa.pack_start(recado_, False, False, 0)
         return self.dona.rolagem(caixa)
 

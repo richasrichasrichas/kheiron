@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import random
 import shutil
 import sys
 import tempfile
@@ -2338,6 +2339,104 @@ class ConfiguracaoETemas(unittest.TestCase):
                     a.salvar_ajuste_de_sono(*ruim)
         finally:
             a.gravar_json(a.ESTUDO, antes or {})
+
+
+class ModoSemTravas(unittest.TestCase):
+    def setUp(self):
+        self.antes = a.ler_json(a.CONFIG, None)
+        a.gravar_json(a.CONFIG, {})
+
+    def tearDown(self):
+        a.gravar_json(a.CONFIG, self.antes or {})
+
+    def test_padrao_e_tudo_desligado(self):
+        self.assertEqual(a.travas(), {"teto": False, "quase": False, "perda": False})
+        self.assertEqual(a.limite_de_invocacoes(), a.INVOCACOES_POR_DIA)
+        self.assertFalse(a.carregar_config()["sem_travas"])
+
+    def test_ligar_exige_a_frase_exata(self):
+        for errada in ("", "sim", "eu assumo", "EU NAO ASSUMO O RISCO"):
+            with self.assertRaises(ValueError):
+                a.ligar_sem_travas(errada)
+        self.assertFalse(a.carregar_config()["sem_travas"])
+        a.ligar_sem_travas("  eu   assumo o risco ")  # maiúsculas e espaços não importam
+        c = a.carregar_config()
+        self.assertTrue(c["sem_travas"])
+        self.assertTrue(c["sem_travas_desde"])
+        self.assertEqual(a.travas(), {"teto": True, "quase": True, "perda": True})
+        self.assertIsNone(a.limite_de_invocacoes())
+
+    def test_desligar_volta_ao_padrao_e_apaga_a_data(self):
+        a.ligar_sem_travas(a.FRASE_DO_RISCO)
+        a.desligar_sem_travas()
+        c = a.carregar_config()
+        self.assertEqual((c["sem_travas"], c["sem_travas_desde"]), (False, None))
+        self.assertEqual(a.limite_de_invocacoes(), a.INVOCACOES_POR_DIA)
+
+    def test_cada_recurso_liga_e_desliga_sozinho(self):
+        a.ligar_sem_travas(a.FRASE_DO_RISCO)
+        c = a.carregar_config()
+        c.update(sem_teto=False, aversao_a_perda=False)
+        a.gravar_json(a.CONFIG, c)
+        self.assertEqual(a.travas(), {"teto": False, "quase": True, "perda": False})
+        self.assertEqual(a.limite_de_invocacoes(), a.INVOCACOES_POR_DIA)
+
+    def test_o_teto_so_cai_com_o_modo_ligado(self):
+        loja = a.carregar_loja()
+        x = a.carregar_expedicao(date(2026, 3, 1))
+        hoje = date(2026, 3, 1)
+        loja.setdefault("invocacoes", {})[hoje.isoformat()] = a.INVOCACOES_POR_DIA
+        self.assertIsNone(a.invocar(loja, x, 1, 10 ** 6, dia=hoje))  # no teto: recusa
+        a.ligar_sem_travas(a.FRASE_DO_RISCO)
+        saida = a.invocar(loja, x, 1, 10 ** 6, dia=hoje)
+        self.assertTrue(saida)  # sem teto: invoca
+        self.assertEqual(a.invocacoes_de_hoje(loja, hoje), a.INVOCACOES_POR_DIA + 1)
+
+    def test_as_chances_nao_mudam_com_o_modo_ligado(self):
+        """O sorteio acontece antes do teatro: a mesma semente dá as mesmas peças com o modo ligado ou desligado."""
+        x = a.carregar_expedicao(date(2026, 3, 1))
+        def sorteio():
+            loja = a.carregar_loja()
+            return [r["raridade"] for r in a.invocar(loja, x, 1, 10 ** 6, dez=True, sorte=random.Random(7), dia=date(2026, 3, 1))]
+        desligado = sorteio()
+        a.ligar_sem_travas(a.FRASE_DO_RISCO)
+        self.assertEqual(sorteio(), desligado)
+
+    def test_brilho_falso_so_em_cartas_comuns_e_sem_mudar_o_resultado(self):
+        resultados = [{"raridade": r} for r in ("branco", "rosa", "verde", "azul", "roxo")] * 20
+        copia = [dict(r) for r in resultados]
+        falsos = a.brilho_falso(resultados, random.Random(3))
+        self.assertEqual(resultados, copia)  # nada foi alterado
+        self.assertTrue(falsos)
+        for n, falsa in falsos.items():
+            self.assertIn(resultados[n]["raridade"], ("branco", "rosa"))
+            self.assertIn(falsa, ("azul", "roxo"))
+        self.assertEqual(a.brilho_falso([{"raridade": "roxo"}, {"raridade": "azul", "personagem": "x"}], random.Random(1)), {})
+
+    def test_avisos_de_perda_so_com_o_modo_e_na_hora_certa(self):
+        self.assertIsNone(a.aviso_de_perda(10, 20, 3))  # desligado
+        self.assertIsNone(a.salvou_por_pouco(10, 22))
+        a.ligar_sem_travas(a.FRASE_DO_RISCO)
+        self.assertIn("10 dias", a.aviso_de_perda(10, 20, 3))
+        self.assertIsNone(a.aviso_de_perda(10, 15, 3))  # cedo demais
+        self.assertIsNone(a.aviso_de_perda(10, 20, 0))  # nada aberto
+        self.assertIsNone(a.aviso_de_perda(1, 20, 3))   # sem sequência a perder
+        self.assertTrue(a.salvou_por_pouco(10, 22))
+        self.assertIsNone(a.salvou_por_pouco(10, 12))
+
+    def test_os_riscos_estao_escritos(self):
+        self.assertGreaterEqual(len(a.RISCOS_DO_MODO), 5)
+        texto = " ".join(a.RISCOS_DO_MODO)
+        for palavra in ("caça-níqueis", "teatro", "TDAH", "teto", "aversão à perda"):
+            self.assertIn(palavra, texto)
+
+    def test_config_ruim_nao_liga_o_modo(self):
+        a.gravar_json(a.CONFIG, {"sem_travas": "talvez", "sem_travas_desde": 5})
+        c = a.carregar_config()
+        self.assertTrue(c["sem_travas"])  # bool("talvez") é verdadeiro: só texto vazio desliga
+        self.assertIsNone(c["sem_travas_desde"])
+        a.gravar_json(a.CONFIG, {"sem_travas": 0})
+        self.assertFalse(a.travas()["teto"])
 
 
 class MigracaoDoNomeAntigo(unittest.TestCase):
