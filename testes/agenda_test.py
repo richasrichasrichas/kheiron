@@ -192,7 +192,8 @@ class Descanso(Base):
         ganhos = {dia(10): 1000}
         self.assertLess(a.treinar(ganhos, HOJE)[0], 1000)
         self.assertEqual(a.treinar(ganhos, HOJE, {dia(1), dia(2), dia(3)}), (1000, 0, 7))
-        self.assertEqual(a.sequencias({dia(3), dia(2)}, set(), HOJE), (0, 2))
+        self.assertEqual(a.sequencias({dia(4), dia(3)}, set(), HOJE), (0, 2))  # dois dias perdidos quebram
+        self.assertEqual(a.sequencias({dia(3), dia(2)}, set(), HOJE), (2, 2))  # um só: o escudo cobre
         self.assertEqual(a.sequencias({dia(3), dia(2)}, {dia(1)}, HOJE), (2, 2))
         self.assertEqual(a.sequencias({dia(3), dia(1)}, {dia(2)}, HOJE), (2, 2))
 
@@ -1813,6 +1814,90 @@ class InvariantesDoJogo(unittest.TestCase):
         for ident, peca in a.EQUIPAMENTOS.items():
             if a.tier_de(ident) >= 9:
                 self.assertEqual(peca[7], 0)
+
+
+class EmbalaDoJogo(unittest.TestCase):
+    """Crítico, combo, arrancada, escudo de sequência e teto de contatos."""
+
+    def test_escudo_cobre_um_dia_por_semana(self):
+        d = lambda n: HOJE - timedelta(n)
+        self.assertEqual(a.sequencias({d(5), d(4), d(2), d(1), d(0)}, set(), HOJE), (5, 5))  # 1 falta: coberta
+        # duas faltas isoladas em menos de 7 dias: a segunda quebra
+        self.assertEqual(a.sequencias({d(6), d(4), d(2), d(0)}, set(), HOJE), (1, 2))
+        # duas faltas isoladas com 7 dias entre elas: o escudo volta
+        dias = {d(n) for n in (10, 8, 7, 6, 5, 4, 3, 1, 0)}
+        self.assertEqual(a.sequencias(dias, set(), HOJE), (9, 9))
+
+    def test_combo_cresce_por_elo_e_tem_teto(self):
+        agora = datetime(2026, 12, 11, 10, 0)
+        momentos = [agora - timedelta(minutes=m) for m in (5, 12, 25)]
+        self.assertEqual(a.elos_do_combo(momentos, agora), 3)  # cada elo a menos de 20 min do seguinte
+        self.assertEqual(a.elos_do_combo([agora - timedelta(minutes=45)], agora), 0)  # longe demais: sem embalo
+        self.assertEqual(a.elos_do_combo([], agora), 0)
+        self.assertEqual(a.multiplicador_do_combo(0), 1.0)
+        self.assertEqual(a.multiplicador_do_combo(3), 1.3)
+        self.assertEqual(a.multiplicador_do_combo(99), a.COMBO_MAXIMO)
+
+    def test_critico_e_fixo_por_quest_e_dia(self):
+        self.assertEqual(a.e_critico("x", "2026-12-11"), a.e_critico("x", "2026-12-11"))
+        achados = sum(a.e_critico(f"q{n}", "2026-12-11") for n in range(2000))
+        self.assertTrue(150 < achados < 330)  # em torno de 12%
+
+    def test_conclusao_com_bonus_respeita_teto_de_criticos_e_pessoas(self):
+        agora = datetime(2026, 12, 11, 10, 0)
+        banco = a.abrir_banco()
+        with banco:
+            banco.execute("DELETE FROM historico")
+        with mock.patch.object(a, "e_critico", return_value=True):
+            ganhos = []
+            for n in range(5):
+                e = {"id": f"t{n}", "titulo": f"t{n}", "dificuldade": "facil"}
+                with banco:
+                    ganhos.append(a.inserir_no_historico(banco, e, "2026-12-11", agora + timedelta(minutes=30 * n)))
+            self.assertEqual([g["critico"] for g in ganhos], [True, True, True, False, False])
+            self.assertEqual(ganhos[0]["xp"], 20)  # sem combo (primeira) e crítico: 10 × 2
+            with banco:
+                p = a.inserir_no_historico(banco, {"id": "pessoa:1", "titulo": "m", "dificuldade": "facil"},
+                                           "2026-12-11", agora + timedelta(hours=9))
+            self.assertEqual(p["xp"], 10)  # contato de pessoa não ganha bônus
+        with banco:
+            banco.execute("DELETE FROM historico")
+        banco.close()
+
+    def test_so_o_dia_de_hoje_ganha_bonus_e_rotina_nao_rende(self):
+        banco = a.abrir_banco()
+        with banco:
+            banco.execute("DELETE FROM historico")
+            velho = a.inserir_no_historico(banco, {"id": "v", "titulo": "v", "dificuldade": "media"}, "2026-12-01",
+                                           datetime(2026, 12, 11, 10, 0))
+            rotina = a.inserir_no_historico(banco, {"id": "r", "titulo": "r", "dificuldade": "media", "rotina": True},
+                                            "2026-12-11", datetime(2026, 12, 11, 10, 0))
+            banco.execute("DELETE FROM historico")
+        banco.close()
+        self.assertEqual((velho["xp"], velho["critico"], velho["combo"]), (25, False, 1.0))
+        self.assertEqual(rotina["xp"], 0)
+
+    def test_arrancada_da_embalo_uma_vez(self):
+        agora = datetime(2026, 12, 11, 10, 0)
+        banco = a.abrir_banco()
+        with banco:
+            banco.execute("DELETE FROM historico")
+        a.ARRANCADA["ate"] = agora + timedelta(minutes=5)
+        with mock.patch.object(a, "e_critico", return_value=False), banco:
+            g1 = a.inserir_no_historico(banco, {"id": "a", "titulo": "a", "dificuldade": "facil"}, "2026-12-11", agora)
+        self.assertEqual(g1["combo"], 1.2)
+        self.assertIsNone(a.ARRANCADA["ate"])  # gasta
+        with banco:
+            banco.execute("DELETE FROM historico")
+        banco.close()
+
+    def test_contatos_com_xp_tem_teto_por_dia(self):
+        pessoas = [a.nova_pessoa(f"P{n}", "amigo", HOJE) for n in range(a.LIMITE_CONTATOS_COM_XP + 2)]
+        for p in pessoas:
+            a.registrar_contato(p, "mensagem", HOJE)
+        com_quest = [r for r in a.carregar_historico() if str(r["id"]).startswith("pessoa:") and r["dia"] == HOJE.isoformat()]
+        self.assertEqual(len(com_quest), a.LIMITE_CONTATOS_COM_XP)
+        self.assertTrue(all(HOJE.isoformat() in p["feitas"] for p in pessoas))  # o afeto soma para todos
 
 
 class AtividadeDoDia(unittest.TestCase):

@@ -213,3 +213,16 @@ testes `InvariantesDoJogo` travam o que está certo. O que ficou **em aberto** (
 - **Expedição premia constância, não volume:** 1 quest fácil por dia já avança 1 andar/dia e nunca morre; 3 por dia
   quase não muda o andar. A dificuldade só pesa no dano ao chefe.
 - Moedas podem ficar negativas se uma quest é desfeita depois de gastar (a loja só bloqueia compras novas).
+
+## Embalo (dopamina do jogo)
+
+- **Ganho na hora:** ao concluir, "+XP · +moedas · combo ×N" aparece na linha de moedas e some; a barra de XP pisca.
+- **Crítico:** 12% de chance de a quest valer o dobro, no máximo 3 por dia; o sorteio é fixo por quest e dia (desfazer e
+  refazer não rola de novo). Rotina e contatos de Pessoas não ganham bônus.
+- **Combo:** cada conclusão a menos de 20 min da anterior soma +10% (teto ×1,5). Só vale para quest do próprio dia.
+- **Começar · 5 min:** cinco minutos na tarefa selecionada; ao fim, a próxima conclusão em 30 min já entra com 2 elos de
+  combo (uma vez). Não rende XP por si só, para não virar quest.
+- **Escudo de sequência:** um único dia perdido a cada 7 dias não quebra a sequência.
+- **Teto em Pessoas:** só os 3 primeiros contatos do dia viram quest; os outros ainda somam afeto.
+- Botões em `bin/agenda`: `CRITICO_CHANCE`, `CRITICOS_POR_DIA`, `COMBO_*`, `ARRANCADA_*`, `ESCUDO_INTERVALO`,
+  `LIMITE_CONTATOS_COM_XP`.

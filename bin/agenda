@@ -898,6 +898,10 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 .streak { font-size: 22px; font-weight: 800; color: #f2c46a; }
 .mini { font-size: 13px; }
 .erro { color: #f0907e; font-weight: 600; }
+.ganho { font-size: 14px; font-weight: 700; color: #e6c88a; }
+.ganho.critico { font-size: 18px; font-weight: 800; color: #ffe08a; }
+progressbar.pulso progress { background-image: linear-gradient(to right, #e6c88a, #fff6e2); }
+.foco { font-weight: 700; }
 .secao { font-size: 13px; font-weight: 600; color: @accent; }
 expander title { color: @muted; font-size: 13px; }
 expander title:hover { color: @ink; }
@@ -1047,12 +1051,61 @@ def abrir_banco():
     return banco
 
 
-def inserir_no_historico(banco, e, dia):
-    """Congela o que a quest valia no momento em que foi concluída."""
+# Recompensa variável e embalo (a dopamina do jogo): só valem para quest concluída no próprio dia, por quem usa a agenda.
+CRITICO_CHANCE, CRITICOS_POR_DIA = 0.12, 3   # chance de a quest valer o dobro; no máximo 3 por dia
+COMBO_JANELA, COMBO_PASSO, COMBO_MAXIMO = 20, 0.10, 1.5  # minutos entre conclusões; +10% por elo; teto de ×1,5
+ARRANCADA = {"ate": None}  # preenchido pelo botão "Começar": a próxima conclusão até lá já entra com embalo
+ARRANCADA_MINUTOS, ARRANCADA_ELOS = 30, 2
+LIMITE_CONTATOS_COM_XP = 3  # contatos em Pessoas que rendem quest por dia (o resto só soma afeto)
+
+
+def e_critico(ident, dia):
+    """Sorteio fixo por quest e dia: desfazer e concluir de novo não rola o dado outra vez."""
+    return random.Random(f"critico:{ident}:{dia}").random() < CRITICO_CHANCE
+
+
+def elos_do_combo(momentos, agora):
+    """Quantas conclusões seguidas (cada uma a menos de COMBO_JANELA minutos da anterior) vêm até agora."""
+    elos, ponto = 0, agora
+    for m in sorted(momentos, reverse=True):
+        if (ponto - m).total_seconds() > COMBO_JANELA * 60:
+            break
+        elos, ponto = elos + 1, m
+    return elos
+
+
+def multiplicador_do_combo(elos):
+    return round(min(COMBO_MAXIMO, 1 + COMBO_PASSO * elos), 2)
+
+
+def bonus_de_conclusao(banco, e, dia, agora, xp, moedas):
+    """(xp, moedas, info) com crítico e combo aplicados. Rotina e quest de pessoa não ganham bônus."""
+    info = {"xp_base": xp, "critico": False, "combo": 1.0}
+    if not xp or str(e["id"]).startswith("pessoa:") or dia != agora.date().isoformat():
+        return xp, moedas, info
+    linhas = banco.execute("SELECT id, xp, dificuldade, registrado_em FROM historico WHERE dia = ?", (dia,)).fetchall()
+    momentos = [datetime.fromisoformat(r[3]) for r in linhas if r[1] and not str(r[0]).startswith("pessoa:")]
+    elos = elos_do_combo(momentos, agora)
+    if ARRANCADA["ate"] and agora <= ARRANCADA["ate"]:
+        elos += ARRANCADA_ELOS
+        ARRANCADA["ate"] = None
+    info["combo"] = multiplicador_do_combo(elos)
+    criticos = sum(1 for r in linhas if r[1] > DIFICULDADES.get(r[2], DIFICULDADES["facil"])[2])
+    info["critico"] = criticos < CRITICOS_POR_DIA and e_critico(e["id"], dia)
+    fator = info["combo"] * (2 if info["critico"] else 1)
+    return round(xp * fator), round(moedas * fator), info
+
+
+def inserir_no_historico(banco, e, dia, agora=None):
+    """Congela o que a quest valia no momento em que foi concluída. Com `agora`, entram crítico e combo; devolve o resumo."""
     xp, moedas = premio(e)
+    info = {"xp_base": xp, "critico": False, "combo": 1.0}
+    if agora is not None:
+        xp, moedas, info = bonus_de_conclusao(banco, e, dia, agora, xp, moedas)
     banco.execute("INSERT OR IGNORE INTO historico VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                   (e["id"], dia, e["titulo"], e.get("dificuldade", "facil"), e.get("subeixo"), e.get("atributo"),
-                   xp, moedas, datetime.now().isoformat(timespec="seconds")))
+                   xp, moedas, (agora or datetime.now()).isoformat(timespec="seconds")))
+    return {**info, "xp": xp, "moedas": moedas}
 
 
 def carregar_historico_como_tarefas():
@@ -1069,17 +1122,21 @@ def carregar_historico():
     return linhas
 
 
-def atualizar_historico(e, dia):
-    """Põe ou tira do histórico conforme o estado atual da quest naquele dia."""
+def atualizar_historico(e, dia, agora=None):
+    """Põe ou tira do histórico conforme o estado atual da quest naquele dia. Devolve o ganho (com bônus) ao concluir."""
     if tipo_de(e) != "tarefa" or e.get("origem") == "aniversario":
-        return
+        return None
+    ganho = None
     banco = abrir_banco()
     with banco:
         if estado(e, dia) == "feito":
-            inserir_no_historico(banco, e, dia.isoformat())
+            ja = banco.execute("SELECT 1 FROM historico WHERE id = ? AND dia = ?", (e["id"], dia.isoformat())).fetchone()
+            if not ja:
+                ganho = inserir_no_historico(banco, e, dia.isoformat(), agora)
         else:
             banco.execute("DELETE FROM historico WHERE id = ? AND dia = ?", (e["id"], dia.isoformat()))
     banco.close()
+    return ganho
 
 
 def recusa(e, dia, novo, hoje):
@@ -1864,10 +1921,25 @@ def folgas(loja):
     return {date.fromisoformat(d) for d in loja.get("descansos", [])}
 
 
+ESCUDO_INTERVALO = 7  # dias entre dois escudos: um dia perdido por semana não quebra a sequência
+
+
 def sequencias(dias, descanso, hoje):
-    """(sequência atual, recorde) de dias feitos. Descanso não conta nem quebra."""
-    def emenda(antes, depois):
-        return all(antes + timedelta(n) in descanso for n in range(1, (depois - antes).days))
+    """(sequência atual, recorde) de dias feitos. Descanso não conta nem quebra; um único dia perdido, a cada
+    ESCUDO_INTERVALO dias, é coberto pelo escudo (o dia não soma, mas a sequência continua)."""
+    escudo = [None]  # dia coberto pelo último escudo
+
+    def emenda(antes, depois, gastar=True):
+        faltas = [antes + timedelta(n) for n in range(1, (depois - antes).days)
+                  if antes + timedelta(n) not in descanso]
+        if not faltas:
+            return True
+        livre = escudo[0] is None or (faltas[0] - escudo[0]).days >= ESCUDO_INTERVALO
+        if len(faltas) == 1 and livre:
+            if gastar:
+                escudo[0] = faltas[0]
+            return True
+        return False
 
     recorde = corrida = 0
     anterior = None
@@ -1875,7 +1947,7 @@ def sequencias(dias, descanso, hoje):
         corrida = corrida + 1 if anterior and emenda(anterior, d) else 1
         recorde, anterior = max(recorde, corrida), d
     # continua viva enquanto o dia de hoje não acaba
-    viva = anterior and (anterior == hoje or emenda(anterior, hoje))
+    viva = anterior and (anterior == hoje or emenda(anterior, hoje, gastar=False))
     return (corrida if viva else 0), recorde
 
 
@@ -2406,7 +2478,9 @@ def _quest_do_contato(pessoa, dia):
     with banco:
         banco.execute("DELETE FROM historico WHERE id = ? AND dia = ?", (ident, iso))
         feitas = pessoa["feitas"].get(iso)
-        if feitas:
+        outros = banco.execute("SELECT COUNT(*) FROM historico WHERE dia = ? AND id LIKE 'pessoa:%' AND id != ?",
+                               (iso, ident)).fetchone()[0]
+        if feitas and outros < LIMITE_CONTATOS_COM_XP:
             maior = max(feitas, key=lambda a: ACOES[a][1])
             nome = dict(acoes_de(pessoa))[maior]
             inserir_no_historico(banco, {"id": ident, "titulo": f"{nome}: {pessoa['nome']}",
@@ -4756,6 +4830,10 @@ class Janela(Gtk.ApplicationWindow):
         self.barra_xp = Gtk.ProgressBar()
         self.sequencia = Fila("", "apagado")  # moedas e cristais
         self.streak = Fila("", "streak", tamanho=24)  # dias seguidos, em destaque
+        self.ganho = rotulo("", "ganho")  # o que a última conclusão rendeu: aparece e some
+        self.ganho.set_opacity(0)
+        self.fade = None
+        self.foco_fim = self.foco_tique = None
         self.rival = Fila("", "hora", wrap=True, max_width_chars=30)
         self.barra_vida = Gtk.ProgressBar(valign=Gtk.Align.CENTER)  # a vida da expedição, só a barra, curta
         self.barra_vida.set_size_request(150, -1)
@@ -4776,7 +4854,8 @@ class Janela(Gtk.ApplicationWindow):
         linha_nivel.pack_start(self.nivel, True, True, 0)
         linha_nivel.pack_end(self.andar, False, False, 0)
         linha_ganhos = Gtk.Box(spacing=8)
-        linha_ganhos.pack_start(self.sequencia, True, True, 0)
+        linha_ganhos.pack_start(self.sequencia, False, False, 0)
+        linha_ganhos.pack_start(self.ganho, True, True, 0)
         linha_ganhos.pack_end(self.streak, False, False, 0)
         linha_vida = Gtk.Box(spacing=12)  # vida da expedição e o chefe da vez, na mesma linha
         linha_vida.pack_start(self.vida, False, False, 0)
@@ -4853,6 +4932,17 @@ class Janela(Gtk.ApplicationWindow):
         self.dica = dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · F2 edita · Ctrl+G sugere", "apagado")
         dica.get_style_context().add_class("mini")
         legenda.pack_start(dica, False, False, 0)
+        self.foco = botao_de_texto("Começar · 5 min", tooltip_text="Só 5 minutos na tarefa selecionada. "
+                                   "Ao terminar, a próxima conclusão em 30 min já entra com embalo (combo).")
+        self.foco.get_style_context().add_class("foco")
+        self.foco.connect("clicked", lambda *_: self.alternar_foco())
+        self.foco_texto = rotulo("Difícil começar? Só cinco minutos.", "apagado", ellipsize=Pango.EllipsizeMode.END,
+                                 max_width_chars=38)
+        self.foco_texto.get_style_context().add_class("mini")
+        linha_foco = Gtk.Box(spacing=12)
+        linha_foco.pack_start(self.foco, False, False, 0)
+        linha_foco.pack_start(self.foco_texto, False, False, 0)
+        do_dia_placa.pack_start(linha_foco, False, False, 6)
         do_dia_placa.pack_start(legenda, False, False, 6)
         do_dia_placa.pack_start(novo, False, False, 0)
 
@@ -5104,7 +5194,7 @@ class Janela(Gtk.ApplicationWindow):
         if motivo:
             self.recado(motivo)
             return
-        antes = jogo(self.eventos, date.today())
+        antes, ganho = jogo(self.eventos, date.today()), None
         if novo == "prioridade":
             evento["prioridade"] = not evento.get("prioridade")
         elif novo == "dificuldade":
@@ -5117,15 +5207,84 @@ class Janela(Gtk.ApplicationWindow):
                 return
         else:
             marcar_estado(evento, dia, novo)
-            atualizar_historico(evento, dia)
+            ganho = atualizar_historico(evento, dia, datetime.now()) if novo == "feito" else atualizar_historico(evento, dia)
         avisos = []
         if novo == "feito" and estado(evento, dia) == "feito":
             avisos = concluir_etapa(evento, dia)
         salvar(self.eventos)
         self.atualizar()
         self.selecionar(evento["id"])
+        if ganho:
+            self.mostrar_ganho(ganho)
         for titulo, corpo in avisos + subidas(antes, jogo(self.eventos, date.today())):
             subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo])
+
+    def mostrar_ganho(self, g):
+        """O que a conclusão rendeu, em letras que aparecem e somem; a barra de XP pisca. Crítico fica maior e dourado."""
+        partes = [f"+{g['xp']} XP", f"+{g['moedas']} moedas"]
+        if g["combo"] > 1:
+            partes.append(f"combo ×{g['combo']:g}")
+        texto = " · ".join(partes)
+        contexto = self.ganho.get_style_context()
+        if g["critico"]:
+            texto = "CRÍTICO! " + texto
+            contexto.add_class("critico")
+        else:
+            contexto.remove_class("critico")
+        self.ganho.set_text(texto)
+        self.ganho.set_opacity(1)
+        if self.fade:
+            GLib.source_remove(self.fade)
+        passos = {"n": 0}
+
+        def esmaecer():
+            passos["n"] += 1
+            if passos["n"] < 30:  # 1,5 s parado
+                return True
+            self.ganho.set_opacity(max(0.0, 1 - (passos["n"] - 30) / 20))
+            if passos["n"] >= 50:
+                self.fade = None
+                return False
+            return True
+
+        self.fade = GLib.timeout_add(50, esmaecer)
+        barra = self.barra_xp.get_style_context()
+        barra.add_class("pulso")
+        GLib.timeout_add(600, lambda: barra.remove_class("pulso") and False)
+
+    def alternar_foco(self):
+        """Cinco minutos de arrancada: ao fim, a próxima conclusão em 30 min já nasce com embalo (combo)."""
+        if self.foco_fim:
+            self.parar_foco("Sem problema. Quando der, tente de novo.")
+            return
+        linha_ = self.lista.get_selected_row()
+        nome = linha_.evento["titulo"] if linha_ is not None else "qualquer tarefa"
+        self.foco_fim = datetime.now() + timedelta(minutes=5)
+        self.foco_nome = nome
+        self.foco.set_label("Parar")
+        self.tique_do_foco()
+        self.foco_tique = GLib.timeout_add_seconds(1, self.tique_do_foco)
+
+    def tique_do_foco(self):
+        resta = int((self.foco_fim - datetime.now()).total_seconds()) if self.foco_fim else 0
+        if resta <= 0:
+            self.parar_foco(None)
+            ARRANCADA["ate"] = datetime.now() + timedelta(minutes=ARRANCADA_MINUTOS)
+            self.foco_texto.set_text(f"Arrancou! Conclua algo em {ARRANCADA_MINUTOS} min: combo.")
+            subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", "Você arrancou!",
+                              f"Cinco minutos feitos. Conclua algo em {ARRANCADA_MINUTOS} min e ganhe combo."])
+            return False
+        self.foco_texto.set_text(f"{resta // 60}:{resta % 60:02d} em “{self.foco_nome[:26]}”")
+        return True
+
+    def parar_foco(self, texto):
+        self.foco_fim = None
+        if self.foco_tique:
+            GLib.source_remove(self.foco_tique)
+            self.foco_tique = None
+        self.foco.set_label("Começar · 5 min")
+        if texto:
+            self.foco_texto.set_text(texto)
 
     def recado(self, texto):
         """Mostra um aviso curto no lugar da dica, por 5 segundos."""
