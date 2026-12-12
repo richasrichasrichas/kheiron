@@ -383,7 +383,11 @@ PESSOAS = os.path.expanduser("~/.local/share/agenda/pessoas.json")
 # pontos perdidos por dia depois disso, fases a cada dois corações)
 LACOS = {"namorada": ("Namorada", 2, 12, ("Esfriando", "Distantes", "Juntos", "Apaixonados", "Alma gêmea")),
          "familia": ("Família", 7, 6, ("Afastados", "Distantes", "Próximos", "Unidos", "Porto seguro")),
-         "amigo": ("Amizade", 14, 6, ("Conhecidos", "Colegas", "Amigos", "Grandes amigos", "Irmandade"))}
+         "amigo": ("Amizade", 14, 6, ("Conhecidos", "Colegas", "Amigos", "Grandes amigos", "Irmandade")),
+         "colega": ("Colega", 21, 4, ("Estranhos", "Conhecidos", "Colegas", "Parceiros", "Aliados")),
+         "conhecido": ("Conhecido", 30, 2, ("Desconhecidos", "Rosto familiar", "Conhecidos", "Contatos", "Camaradas"))}
+# corações com que cada laço começa ao cadastrar (o resto do preset é o próprio LACOS: carência, perda por dia, fases)
+CORACOES_INICIAIS = {"namorada": 5, "familia": 5, "amigo": 3, "colega": 2, "conhecido": 1}
 CORACOES, PONTOS_DO_CORACAO = 10, 100
 # ação: (nome, pontos de afeto, dificuldade da quest que ela vale)
 ACOES = {"mensagem": ("Mensagem", 15, "facil"), "ligacao": ("Ligação", 30, "media"),
@@ -395,7 +399,8 @@ CATEGORIAS_DE_GOSTO = {"comida": ("Comida", "massa, doces"), "bebida": ("Bebida"
                        "leitura": ("Livros", "autores, gêneros"), "jogos": ("Jogos", "tabuleiro, videogame"),
                        "passeios": ("Passeios", "praia, museu"), "estilo": ("Cores e estilo", "verde, prata"),
                        "outros": ("Outros", "o que não couber acima")}
-NOME_DO_TEMPO_JUNTO = {"namorada": "Encontro", "familia": "Visita", "amigo": "Rolê"}
+NOME_DO_TEMPO_JUNTO = {"namorada": "Encontro", "familia": "Visita", "amigo": "Rolê", "colega": "Café",
+                       "conhecido": "Conversa"}
 EXPEDICAO = os.path.expanduser("~/.local/share/agenda/expedicao.json")
 # o roguelike: dano e cura aplicados quando um dia fecha (dois dias depois, quando já não dá para concluir)
 VIDA, DANO_ABERTA, DANO_FUGA, DANO_VAZIO, DANO_MAXIMO = 100, 8, 2, 10, 30
@@ -2257,6 +2262,19 @@ def salvar_pessoas(pessoas):
 def nova_pessoa(nome, laco, hoje, coracoes=5, aniversario="", gostos=""):
     return {"id": uuid.uuid4().hex, "nome": nome, "laco": laco, "aniversario": aniversario, "gostos": gostos,
             "inicio": hoje.isoformat(), "base": coracoes * PONTOS_DO_CORACAO, "feitas": {}}
+
+
+def descricao_do_laco(laco):
+    """O preset do laço em uma frase, para quem está escolhendo."""
+    nome, carencia, perda, _ = LACOS[laco]
+    return (f"{nome}: começa com {CORACOES_INICIAIS[laco]} coração(ões); esfria depois de {carencia} dias sem contato "
+            f"e perde {perda} pontos por dia.")
+
+
+def pessoas_novas(nomes, existentes):
+    """Os nomes que ainda não estão em Pessoas (sem diferenciar maiúscula nem acento)."""
+    conhecidos = {sem_acento(p["nome"]).strip().lower() for p in existentes}
+    return [n for n in nomes if sem_acento(n).strip().lower() not in conhecidos]
 
 
 def ler_aniversario(texto):
@@ -4144,6 +4162,35 @@ class Janela(Gtk.ApplicationWindow):
     def todos(self):
         return self.eventos + self.externos
 
+    def perguntar_papeis(self, nomes):
+        """Para cada nome novo: 'o que essa pessoa é pra você?'. A resposta cadastra a pessoa já com o preset do laço."""
+        cadastradas = []
+        for nome in nomes:
+            janela = Gtk.Dialog(title="Quem é essa pessoa?", transient_for=self, modal=True)
+            janela.add_button("Não cadastrar", Gtk.ResponseType.CANCEL)
+            janela.add_button("Cadastrar", Gtk.ResponseType.OK)
+            area = janela.get_content_area()
+            area.set_spacing(8)
+            area.set_border_width(14)
+            area.pack_start(rotulo(f"O que {nome} é pra você?", "titulo"), False, False, 0)
+            escolha = Gtk.ComboBoxText()
+            for chave, dados in LACOS.items():
+                escolha.append(chave, dados[0])
+            escolha.set_active_id("amigo")
+            explicacao = rotulo(descricao_do_laco("amigo"), "apagado", wrap=True, max_width_chars=48)
+            escolha.connect("changed", lambda c, e=explicacao: e.set_text(descricao_do_laco(c.get_active_id())))
+            area.pack_start(escolha, False, False, 0)
+            area.pack_start(explicacao, False, False, 0)
+            janela.show_all()
+            resposta, laco = janela.run(), escolha.get_active_id()
+            janela.destroy()
+            if resposta == Gtk.ResponseType.OK:
+                cadastradas.append(nova_pessoa(nome, laco, date.today(), CORACOES_INICIAIS[laco],
+                                               aniversario_na_agenda(self.eventos, nome)))
+        if cadastradas:
+            salvar_pessoas(carregar_pessoas() + cadastradas)
+            self.recado("Cadastrada(s) em Pessoas: " + ", ".join(p["nome"] for p in cadastradas) + ".")
+
     def abrir_novo_evento(self):
         """Marca rápido uma confraternização ou compromisso: data, hora, ocasião, quem estará lá e quanto avisar antes."""
         for filho in self.balao_evento.get_children():
@@ -4198,11 +4245,14 @@ class Janela(Gtk.ApplicationWindow):
             if not novo:
                 recado_.set_text("Dê um nome ao evento.")
                 return
+            novas = pessoas_novas(nomes_de_pessoas(outras.get_text()), carregar_pessoas())
             self.eventos.append(novo)
             salvar(self.eventos)
             self.balao_evento.popdown()
             self.ir(date.fromisoformat(novo["data"]))
             self.recado(f"Marcado: {novo['titulo']} em {novo['data'][8:]}/{novo['data'][5:7]}.")
+            if novas:  # depois de fechar o balão, para a pergunta não brigar com ele
+                GLib.idle_add(lambda: self.perguntar_papeis(novas) and False)
 
         titulo.connect("activate", marcar_)
         botao = Gtk.Button(label="Marcar")
@@ -5672,7 +5722,8 @@ class Ficha(Gtk.Window):
             caixa.pack_start(peca, False, False, 2)
         caixa.pack_start(rotulo("Corações para começar", "apagado"), False, False, 0)
         self.coracoes_iniciais = Gtk.SpinButton.new_with_range(0, CORACOES, 1)
-        self.coracoes_iniciais.set_value(5)
+        self.coracoes_iniciais.set_value(CORACOES_INICIAIS[self.laco.get_active_id()])
+        self.laco.connect("changed", lambda c: self.coracoes_iniciais.set_value(CORACOES_INICIAIS[c.get_active_id()]))
         caixa.pack_start(self.coracoes_iniciais, False, False, 2)
         salvar_ = Gtk.Button(label="Adicionar")
         salvar_.connect("clicked", lambda *_: self.gravar_pessoa())

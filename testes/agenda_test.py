@@ -1320,6 +1320,29 @@ class PlanejamentoDoDia(Base):
         self.assertEqual(a.premio(criados[0]), (0, 0))
 
 
+class PapelDaPessoa(unittest.TestCase):
+    def test_todo_laco_tem_preset_completo(self):
+        for laco in a.LACOS:
+            self.assertIn(laco, a.CORACOES_INICIAIS)
+            self.assertIn(laco, a.NOME_DO_TEMPO_JUNTO)
+            self.assertEqual(len(a.LACOS[laco][3]), 5)
+            self.assertIn(a.LACOS[laco][0], a.descricao_do_laco(laco))
+        carencia = [a.LACOS[l][1] for l in ("namorada", "familia", "amigo", "colega", "conhecido")]
+        self.assertEqual(carencia, sorted(carencia))  # quanto mais distante o papel, mais tempo sem contato aguenta
+
+    def test_pessoas_novas_ignora_acento_e_maiuscula(self):
+        existentes = [{"nome": "Cíntia"}, {"nome": "Ana"}]
+        self.assertEqual(a.pessoas_novas(["cintia", "ANA", "Bia"], existentes), ["Bia"])
+
+    def test_pessoa_cadastrada_com_o_preset(self):
+        p = a.nova_pessoa("Bia", "colega", date(2026, 12, 12), a.CORACOES_INICIAIS["colega"])
+        self.assertEqual(p["base"], 2 * a.PONTOS_DO_CORACAO)
+        hoje = date(2026, 12, 12)
+        self.assertEqual((a.fase(p, hoje), [k for k, _ in a.acoes_de(p)]),
+                         (a.LACOS["colega"][3][0], ["mensagem", "ligacao", "ajuda", "presente", "junto"]))
+        self.assertEqual(dict(a.acoes_de(p))["junto"], "Café")
+
+
 class EventoRapido(unittest.TestCase):
     def test_hora_valida(self):
         casos = {"": "", "19": "19:00", "19:30": "19:30", "19h": "19:00", "19h30": "19:30", "1930": "19:30", "7:05": "07:05",
