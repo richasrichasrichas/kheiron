@@ -1,44 +1,20 @@
 # Kheiron
 
-Agenda de tarefas com jogo para Linux (GTK 3), que também acompanha sono, treino, dieta e medidas do corpo. Tem 32 skills, 100
-conquistas e 880 exercícios na base. Os dados ficam no seu computador, em arquivos locais.
+Agenda de tarefas com jogo para Linux (GTK 3). Cada tarefa feita rende XP e sobe uma de 32 skills; o app também acompanha sono,
+treino, dieta e medidas do corpo. Seus dados ficam em arquivos no seu computador, sem conta e sem nuvem.
 
-O nome vem de Quíron (Kheiron, em grego), o centauro que treinava heróis. Começou como lista de tarefas e virou o lugar onde eu
-cuido do que importa: estudar, dormir, treinar, comer e ver as pessoas de quem gosto, tudo numa janela só, em sépia.
+O nome vem de Quíron (Kheiron, em grego), o centauro que treinava heróis. Comecei porque lista de tarefas pura nunca funcionou
+comigo: o que funciona é ver a coisa andar. Então o jogo só premia o que eu realmente fiz.
 
-Lista de tarefas pura nunca funcionou comigo. O que funciona é ver a coisa andar. Por isso cada tarefa
-concluída rende XP, sobe uma skill, enche uma barra, às vezes dá um golpe crítico. É um jogo, mas o jogo só premia o que eu
-realmente fiz.
+## O que tem
 
-> **Vinha de "agenda".** Até 2026-12-12 este programa se chamava `agenda`. Na primeira execução o Kheiron renomeia as pastas de
-> dados antigas (sem copiar nem apagar nada) e deixa o nome antigo como atalho. O comando `agenda` continua funcionando.
-
-## O que tem aqui
-
-**O dia**
-- Tarefas com dificuldade, skill e atributo (`!m !d !e`, `#redes`, `@int`), eventos, hábitos diários com sequência e o botão que
-  sugere o que fazer agora.
-- Um aviso às 8h, 12h, 18h e 22h, para a agenda me cobrar em vez de esperar eu lembrar dela.
-- Leitura (só leitura) do Google Agenda: aniversários, feriados, compromissos.
-
-**O jogo**
-- 32 skills no estilo RuneScape, de 1 a 99, com árvores de talentos para estudar, praticar e revisar.
-- Ficha com seis atributos, equipamento, chefes, expedição, conquistas, passe de temporada e um gacha com companheiros e
-  personagens. Moedas e fichas só vêm de tarefas feitas, e há um teto diário de invocações. Isso é de propósito (veja
-  "Recompensa com base em pesquisa").
-- Elo geral: a sua posição, de Ferro a Mestre, comparada com a média mundial de sono e de atividade física.
-
-**O corpo**
-- **Sono:** dívida da semana, carga do dia e a noite anotada em segundos.
-- **Treino:** aeróbico com ritmo e FC, e força com volume, carga máxima, 1RM estimado, recordes e sugestão de carga. Há uma base de
-  880 exercícios e modelos para não digitar o mesmo treino toda vez.
-- **Dieta:** a tabela TACO, com calorias e macros.
-- **Corpo:** todas as medidas de antropometria, composição corporal, gasto calórico estimado pela fórmula e, com o tempo, o
-  gasto real medido pelo seu peso e pelo que você comeu.
-
-**As pessoas**
-- Um "dating sim" de gente real: namorada, família e amigos têm corações que sobem quando eu registro contato e caem quando eu
-  sumo. Perfil com aniversário, gostos e ideias de presente.
+- **O dia:** tarefas com dificuldade e skill (`estudar cálculo !m #matemática @int`), eventos, hábitos com sequência, e um botão
+  que escolhe o que fazer agora quando você trava. Avisos às 8h, 12h, 18h e 22h, com um resumo de ontem pela manhã.
+- **O jogo:** ficha, atributos, chefes, expedição, conquistas, passe, um gacha de companheiros e um bichinho no canto. Moedas só
+  vêm de tarefas feitas.
+- **O corpo:** sono, treino (880 exercícios e modelos salvos), dieta (tabela TACO) e antropometria com gasto calórico real.
+- **As pessoas:** corações que sobem quando você registra contato e caem quando some. Aniversários e ideias de presente.
+- **Seu jeito:** seis temas, cor de destaque, tamanho de texto, tudo em Configurações (Ctrl+,).
 
 ## Instalar
 
@@ -47,415 +23,38 @@ git clone git@github.com:richasrichasrichas/kheiron.git ~/kheiron
 ~/kheiron/instalar.sh
 ```
 
-O script cria os comandos `kheiron` e `kheiron-google` em `~/.local/bin` e liga os timers de cobrança e de sincronização com o
-Google. Pode rodar de novo quando quiser, sem estragar nada. Precisa de Python 3 com GTK 3 (`python-gobject`). O atalho que eu
-uso é Super+A no Hyprland.
+Precisa de Python 3 com GTK 3 (`python-gobject`). O script cria os comandos `kheiron` e `kheiron-google` e liga os timers de
+aviso e de sincronização com o Google Agenda. Pode rodar de novo sem estragar nada. Para desligar os avisos:
+`systemctl --user disable --now kheiron-cobranca.timer`.
 
-Os seus dados ficam fora do repositório, em `~/.local/share/kheiron/`, com backup diário em
-`~/.local/share/kheiron-backups/`. Para desligar os avisos: `systemctl --user disable --now kheiron-cobranca.timer`.
+Os dados ficam em `~/.local/share/kheiron/`, com backup diário em `~/.local/share/kheiron-backups/`.
 
-## Primeiros passos
+## Começando
 
-1. Abra o Kheiron e escreva uma tarefa: `estudar cálculo !m #matemática @int`.
-2. Conclua. Veja o XP entrar, a skill subir e o placar mexer.
-3. Aperte Ctrl+F para ver a ficha, Ctrl+B para os hábitos, Ctrl+T para o treino e Ctrl+M para o corpo.
-4. Se travar, o botão de dado (Ctrl+G) escolhe uma tarefa por você.
+1. Abra o Kheiron e escreva uma tarefa. 2. Conclua e veja o XP entrar. 3. Ctrl+F abre a ficha, Ctrl+B os hábitos, Ctrl+T o treino,
+Ctrl+M o corpo. Cada tela tem uma explicação curta na aba Ajuda.
 
-Na aba Ajuda de dentro do app, cada tela tem uma explicação curta.
+## Fora do PC
 
-## Para quem for mexer no código
+Sou eu quem hospeda. A ideia é uma página leve servida pelo próprio PC e acessada pelo celular por uma rede privada
+(Tailscale), sem nuvem de terceiros e sem abrir porta no roteador. Ainda não existe; quando existir, o passo a passo entra aqui.
+Limite já sabido: com o PC desligado, a página não abre.
 
-É um arquivo só, `bin/kheiron`, em Python com GTK 3. Os testes rodam sem tocar nos seus dados reais:
+## Sobre vício
+
+O jogo é feito para envolver, e quem tem TDAH corre mais risco de uso problemático de jogos. Por isso não há ranking contra outras
+pessoas, nem punição por noite mal dormida, e as medidas do corpo não rendem recompensa. Existe um **Modo sem travas**, desligado
+por padrão, que tira o teto diário e liga "quase ganhou" falso e avisos de perda. Ele exige ler os riscos e digitar uma frase, e
+eu não recomendo ligar. Detalhes na [referência](docs/referencia.md#modo-sem-travas-desligado-por-padrão).
+
+## Para mexer no código
+
+Um arquivo só, `bin/kheiron`. Os testes não tocam nos seus dados:
 
 ```sh
 python3 testes/kheiron_test.py
 ```
 
-`icones/gerar.py` desenha todos os ícones em SVG, e `dados/` guarda a tabela TACO e a base de exercícios (Free Exercise DB,
-domínio público).
-
-## Vício e travas de segurança
-
-Eu quis que o jogo fosse tão envolvente quanto um jogo de verdade. Também li os estudos sobre isso: pessoas com TDAH têm mais
-risco de uso problemático de jogos. Então as travas existem. Não há rankings contra outras pessoas, nem "quase ganhou" fabricado,
-nem punição por uma noite mal dormida, e as medidas do corpo não rendem recompensa por resultado. O que vicia aqui é fazer as
-coisas.
-
----
-
-# Referência
-
-O resto deste arquivo é o manual por assunto, para consultar quando precisar.
-
-## Uso, em detalhe
-
-`bin/kheiron` (Super+A no Hyprland). O timer `kheiron-cobranca` avisa às 8h, 12h, 18h e 22h e a cada 2h de uso,
-e às 22h abre a janela se sobrar tarefa. Para desligar: `systemctl --user disable --now kheiron-cobranca.timer`.
-
-Jogo no modelo do [Dungeons and Habits](https://github.com/richasrichasrichas/dungeons-and-habits):
-`!m !d !e` define a dificuldade, `#redes` a skill, `@int` o atributo; Ctrl+F abre a ficha, Ctrl+L a loja
-(recompensas em `~/.local/share/kheiron/loja.json`).
-A ficha abre num hexágono com os seis atributos.
-32 skills treináveis (abas Skills e Estudos: exatas, natureza e humanas) no estilo RuneScape (níveis 1–99, mesma curva de XP, patentes).
-O job vem do equipamento (estilo da arma × peso
-da armadura, 36 combinações) e o nível da skill ligada a ele dá o grau.
-Skill parada há 7 dias perde 2% por dia (piso: metade do máximo).
-As conclusões ficam congeladas num histórico e só valem para hoje ou ontem; há backup diário
-em `~/.local/share/kheiron-backups/` (mesmo disco). Testes: `python3 testes/kheiron_test.py`.
-Há um seletor de skill ao lado do campo (a agenda lembra a da última tarefa igual ou adivinha pelo título) e F2 edita.
-O botão 🎲 (Ctrl+G) sugere tarefas prontas: a fraqueza do chefe, uma skill parada e uma nunca treinada.
-Aprender um talento custa **pontos de talento**: cada nível de skill alcançado dá 2 para a árvore dela, e o custo vai de 1 a 3 conforme a profundidade (opcionais custam 1; esquecer devolve). Estudar e praticar são livres; sem ponto o talento fica "pronto" (tracejado) até você poder pagar.
-Para cada skill sorteada, o 🎲 também pode propor uma etapa da árvore de talentos: **Estudar** (30 min e resumo, com a leitura do nível quando há),
-depois **Praticar** (exercício concreto da família da skill) e, passado o prazo (1, 3, 7, 21 e 45 dias), **Revisar** o que já foi aprendido.
-Concluir a tarefa avança sozinho o talento: estudar o deixa "estudando"; praticar, com as bases prontas, o marca como aprendido.
-O andamento fica em `~/.local/share/kheiron/roadmaps.json` (campo `andamento`); marcar à mão na árvore continua valendo.
-A janela Pessoas (Ctrl+R) é um dating sim de gente real: namorada, família e amigos têm corações que sobem com o
-que você registra e caem sem contato; os dados ficam em `~/.local/share/kheiron/pessoas.json`, fora do repositório.
-Clicar no nome abre o perfil: nome completo, aniversário, contatos, gostos e desgostos por categoria, observações e ideias de
-presente com link.
-Clicar numa skill abre a árvore de talentos dela (`bin/kheiron-roadmaps.json`, editável), em que cada
-conceito é base de outros. A de matemática segue as setas de github.com/talalalrawajfeh/mathematics-roadmap.
-29 skills seguem o documento "Roadmaps de Conhecimento": uma espinha de 10 níveis (0 à fronteira), com os
-tópicos como ramos, cada um desdobrado nos conceitos específicos (esses não vêm do documento), e o marco
-de domínio e a leitura no painel. Os botões de 0 a 9 pulam entre os níveis. Idiomas tem a árvore geral e a de mandarim.
-**Ciclo de estudo** (botão 🔁, `kheiron --ciclo`): conta os blocos concluídos de cada frente (tarefas que começam com o nome dela) e aponta a mais
-atrasada; quando todas batem a meta, o ciclo seguinte começa no dia seguinte. Frentes e metas: `~/.local/share/kheiron/estudo.json` (`ciclo`).
-
-**Sono** (botão 🌙, `kheiron --sono`, ou `kheiron --sono 23:30 07:00 4` para anotar a noite com a qualidade de 1 a 5): calcula a dívida da semana e a
-**carga do dia**, plena, leve (sem tarefas difíceis no 🎲) ou recuperação (só fáceis, revisão e cartões). Dormir 7 h ou mais conclui sozinha a quest
-de saúde "Dormir bem", e noite abaixo de 6 h logo depois de aprender um talento adianta a revisão dele em 1 dia. Metas: `estudo.json` (`deitar`,
-`acordar`, `alvo_horas`).
-
-O aviso das 8h traz uma linha do ciclo e as do sono, separadas; o das 22h lembra a hora de deitar.
-Dia de descanso (25 moedas) congela a ferrugem e a sequência e cala a cobrança.
-Ctrl+B abre os hábitos (quests diárias) com sequência e quadro de 30 dias.
-A loja tem catálogo, itens mágicos (descanso, poção de foco, selo; o preço sobe com o nível), relíquias e troféus por
-requisito, e mochila na aba Personagem.
-Ctrl+I: chefe a cada 5 andares; quests causam dano (dobro na skill fraca) e a vitória rende moedas.
-Ctrl+E: expedição roguelike (vida, salas, bênçãos, morte); skills e moedas sobrevivem à morte.
-Na expedição: porta sorteada por dia, habilidades de arma e peito (energia das quests), pacto semanal, mapa e diário narrado.
-100 conquistas (dentro da aba Personagem) rendem moedas e títulos equipáveis.
-Equipamento (dentro de Personagem), inspirado em Stoneshard e Battle Brothers: 13 espaços,
-famílias de arma com propriedades, itens amaldiçoados e bolsa com 2 suprimentos por expedição.
-A loja tem um mercador com 8 peças sorteadas por dia.
-A aba Ajuda explica cada tela.
-Moedas compram coisas do jogo; cristais, ganhos só com quests, compram recompensas de verdade.
-382 peças em cinco cores (branco, rosa, verde, azul e roxo, esta só de chefe), com armas para os jobs.
-Conquistas traz bestiário e enciclopédia de eventos, objetos, salas e masmorras.
-`kheiron --numeros` resume os registros; a base SQLite fica em `~/.local/share/kheiron/agenda.db`.
-
-### Google Agenda (só leitura)
-
-`bin/kheiron-google` traz aniversários, feriados e compromissos, ao ligar e a cada 30 min.
-A rotina (o que se repete toda semana ou mais) é bloqueada.
-Para conectar, uma vez:
-
-1. Em <https://console.cloud.google.com>, crie um projeto e ative a **Google Calendar API**.
-2. Em *Google Auth Platform*, preencha a identificação, público **Externo**, e **publique o app**
-   (em modo de teste o acesso vence em 7 dias).
-3. Em *Clientes*, crie um do tipo **App para computador** e baixe o JSON.
-4. `kheiron-google --entrar ~/Downloads/client_secret_*.json` e autorize no navegador
-   (no aviso de app não verificado: Avançado → continuar). Depois apague o JSON.
-
-Desconectar: `kheiron-google --sair`. Token e eventos ficam em `~/.local/state/kheiron/`, fora do git.
-
-## Ícones
-
-A agenda não usa emoji: os botões e as marcas (coração, estrela, moeda, cristal, energia…) são imagens em `icones/*.svg`, no sépia do tema,
-e cada arma, peça, escudo e suprimento tem o seu (`arma-<tipo>`, `escudo-<modelo>`, `slot-<espaço>`, `item-<suprimento>`).
-Nos textos, `{coracao}` vira a imagem (`rotulo`/`Fila`); botões só de imagem usam `botao_de_icone` e mantêm a dica ao passar o mouse.
-Para mudar ou acrescentar um ícone, edite `icones/gerar.py` e rode `python3 icones/gerar.py`.
-
-## Tiers e raridades
-
-Toda peça tem um tier de 1 a 10 (o degrau dela na família ocupa dois tiers vizinhos; a escolha é fixa por peça) e uma raridade
-sorteada uma vez, com as chances do tier: no 1 quase tudo é branco (alguns rosa e verde), no 5 predominam verde e azul com pouco
-branco e roxo médio, no 10 metade é roxa. O tier define os stats-base; a raridade multiplica golpe, defesa, cura e preço
-(×1,0 / 1,1 / 1,2 / 1,35 / 1,5). O mercador só oferece o tier que as árvores de talento já alcançaram
-(`TALENTOS_PARA_O_TIER`, soma dos talentos aprendidos). A dica do item mostra nome, raridade, tier, stats e valor de venda
-(metade do preço; ainda não há venda no jogo). Os números ficam no topo de `bin/kheiron` (`PESOS_NOS_MARCOS`, `BONUS_DA_RARIDADE`).
-
-Configurações (botão da engrenagem ou Ctrl+,) é uma janela própria; a Ajuda mudou da ficha para dentro dela.
-A Loja tem janela e botão próprios na tela inicial (Ctrl+L) e a engrenagem de Configurações fica no canto superior direito.
-
-## Balanço do dia
-
-A partir das 20h, com a agenda aberta, aparece o pop-up "Como foi o dia?" (também em Ctrl+J): humor, uma frase sobre o dia e a lista
-do que ficou de fora. Cada item tem categoria: **importante** vira uma quest difícil (no máximo 1 por dia), **relevante** uma média e
-**rotina** só uma nota sem XP. O balanço lança no máximo 3 quests por dia e ignora o que já estava feito com o mesmo título, para
-ações triviais não inflarem o XP. "Depois" adia 30 minutos e "Hoje não" dispensa até amanhã. As respostas ficam em
-`~/.local/share/kheiron/diario.json`.
-
-## Planejamento da manhã
-
-Das 6h às 20h, na primeira vez do dia que a agenda estiver aberta, aparece "Como vai ser o dia?" (também em Ctrl+J): humor, a intenção
-do dia e o que você planeja fazer. As categorias são as mesmas do balanço: **importante** (quest difícil, até 2), **relevante**
-(média) e **rotina**. A rotina entra na agenda como tarefa normal, que dá para marcar como feita, mas não rende XP, moedas nem
-cristais; o mesmo acontece com o que passar de 5 quests com XP no plano. Item com o mesmo título de algo que já está na agenda de
-hoje não duplica. "Depois" adia 30 minutos e "Hoje não" dispensa. As respostas ficam em `diario.json`, na chave `manha`.
-
-## Marcar evento rápido
-
-O botão do calendário com "+" (ao lado do botão de hoje, abaixo do calendário, ou Ctrl+N) abre um balão para marcar confraternização,
-jantar, reunião ou o que for em segundos: nome, dia (no calendário do balão), hora opcional, **quem estará lá** (as pessoas cadastradas
-em Pessoas, mais nomes soltos separados por vírgula) e a **ocasião**, que é o traje esperado: casual, business casual, social (esporte
-fino), formal ou black tie. Quanto mais formal, mais antecedência o aviso sugere (1 dia no casual, 1 semana no formal, 2 semanas no black
-tie), para dar tempo de se preparar; dá para trocar. Também há "repetir todo ano". Ocasião e pessoas aparecem ao lado do evento na lista do
-dia. Enquanto o evento estiver dentro da janela de aviso, ele aparece todo dia como "em N dias: ..." na notificação das 8h e no
-planejamento da manhã.
-
-Nomes digitados em "outras pessoas" que ainda não estão em Pessoas geram, depois de marcar, a pergunta "O que fulano é pra você?":
-namorada, família, amizade, colega ou conhecido. Cada papel é um preset (`LACOS` e `CORACOES_INICIAIS` em `bin/kheiron`): corações
-com que começa (5, 5, 3, 2, 1), dias sem contato que aguenta (2, 7, 14, 21, 30), pontos perdidos por dia e nomes das fases. A pessoa já
-é cadastrada com isso e pode ser editada na janela Pessoas, que também passou a sugerir os corações iniciais pelo papel escolhido.
-
-Cada pessoa também tem um **círculo**, de onde ela vem na sua vida: trabalho, faculdade, ensino médio, ensino fundamental, vida, família, hobby e grupos ou online. O
-círculo é separado do laço (uma colega de trabalho pode virar amiga). Dá para escolher ao cadastrar, no perfil, ou na pergunta que
-aparece para nomes novos do evento rápido. A lista de Pessoas ganhou um filtro por círculo (inclusive "sem círculo", para quem já
-estava cadastrado antes).
-
-No perfil, "Sobre" ganhou **Time do coração** e **Esporte favorito** (em Gostos e em Desgostos, para o time rival) e **Personalidade percebida**
-(um campo só, como você enxerga a pessoa), que aparece também no card da lista.
-
-## Estatísticas
-
-O botão Estatísticas fica no canto superior direito, ao lado da engrenagem das Configurações (ou Ctrl+K), e abre uma janela própria (não fica mais nas
-Configurações). Ali ficam os números que a agenda guarda, separados por categoria numa lista à esquerda: Geral,
-Quests (por dificuldade e as últimas oito semanas), Atributos, Skills, Talentos, Expedição, Loja, Pessoas, Sono, Estudos, Agenda
-e Conquistas. Tudo é calculado na hora a partir do histórico e dos arquivos em `~/.local/share/kheiron/`; nada novo é gravado.
-
-Cada categoria com séries mostra os gráficos acima dos números (cairo, no tema sépia, com o valor ao passar o mouse): XP por dia
-nos últimos 30 dias, XP por semana, quests por dificuldade, atributos, níveis das skills, talentos por skill, moedas, corações de
-cada pessoa e horas de sono por noite. Categoria sem dados não mostra gráfico vazio.
-
-### Insights
-
-Abaixo das categorias de números, a janela Estatísticas tem seis áreas que leem esses números e dizem o que fazer com eles
-(`insights()` em `bin/kheiron`): **Prioridades** (os alertas mais pesados de todas as áreas, em ordem), **Sono e energia**
-(média, regularidade do horário de deitar, e o XP do dia depois de noite boa contra noite curta), **Constância** (dia da semana e
-período do dia mais fortes, taxa de tarefas concluídas contra adiadas, ritmo desta semana contra a anterior), **Relacionamentos**
-(quem está esfriando, círculos sem contato em 30 dias, aniversários próximos), **Equilíbrio** (XP por pilar Físico, Mental,
-Espiritual e Criativo e o que está abandonado) e **Estudos e skills** (ferrugem, revisões vencidas, ciclo de estudo).
-Cada leitura só sai com dados suficientes (6 noites de sono, 7 dias com quest, 10 quests no período); antes disso a área diz
-quanto falta em vez de concluir algo sem base.
-
-## Logs de sono, treino e dieta
-
-Acima do calendário ficam os botões Hoje e Novo evento (lado a lado, com nome); abaixo dele, em uma linha só e ocupando a largura toda, Do dia, Sono, Treino e Dieta (os logs):
-
-- **Sono** (como antes): anota a noite e mostra a carga do dia.
-- **Treino** (Ctrl+T): tipo (musculação, corrida, caminhada, esporte, alongamento ou yoga, outro), minutos, intensidade de 1 a 5 e uma
-  nota. Mostra o resumo dos últimos 7 dias e há "Desfazer o último de hoje". Fica em `~/.local/share/kheiron/treino.json`.
-- **Dieta** (Ctrl+D): contador de calorias, proteína, carboidrato, gordura e fibras do dia contra metas (padrão 2000 kcal, 120 g de
-  proteína, 250 g de carbo, 65 g de gordura, 25 g de fibras; "Ajustar metas" muda). Cada refeição (café da manhã, almoço, lanche,
-  jantar, ceia) leva a descrição, os números e uma nota de 1 a 5. Sem kcal mas com macros, a agenda calcula 4/4/9 kcal por grama de
-  proteína/carbo/gordura. Também há contador de copos de água (meta 8). Fica em `~/.local/share/kheiron/dieta.json`.
-
-**Busca na TACO:** o balão da dieta tem uma busca nos 591 alimentos da Tabela Brasileira de Composição de Alimentos (TACO, 4ª edição
-ampliada e revisada, NEPA/UNICAMP, 2011; valores por 100 g, guardados em `dados/taco.json`). Escolha o alimento, ponha a quantidade
-em gramas e "Somar à refeição": a descrição e os cinco números são preenchidos (dá para somar vários alimentos na mesma refeição e
-ajustar à mão antes de registrar). A busca ignora acento e exige todas as palavras ("feijao carioca cozido"). Se o alimento não
-existe na tabela, "Criar meu alimento" cadastra o seu por 100 g (sem calorias, a agenda calcula pelos macros); ele fica em
-`~/.local/share/kheiron/alimentos.json`, aparece primeiro nas buscas e pode ser apagado. A TACO permite reprodução citando a fonte; a
-conversão para CSV usada aqui vem do repositório isaquetdiniz/taco-api (licença MIT), conferida contra valores conhecidos da tabela.
-
-Treino e Dieta têm categoria própria nas Estatísticas, com gráficos de minutos por semana, calorias por dia, macros de hoje e copos de água.
-O "Sugerir" (Ctrl+G) voltou para o canto superior direito do painel de hoje.
-
-O painel "Próximos 14 dias" (fica na coluna do calendário, abaixo dele; a ficha do personagem foi para o canto de baixo da coluna da direita) não mostra rotina: o que o planejamento marcou como rotina e o que se repete todo dia, semana ou mês (como o Anki
-e a revisão da semana). Eles seguem aparecendo no próprio dia. Repetição anual (aniversários, datas fixas) não conta como rotina e continua nos próximos.
-
-O glossário do bullet journal (os símbolos de tarefa, feita, migrada...) fica junto com as instruções de digitação, logo acima do campo de entrada
-do painel de hoje.
-
-## Revisão da lógica do jogo
-
-Feita com as lentes de sistemas, economia e QA (fronteiras, laços de realimentação, estratégias degeneradas). Os
-testes `InvariantesDoJogo` travam o que está certo. O que ficou **em aberto** (decisões de balanço, não bugs):
-
-- **Sem teto de XP por dia** para quests digitadas na hora nem para contatos em Pessoas (um clique por pessoa vale uma
-  quest, até difícil). O balanço (3) e o planejamento (5) têm teto; o resto não.
-- **Skill nível 99 (patente "Capa") é inalcançável:** a curva é exponencial (`300 · 2^(n/7)`); 100 XP/dia numa só
-  skill dá nível ~64 em 3 anos e o 99 pede ~13 milhões de XP de skill.
-- **Tiers 9 e 10 da loja não vendem nada** (só peças roxas, que caem de chefes); os talentos 100 e 130 que "liberam"
-  esses tiers não abrem nada.
-- **Expedição premia constância, não volume:** 1 quest fácil por dia já avança 1 andar/dia e nunca morre; 3 por dia
-  quase não muda o andar. A dificuldade só pesa no dano ao chefe.
-- Moedas podem ficar negativas se uma quest é desfeita depois de gastar (a loja só bloqueia compras novas).
-
-## Embalo (dopamina do jogo)
-
-- **Ganho na hora:** ao concluir, "+XP · +moedas · combo ×N" aparece na linha de moedas e some; a barra de XP pisca.
-- **Crítico:** 12% de chance de a quest valer o dobro, no máximo 3 por dia; o sorteio é fixo por quest e dia (desfazer e
-  refazer não rola de novo). Rotina e contatos de Pessoas não ganham bônus.
-- **Combo:** cada conclusão a menos de 20 min da anterior soma +10% (teto ×1,5). Só vale para quest do próprio dia.
-- **Começar · 5 min:** cinco minutos na tarefa selecionada; ao fim, a próxima conclusão em 30 min já entra com 2 elos de
-  combo (uma vez). Não rende XP por si só, para não virar quest.
-- **Escudo de sequência:** um único dia perdido a cada 7 dias não quebra a sequência.
-- **Teto em Pessoas:** só os 3 primeiros contatos do dia viram quest; os outros ainda somam afeto.
-- Botões em `bin/kheiron`: `CRITICO_CHANCE`, `CRITICOS_POR_DIA`, `COMBO_*`, `ARRANCADA_*`, `ESCUDO_INTERVALO`,
-  `LIMITE_CONTATOS_COM_XP`.
-
-## Passe, missões e Gacha (Ctrl+P)
-
-Janela "Passe e sorte" e botão "Passe" no painel (mostra quantas recompensas esperam). Tudo usa moedas, cristais e fichas
-do jogo, ganhos com quests; nada aqui mexe com dinheiro de verdade.
-
-- **Passe de temporada (mensal):** 30 degraus de 100 pontos; 1 XP = 1 ponto, missões somam. Moedas, cristais e fichas.
-- **Missões:** 3 por dia (sorteadas pela data) e 1 por semana; resgatar rende pontos de passe, e as três do dia dão ficha.
-- **Ficha do dia:** a primeira quest concluída do dia dá 1 ficha.
-- **Skill da semana:** +25% de XP nas quests dela.
-- **Gacha (a Loja, Ctrl+L):** substitui o mercador. Invocar x1 (90 moedas), x10 (810, a décima é verde ou melhor) ou usar uma ficha.
-  Raridades 55/25/13/6/1%; a peça repetida vira cristais; garantia de azul a cada 10 sem azul; 6% de invocação extra
-  de graça em cadeia (até 3); peças em destaque no dia pesam 3×. A revelação sai uma carta por vez.
-  O Tigrinho foi tirado: o que fica da ideia é o "de novo!" e a quase-vitória, sem caça-níquel nem aposta.
-- Ajustes: `PASSE_*`, `PESOS_DO_GIRO`, `CUSTO_DA_INVOCACAO`, `CHANCE_DE_EXTRA`, `GARANTIA_DE_AZUL` em `bin/kheiron`.
-
-## Companheiros (bichinho no placar)
-
-Um personagem chibi vive no placar da agenda: anda de um lado a outro, pisca, dorme de madrugada (23h às 6h), pula com
-coração quando você ganha XP e abre a troca ao clique. Oito personagens originais, no estilo de gachas de anime (olhos
-grandes, contorno, brilho e emblema de elemento, faíscas). Desbloqueio por marcos: nível, quests, sequência e chefes
-(`PETS` em `bin/kheiron`). Desenhado com Cairo, sem imagens.
-- **Waifus e husbandos:** 8 personagens humanos originais (4 waifus, 4 husbandos), só saem da Gacha. Cada invocação tem
-  0,6% de render um de 5 estrelas (Selene, Ayame, Kaien, Alba) e 2,4% de 4 estrelas (Mirai, Hana, Ryo, Noir). Garantia de 5
-  estrelas a cada 80 invocações sem um. Repetido vira 80 (4 estrelas) ou 400 (5 estrelas) cristais. O novo vira seu
-  companheiro na hora; troque clicando no bichinho. Ajustes: `CHANCE_5`, `CHANCE_4`, `GARANTIA_5`.
-- **Vínculo:** o XP que você ganha com um companheiro ativo sobe o vínculo dele (nível 1 com 40 XP, nível 10 com 2200).
-  Cada nível paga cristais, e os níveis 3, 6 e 10 pagam 1 ficha. Ele comenta o que você faz num balão de fala e, de vez em
-  quando, puxa conversa. Cada personagem tem o seu vínculo; ver na lista de troca.
-
-## Recompensa com base em pesquisa (Pavlov, autodeterminação, SHARP-G-R)
-
-- **Sinal sempre igual, na hora (condicionamento clássico):** toda quest concluída toca o mesmo som curto (o crítico, um
-  arpejo mais alto), junto do ganho na tela e do pulo do companheiro. Dá para desligar no Passe.
-- **Autonomia, competência e vínculo (teoria da autodeterminação):** bênção do dia que você escolhe (foco, sorte ou ouro),
-  progresso sempre visível (passe, vínculo, barra de XP) e o companheiro que reage a você.
-- **Fim do dia (segurança por desenho):** o SHARP-G-R lista "sem ponto final" e login repetido como fatores de risco. Por isso há
-  "Dia completo" ao resgatar as 3 missões e um teto de 30 invocações por dia (`INVOCACOES_POR_DIA`).
-
-## Elo geral (comparado com a média mundial)
-
-O elo é **um só e geral**: a média dos percentis dos seus indicadores frente à população mundial. Hoje entram:
-- **Sono** (média de 14 dias, precisa de 3 noites): percentil numa curva normal de média 7,2 h e desvio 1,1 h.
-- **Atividade** (semana, padrão OMS, precisa de algum treino nos últimos 28 dias): 31,3% do mundo fica abaixo de 150 min;
-  acima disso o percentil sobe por um modelo exponencial (350 min já passa de 74%; 600, de 93%). É suposição de modelagem.
-
-O percentil vira o elo: Ferro até 20%, Bronze 40%, Prata 60%, Ouro 75%, Platina 88%, Diamante 96%, Mestre acima disso. Cada elo
-tem 4 divisões (IV a I) e o PDL é o avanço dentro da divisão. O elo sobe e desce com os seus dados recentes.
-- **Promoção:** chegar pela primeira vez a uma divisão nova paga cristais; a um elo novo paga mais cristais e fichas. Cair e
-  voltar não paga de novo (guarda o máximo).
-- **Partida da noite:** ao registrar o sono, vitória (deitou na janela do seu elo e dormiu 7 h ou mais), empate ou derrota. A
-  janela aperta com o elo (Ferro 60 min ... Mestre 5) e a vitória paga mais (10 moedas no Ferro, +6 por elo).
-- Para somar um indicador novo, acrescente-o em `indicadores()` com um percentil mundial e uma fonte.
-
-## Comparativo com populações de referência (Estatísticas, categoria "Comparativo")
-
-Compara o seu sono (média de 14 dias) e a sua atividade da semana com médias publicadas; não existe ranking de pessoas reais.
-- **Mundo (sono):** média de 7,2 h, desvio de 1,1 h. Fonte: pesquisa em 20 países (Japão 6h18, França 7h52, média cerca de 7h15).
-- **Atletas de elite:** 6,07 h medido por actigrafia (diziam dormir 7h16).
-- **Militares em serviço:** 5,68 h em média (Rangers 5h24 e 4h12 em campo), de revisões sistemáticas do sono militar.
-- **Atividade:** meta da OMS de 150 min por semana; 31,3% dos adultos do mundo não chegam a ela (Lancet Global Health, 2022).
-  Treino moderado (intensidade 2 e 3) vale 1 min, vigoroso (4 e 5) vale 2, leve não conta.
-- O percentil usa uma curva normal em volta da média (aproximação). As populações diferem em idade, rotina e método de medição.
-  Os valores estão em `POPULACOES_DE_SONO`; troque se achar fontes melhores.
-
-## Composição corporal (botão Corpo, Ctrl+M)
-
-Registra peso, percentual de gordura e cintura (vírgula decimal vale; o do dia pode ser corrigido ou apagado) e o perfil (altura e
-peso-meta). Dados em `~/.local/share/kheiron/corpo.json`.
-- **Tendência:** média móvel exponencial do peso (cada pesagem puxa 10%), que alisa a oscilação de água e sal; variação em 7, 30 e 90 dias.
-- **Leituras:** IMC (faixa de referência da OMS, com o aviso de que não distingue músculo de gordura), massa gorda e magra, razão
-  cintura/altura (referência de 0,50) e, com meta, o tempo estimado no ritmo dos últimos 30 dias.
-- **Aviso de cuidado:** se a tendência cai mais de 1% do peso por semana há 4 semanas, sugere conversar com médico ou nutricionista.
-- Aparece em Estatísticas (categoria "Corpo", com o gráfico da tendência).
-- **Não entra no elo geral nem paga recompensa por resultado:** premiar o número da balança empurra para restrição e culpa.
-  Quem quiser pode somar como indicador em `indicadores()`, sabendo disso.
-
-## Treino: aeróbico e força (botão Treino, Ctrl+T)
-
-Janela com a leitura da semana à esquerda e, à direita, duas abas de registro com campos e pré-visualização próprios. Os dados
-continuam em `treino.json` (sessões antigas seguem valendo).
-- **Aeróbico** (corrida, caminhada, ciclismo, natação): distância, minutos, esforço de 1 a 5 e FC média opcional. Calcula o ritmo no
-  formato do esporte (min/km, km/h ou min/100 m), a maior distância e o melhor ritmo (sessões de 3 km ou mais), e avisa quando
-  a distância da semana passa de 10% sobre a anterior.
-- **Força** (musculação, calistenia): um exercício por linha, no formato `Supino 80kg 8x3` (carga, repetições x séries) ou
-  `Barra fixa 8x4` (peso do corpo). Conta **volume** (carga x repetições x séries), **séries**, **repetições**, **carga máxima**
-  (a mais pesada já levantada em cada exercício), **1RM estimado** (Epley, até 12 repetições), séries por **grupo muscular** na
-  semana (faixa produtiva de 10 a 20), **recordes** de 1RM com aviso na hora e a **próxima carga sugerida** (sobe 2,5 kg quando
-  as repetições chegam a 10 ou mais; senão, uma repetição a mais).
-- **Carga de treino** (minutos x esforço, das duas modalidades): razão entre a semana e a média de 28 dias. Acima de 1,5 avisa
-  para segurar; abaixo de 0,8 avisa que ficou abaixo do seu normal. A meta de força é 2 dias por semana (OMS).
-- Estatísticas, categoria "Treino": totais de cada modalidade, os 6 exercícios com mais volume e gráficos semanais de distância e volume.
-
-## Base de exercícios
-
-`dados/exercicios.json`: 880 exercícios do [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) (domínio público, Unlicense),
-reduzidos a nome (em inglês), músculo principal, equipamento, nível, categoria e músculos secundários. Sem instruções nem imagens.
-- Na aba Força do Treino, a busca aceita inglês (`squat`) e português (`supino`, `agachamento`, `remada`, `barra fixa`... pelos
-  sinônimos em `SINONIMOS_DE_EXERCICIO`); clicar num resultado acrescenta o nome ao treino. Alongamentos ficam fora da busca.
-- O grupo muscular das séries vem da base quando o nome é igual ao de um exercício dela; senão, das palavras-chave do nome.
-- Os nomes ficam em inglês porque a base é em inglês. Quem preferir pode digitar o nome em português à mão, que continua valendo.
-
-## Modelos de treino
-
-Nas abas Aeróbico e Força do Treino: monte o treino uma vez, dê um nome e use sempre (`modelos_de_treino.json`, em `~/.local/share/kheiron`).
-- **Salvar como modelo:** guarda o que está no formulário (força: exercícios, tipo, minutos e esforço; aeróbico: tipo, distância, minutos,
-  FC e esforço). Mesmo nome troca o modelo. **Apagar** tira o escolhido.
-- **Carregar** (ou só escolher na lista) preenche o formulário. Na força há três modos: *como salvo*, *cargas da última vez* e
-  *com progressão* (a próxima tentativa sugerida de cada exercício: +1 repetição, ou +2,5 kg quando chega a 10 repetições).
-- **Repetir o último** preenche com a sessão mais recente da modalidade.
-- Depois de carregar, é só ajustar o que mudou e registrar.
-
-## Antropometria e gasto calórico real
-
-O botão Corpo (Ctrl+M) agora tem três abas: Resultados, Medidas e Perfil.
-- **Medidas:** peso (obrigatório), % de gordura medida, pescoço, ombros, tórax, braços, antebraço, cintura, abdômen, quadril, coxas,
-  panturrilha e as 7 dobras cutâneas (tríceps, subescapular, peitoral, axilar, supra-ilíaca, abdominal, coxa). Vale o que você tiver;
-  a medida mais recente de cada campo entra nas contas.
-- **Composição:** IMC, cintura/quadril, cintura/altura e % de gordura por três métodos, usados nesta ordem de confiança: medida
-  direta, dobras (Jackson-Pollock de 7 ou 3 dobras, com Siri) e fita (método da Marinha). Dá massa gorda, massa magra e FFMI.
-- **Gasto inicial:** Katch-McArdle quando há massa magra, senão Mifflin-St Jeor, vezes o fator de atividade do Perfil.
-- **Gasto real:** balanço de energia dos últimos 28 dias, ou seja, a média do que você comeu (da Dieta) menos o que o peso acumulou
-  (inclinação da reta dos pesos x 7700 kcal/kg). Só entram dias de dieta com 800 kcal ou mais. Precisa de 5 pesagens em 10 dias ou
-  mais e de 10 dias de dieta completos. A estimativa mistura a fórmula e a medida: a confiança sobe com os dias registrados
-  (até 90%) e a medida passa a mandar. Resultado fora de 1000 a 6500 kcal é descartado como registro incompleto.
-- **Meta calórica:** pelo objetivo (manter, perder ou ganhar, em % do peso por semana), com proteína de 2 g/kg. O déficit nunca passa
-  de 25% do gasto nem fica abaixo de 1500 kcal (homem) ou 1200 kcal (mulher). Um botão aplica o alvo às metas da dieta.
-- Não dá recompensa por resultado, de propósito.
-
-## Configurações: ajustes rápidos e aparência
-
-O botão de engrenagem (Ctrl+,) agora tem três abas.
-- **Ajustes rápidos:** som ao concluir, companheiro visível, avisos de cobrança (liga e desliga o timer do systemd), meta de água
-  (1 a 20 copos) e os horários de deitar, acordar e a meta de horas de sono.
-- **Aparência:** seis temas (Sépia, Grafite, Oceano, Floresta, Ameixa e Alto contraste), cor de destaque (Dourado, Âmbar, Rosa,
-  Verde, Azul, Lilás), transparência da janela (55% a 100%), tamanho do texto (90% a 140%), fonte e densidade. Tudo muda na hora,
-  sem reiniciar. Os temas trocam o matiz das cores da família sépia e mantêm o brilho de cada uma, então o contraste se preserva;
-  raridades, vida e erro não mudam de cor. Os desenhos feitos à mão (radar, mapa, companheiro) continuam sépia.
-- **Ajuda:** as regras do jogo e os atalhos, como antes.
-
-Fica em `~/.local/share/kheiron/config.json`. O tema Sépia com tudo no padrão gera exatamente o CSS original.
-
-## Modo sem travas (desligado por padrão)
-
-Em Configurações, Ajustes rápidos. Retira o teto de 30 invocações por dia e liga duas encenações de pressão psicológica:
-o "quase" falso na revelação da Gacha (um clarão de raridade maior antes de uma carta comum, e "Quase! Faltou pouco para Azul") e os
-avisos de perda (sequência em risco depois das 18h, "salvou a sequência por pouco" depois das 21h). Cada recurso liga e desliga sozinho.
-
-**Os riscos, sem enfeite:**
-- O "quase" é o truque das caça-níqueis. Em laboratório, perder por pouco ativa os mesmos circuitos cerebrais de ganhar e aumenta a
-  vontade de continuar, mesmo sendo desagradável
-  ([Clark et al., 2009, Neuron](https://pmc.ncbi.nlm.nih.gov/articles/PMC2658737)). Aqui ele é teatro: a peça já foi sorteada.
-- Sem teto, nada interrompe a sessão. Recompensa em momentos imprevisíveis é o padrão que mais faz o comportamento persistir.
-- TDAH está associado a mais risco de uso problemático de jogos.
-- O dano concreto é o jogo passar a mandar na rotina: tarefa só para ter ficha, sono e treino sacrificados.
-- Aviso de perda faz agir por medo, não por querer, e corrói a motivação própria.
-- Desligar é um clique, mas o hábito criado não desliga junto.
-
-**Como funciona a trava do próprio modo:** ligar exige marcar que leu os riscos e escrever a frase `EU ASSUMO O RISCO`. Enquanto ligado
-há uma faixa vermelha na tela principal, o contador de invocações e o gasto na Gacha ficam à vista, e a lista de sinais de alerta
-aparece na tela de desligar.
-
-**O que o modo não faz:** não existe dinheiro real no app, as chances da Gacha continuam as publicadas e o sorteio não é alterado
-(há teste que prova que a mesma semente dá as mesmas peças com o modo ligado ou desligado). Só muda a apresentação e o limite.
+`icones/gerar.py` desenha os ícones em SVG; `dados/` guarda a TACO e a base de exercícios (Free Exercise DB, domínio público).
+O manual completo, por assunto, está em [docs/referencia.md](docs/referencia.md). O app se chamava `agenda` até 2026-12-12 e o
+comando antigo continua funcionando.
