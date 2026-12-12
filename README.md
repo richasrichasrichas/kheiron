@@ -24,7 +24,7 @@ Estrutura: `bin/` (programas e árvores de talentos), `systemd/` (timers), `test
 e às 22h abre a janela se sobrar tarefa. Para desligar: `systemctl --user disable --now agenda-cobranca.timer`.
 
 Jogo no modelo do [Dungeons and Habits](https://github.com/richasrichasrichas/dungeons-and-habits):
-`!m !d !e` define a dificuldade, `#redes` a skill, `@int` o atributo; Ctrl+F abre ficha e loja
+`!m !d !e` define a dificuldade, `#redes` a skill, `@int` o atributo; Ctrl+F abre a ficha, Ctrl+L a loja
 (recompensas em `~/.local/share/agenda/loja.json`).
 A ficha abre num hexágono com os seis atributos.
 32 skills treináveis (abas Skills e Estudos: exatas, natureza e humanas) no estilo RuneScape (níveis 1–99, mesma curva de XP, patentes).
@@ -107,3 +107,4 @@ branco e roxo médio, no 10 metade é roxa. O tier define os stats-base; a rarid
 (metade do preço; ainda não há venda no jogo). Os números ficam no topo de `bin/agenda` (`PESOS_NOS_MARCOS`, `BONUS_DA_RARIDADE`).
 
 Configurações (botão da engrenagem ou Ctrl+,) é uma janela própria; a Ajuda mudou da ficha para dentro dela.
+A Loja tem janela e botão próprios na tela inicial (Ctrl+L) e a engrenagem de Configurações fica no canto superior direito.

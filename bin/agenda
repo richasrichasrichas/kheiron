@@ -32,6 +32,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   F2                 edita o item selecionado (Enter salva, Esc desiste)
   Ctrl+G             sugere tarefas prontas (também no botão Sugerir)
   Ctrl+R             relacionamentos (janela Pessoas)
+  Ctrl+L             loja
   Ctrl+,             configurações (inclui a Ajuda)
   Do dia             atividade sorteada para hoje, séria ou leve (uma por dia; também no aviso das 8h e em --atividade)
 Sem #skill, o seletor ao lado do campo vale; em "auto", repete a da última tarefa igual ou adivinha por palavras do título (PALAVRAS).
@@ -46,7 +47,7 @@ Os preços mágicos sobem 10% do base por nível da skill (a escolhida no selo; 
 Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e só vale hoje ou ontem.
 Backup diário em ~/.local/share/agenda-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
-Ctrl+F abre a ficha e a loja; Expedição, Hábitos e Pessoas têm janelas próprias. Moedas (◈) compram coisas do jogo: equipamento, suprimentos, itens mágicos e
+Ctrl+F abre a ficha; Loja, Expedição, Hábitos e Pessoas têm janelas próprias. Moedas (◈) compram coisas do jogo: equipamento, suprimentos, itens mágicos e
 troféus. Cristais, que só vêm de quests, compram as recompensas de verdade.
 Em Personagem → Equipamento você veste 13 peças e vê a mochila. Compra-se em Loja → Mercador, que troca
 as peças todo dia. A cor é a raridade (branco, rosa, verde, azul, roxo); as roxas caem de chefes e os amaldiçoados só saem com a morte. Cada família de arma tem uma propriedade (passe o mouse no item).
@@ -3788,10 +3789,10 @@ class Janela(Gtk.ApplicationWindow):
         self.rival = Fila("", "hora", wrap=True, max_width_chars=30)
         janelas = Gtk.Box(spacing=4)
         janelas.get_style_context().add_class("assuntos")
-        for nome, aba, dica in (("Ficha", "personagem", "Ficha e loja (Ctrl+F)"),
+        for nome, aba, dica in (("Ficha", "personagem", "Ficha, skills e equipamento (Ctrl+F)"),
                                 ("Expedição", "expedicao", "Expedição (Ctrl+E)"),
                                 ("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
-                                ("Configurações", "configuracoes", "Configurações e ajuda (Ctrl+,)")):
+                                ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)")):
             botao = botao_de_icone({"personagem": "ficha"}.get(aba, aba), dica, nome)
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             janelas.pack_start(botao, True, True, 0)
@@ -3821,6 +3822,9 @@ class Janela(Gtk.ApplicationWindow):
         cabeca = Gtk.Box(spacing=8)
         cabeca.pack_start(self.titulo, True, True, 0)
         self.rolagem_do_gerador = 0
+        engrenagem = botao_de_icone("configuracoes", "Configurações e ajuda (Ctrl+,)", "Configurações")
+        engrenagem.connect("clicked", lambda *_: self.abrir_ficha("configuracoes"))
+        cabeca.pack_end(engrenagem, False, False, 0)  # o primeiro pack_end fica no canto superior direito
         gerar = botao_de_icone("sugerir", "Sugerir tarefas (Ctrl+G)", "Sugerir")
         gerar.connect("clicked", lambda *_: self.abrir_gerador())
         cabeca.pack_end(gerar, False, False, 0)
@@ -4260,6 +4264,8 @@ class Janela(Gtk.ApplicationWindow):
             self.abrir_ficha("habitos")
         elif ctrl and ev.keyval == Gdk.KEY_r:
             self.abrir_ficha("pessoas")
+        elif ctrl and ev.keyval == Gdk.KEY_l:
+            self.abrir_ficha("loja")
         elif ctrl and ev.keyval == Gdk.KEY_comma:
             self.abrir_ficha("configuracoes")
         elif ctrl and ev.keyval == Gdk.KEY_g:
@@ -4315,7 +4321,7 @@ def textos_de_ajuda():
                 ("Tecla", "Faz"),
                 [("Espaço", "conclui (×) ou desfaz"), (">", "migra para outro dia"), ("x", "cancela"),
                  ("*", "liga ou desliga a prioridade"), ("d", "troca a dificuldade"), ("F2", "edita"), ("Ctrl+G", "sugere tarefas"),
-                 ("Ctrl+F · Ctrl+B · Ctrl+E · Ctrl+R · Ctrl+,", "ficha · hábitos · expedição · pessoas · configurações")])),
+                 ("Ctrl+F · Ctrl+L · Ctrl+B · Ctrl+E · Ctrl+R · Ctrl+,", "ficha · loja · hábitos · expedição · pessoas · configurações")])),
             ("Gerador de tarefas (botão Sugerir)", "Sugere três tarefas prontas; clique para anotar no dia aberto (em dia "
              "passado, vai para hoje).", (
                 ("Sugestão", "De onde vem"),
@@ -4685,7 +4691,7 @@ class Ficha(Gtk.Window):
     """Atributos, eixos de vida, conquistas, loja e mochila."""
 
     def __init__(self, dona, aba="personagem"):
-        super().__init__(title="Ficha e loja", transient_for=dona, modal=True)
+        super().__init__(title="Ficha", transient_for=dona, modal=True)
         self.set_default_size(1000, 660)
         self.dona = dona
         self.loja = carregar_loja()
@@ -5737,16 +5743,13 @@ class Ficha(Gtk.Window):
 
     def montar(self):
         if self.raiz:  # guarda onde você está antes de redesenhar
-            self.aba = self.abas.get_visible_child_name()
             self.secao = self.secoes.get_visible_child_name()
             self.grupo = self.grupos.get_visible_child_name()
             self.livro = self.livros.get_visible_child_name()
-            self.balcao = self.balcoes.get_visible_child_name()
             self.raiz.destroy()
         j = jogo(self.dona.eventos, date.today(), self.loja)
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
         self.add(self.raiz)
-        self.abas = Gtk.Stack()
         self.secoes = Gtk.Stack()
         self.secoes.add_titled(self.personagem(j), "ficha", "Ficha")
         self.secoes.add_titled(self.pagina_de_skills(j, EIXOS), "skills", "Skills")
@@ -5756,17 +5759,11 @@ class Ficha(Gtk.Window):
         personagem = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         personagem.pack_start(Gtk.StackSwitcher(stack=self.secoes, halign=Gtk.Align.CENTER), False, False, 0)
         personagem.pack_start(self.secoes, True, True, 0)
-        self.abas.add_titled(personagem, "personagem", "Personagem")
-        self.abas.add_titled(self.pagina_loja(j), "loja", "Loja")
-        seletor = Gtk.StackSwitcher(stack=self.abas, halign=Gtk.Align.CENTER)
-        self.raiz.pack_start(seletor, False, False, 0)
-        self.raiz.pack_start(self.abas, True, True, 0)
+        self.raiz.pack_start(personagem, True, True, 0)
         self.raiz.show_all()
-        self.abas.set_visible_child_name(self.aba)
         self.secoes.set_visible_child_name(self.secao)
         self.grupos.set_visible_child_name(self.grupo)
         self.livros.set_visible_child_name(self.livro)
-        self.balcoes.set_visible_child_name(self.balcao)
 
     def gravar(self):
         salvar_loja(self.loja)
@@ -6090,7 +6087,8 @@ class JanelaDaSkill(Gtk.Window):
 
 class JanelaAvulsa(Ficha):
     """Expedição, Hábitos e Pessoas, cada uma na sua janela, fora da ficha."""
-    TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas", "configuracoes": "Configurações"}
+    TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas", "loja": "Loja",
+               "configuracoes": "Configurações"}
 
     def __init__(self, dona, qual):
         super().__init__(dona, qual)
@@ -6116,6 +6114,11 @@ class JanelaAvulsa(Ficha):
         self.add(self.raiz)
         if self.aba == "expedicao":
             pagina = self.pagina_expedicao(jogo(self.dona.eventos, date.today(), self.loja))
+        elif self.aba == "loja":
+            if getattr(self, "balcoes", None):  # guarda o balcão aberto antes de redesenhar
+                self.balcao = self.balcoes.get_visible_child_name()
+            pagina = self.pagina_loja(jogo(self.dona.eventos, date.today(), self.loja))
+            GLib.idle_add(lambda: self.balcoes.set_visible_child_name(self.balcao) and False)
         elif self.aba == "configuracoes":
             pagina = self.pagina_configuracoes()
         else:
