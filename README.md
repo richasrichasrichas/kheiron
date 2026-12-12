@@ -147,3 +147,9 @@ estava cadastrado antes).
 
 No perfil, "Sobre" ganhou **Time do coração** e **Esporte favorito** (em Gostos e em Desgostos, para o time rival) e **Personalidade percebida**
 (um campo só, como você enxerga a pessoa), que aparece também no card da lista.
+
+## Estatísticas
+
+Em Configurações → Estatísticas (Ctrl+,) ficam os números que a agenda guarda, separados por categoria numa lista à esquerda: Geral,
+Quests (por dificuldade e as últimas oito semanas), Atributos, Skills, Talentos, Expedição, Loja, Pessoas, Sono, Estudos, Agenda
+e Conquistas. Tudo é calculado na hora a partir do histórico e dos arquivos em `~/.local/share/agenda/`; nada novo é gravado.

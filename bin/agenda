@@ -930,6 +930,8 @@ button:hover { background-color: rgba(230,200,138,0.22); }
 button:disabled, button:disabled label { color: #6f6250; border-top-color: rgba(245,236,217,0.10); }
 button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
+stacksidebar row label { color: #d8c8a8; }
+stacksidebar row:selected label { color: #f0e4cc; }
 popover, popover.background { background-color: rgb(30, 22, 15); background-image: none; color: #f0e4cc;
                               border: 1px solid rgba(230,200,138,0.35); border-radius: 8px; }
 popover label, popover checkbutton, popover calendar { color: #f0e4cc; }
@@ -3189,6 +3191,73 @@ def jogo(eventos, hoje, loja=None, historico=None):
     return j
 
 
+def estatisticas(j, historico, eventos, pessoas, sono, diario, progresso, hoje):
+    """Tudo o que a agenda guarda, em {categoria: [(rótulo, valor)]}, para a aba Estatísticas das configurações."""
+    pct = lambda a, b: f"{100 * a // b}%" if b else "–"
+    total_xp = sum(r["xp"] for r in historico)
+    est = {}
+    est["Geral"] = [
+        ("Nível", f"{j['nivel']}  ({j['no_nivel']}/{j['do_nivel']} XP para o próximo)"), ("XP total", total_xp),
+        ("Quests concluídas", j["feitas"]), ("Dias com pelo menos uma quest", j["dias_ativos"]),
+        ("Melhor dia (quests)", j["melhor_dia"]), ("Dias limpos (tudo feito)", j["limpos"]),
+        ("Sequência atual · recorde", f"{j['sequencia']} · {j['recorde']} dias"), ("Em fins de semana", j["fins_de_semana"]),
+        ("Antes das 7h · depois das 23h", f"{j['madrugou']} · {j['corujou']}"), ("Hoje", j["hoje"])]
+    por_dif = []
+    for chave, (nome, *_) in DIFICULDADES.items():
+        linhas = [r for r in historico if r["dificuldade"] == chave]
+        por_dif.append((nome, f"{len(linhas)} quests · {sum(r['xp'] for r in linhas)} XP"))
+    semanas = {}
+    for r in historico:
+        dia = date.fromisoformat(r["dia"])
+        inicio = dia - timedelta(days=(dia.weekday() + 1) % 7)
+        n, x = semanas.get(inicio, (0, 0))
+        semanas[inicio] = (n + 1, x + r["xp"])
+    recentes = [(f"semana de {d.day:02d}/{d.month:02d}", f"{n} quests · {x} XP") for d, (n, x) in sorted(semanas.items())[-8:]]
+    est["Quests"] = por_dif + [("Épicas", j["epicas"])] + recentes
+    est["Atributos"] = [(nome, j["atributos"][k]) for k, nome in ATRIBUTOS.items()]
+    skills = sorted(((j["niveis"][k], nome) for k, nome in SUBEIXOS.items() if j["niveis"].get(k)), reverse=True)
+    est["Skills"] = [(nome, f"nível {n}") for n, nome in skills] or [("Nenhuma treinada ainda", "–")]
+    est["Skills"].append(("Soma dos níveis", j["soma_niveis"]))
+    est["Talentos"] = [("Talentos aprendidos", talentos_aprendidos(progresso)), ("Tier liberado na loja", f"{tier_liberado(progresso)} de 10")] + [
+        (SUBEIXOS.get(k, k), len(d.get("feitos", {}))) for k, d in sorted(progresso.items()) if d.get("feitos")]
+    x = carregar_expedicao(hoje)
+    est["Expedição"] = [
+        ("Andar atual", x["andar"]), ("Mais fundo que você chegou", j["fundo"]), ("Mortes", j["mortes"]),
+        ("Chefes derrotados", j["vitorias"]), ("Chefes na melhor run", j["chefes_na_run"]), ("Espécies de chefe", j["especies"]),
+        ("Relíquias na run", len(x["reliquias"])), ("Baús abertos", x.get("baus", 0)), ("Ouro da run", x.get("ouro", 0))]
+    est["Loja"] = [
+        ("Moedas agora", j["moedas"]), ("Cristais agora", j["cristais"]), ("Moedas ganhas em quests", j["ganhas"]),
+        ("Moedas gastas", j["gastos"]), ("Compras", j["compras"]), ("Itens únicos na coleção", j["colecao"]),
+        ("Descansos usados", j["descansos"]), ("Poções de foco · selos", f"{j['pocoes']} · {j['selos_usados']}"),
+        ("Prêmios usados", j["usos"])]
+    por_laco = {}
+    for p in pessoas:
+        por_laco[p["laco"]] = por_laco.get(p["laco"], 0) + 1
+    contatos = sum(len(v) for p in pessoas for v in p["feitas"].values())
+    est["Pessoas"] = [("Cadastradas", len(pessoas))] + [(LACOS[k][0], n) for k, n in por_laco.items()] + [
+        (nome, sum(p.get("circulo") == k for p in pessoas)) for k, nome in CIRCULOS.items()
+        if any(p.get("circulo") == k for p in pessoas)] + [
+        ("Contatos registrados", contatos), ("Esfriando agora", sum(esfriando(p, hoje) for p in pessoas)),
+        ("Corações em média", f"{sum(coracoes(p, hoje) for p in pessoas) / len(pessoas):.1f} de {CORACOES}" if pessoas else "–")]
+    noites = [horas_de_sono(r) for r in sono.values()]
+    est["Sono"] = [("Noites registradas", len(noites)),
+                   ("Média de horas", f"{sum(noites) / len(noites):.1f} h" if noites else "–"),
+                   ("Qualidade média", f"{sum(r['qualidade'] for r in sono.values()) / len(sono):.1f} de 5" if sono else "–"),
+                   ("Melhor · pior noite", f"{max(noites):.1f} h · {min(noites):.1f} h" if noites else "–")]
+    ciclo = ler_json(CICLO, {})
+    est["Estudos"] = [("Ciclo atual", ciclo.get("numero", "–")), ("Início do ciclo", ciclo.get("inicio", "–"))]
+    por_tipo = {}
+    for e in eventos:
+        por_tipo[tipo_de(e)] = por_tipo.get(tipo_de(e), 0) + 1
+    dias_balanco = [k for k in diario if re.fullmatch(r"\d{4}-\d{2}-\d{2}", k)]
+    est["Agenda"] = [("Entradas guardadas", len(eventos))] + [(k.capitalize(), n) for k, n in sorted(por_tipo.items())] + [
+        ("Balanços do dia feitos", len(dias_balanco)), ("Planejamentos da manhã", len(diario.get("manha", {})))]
+    feitas = len(j["conquistas"])
+    est["Conquistas"] = [("Desbloqueadas", f"{feitas} de {len(CONQUISTAS)} ({pct(feitas, len(CONQUISTAS))})"),
+                         ("Moedas de recompensa", j["recompensas"])]
+    return est
+
+
 def com_titulo(j):
     return f"{j['titulo']}, “{j['epiteto']}”" if j["epiteto"] else j["titulo"]
 
@@ -5108,6 +5177,7 @@ class Ficha(Gtk.Window):
         self.secao = "ficha"
         self.balcao = "mercador"
         self.assunto = "anotar"
+        self.categoria_de_estatistica = "Geral"
         self.circulo_filtrado = ""
         self.perfil = None  # id da pessoa com o perfil aberto
         self.lado = "gostos"  # aba aberta no perfil
@@ -6529,11 +6599,33 @@ class JanelaAvulsa(Ficha):
         self.set_title(self.TITULOS[qual])
         self.connect("delete-event", lambda *_: self.salvar_perfil() and False)
 
+    def pagina_estatisticas(self):
+        """O que a agenda guarda, uma categoria por vez (lista à esquerda, números à direita)."""
+        hoje = date.today()
+        dados = estatisticas(jogo(self.dona.eventos, hoje, self.loja), carregar_historico(), self.dona.eventos,
+                             carregar_pessoas(), ler_json(SONO, {}), carregar_diario(), carregar_progresso(), hoje)
+        pilha = Gtk.Stack()
+        for categoria, linhas in dados.items():
+            grade = Gtk.Grid(column_spacing=24, row_spacing=4, margin=12)
+            for n, (nome, valor) in enumerate(linhas):
+                grade.attach(rotulo(str(nome), "apagado"), 0, n, 1, 1)
+                grade.attach(rotulo(str(valor)), 1, n, 1, 1)
+            pilha.add_titled(self.dona.rolagem(grade), categoria, categoria)
+        if self.categoria_de_estatistica in dados:
+            pilha.set_visible_child_name(self.categoria_de_estatistica)
+        pilha.connect("notify::visible-child-name",
+                      lambda p, _: setattr(self, "categoria_de_estatistica", p.get_visible_child_name() or "Geral"))
+        pagina = Gtk.Box(spacing=10)
+        pagina.pack_start(Gtk.StackSidebar(stack=pilha, width_request=150), False, False, 0)
+        pagina.pack_start(pilha, True, True, 0)
+        return pagina
+
     def pagina_configuracoes(self):
-        """Abas de configuração; por enquanto só a Ajuda (as regras do jogo e os atalhos)."""
+        """Abas de configuração: Estatísticas (o que a agenda guarda) e Ajuda (as regras do jogo e os atalhos)."""
         if getattr(self, "abas_de_config", None):
             self.assunto = self.assuntos.get_visible_child_name()
         self.abas_de_config = Gtk.Stack()
+        self.abas_de_config.add_titled(self.pagina_estatisticas(), "estatisticas", "Estatísticas")
         self.abas_de_config.add_titled(self.pagina_ajuda(), "ajuda", "Ajuda")
         pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         pagina.pack_start(Gtk.StackSwitcher(stack=self.abas_de_config, halign=Gtk.Align.CENTER), False, False, 0)

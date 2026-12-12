@@ -1375,6 +1375,30 @@ class PerfilDaPessoa(unittest.TestCase):
         self.assertEqual(p["personalidade"], "intensa e brincalhona")
 
 
+class EstatisticasGuardadas(unittest.TestCase):
+    def test_categorias_e_valores(self):
+        hoje = date(2026, 12, 12)
+        e = a.estatisticas(a.jogo([], hoje, a.carregar_loja(), []), [], [], [], {}, {}, {}, hoje)
+        self.assertEqual(list(e), ["Geral", "Quests", "Atributos", "Skills", "Talentos", "Expedição", "Loja", "Pessoas",
+                                   "Sono", "Estudos", "Agenda", "Conquistas"])
+        self.assertTrue(all(linhas for linhas in e.values()))
+        self.assertEqual(dict(e["Geral"])["Quests concluídas"], 0)
+
+    def test_conta_sono_pessoas_e_quests(self):
+        hoje = date(2026, 12, 12)
+        historico = [{"id": "a", "dia": "2026-12-10", "titulo": "t", "dificuldade": "media", "subeixo": None,
+                      "atributo": None, "xp": 25, "moedas": 12, "registrado_em": "2026-12-10T10:00:00"}]
+        ana = a.nova_pessoa("Ana", "colega", hoje, circulo="trabalho")
+        sono = {"2026-12-11": {"deitou": "23:00", "acordou": "07:00", "qualidade": 4},
+                "2026-12-12": {"deitou": "00:00", "acordou": "06:00", "qualidade": 2}}
+        e = a.estatisticas(a.jogo([], hoje, a.carregar_loja(), historico), historico, [], [ana], sono, {}, {}, hoje)
+        self.assertEqual(dict(e["Sono"])["Média de horas"], "7.0 h")
+        self.assertEqual(dict(e["Sono"])["Qualidade média"], "3.0 de 5")
+        self.assertEqual(dict(e["Pessoas"])["Trabalho"], 1)
+        self.assertEqual(dict(e["Quests"])["Média"], "1 quests · 25 XP")
+        self.assertEqual(dict(e["Geral"])["XP total"], 25)
+
+
 class EventoRapido(unittest.TestCase):
     def test_hora_valida(self):
         casos = {"": "", "19": "19:00", "19:30": "19:30", "19h": "19:00", "19h30": "19:30", "1930": "19:30", "7:05": "07:05",
