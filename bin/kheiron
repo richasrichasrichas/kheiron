@@ -957,7 +957,7 @@ progressbar trough { min-height: 8px; border-radius: 999px; background-color: rg
 progressbar progress { min-height: 8px; border-radius: 999px; border: none;
     background-image: linear-gradient(to right, #8f7142, #e6c88a); }
 progressbar.vida progress { background-image: linear-gradient(to right, #7a2f2a, #c8584c); }
-button.marca { background: transparent; border-color: transparent; padding: 0; min-width: 24px; min-height: 0;
+button.marca { background: transparent; border-color: transparent; padding: 0; min-width: 18px; min-height: 0;
                color: #e6c88a; font-size: 18px; font-weight: 700; }
 calendar { background: transparent; color: #f0e4cc; border: none; padding: 4px; font-size: 15px; }
 calendar.header, calendar.button { color: #e6c88a; background: transparent; border: none; }
@@ -5868,7 +5868,6 @@ def com_nome_embaixo(botao, nome):
 def linha(evento, dia, prefixo="", ao_clicar=None):
     situacao = estado(evento, dia)
     caixa = Gtk.Box(spacing=8)
-    caixa.pack_start(rotulo("{estrela}" if evento.get("prioridade") else " ", "hora", width_chars=2), False, False, 0)
     sinal = ESTADO.get(situacao) or ORIGEM.get(evento.get("origem")) or MARCA[tipo_de(evento)]
     if ao_clicar and not evento.get("externo"):
         marca = botao_de_texto(sinal, can_focus=False, tooltip_text="Concluir")
@@ -5877,9 +5876,11 @@ def linha(evento, dia, prefixo="", ao_clicar=None):
     else:
         marca = rotulo(sinal, "hora")
         if ao_clicar:  # alinha com os botões
-            marca.set_size_request(24, -1)
+            marca.set_size_request(18, -1)
             marca.set_xalign(0.5)
-    caixa.pack_start(marca, False, False, 0)
+    caixa.pack_start(marca, False, False, 0)  # o marcador é o primeiro item da linha, encostado à esquerda
+    if evento.get("prioridade"):
+        caixa.pack_start(rotulo("{estrela}", "hora"), False, False, 0)  # a estrela vem depois, só quando há prioridade
     quando = " ".join(p for p in (prefixo, evento.get("hora", "")) if p)
     if quando:
         caixa.pack_start(rotulo(quando, "hora"), False, False, 0)
