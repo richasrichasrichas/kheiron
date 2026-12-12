@@ -5041,14 +5041,14 @@ class Janela(Gtk.ApplicationWindow):
         self.streak.set_tooltip_text(f"Dias seguidos com quest: {j['sequencia']} (recorde {j['recorde']})")
         x, r = carregar_expedicao(date.today()), j["chefe"]
         if not r:
-            chefe = f"chefe no {(x['andar'] // ANDARES_POR_CHEFE + 1) * ANDARES_POR_CHEFE}"
+            chefe = ""
         else:
             chefe = "{chefe} caído" if r["derrotado"] else f"{{chefe}} {r['resta']}/{r['vida']}"
         bau = " · baú!" if ofertas(x) else ""
         self.barra_vida.set_fraction(max(0.0, min(1.0, x["hp"] / vida_maxima(x))))
         self.vida.set_tooltip_text(f"Vida da expedição: {x['hp']}/{vida_maxima(x)}")
-        self.andar.set_text(f"andar {x['andar']}")
-        self.rival.set_text(f"{chefe}{bau}")
+        self.andar.set_text(f"andar {x['andar']}/{(x['andar'] // ANDARES_POR_CHEFE + 1) * ANDARES_POR_CHEFE}")
+        self.rival.set_text(f"{chefe}{bau}".strip(" ·"))
         nome, efeito = SALAS[porta_do_dia(date.today())]
         quem = f"\n{r['nome']}, fraco contra {SUBEIXOS[r['skill']]}" if r else ""
         self.rival.set_tooltip_text(f"Porta de hoje: {nome}. {efeito}{quem}\nCtrl+E expedição e chefe")
