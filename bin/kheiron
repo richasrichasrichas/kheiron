@@ -6322,7 +6322,7 @@ class Janela(Gtk.ApplicationWindow):
         bau = " · baú!" if ofertas(x) else ""
         self.barra_vida.set_fraction(max(0.0, min(1.0, x["hp"] / vida_maxima(x))))
         self.vida.set_tooltip_text(f"Vida da expedição: {x['hp']}/{vida_maxima(x)}")
-        self.andar.set_text(f"andar {x['andar']}/{(x['andar'] // ANDARES_POR_CHEFE + 1) * ANDARES_POR_CHEFE}")
+        self.andar.set_text(f"andar {x['andar']}")
         texto_do_rival = f"{chefe}{bau}".strip(" ·")
         self.rival.set_text(texto_do_rival)
         self.linha_vida.set_visible(bool(texto_do_rival))
