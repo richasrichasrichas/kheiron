@@ -898,6 +898,8 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 .streak { font-size: 22px; font-weight: 800; color: #f2c46a; }
 .mini { font-size: 13px; }
 .secao { font-size: 13px; font-weight: 600; color: @accent; }
+expander title { color: @muted; font-size: 13px; }
+expander title:hover { color: @ink; }
 .guia { border-top: 1px solid @line; padding-top: 12px; }
 button.primaria { background-color: @accent; background-image: none; color: #1f1810; font-weight: 700; border-color: @accent; }
 button.primaria label { color: #1f1810; }
@@ -4626,6 +4628,14 @@ def botao_de_icone(nome, dica, texto="", tamanho=20):
     return botao
 
 
+def com_nome_embaixo(botao, nome):
+    """Ícone com o nome escrito embaixo: botão que só tem desenho obriga a passar o mouse para entender."""
+    botao.set_label(nome)
+    botao.set_always_show_image(True)
+    botao.set_image_position(Gtk.PositionType.TOP)
+    return botao
+
+
 def linha(evento, dia, prefixo="", ao_clicar=None):
     situacao = estado(evento, dia)
     caixa = Gtk.Box(spacing=8)
@@ -4707,6 +4717,8 @@ class Janela(Gtk.ApplicationWindow):
         maca = botao_de_icone("dieta", "Log de dieta: refeições e água (Ctrl+D)", "Dieta", tamanho=28)
         maca.connect("clicked", lambda *_: self.abrir_dieta())
         self.balao_dieta = Gtk.Popover(relative_to=maca, position=Gtk.PositionType.BOTTOM)
+        for botao_, nome_ in ((sorte, "Do dia"), (lua, "Sono"), (halter, "Treino"), (maca, "Dieta")):
+            com_nome_embaixo(botao_, nome_)
         for botao_, nome_ in ((hoje, "Hoje"), (marcar, "Novo evento")):  # os dois de cima levam o nome ao lado do ícone
             botao_.set_label(nome_)
             botao_.set_image_position(Gtk.PositionType.LEFT)
@@ -4740,7 +4752,7 @@ class Janela(Gtk.ApplicationWindow):
                                 ("Expedição", "expedicao", "Expedição (Ctrl+E)"),
                                 ("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
                                 ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)")):
-            botao = botao_de_icone({"personagem": "ficha"}.get(aba, aba), dica, nome)
+            botao = com_nome_embaixo(botao_de_icone({"personagem": "ficha"}.get(aba, aba), dica, nome), nome)
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             janelas.pack_start(botao, True, True, 0)
         linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição fica ao lado do nível
@@ -4760,7 +4772,9 @@ class Janela(Gtk.ApplicationWindow):
         legenda.get_style_context().add_class("guia")
         grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=16, row_spacing=2, homogeneous=False,
                             min_children_per_line=2, max_children_per_line=12)
-        legenda.pack_start(grade, False, False, 0)
+        abrir_legenda = Gtk.Expander(label="Legenda dos sinais")  # fechada: só quem precisa lembrar abre
+        abrir_legenda.add(grade)
+        legenda.pack_start(abrir_legenda, False, False, 0)
         itens = (("•", "tarefa"), ("×", "feita (Espaço)"), (">", "migrada (>)"), ("<s> • </s>", "cancelada (x)"),
                  ("{estrela}", "prioridade (*)"), ("○", "evento"), ("–", "nota"), ("{coracao}", "aniversário"),
                  ("{bandeira}", "feriado"), ("◇", "do Google"))
