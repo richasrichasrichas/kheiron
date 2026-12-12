@@ -148,13 +148,10 @@ estava cadastrado antes).
 No perfil, "Sobre" ganhou **Time do coração** e **Esporte favorito** (em Gostos e em Desgostos, para o time rival) e **Personalidade percebida**
 (um campo só, como você enxerga a pessoa), que aparece também no card da lista.
 
-## Estatísticas (desligadas da interface)
+## Estatísticas
 
-A aba Estatísticas foi tirada das configurações. O código (`estatisticas()`, `graficos()`, `insights()`, `Grafico` e `pagina_estatisticas`) continua em
-`bin/agenda` com os testes, só sem nenhuma aba que o mostre; para voltar, basta pôr `pagina_estatisticas()` de novo em `pagina_configuracoes`.
-O texto abaixo descreve como ela era.
-
-Em Configurações → Estatísticas (Ctrl+,) ficam os números que a agenda guarda, separados por categoria numa lista à esquerda: Geral,
+O botão Estatísticas fica no menu principal, ao lado da Loja (ou Ctrl+K), e abre uma janela própria (não fica mais nas
+Configurações). Ali ficam os números que a agenda guarda, separados por categoria numa lista à esquerda: Geral,
 Quests (por dificuldade e as últimas oito semanas), Atributos, Skills, Talentos, Expedição, Loja, Pessoas, Sono, Estudos, Agenda
 e Conquistas. Tudo é calculado na hora a partir do histórico e dos arquivos em `~/.local/share/agenda/`; nada novo é gravado.
 
@@ -164,7 +161,7 @@ cada pessoa e horas de sono por noite. Categoria sem dados não mostra gráfico 
 
 ### Insights
 
-Abaixo das categorias de números, a aba Estatísticas tem seis áreas que leem esses números e dizem o que fazer com eles
+Abaixo das categorias de números, a janela Estatísticas tem seis áreas que leem esses números e dizem o que fazer com eles
 (`insights()` em `bin/agenda`): **Prioridades** (os alertas mais pesados de todas as áreas, em ordem), **Sono e energia**
 (média, regularidade do horário de deitar, e o XP do dia depois de noite boa contra noite curta), **Constância** (dia da semana e
 período do dia mais fortes, taxa de tarefas concluídas contra adiadas, ritmo desta semana contra a anterior), **Relacionamentos**
@@ -193,5 +190,5 @@ existe na tabela, "Criar meu alimento" cadastra o seu por 100 g (sem calorias, a
 `~/.local/share/agenda/alimentos.json`, aparece primeiro nas buscas e pode ser apagado. A TACO permite reprodução citando a fonte; a
 conversão para CSV usada aqui vem do repositório isaquetdiniz/taco-api (licença MIT), conferida contra valores conhecidos da tabela.
 
-Treino e Dieta têm categoria própria em Configurações → Estatísticas, com gráficos de minutos por semana, calorias por dia, macros de hoje e copos de água.
+Treino e Dieta têm categoria própria nas Estatísticas, com gráficos de minutos por semana, calorias por dia, macros de hoje e copos de água.
 O "Sugerir" (Ctrl+G) voltou para o canto superior direito do painel de hoje.

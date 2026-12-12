@@ -34,6 +34,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   Ctrl+R             relacionamentos (janela Pessoas)
   Ctrl+L             loja
   Ctrl+N             marcar evento rápido (confraternização, compromisso…)
+  Ctrl+K             estatísticas (botão no menu principal, ao lado da Loja)
   Ctrl+T / Ctrl+D    log de treinos / log de dieta (botões ao lado do calendário, junto com Sono)
   Ctrl+J             planejar o dia (abre sozinho a partir das 6h) ou, depois das 20h, o balanço do dia
   Ctrl+,             configurações (inclui a Ajuda)
@@ -3193,7 +3194,7 @@ def jogo(eventos, hoje, loja=None, historico=None):
 
 
 def estatisticas(j, historico, eventos, pessoas, sono, diario, progresso, hoje, treinos=None, dieta=None):
-    """Tudo o que a agenda guarda, em {categoria: [(rótulo, valor)]}, para a tela de estatísticas (hoje fora das configurações: `pagina_estatisticas` não está ligada a nenhuma aba)."""
+    """Tudo o que a agenda guarda, em {categoria: [(rótulo, valor)]}, para a tela de estatísticas (janela própria, aberta pelo botão do menu principal ou Ctrl+K)."""
     pct = lambda a, b: f"{100 * a // b}%" if b else "–"
     total_xp = sum(r["xp"] for r in historico)
     est = {}
@@ -4686,7 +4687,8 @@ class Janela(Gtk.ApplicationWindow):
         for nome, aba, dica in (("Ficha", "personagem", "Ficha, skills e equipamento (Ctrl+F)"),
                                 ("Expedição", "expedicao", "Expedição (Ctrl+E)"),
                                 ("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
-                                ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)")):
+                                ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)"),
+                                ("Estatísticas", "estatisticas", "Estatísticas, gráficos e insights (Ctrl+K)")):
             botao = botao_de_icone({"personagem": "ficha"}.get(aba, aba), dica, nome)
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             janelas.pack_start(botao, True, True, 0)
@@ -5572,6 +5574,8 @@ class Janela(Gtk.ApplicationWindow):
             self.abrir_ficha("pessoas")
         elif ctrl and ev.keyval == Gdk.KEY_n:
             self.abrir_novo_evento()
+        elif ctrl and ev.keyval == Gdk.KEY_k:
+            self.abrir_ficha("estatisticas")
         elif ctrl and ev.keyval == Gdk.KEY_t:
             self.abrir_treino()
         elif ctrl and ev.keyval == Gdk.KEY_d:
@@ -7433,7 +7437,7 @@ class JanelaDaSkill(Gtk.Window):
 class JanelaAvulsa(Ficha):
     """Expedição, Hábitos e Pessoas, cada uma na sua janela, fora da ficha."""
     TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas", "loja": "Loja",
-               "configuracoes": "Configurações"}
+               "configuracoes": "Configurações", "estatisticas": "Estatísticas"}
 
     def __init__(self, dona, qual):
         super().__init__(dona, qual)
@@ -7505,6 +7509,8 @@ class JanelaAvulsa(Ficha):
             GLib.idle_add(lambda: self.balcoes.set_visible_child_name(self.balcao) and False)
         elif self.aba == "configuracoes":
             pagina = self.pagina_configuracoes()
+        elif self.aba == "estatisticas":
+            pagina = self.pagina_estatisticas()
         else:
             pagina = self.pagina_habitos() if self.aba == "habitos" else self.pagina_pessoas()
         self.raiz.pack_start(pagina, True, True, 0)
