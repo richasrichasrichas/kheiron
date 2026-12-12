@@ -1052,7 +1052,8 @@ class EtapasDoTalento(unittest.TestCase):
         self.assertTrue(e.startswith("Estudar:") and p.startswith("Praticar:") and r.startswith("Revisar:"))
 
     def test_concluir_a_tarefa_avanca_a_arvore(self):
-        with mock.patch.object(a, "carregar_roadmaps", return_value=self.ARVORE):
+        with mock.patch.object(a, "carregar_roadmaps", return_value=self.ARVORE), \
+                mock.patch.object(a, "jogo", return_value={"niveis": {"redes": 3}}):
             e = {"subeixo": "redes", "talento": "Modelo OSI", "etapa": "estudar"}
             a.concluir_etapa(e, HOJE)
             avisos = a.concluir_etapa({**e, "etapa": "praticar"}, HOJE)
@@ -1068,6 +1069,62 @@ class AnotacaoDeTalentoProprio(unittest.TestCase):
         self.assertEqual((mais["texto"], mais["leitura"]), ("Objetivo: X", "Livro, cap. 2"))
         self.assertEqual(a.tarefa_de_talento({}, "redes", "Meu tema", "estudar", prog)[2], "Livro, cap. 2")
         self.assertEqual(a.anotacao_do_talento({}, prog, "redes", "Outro"), {})
+
+
+class PontosDeTalento(unittest.TestCase):
+    ARVORE = SugerirComArvore.ARVORE
+
+    def nos(self):
+        return a.arvore(self.ARVORE, {}, "redes")
+
+    def test_custo_cresce_com_a_profundidade_e_opcional_custa_1(self):
+        nos = {"A": [], "B": ["A"], "C": ["B"], "D": ["C"], "E": ["D"], "F (opcional)": ["E"]}
+        custos = [a.custo_do_talento(nos, n) for n in "ABCDE"]
+        self.assertEqual(custos, sorted(custos))
+        self.assertEqual((custos[0], custos[-1]), (1, 3))
+        self.assertEqual(a.custo_do_talento(nos, "F (opcional)"), 1)
+
+    def test_pontos_por_nivel(self):
+        self.assertEqual([a.pontos_ganhos(n) for n in (1, 2, 5)], [0, 2, 8])
+
+    def test_aprender_gasta_e_esquecer_devolve(self):
+        prog, nos = {}, self.nos()
+        self.assertFalse(a.aprender_pagando(prog, nos, "redes", "Modelo OSI", HOJE, 1)[0])  # sem pontos
+        self.assertTrue(a.aprender_pagando(prog, nos, "redes", "Modelo OSI", HOJE, 2)[0])
+        self.assertEqual(a.pontos_livres(2, prog, "redes"), 1)
+        self.assertTrue(a.esquecer(prog, nos, "redes", "Modelo OSI"))
+        self.assertEqual(a.pontos_livres(2, prog, "redes"), 2)
+
+    def test_ja_sei_ate_aqui_cobra_a_soma_das_bases(self):
+        prog, nos = {}, self.nos()
+        custo = a.custo_para_aprender(nos, {}, "BGP")
+        self.assertEqual(custo, sum(a.custo_do_talento(nos, n) for n in ("Modelo OSI", "TCP/IP", "BGP")))
+        ok, motivo = a.aprender_pagando(prog, nos, "redes", "BGP", HOJE, 1, com_a_base=True)
+        self.assertFalse(ok)
+        self.assertIn("Faltam", motivo)
+        self.assertTrue(a.aprender_pagando(prog, nos, "redes", "BGP", HOJE, 1 + custo, com_a_base=True)[0])
+        self.assertEqual(a.pontos_gastos(prog, "redes"), custo)
+
+    def test_sem_ponto_praticar_registra_e_fica_pronto(self):
+        prog = {}
+        a.avancar_talento(prog, self.ARVORE, "redes", "Modelo OSI", "estudar", HOJE, nivel=1)
+        self.assertFalse(a.avancar_talento(prog, self.ARVORE, "redes", "Modelo OSI", "praticar", HOJE, nivel=1))
+        self.assertTrue(a.pronto_para_aprender(prog, "redes", "Modelo OSI"))
+        self.assertEqual(a.etapa_do_talento(prog, "redes", "Modelo OSI"), "aprender")
+        self.assertTrue(a.avancar_talento(prog, self.ARVORE, "redes", "Modelo OSI", "aprender", HOJE, nivel=2))
+        self.assertFalse(a.pronto_para_aprender(prog, "redes", "Modelo OSI"))
+
+    def test_o_que_ja_estava_aprendido_custou_zero(self):
+        prog = {"redes": {"feitos": {"Modelo OSI": "2026-12-01"}, "meus": [], "link": ""}}
+        self.assertEqual(a.pontos_gastos(prog, "redes"), 0)
+        self.assertEqual(a.pontos_livres(1, prog, "redes"), 0)
+
+    def test_sugestao_so_propoe_aprender_com_ponto(self):
+        prog = {"redes": {"feitos": {}, "meus": [], "link": "", "andamento": {"Modelo OSI": {"estudou": "2026-12-01", "praticou": "2026-12-02"}}}}
+        for nivel, esperado in ((1, False), (5, True)):
+            achou = any(x["titulo"].startswith("Aprender:") for r in range(40)
+                        for x in a.sugerir_tarefas([], [], None, HOJE, r, roadmaps=self.ARVORE, progresso=prog, niveis={"redes": nivel}))
+            self.assertEqual(achou, esperado, nivel)
 
 
 class AtividadeDoDia(unittest.TestCase):

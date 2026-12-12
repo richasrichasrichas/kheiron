@@ -35,6 +35,7 @@ As conclusões ficam congeladas num histórico e só valem para hoje ou ontem; h
 em `~/.local/share/agenda-backups/` (mesmo disco). Testes: `python3 testes/agenda_test.py`.
 Há um seletor de skill ao lado do campo (a agenda lembra a da última tarefa igual ou adivinha pelo título) e F2 edita.
 O botão 🎲 (Ctrl+G) sugere tarefas prontas: a fraqueza do chefe, uma skill parada e uma nunca treinada.
+Aprender um talento custa **pontos de talento**: cada nível de skill alcançado dá 2 para a árvore dela, e o custo vai de 1 a 3 conforme a profundidade (opcionais custam 1; esquecer devolve). Estudar e praticar são livres; sem ponto o talento fica "pronto" (tracejado) até você poder pagar.
 Para cada skill sorteada, o 🎲 também pode propor uma etapa da árvore de talentos: **Estudar** (30 min e resumo, com a leitura do nível quando há),
 depois **Praticar** (exercício concreto da família da skill) e, passado o prazo (1, 3, 7, 21 e 45 dias), **Revisar** o que já foi aprendido.
 Concluir a tarefa avança sozinho o talento: estudar o deixa "estudando"; praticar, com as bases prontas, o marca como aprendido.

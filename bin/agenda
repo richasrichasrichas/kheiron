@@ -862,6 +862,7 @@ button.talento { padding: 2px 6px; border-width: 2px; }
 button.talento.fechado { background-color: rgba(0,0,0,0.45); border-color: rgba(245,236,217,0.10); }
 button.talento.fechado label { color: #80725c; }
 button.talento.aberto { background-color: rgba(0,0,0,0.30); border-color: #b8955a; }
+button.talento.pronto { background-color: rgba(230,200,138,0.25); border-color: #f1d9a3; border-style: dashed; }
 button.talento.estudando { background-color: rgba(143,113,66,0.35); border-color: #d9b573; }
 button.talento.aprendido { background-color: #8f7142; border-color: #e6c88a; }
 button.talento.aprendido label { color: #fff6e2; }
@@ -1474,8 +1475,9 @@ def andamento_do(progresso, skill, talento):
 
 
 def etapa_do_talento(progresso, skill, talento):
-    """O que falta fazer num talento ainda não aprendido: estudar, depois praticar."""
-    return "praticar" if andamento_do(progresso, skill, talento).get("estudou") else "estudar"
+    """O que falta fazer num talento ainda não aprendido: estudar, praticar e, por fim, pagar o ponto."""
+    a = andamento_do(progresso, skill, talento)
+    return "aprender" if a.get("praticou") else "praticar" if a.get("estudou") else "estudar"
 
 
 def revisoes_vencidas(progresso, skill, hoje):
@@ -1516,15 +1518,18 @@ def tarefa_de_talento(roadmaps, skill, talento, etapa, progresso=None):
     leitura = anotacao_do_talento(roadmaps, progresso, skill, talento).get("leitura", "")
     if etapa == "estudar":
         return f"Estudar: {nome} · 30 min e um resumo de 5 linhas", "media", leitura
+    if etapa == "aprender":
+        return f"Aprender: {nome} · gaste o ponto de talento", "facil", ""
     if etapa == "praticar":
         familia = FAMILIA_DE_EXERCICIO.get(skill, "oficio")
         return f"Praticar: {nome} · {EXERCICIOS[familia]}", "dificil", ""
     return f"Revisar: {nome} · explique de memória em 5 minutos", "facil", ""
 
 
-def avancar_talento(progresso, roadmaps, skill, talento, etapa, hoje):
-    """Registra a conclusão de uma etapa. Praticar (depois de estudar) aprende o talento se as bases estão prontas.
-    Devolve True quando o talento acabou de ser aprendido. Repetir a mesma etapa não duplica nada."""
+def avancar_talento(progresso, roadmaps, skill, talento, etapa, hoje, nivel=None):
+    """Registra a conclusão de uma etapa. Praticar aprende o talento se as bases estão prontas e há pontos
+    (`nivel` None não cobra); sem ponto ele fica "pronto para aprender". Devolve True quando acabou de ser aprendido.
+    Repetir a mesma etapa não duplica nada."""
     d = da_skill(progresso, skill)
     nos = arvore(roadmaps, progresso, skill)
     if talento not in nos:
@@ -1542,11 +1547,13 @@ def avancar_talento(progresso, roadmaps, skill, talento, etapa, hoje):
     if etapa == "praticar":
         a.setdefault("estudou", dia)
         a.setdefault("praticou", dia)
-        return talento not in d["feitos"] and aprender(progresso, nos, skill, talento, hoje)
+        etapa = "aprender"  # praticar já tenta pagar o ponto
+    if etapa == "aprender" and a.get("praticou"):
+        return talento not in d["feitos"] and aprender_pagando(progresso, nos, skill, talento, hoje, nivel)[0]
     return False
 
 
-def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3, roadmaps=None, progresso=None):
+def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3, roadmaps=None, progresso=None, niveis=None):
     """Tarefas prontas: a fraqueza do chefe, a skill parada há mais tempo e uma nunca treinada;
     o que faltar sai no sorteio. Com a árvore de talentos, a skill também pode propor revisar, estudar
     ou praticar um talento. A mesma rolagem no mesmo dia repete o resultado."""
@@ -1577,6 +1584,9 @@ def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3, ro
             vencidas = revisoes_vencidas(progresso, skill, hoje)
             for talento, etapa in [(t, "revisar") for t in vencidas[:1]] + \
                     [(t, etapa_do_talento(progresso, skill, t)) for t in proximos_da_arvore(roadmaps, progresso, skill)]:
+                if etapa == "aprender" and niveis is not None and pontos_livres(
+                        niveis.get(skill, 1), progresso, skill) < custo_do_talento(arvore(roadmaps, progresso, skill), talento):
+                    continue  # sem ponto, não adianta propor
                 t, d, leitura = tarefa_de_talento(roadmaps, skill, talento, etapa, progresso)
                 if sem_acento(t) not in ocupados:
                     da_arvore.append((t, d, talento, etapa, leitura))
@@ -1604,10 +1614,15 @@ def concluir_etapa(e, dia):
     if not (skill and talento and etapa):
         return []
     roadmaps, progresso = carregar_roadmaps(), carregar_progresso()
-    aprendeu = avancar_talento(progresso, roadmaps, skill, talento, etapa, dia)
+    nivel = jogo(carregar(), dia)["niveis"].get(skill, 1)
+    aprendeu = avancar_talento(progresso, roadmaps, skill, talento, etapa, dia, nivel)
     salvar_progresso(progresso)
     if aprendeu:
         return [("Talento aprendido", f"{nome_limpo(talento)} · {SUBEIXOS.get(skill, skill)}")]
+    if etapa in ("praticar", "aprender") and pronto_para_aprender(progresso, skill, talento):
+        nos = arvore(roadmaps, progresso, skill)
+        return [("Pronto para aprender", f"{nome_limpo(talento)} custa {custo_do_talento(nos, talento)} ponto(s) de talento; "
+                                           f"você tem {max(0, pontos_livres(nivel, progresso, skill))}.")]
     return []
 
 
@@ -2207,6 +2222,7 @@ def da_skill(progresso, skill):
     """O que é seu na árvore dela: feitos {talento: dia}, talentos próprios e um link."""
     d = progresso.setdefault(skill, {"feitos": {}, "meus": [], "link": ""})
     d.setdefault("andamento", {})  # progresso antigo não tinha: {talento: {estudou, praticou, revisou, revisoes}}
+    d.setdefault("pago", {})  # {talento: pontos gastos ao aprender}; o que já estava aprendido custou 0
     return d
 
 
@@ -2254,7 +2270,95 @@ def esquecer(progresso, nos, skill, nome):
     feitos = da_skill(progresso, skill)["feitos"]
     if apoiados_em(nos, feitos, nome):
         return False
+    da_skill(progresso, skill)["pago"].pop(nome, None)  # devolve o ponto
     return feitos.pop(nome, None) is not None
+
+
+PONTOS_POR_NIVEL = 2  # pontos de talento por nível de skill alcançado (acima do 1)
+LIMIARES_DE_CUSTO = (0.5, 0.8)  # fração da profundidade da árvore em que o custo sobe de 1 para 2 e para 3
+
+
+def profundidades(nos):
+    """{talento: maior cadeia de bases até ele} (raízes = 0)."""
+    memo = {}
+
+    def fundo(nome, visitando=()):
+        if nome in memo:
+            return memo[nome]
+        pais = [p for p in nos[nome] if p in nos and p not in visitando]
+        memo[nome] = 1 + max((fundo(p, visitando + (nome,)) for p in pais), default=-1)
+        return memo[nome]
+
+    return {nome: fundo(nome) for nome in nos}
+
+
+def custo_do_talento(nos, nome):
+    """Pontos para aprender: 1 no começo da árvore, 2 e 3 mais fundo; os opcionais custam sempre 1."""
+    if opcional(nome):
+        return 1
+    fundos = profundidades(nos)
+    r = fundos[nome] / max(1, max(fundos.values()))
+    return 1 + sum(r >= limiar for limiar in LIMIARES_DE_CUSTO)
+
+
+def pontos_ganhos(nivel):
+    return max(0, nivel - 1) * PONTOS_POR_NIVEL
+
+
+def pontos_gastos(progresso, skill):
+    return sum(da_skill(progresso, skill)["pago"].values())
+
+
+def pontos_livres(nivel, progresso, skill):
+    return pontos_ganhos(nivel) - pontos_gastos(progresso, skill)
+
+
+def pronto_para_aprender(progresso, skill, talento):
+    """Estudou e praticou, mas ainda não pagou o ponto."""
+    d = da_skill(progresso, skill)
+    a = d["andamento"].get(talento, {})
+    return bool(a.get("estudou") and a.get("praticou")) and talento not in d["feitos"]
+
+
+def a_pagar(nos, feitos, nome):
+    """O talento e todas as bases obrigatórias que ainda faltam, as mais fundo primeiro."""
+    ordem = []
+
+    def visitar(n):
+        if n in feitos or n in ordem:
+            return
+        for base in falta_aprender(nos, feitos, n):
+            visitar(base)
+        ordem.append(n)
+
+    visitar(nome)
+    return ordem
+
+
+def custo_para_aprender(nos, feitos, nome):
+    return sum(custo_do_talento(nos, n) for n in a_pagar(nos, feitos, nome))
+
+
+def aprender_pagando(progresso, nos, skill, nome, hoje, nivel, com_a_base=False):
+    """Aprende gastando pontos (o talento e, com `com_a_base`, as bases que faltam). `nivel` None não cobra.
+    Devolve (aprendeu, motivo da recusa)."""
+    d = da_skill(progresso, skill)
+    if nome in d["feitos"]:
+        return False, "Já aprendido."
+    faltam = falta_aprender(nos, d["feitos"], nome)
+    if faltam and not com_a_base:
+        return False, "Falta a base: " + "; ".join(faltam)
+    ordem = a_pagar(nos, d["feitos"], nome)
+    custos = {n: custo_do_talento(nos, n) for n in ordem}
+    if nivel is not None and sum(custos.values()) > pontos_livres(nivel, progresso, skill):
+        falta = sum(custos.values()) - pontos_livres(nivel, progresso, skill)
+        return False, f"Faltam {falta} ponto(s) de talento (custa {sum(custos.values())})."
+    if not aprender(progresso, nos, skill, nome, hoje, com_a_base):
+        return False, "Falta a base."
+    for n in ordem:
+        if n in d["feitos"] and nivel is not None:
+            d["pago"].setdefault(n, custos[n])
+    return True, ""
 
 
 def contar_roadmap(roadmaps, progresso, skill):
@@ -3016,7 +3120,9 @@ def subidas(antes, depois):
         _, antigo, degrau_antigo = antes["skills"][skill]
         if nivel > antigo or degrau > degrau_antigo:
             promocao = f" Nova patente: {nome}." if degrau > degrau_antigo else ""
-            avisos.append((f"Parabéns! {SUBEIXOS[skill]} nível {nivel}", f"Você avançou de nível.{promocao}"))
+            ganhou = pontos_ganhos(nivel) - pontos_ganhos(antigo)
+            extra = f" +{ganhou} ponto(s) de talento." if ganhou > 0 else ""
+            avisos.append((f"Parabéns! {SUBEIXOS[skill]} nível {nivel}", f"Você avançou de nível.{promocao}{extra}"))
     if depois["vitorias"] > antes["vitorias"] and depois["chefe"]:
         avisos.append((f"Chefe derrotado: {depois['chefe']['nome']}", f"Saque: ◈ {depois['chefe']['saque']}."))
     for nome in depois["conquistas"]:
@@ -3477,7 +3583,7 @@ class Janela(Gtk.ApplicationWindow):
         sugestoes = sugerir_tarefas(historico, [e["titulo"] for e in do_dia(self.eventos, dia)],
                                     chefe["skill"] if chefe and not chefe["derrotado"] else None,
                                     date.today(), self.rolagem_do_gerador, roadmaps=carregar_roadmaps(),
-                                    progresso=carregar_progresso())
+                                    progresso=carregar_progresso(), niveis=jogo(self.eventos, date.today())["niveis"])
         for s in sugestoes:
             botao = Gtk.Button()
             texto = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -3751,7 +3857,8 @@ def textos_de_ajuda():
              "Arraste o fundo para andar pela árvore. Aprender não dá XP: o XP continua vindo das quests.", (
                 ("No desenho", "Quer dizer"),
                 [("cheio e dourado", "aprendido"), ("borda dourada", "disponível: a base já foi aprendida"),
-                 ("meio dourado", "estudando: já estudou, falta praticar (concluir a tarefa de prática aprende)"),
+                 ("meio dourado", "estudando: já estudou, falta praticar (concluir a tarefa de prática aprende, se houver ponto)"),
+                 ("tracejado dourado", "pronto: estudado e praticado, falta pagar o ponto de talento (cada nível de skill dá 2)"),
                  ("apagado", "fechado: o botão \"Já sei até aqui\" marca ele e a base"),
                  ("◇ e linha tracejada", "opcional: não trava o que vem depois")]))]),
         "equipamento": ("Equipamento", [
@@ -5204,7 +5311,9 @@ class JanelaDaSkill(Gtk.Window):
             essenciais = [n for n in abertos if not opcional(n)]
             ordem = (lambda n: self.lugar[n][::-1]) if self.espinha else self.lugar.get
             self.escolhido = min(essenciais or abertos or self.nos, key=ordem, default=None)
-        _, nivel, _ = jogo(dona.eventos, date.today(), self.ficha.loja)["skills"][skill]
+        foto = jogo(dona.eventos, date.today(), self.ficha.loja)
+        _, nivel, _ = foto["skills"][skill]
+        self.alcancado = foto["niveis"].get(skill, 1)
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=14)
         self.add(self.raiz)
         topo = Gtk.Box(spacing=10)
@@ -5212,6 +5321,8 @@ class JanelaDaSkill(Gtk.Window):
         topo.pack_start(rotulo(f"nível {nivel}/99", "apagado"), False, False, 0)
         self.contagem = rotulo("", "hora")
         topo.pack_end(self.contagem, False, False, 0)
+        self.pontos = rotulo("", "hora")
+        topo.pack_end(self.pontos, False, False, 12)
         self.raiz.pack_start(topo, False, False, 0)
         self.andamento = Gtk.ProgressBar()
         self.raiz.pack_start(self.andamento, False, False, 0)
@@ -5308,16 +5419,22 @@ class JanelaDaSkill(Gtk.Window):
         """Atualiza cores, contagem e painel sem remontar (a árvore não volta para o começo)."""
         for nome, botao in self.botoes.items():
             estilo = botao.get_style_context()
-            for classe in ("aprendido", "estudando", "aberto", "fechado", "escolhido"):
+            for classe in ("aprendido", "pronto", "estudando", "aberto", "fechado", "escolhido"):
                 estilo.remove_class(classe)
             situacao_ = estado_do_talento(self.nos, self.feitos, nome)
             if situacao_ == "aberto" and etapa_do_talento(self.progresso, self.skill, nome) == "praticar":
                 situacao_ = "estudando"
+            if situacao_ == "aberto" and pronto_para_aprender(self.progresso, self.skill, nome):
+                situacao_ = "pronto"
             estilo.add_class(situacao_)
             if nome == self.escolhido:
                 estilo.add_class("escolhido")
         feitos, total = contar_roadmap(self.roadmaps, self.progresso, self.skill)
         self.contagem.set_text(f"{feitos} de {total} talentos")
+        livres = pontos_livres(self.alcancado, self.progresso, self.skill)
+        self.pontos.set_text(f"◆ {livres} ponto(s) de talento")
+        self.pontos.set_tooltip_text(f"{pontos_ganhos(self.alcancado)} ganhos (nível {self.alcancado} × {PONTOS_POR_NIVEL}), "
+                                     f"{pontos_gastos(self.progresso, self.skill)} gastos")
         self.andamento.set_fraction(feitos / total if total else 0)
         self.encher_painel()
         self.tela.queue_draw()
@@ -5366,10 +5483,16 @@ class JanelaDaSkill(Gtk.Window):
             libera = [n for n, pais in self.nos.items() if nome in pais]
             if libera:
                 escrever_(ficha, "Serve de base para: " + "; ".join(libera))
+            livres = pontos_livres(self.alcancado, self.progresso, self.skill)
+            if situacao != "aprendido":
+                custo = custo_para_aprender(self.nos, self.feitos, nome)
+                escrever_(ficha, f"Custa {custo} ponto(s) de talento; você tem {max(0, livres)}.", "apagado")
+                if pronto_para_aprender(self.progresso, self.skill, nome):
+                    escrever_(ficha, "Estudado e praticado: falta só pagar o ponto.", "hora")
             if situacao == "aberto":
-                botao(ficha, "Aprender", lambda: self.mudar(True))
+                botao(ficha, f"Aprender ({custo} pt)", lambda: self.mudar(True), livres >= custo)
             elif situacao == "fechado":
-                botao(ficha, "Já sei até aqui", lambda: self.mudar(True, True))
+                botao(ficha, f"Já sei até aqui ({custo} pt)", lambda: self.mudar(True, True), livres >= custo)
             else:
                 presos = apoiados_em(self.nos, self.feitos, nome)
                 botao(ficha, "Esquecer", lambda: self.mudar(False), not presos)
@@ -5417,7 +5540,8 @@ class JanelaDaSkill(Gtk.Window):
 
     def mudar(self, sim, com_a_base=False):
         if sim:
-            mudou = aprender(self.progresso, self.nos, self.skill, self.escolhido, date.today(), com_a_base)
+            mudou, motivo = aprender_pagando(self.progresso, self.nos, self.skill, self.escolhido, date.today(),
+                                             self.alcancado, com_a_base)
         else:
             mudou = esquecer(self.progresso, self.nos, self.skill, self.escolhido)
         if mudou:
