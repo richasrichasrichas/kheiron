@@ -290,3 +290,15 @@ Compara o seu sono (média de 14 dias) e a sua atividade da semana com médias p
   Treino moderado (intensidade 2 e 3) vale 1 min, vigoroso (4 e 5) vale 2, leve não conta.
 - O percentil usa uma curva normal em volta da média (aproximação). As populações diferem em idade, rotina e método de medição.
   Os valores estão em `POPULACOES_DE_SONO`; troque se achar fontes melhores.
+
+## Composição corporal (botão Corpo, Ctrl+M)
+
+Registra peso, percentual de gordura e cintura (vírgula decimal vale; o do dia pode ser corrigido ou apagado) e o perfil (altura e
+peso-meta). Dados em `~/.local/share/agenda/corpo.json`.
+- **Tendência:** média móvel exponencial do peso (cada pesagem puxa 10%), que alisa a oscilação de água e sal; variação em 7, 30 e 90 dias.
+- **Leituras:** IMC (faixa de referência da OMS, com o aviso de que não distingue músculo de gordura), massa gorda e magra, razão
+  cintura/altura (referência de 0,50) e, com meta, o tempo estimado no ritmo dos últimos 30 dias.
+- **Aviso de cuidado:** se a tendência cai mais de 1% do peso por semana há 4 semanas, sugere conversar com médico ou nutricionista.
+- Aparece em Estatísticas (categoria "Corpo", com o gráfico da tendência).
+- **Não entra no elo geral nem paga recompensa por resultado:** premiar o número da balança empurra para restrição e culpa.
+  Quem quiser pode somar como indicador em `indicadores()`, sabendo disso.

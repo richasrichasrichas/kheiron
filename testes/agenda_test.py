@@ -2050,6 +2050,78 @@ class ComparativoSocial(unittest.TestCase):
         self.assertTrue(any("bate a meta" in v for _, v in r["numeros"]))
 
 
+class ComposicaoCorporal(unittest.TestCase):
+    HOJE = date(2026, 3, 1)
+
+    def corpo(self, pesos, altura=None, meta=None):
+        """pesos: um por dia consecutivo terminando em HOJE."""
+        n = len(pesos)
+        return {"altura": altura, "meta": meta, "registros": {
+            (self.HOJE - timedelta(n - 1 - k)).isoformat(): {"peso": p} for k, p in enumerate(pesos)}}
+
+    def test_registrar_valida_e_aceita_virgula(self):
+        c = {}
+        r = a.registrar_corpo(c, self.HOJE, "80,5", "18", "")
+        self.assertEqual(r["peso"], 80.5)
+        self.assertEqual(c["registros"][self.HOJE.isoformat()], {"peso": 80.5, "gordura": 18.0})  # cintura vazia não entra
+        for ruim in (("", "", ""), ("abc", "", ""), ("10", "", ""), ("80", "90", ""), ("80", "", "5")):
+            with self.assertRaises(ValueError):
+                a.registrar_corpo({}, self.HOJE, *ruim)
+
+    def test_tendencia_alisa_a_oscilacao(self):
+        pesos = [80, 81.5, 79.5, 81, 80, 81.5, 79.5, 80.5]
+        serie = a.tendencia_do_peso(self.corpo(pesos)["registros"])
+        tend = [t for _, _, t in serie]
+        self.assertEqual(len(serie), 8)
+        self.assertLess(max(tend) - min(tend), max(pesos) - min(pesos))
+        self.assertEqual(serie[0][2], 80)  # a primeira pesagem é o ponto de partida
+
+    def test_variacao_precisa_de_pesagem_antes_e_depois(self):
+        c = self.corpo([80] * 10 + [79] * 20)
+        serie = a.tendencia_do_peso(c["registros"])
+        self.assertLess(a.variacao_da_tendencia(serie, self.HOJE, 7), 0)
+        self.assertIsNone(a.variacao_da_tendencia(serie, self.HOJE, 90))  # não há pesagem de 90 dias atrás
+
+    def test_resumo_com_perfil_e_composicao(self):
+        c = self.corpo([80] * 30, altura=180, meta=75)
+        c["registros"][self.HOJE.isoformat()].update(gordura=20.0, cintura=85.0)
+        r = a.resumo_do_corpo(c, self.HOJE)
+        texto = " | ".join(r["linhas"])
+        self.assertIn("IMC: 24.7", texto)
+        self.assertIn("16.0 kg de gordura", texto)
+        self.assertIn("Cintura/altura: 0.47", texto)
+        self.assertIn("faltam 5.0 kg", texto)
+        self.assertIsNone(r["aviso"])
+
+    def test_aviso_de_ritmo_rapido(self):
+        lento = [90 - 0.05 * n for n in range(60)]   # 0,35 kg por semana
+        rapido = [90 - 0.2 * n for n in range(60)]   # 1,4 kg por semana: mais de 1%
+        self.assertIsNone(a.resumo_do_corpo(self.corpo(lento), self.HOJE)["aviso"])
+        self.assertTrue(a.resumo_do_corpo(self.corpo(rapido), self.HOJE)["aviso"])
+
+    def test_sem_registro_orienta(self):
+        r = a.resumo_do_corpo({"registros": {}}, self.HOJE)
+        self.assertIn("jejum", r["linhas"][0])
+
+    def test_perfil_valida(self):
+        c = {}
+        a.definir_perfil(c, "178,5", "72")
+        self.assertEqual((c["altura"], c["meta"]), (178.5, 72.0))
+        a.definir_perfil(c, "", None)
+        self.assertIsNone(c["altura"])
+        with self.assertRaises(ValueError):
+            a.definir_perfil(c, "50", None)
+
+    def test_aparece_nas_estatisticas_e_no_grafico(self):
+        c = self.corpo([80 - 0.05 * n for n in range(20)], altura=175)
+        g = a.graficos({"niveis": {}, "atributos": {k: 0 for k in a.ATRIBUTOS}, "ganhas": 0, "gastos": 0, "moedas": 0}, [], [], {}, {},
+                       self.HOJE, {}, {}, c)
+        titulo, tipo, pontos, maximo, minimo = g["Corpo"][0]
+        self.assertEqual(tipo, "linha")
+        self.assertLess(minimo, min(v for _, v in pontos))
+        self.assertGreater(maximo, max(v for _, v in pontos))
+
+
 class EloGeral(unittest.TestCase):
     HOJE = date(2026, 1, 10)
 
