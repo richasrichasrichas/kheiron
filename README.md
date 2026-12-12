@@ -157,3 +157,14 @@ e Conquistas. Tudo é calculado na hora a partir do histórico e dos arquivos em
 Cada categoria com séries mostra os gráficos acima dos números (cairo, no tema sépia, com o valor ao passar o mouse): XP por dia
 nos últimos 30 dias, XP por semana, quests por dificuldade, atributos, níveis das skills, talentos por skill, moedas, corações de
 cada pessoa e horas de sono por noite. Categoria sem dados não mostra gráfico vazio.
+
+### Insights
+
+Abaixo das categorias de números, a aba Estatísticas tem seis áreas que leem esses números e dizem o que fazer com eles
+(`insights()` em `bin/agenda`): **Prioridades** (os alertas mais pesados de todas as áreas, em ordem), **Sono e energia**
+(média, regularidade do horário de deitar, e o XP do dia depois de noite boa contra noite curta), **Constância** (dia da semana e
+período do dia mais fortes, taxa de tarefas concluídas contra adiadas, ritmo desta semana contra a anterior), **Relacionamentos**
+(quem está esfriando, círculos sem contato em 30 dias, aniversários próximos), **Equilíbrio** (XP por pilar Físico, Mental,
+Espiritual e Criativo e o que está abandonado) e **Estudos e skills** (ferrugem, revisões vencidas, ciclo de estudo).
+Cada leitura só sai com dados suficientes (6 noites de sono, 7 dias com quest, 10 quests no período); antes disso a área diz
+quanto falta em vez de concluir algo sem base.

@@ -3290,6 +3290,219 @@ def graficos(j, historico, pessoas, sono, progresso, hoje):
     return {k: [gr for gr in v if any(valor for _, valor in gr[2])] for k, v in g.items()}
 
 
+MIN_NOITES, MIN_DIAS_ATIVOS, MIN_QUESTS_NO_PERIODO = 6, 7, 10  # abaixo disso a leitura seria chute: avisa em vez de concluir
+PERIODO_DOS_INSIGHTS = 30
+
+
+def _media(valores):
+    valores = list(valores)
+    return sum(valores) / len(valores) if valores else 0.0
+
+
+def _pilar_de(subeixo):
+    return next((nome for nome, skills in PILARES.items() if subeixo in skills), "Sem skill")
+
+
+def insights(j, historico, eventos, pessoas, sono, progresso, hoje, estudo=None, ciclo=None):
+    """O que os números dizem sobre as áreas que mais pesam na vida:
+    {área: {"numeros": [(rótulo, valor)], "leituras": [texto], "alertas": [(peso, texto)], "graficos": [...]}}.
+    Leitura só sai com dados suficientes; senão a área diz quanto falta."""
+    estudo = estudo or carregar_estudo()
+    desde = (hoje - timedelta(days=PERIODO_DOS_INSIGHTS - 1)).isoformat()
+    recentes = [r for r in historico if r["dia"] >= desde]
+    xp_dia = {}
+    for r in historico:
+        xp_dia[r["dia"]] = xp_dia.get(r["dia"], 0) + r["xp"]
+    out = {}
+
+    # --- sono e energia
+    alvo = estudo["alvo_horas"]
+    noites = sorted(sono.items())
+    horas = [(d, horas_de_sono(r)) for d, r in noites]
+    num, lei, ale = [("Noites registradas", len(noites))], [], []
+    if len(noites) >= MIN_NOITES:
+        media_h = _media(h for _, h in horas)
+        deitar = []
+        for _, r in noites:
+            m = minutos_de(r["deitou"])
+            deitar.append(m + 1440 if m < 12 * 60 else m)  # depois da meia-noite conta como mais tarde
+        centro = _media(deitar)
+        desvio = math.sqrt(_media((m - centro) ** 2 for m in deitar))
+        num += [("Média de horas", f"{media_h:.1f} h (alvo {alvo:g} h)"), ("Variação do horário de deitar", f"±{desvio:.0f} min"),
+                ("Dívida da semana", f"{divida_de_sono(sono, hoje, alvo):.1f} h")]
+        lei.append(f"Você dorme {media_h:.1f} h por noite em média, {abs(alvo - media_h):.1f} h "
+                   f"{'abaixo' if media_h < alvo else 'acima'} do alvo. Seu horário de deitar oscila cerca de {desvio:.0f} min: "
+                   + ("regular, o que ajuda o descanso." if desvio <= 45 else "bastante irregular; regularidade pesa tanto quanto as horas."))
+        if media_h < alvo - 1:
+            ale.append((3, f"Sono: média de {media_h:.1f} h, mais de 1 h abaixo do alvo."))
+        bem = [xp_dia.get(d, 0) for d, h in horas if h >= alvo - 1]
+        mal = [xp_dia.get(d, 0) for d, h in horas if h < alvo - 1]
+        if len(bem) >= 3 and len(mal) >= 3:
+            a, b = _media(bem), _media(mal)
+            num += [(f"XP médio após ≥{alvo - 1:g} h de sono", f"{a:.0f} ({len(bem)} noites)"),
+                    (f"XP médio após menos de {alvo - 1:g} h", f"{b:.0f} ({len(mal)} noites)")]
+            lei.append(f"Nos dias depois de uma boa noite você rende {a:.0f} XP; depois de noite curta, {b:.0f} XP"
+                       + (f" ({100 * (a - b) / b:+.0f}%)." if b else "."))
+        else:
+            lei.append("Ainda não há noites boas e ruins suficientes (3 de cada) para comparar rendimento.")
+    else:
+        lei.append(f"{len(noites)} noite(s) registrada(s); preciso de {MIN_NOITES} para dizer algo sobre o seu sono "
+                   "(agenda --sono 23:30 07:00 4).")
+    out["Sono e energia"] = {"numeros": num, "leituras": lei, "alertas": ale, "graficos": [
+        ("Horas dormidas · últimas noites", "linha", [(f"{d[8:]}/{d[5:7]}", round(h, 1)) for d, h in horas[-14:]], None)]}
+
+    # --- constância
+    ativos = {d for d in xp_dia}
+    num, lei, ale, graf = [], [], [], []
+    nomes = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
+    if len(ativos) >= MIN_DIAS_ATIVOS:
+        primeiro = date.fromisoformat(min(ativos))
+        ocorr, soma = [0] * 7, [0] * 7
+        for n in range((hoje - primeiro).days + 1):
+            d = primeiro + timedelta(days=n)
+            ocorr[d.weekday()] += 1
+            soma[d.weekday()] += xp_dia.get(d.isoformat(), 0)
+        por_dia = [soma[i] / ocorr[i] if ocorr[i] else 0 for i in range(7)]
+        melhor, pior = por_dia.index(max(por_dia)), por_dia.index(min(por_dia))
+        lei.append(f"Seu dia mais forte é {nomes[melhor]} ({por_dia[melhor]:.0f} XP em média) e o mais fraco é {nomes[pior]} "
+                   f"({por_dia[pior]:.0f}). Planeje o que pesa para {nomes[melhor]} e deixe {nomes[pior]} para o que é leve.")
+        graf.append(("XP médio por dia da semana", "horizontal", [(nomes[i], round(por_dia[i])) for i in range(7)], None))
+    else:
+        lei.append(f"{len(ativos)} dia(s) com quest; preciso de {MIN_DIAS_ATIVOS} para ver seus dias da semana.")
+    periodos = {"madrugada (antes das 7h)": 0, "manhã (7h-12h)": 0, "tarde (12h-18h)": 0, "noite (depois das 18h)": 0}
+    marcadas = [int(r["registrado_em"][11:13]) for r in historico if r.get("registrado_em", "")[:10] == r["dia"]]
+    for h in marcadas:
+        periodos[list(periodos)[0 if h < 7 else 1 if h < 12 else 2 if h < 18 else 3]] += 1
+    if len(marcadas) >= MIN_QUESTS_NO_PERIODO:
+        forte = max(periodos, key=periodos.get)
+        lei.append(f"Você conclui {100 * periodos[forte] // len(marcadas)}% das quests na {forte}: é aí que sua energia "
+                   "rende, então proteja esse horário.")
+        graf.append(("Quests concluídas por período do dia", "horizontal", list(periodos.items()), None))
+    tarefas = []
+    for n in range(PERIODO_DOS_INSIGHTS):
+        d = hoje - timedelta(days=n + 1)  # hoje ainda está em aberto: não conta contra você
+        tarefas += [(e, d) for e in do_dia(eventos, d) if tipo_de(e) == "tarefa" and e.get("origem") != "aniversario"
+                    and not e.get("rotina")]
+    if len(tarefas) >= MIN_QUESTS_NO_PERIODO:
+        feitas = sum(estado(e, d) == "feito" for e, d in tarefas)
+        migradas = sum(estado(e, d) == "migrado" for e, d in tarefas)
+        soltas = sum(not estado(e, d) for e, d in tarefas)
+        taxa = 100 * feitas // len(tarefas)
+        num += [("Tarefas planejadas (30 dias)", len(tarefas)), ("Concluídas", f"{feitas} ({taxa}%)"),
+                ("Adiadas (migradas)", migradas), ("Deixadas em aberto", soltas)]
+        lei.append(f"Das {len(tarefas)} tarefas que você planejou nos últimos 30 dias, {taxa}% foram concluídas; "
+                   f"{migradas} foram adiadas e {soltas} ficaram abertas. "
+                   + ("Planejar menos por dia pode subir essa taxa." if taxa < 60 else "Boa taxa de execução."))
+        if taxa < 50:
+            ale.append((2, f"Execução: só {taxa}% das tarefas planejadas são concluídas."))
+    ultimos7 = sum(xp_dia.get((hoje - timedelta(days=n)).isoformat(), 0) for n in range(7))
+    antes7 = sum(xp_dia.get((hoje - timedelta(days=n)).isoformat(), 0) for n in range(7, 14))
+    num += [("XP nos últimos 7 dias", ultimos7), ("XP nos 7 dias anteriores", antes7),
+            ("Sequência atual · recorde", f"{j['sequencia']} · {j['recorde']} dias")]
+    if antes7:
+        lei.append(f"Ritmo: {ultimos7} XP nesta semana contra {antes7} na anterior ({100 * (ultimos7 - antes7) / antes7:+.0f}%).")
+        if ultimos7 < antes7 * 0.6:
+            ale.append((2, f"Ritmo: o XP dos últimos 7 dias caiu {100 * (antes7 - ultimos7) // antes7}% em relação à semana anterior."))
+    out["Constância"] = {"numeros": num, "leituras": lei, "alertas": ale, "graficos": graf}
+
+    # --- relacionamentos
+    num, lei, ale, graf = [], [], [], []
+    if pessoas:
+        corte = (hoje - timedelta(days=PERIODO_DOS_INSIGHTS)).isoformat()
+        sem_contato = sorted(((dias_sem_contato(p, hoje) - LACOS[p["laco"]][1], dias_sem_contato(p, hoje), p) for p in pessoas),
+                             key=lambda t: -t[0])
+        esfriam = [(d, p) for folga_, d, p in sem_contato if folga_ > 0]
+        por_circulo = {}
+        for p in pessoas:
+            nome = nome_do_circulo(p) or "Sem círculo"
+            por_circulo[nome] = por_circulo.get(nome, 0) + sum(len(v) for d, v in p["feitas"].items() if d >= corte)
+        num += [("Pessoas esfriando", f"{len(esfriam)} de {len(pessoas)}"),
+                ("Contatos em 30 dias", sum(por_circulo.values())),
+                ("Mais tempo sem contato", f"{sem_contato[0][2]['nome']} ({sem_contato[0][1]} dias)")]
+        if esfriam:
+            nomes_ = ", ".join(f"{p['nome']} ({d} dias)" for d, p in esfriam[:4])
+            lei.append(f"Esfriando: {nomes_}. Uma mensagem hoje custa pouco e segura o afeto antes de ele cair.")
+            ale.append((3 if any(p["laco"] in ("namorada", "familia") for _, p in esfriam) else 2,
+                        "Relacionamentos: " + ", ".join(p["nome"] for _, p in esfriam[:3]) + " esfriando."))
+        else:
+            lei.append("Ninguém está esfriando: todos dentro do prazo do laço.")
+        parados = [c for c, n in por_circulo.items() if n == 0]
+        if parados:
+            lei.append("Sem nenhum contato em 30 dias nos círculos: " + ", ".join(parados) + ".")
+        proximos = sorted((dias_para_o_aniversario(p, hoje), p["nome"]) for p in pessoas
+                          if dias_para_o_aniversario(p, hoje) is not None and dias_para_o_aniversario(p, hoje) <= 30)
+        if proximos:
+            lei.append("Aniversários nos próximos 30 dias: " + ", ".join(f"{n} (em {d} dias)" if d else f"{n} (hoje)" for d, n in proximos) + ".")
+        graf += [("Dias sem contato", "horizontal", [(p["nome"], d) for _, d, p in sem_contato], None),
+                 ("Contatos por círculo · 30 dias", "horizontal", list(por_circulo.items()), None)]
+    else:
+        lei.append("Ninguém cadastrado em Pessoas ainda.")
+    out["Relacionamentos"] = {"numeros": num, "leituras": lei, "alertas": ale, "graficos": graf}
+
+    # --- equilíbrio entre os pilares
+    por_pilar = {n: 0 for n in (*PILARES, "Sem skill")}
+    ultimo = {}
+    for r in historico:
+        pilar = _pilar_de(r.get("subeixo"))
+        if r["dia"] >= desde:
+            por_pilar[pilar] += r["xp"]
+        ultimo[pilar] = max(ultimo.get(pilar, ""), r["dia"])
+    total = sum(por_pilar.values())
+    num, lei, ale = [], [], []
+    if len(recentes) >= MIN_QUESTS_NO_PERIODO and total:
+        dominante = max(por_pilar, key=por_pilar.get)
+        lei.append(f"{100 * por_pilar[dominante] // total}% do seu XP dos últimos 30 dias é de {dominante}.")
+        for pilar in PILARES:
+            parado = (hoje - date.fromisoformat(ultimo[pilar])).days if pilar in ultimo else None
+            num.append((pilar, f"{por_pilar[pilar]} XP · " + (f"último treino há {parado} dias" if parado is not None else "nunca treinado")))
+            if parado is None or parado >= 14:
+                lei.append(f"{pilar}: " + ("nenhum treino registrado ainda." if parado is None else f"parado há {parado} dias.")
+                           + " Um pilar abandonado cobra a conta nos outros.")
+                ale.append((3 if pilar in ("Físico", "Espiritual") else 1, f"Equilíbrio: pilar {pilar} sem treino"
+                            + ("." if parado is None else f" há {parado} dias.")))
+        if por_pilar["Sem skill"] * 3 > total:
+            lei.append("Mais de um terço do XP está em quests sem skill: marque a skill ao criar para a agenda saber o que você treina.")
+    else:
+        lei.append(f"{len(recentes)} quest(s) nos últimos 30 dias; preciso de {MIN_QUESTS_NO_PERIODO} para medir o equilíbrio.")
+    out["Equilíbrio"] = {"numeros": num, "leituras": lei, "alertas": ale, "graficos": [
+        ("XP por pilar · 30 dias", "horizontal", list(por_pilar.items()), None)]}
+
+    # --- estudos e skills
+    num, lei, ale = [], [], []
+    ferrugem = sorted(((parado, nome, perdido) for k, (parado, perdido) in j["ferrugem"].items()
+                       for nome in [SUBEIXOS.get(k, k)] if parado >= 3), reverse=True)
+    vencidas = sum(len(revisoes_vencidas(progresso, k, hoje, sono)) for k in progresso)
+    num += [("Skills enferrujando (3+ dias)", len(ferrugem)), ("Revisões vencidas", vencidas),
+            ("Talentos aprendidos", talentos_aprendidos(progresso))]
+    if ferrugem:
+        lei.append("Skills paradas: " + ", ".join(f"{n} ({p} dias, −{int(x)} XP)" for p, n, x in ferrugem[:4])
+                   + ". Um treino curto por semana evita a ferrugem.")
+        if ferrugem[0][0] >= 14:
+            ale.append((2, f"Skills: {ferrugem[0][1]} parada há {ferrugem[0][0]} dias."))
+    if vencidas:
+        lei.append(f"{vencidas} revisão(ões) espaçada(s) vencida(s): revisar agora fixa o que você aprendeu antes de esquecer.")
+        ale.append((2, f"Estudos: {vencidas} revisão(ões) vencida(s)."))
+    c = ciclo_de_estudo(historico, estudo, ciclo if ciclo is not None else ler_json(CICLO, {}), hoje)
+    for f in c["frentes"]:
+        num.append((f"Ciclo {c['numero']} · {f['nome']}", f"{min(f['feitos'], f['meta'])}/{f['meta']} blocos"))
+    if c["proxima"]:
+        lei.append(f"Próxima frente do ciclo de estudo: {c['proxima']}, a mais atrasada em relação à meta.")
+    if not (ferrugem or vencidas):
+        lei.append("Nenhuma skill enferrujando e nenhuma revisão vencida.")
+    out["Estudos e skills"] = {"numeros": num, "leituras": lei, "alertas": ale, "graficos": [
+        ("Dias parado por skill", "horizontal", [(n, p) for p, n, _ in ferrugem[:10]], None),
+        ("Blocos do ciclo", "horizontal", [(f["nome"], min(f["feitos"], f["meta"])) for f in c["frentes"]],
+         max([f["meta"] for f in c["frentes"]] or [1]))]}
+
+    # --- as prioridades: o que mais pede atenção, somando as áreas
+    alertas = sorted((a for v in out.values() for a in v["alertas"]), key=lambda t: -t[0])
+    out["Prioridades"] = {"numeros": [(f"{n + 1}º", texto) for n, (_, texto) in enumerate(alertas[:6])], "alertas": [],
+                          "leituras": [] if alertas else ["Nada crítico agora: os números das áreas estão dentro do esperado "
+                                                         "(ou ainda faltam dados; veja cada área)."],
+                          "graficos": []}
+    return {k: out[k] for k in ("Prioridades", "Sono e energia", "Constância", "Relacionamentos", "Equilíbrio", "Estudos e skills")}
+
+
 class Grafico(Gtk.DrawingArea):
     """Gráfico simples no tema sépia: barras no tempo, barras horizontais ou linha."""
     TEXTO, BARRA, DESTAQUE = (0.85, 0.78, 0.64), (0.72, 0.58, 0.35), (0.90, 0.78, 0.54)
@@ -6724,8 +6937,18 @@ class JanelaAvulsa(Ficha):
         j = jogo(self.dona.eventos, hoje, self.loja)
         desenhos = graficos(j, carregar_historico(), carregar_pessoas(), ler_json(SONO, {}), carregar_progresso(), hoje)
         pilha = Gtk.Stack()
-        for categoria, linhas in dados.items():
+        todos = insights(j, carregar_historico(), self.dona.eventos, carregar_pessoas(), ler_json(SONO, {}),
+                         carregar_progresso(), hoje)
+        for categoria, linhas in [*dados.items(), *[(k, v) for k, v in todos.items()]]:
+            if isinstance(linhas, dict):  # as áreas de insights: gráficos, leituras em texto e os números
+                desenhos = {**desenhos, categoria: [g for g in linhas["graficos"] if any(v for _, v in g[2])]}
+                texto_ = linhas["leituras"]
+                linhas = linhas["numeros"]
+            else:
+                texto_ = []
             miolo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=12)
+            for frase in texto_:
+                miolo.pack_start(rotulo(frase, wrap=True, max_width_chars=70), False, False, 0)
             for titulo, tipo, pontos, maximo in desenhos.get(categoria, []):
                 miolo.pack_start(Grafico(titulo, tipo, pontos, maximo), False, False, 0)
             grade = Gtk.Grid(column_spacing=24, row_spacing=4)

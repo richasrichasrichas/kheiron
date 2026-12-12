@@ -1422,6 +1422,66 @@ class GraficosDasEstatisticas(unittest.TestCase):
         self.assertEqual(g["Sono"], [])
 
 
+class InsightsDaVida(unittest.TestCase):
+    hoje = date(2026, 12, 12)
+
+    def registro(self, dia, xp, subeixo=None, hora="10:00"):
+        return {"id": f"{dia}{subeixo}{xp}", "dia": dia, "titulo": "t", "dificuldade": "media", "subeixo": subeixo,
+                "atributo": None, "xp": xp, "moedas": 5, "registrado_em": f"{dia}T{hora}:00"}
+
+    def calcular(self, historico=(), pessoas=(), sono=None, eventos=()):
+        historico = list(historico)
+        j = a.jogo(list(eventos), self.hoje, a.carregar_loja(), historico)
+        return a.insights(j, historico, list(eventos), list(pessoas), sono or {}, {}, self.hoje,
+                          estudo=a.carregar_estudo(), ciclo={})
+
+    def test_sem_dados_diz_quanto_falta_e_nao_conclui(self):
+        r = self.calcular()
+        self.assertEqual(list(r), ["Prioridades", "Sono e energia", "Constância", "Relacionamentos", "Equilíbrio",
+                                   "Estudos e skills"])
+        self.assertIn("preciso de 6", r["Sono e energia"]["leituras"][0])
+        self.assertIn("preciso de 7", r["Constância"]["leituras"][0])
+        self.assertEqual(r["Prioridades"]["numeros"], [])
+
+    def test_sono_compara_rendimento_e_alerta_media_baixa(self):
+        sono, historico = {}, []
+        for n in range(8):  # noites curtas (5 h) alternando com boas (8 h); o dia seguinte rende conforme a noite
+            dia = self.hoje - timedelta(days=n)
+            curta = n % 2 == 0
+            sono[dia.isoformat()] = {"deitou": "01:00" if curta else "23:00", "acordou": "06:00" if curta else "07:00", "qualidade": 3}
+            historico.append(self.registro(dia.isoformat(), 20 if curta else 60))
+        r = self.calcular(historico, sono=sono)["Sono e energia"]
+        textos = " ".join(r["leituras"])
+        self.assertIn("rende 60 XP", textos)
+        self.assertIn("20 XP", textos)
+        self.assertEqual(dict(r["numeros"])["Noites registradas"], 8)
+        self.assertTrue(any("Sono" in t for _, t in r["alertas"]))  # média 6,5 h, mais de 1 h abaixo de 8 h
+
+    def test_constancia_acha_melhor_dia_da_semana(self):
+        historico = [self.registro((self.hoje - timedelta(days=n)).isoformat(), 90 if (self.hoje - timedelta(days=n)).weekday() == 0 else 10)
+                     for n in range(14)]
+        leituras = self.calcular(historico)["Constância"]["leituras"]
+        self.assertIn("dia mais forte é seg", leituras[0])
+
+    def test_relacionamentos_alerta_quem_esfria(self):
+        ana = a.nova_pessoa("Ana", "namorada", self.hoje - timedelta(days=10), 5)
+        bia = a.nova_pessoa("Bia", "amigo", self.hoje - timedelta(days=10), 3)
+        bia["feitas"][self.hoje.isoformat()] = ["mensagem"]
+        r = self.calcular(pessoas=[ana, bia])["Relacionamentos"]
+        self.assertIn("Ana (10 dias)", r["leituras"][0])
+        self.assertNotIn("Bia", r["leituras"][0])
+        self.assertEqual(r["alertas"][0][0], 3)  # namorada esfriando pesa mais
+        prioridades = self.calcular(pessoas=[ana, bia])["Prioridades"]["numeros"]
+        self.assertIn("Ana", prioridades[0][1])
+
+    def test_equilibrio_avisa_pilar_abandonado(self):
+        historico = [self.registro((self.hoje - timedelta(days=n)).isoformat(), 25, "programacao") for n in range(12)]
+        r = self.calcular(historico)["Equilíbrio"]
+        self.assertIn("100% do seu XP", r["leituras"][0])
+        self.assertTrue(any("Físico" in t for _, t in r["alertas"]))
+        self.assertEqual(dict(r["graficos"][0][2])["Mental"], 300)
+
+
 class EventoRapido(unittest.TestCase):
     def test_hora_valida(self):
         casos = {"": "", "19": "19:00", "19:30": "19:30", "19h": "19:00", "19h30": "19:30", "1930": "19:30", "7:05": "07:05",
