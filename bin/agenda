@@ -917,12 +917,12 @@ button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
 button.casa { padding: 2px; border-width: 2px; border-color: rgba(245,236,217,0.16); border-radius: 8px;
               background-color: rgba(0,0,0,0.42); }
-button.casa.branco { border-color: #d6cfc0; }
-button.casa.rosa { border-color: #d98ca6; }
-button.casa.verde { border-color: #7fae6a; }
-button.casa.azul { border-color: #6f93b8; }
-button.casa.roxo { border-color: #a97fd0; }
-button.casa.maldito { border-color: #b0473a; }
+button.casa.branco { border-color: #d6cfc0; box-shadow: 0 0 9px rgba(214,207,192,0.55), inset 0 0 14px rgba(214,207,192,0.28); }
+button.casa.rosa { border-color: #d98ca6; box-shadow: 0 0 9px rgba(217,140,166,0.55), inset 0 0 14px rgba(217,140,166,0.28); }
+button.casa.verde { border-color: #7fae6a; box-shadow: 0 0 9px rgba(127,174,106,0.55), inset 0 0 14px rgba(127,174,106,0.28); }
+button.casa.azul { border-color: #6f93b8; box-shadow: 0 0 9px rgba(111,147,184,0.55), inset 0 0 14px rgba(111,147,184,0.28); }
+button.casa.roxo { border-color: #a97fd0; box-shadow: 0 0 9px rgba(169,127,208,0.55), inset 0 0 14px rgba(169,127,208,0.28); }
+button.casa.maldito { border-color: #b0473a; box-shadow: 0 0 9px rgba(176,71,58,0.55), inset 0 0 14px rgba(176,71,58,0.28); }
 button.casa.vestido { background-color: rgba(230,200,138,0.30); }
 button.casa:hover { background-color: rgba(230,200,138,0.22); }
 .tabela { border: 1px solid rgba(245,236,217,0.18); border-radius: 8px; padding: 2px; }
