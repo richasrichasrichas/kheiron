@@ -227,7 +227,7 @@ testes `InvariantesDoJogo` travam o que está certo. O que ficou **em aberto** (
 - Botões em `bin/agenda`: `CRITICO_CHANCE`, `CRITICOS_POR_DIA`, `COMBO_*`, `ARRANCADA_*`, `ESCUDO_INTERVALO`,
   `LIMITE_CONTATOS_COM_XP`.
 
-## Passe, missões, sorte e Tigrinho (Ctrl+P)
+## Passe, missões e Gacha (Ctrl+P)
 
 Janela "Passe e sorte" e botão "Passe" no painel (mostra quantas recompensas esperam). Tudo usa moedas, cristais e fichas
 do jogo, ganhos com quests; nada aqui mexe com dinheiro de verdade.
@@ -236,8 +236,8 @@ do jogo, ganhos com quests; nada aqui mexe com dinheiro de verdade.
 - **Missões:** 3 por dia (sorteadas pela data) e 1 por semana; resgatar rende pontos de passe, e as três do dia dão ficha.
 - **Ficha do dia:** a primeira quest concluída do dia dá 1 ficha.
 - **Skill da semana:** +25% de XP nas quests dela.
-- **Sorte:** 1 ficha = 1 peça de equipamento (a repetida vira cristais); a cada 10 giros sem azul, o próximo vem azul ou melhor.
-- **Tigrinho:** inspirado no Fortune Tiger (3×3, 5 linhas de pagamento, tigre curinga, respin, ×10 no painel cheio),
-  RTP simulado de ~97% (o do original é 96,81%). Gasta 1 ficha e paga em moedas (1 ficha = 20 moedas na aposta).
-  Limite de 10 giros por dia e só com fichas ganhas: não há como comprar ficha com moedas, de propósito.
-- Ajustes: `PASSE_*`, `PAGA`, `PESOS_DOS_SIMBOLOS`, `GIROS_POR_DIA`, `MOEDAS_POR_FICHA`, `GARANTIA_DE_AZUL` em `bin/agenda`.
+- **Gacha (a Loja, Ctrl+L):** substitui o mercador. Invocar x1 (90 moedas), x10 (810, a décima é verde ou melhor) ou usar uma ficha.
+  Raridades 55/25/13/6/1%; a peça repetida vira cristais; garantia de azul a cada 10 sem azul; 6% de invocação extra
+  de graça em cadeia (até 3); peças em destaque no dia pesam 3×. A revelação sai uma carta por vez.
+  O Tigrinho foi tirado: o que fica da ideia é o "de novo!" e a quase-vitória, sem caça-níquel nem aposta.
+- Ajustes: `PASSE_*`, `PESOS_DO_GIRO`, `CUSTO_DA_INVOCACAO`, `CHANCE_DE_EXTRA`, `GARANTIA_DE_AZUL` em `bin/agenda`.

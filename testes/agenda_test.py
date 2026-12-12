@@ -1968,34 +1968,53 @@ class PasseMissoesESorte(unittest.TestCase):
         r = a.girar_sorte(loja, x, 8, random.Random(1))
         self.assertGreaterEqual(a.ORDEM_DA_RARIDADE.index(r["raridade"]), 3)
 
-    def test_tigrinho_linhas_curinga_e_painel_cheio(self):
-        T = a.TIGRE
-        cheio = [["ouro"] * 3 for _ in range(3)]
-        ganhos = a.avaliar_painel(cheio)
-        self.assertEqual(len(ganhos), 5)  # as 5 linhas pagam
-        curinga = [[T, "jade", "ouro"], ["moeda", T, "petardo"], ["laranja", "envelope", T]]
-        self.assertIn((3, T, a.PAGA[T]), a.avaliar_painel(curinga))  # diagonal só de tigres
-        sem = [["ouro", "jade", "moeda"], ["jade", "moeda", "ouro"], ["ouro", "moeda", "jade"]]
-        self.assertEqual(a.avaliar_painel(sem), [])
-        self.assertEqual(a.avaliar_painel([[None] * 3] * 3), [])
-
-    def test_tigrinho_rtp_perto_de_97_por_cento(self):
+    def test_invocar_paga_em_moedas_e_garante_verde_nas_dez(self):
         import random
-        sorte, n, total = random.Random(11), 150000, 0
-        for _ in range(n):
-            total += a.girar_tigrinho(sorte)["total"]
-        self.assertTrue(0.90 < total / n < 1.05, total / n)
-
-    def test_tigrinho_pede_ficha_e_respeita_limite_diario(self):
-        import random
+        x = a.nova_expedicao(HOJE)
         loja = self.loja()
-        self.assertIsNone(a.jogar_tigrinho(loja, HOJE))
-        a.dar(loja, "fichas", a.GIROS_POR_DIA + 5)
-        for _ in range(a.GIROS_POR_DIA):
-            self.assertIsNotNone(a.jogar_tigrinho(loja, HOJE, random.Random(2)))
-        self.assertIsNone(a.jogar_tigrinho(loja, HOJE))  # limite do dia
-        self.assertEqual(a.extras_da(loja)["fichas"], 5)
-        self.assertIsNotNone(a.jogar_tigrinho(loja, HOJE + timedelta(1), random.Random(2)))
+        self.assertIsNone(a.invocar(loja, x, 8, a.CUSTO_DA_INVOCACAO - 1))  # saldo curto
+        for seed in range(20):
+            l = self.loja()
+            r = a.invocar(l, x, 8, 10 ** 6, dez=True, sorte=random.Random(seed))
+            self.assertGreaterEqual(len(r), 10)
+            self.assertTrue(any(a.ORDEM_DA_RARIDADE.index(i["raridade"]) >= 2 for i in r))
+            self.assertEqual(a.extras_da(l)["gasto_gacha"], a.CUSTO_DE_DEZ)
+
+    def test_garantia_sem_raridade_no_tier_usa_a_melhor_existente(self):
+        import random
+        x = a.nova_expedicao(HOJE)
+        r = a.invocar(self.loja(), x, 1, 10 ** 6, dez=True, sorte=random.Random(1))
+        self.assertGreaterEqual(len(r), 10)
+
+    def test_invocacao_extra_em_cadeia_e_limitada(self):
+        import random
+        x = a.nova_expedicao(HOJE)
+        class Sempre(random.Random):
+            def random(self):
+                return 0.0
+        r = a._com_extras(self.loja(), x, 8, Sempre(1), ())
+        self.assertEqual(len(r), a.MAX_EXTRAS + 1)
+        self.assertEqual([i["extra"] for i in r], [False] + [True] * a.MAX_EXTRAS)
+
+    def test_invocar_com_ficha(self):
+        import random
+        x = a.nova_expedicao(HOJE)
+        loja = self.loja()
+        self.assertIsNone(a.invocar_ficha(loja, x, 8))
+        a.dar(loja, "fichas", 1)
+        self.assertTrue(a.invocar_ficha(loja, x, 8, random.Random(4)))
+        self.assertEqual(a.extras_da(loja)["fichas"], 0)
+
+    def test_destaque_pesa_mais(self):
+        import random
+        x = a.nova_expedicao(HOJE)
+        venda = [i for i, p in a.EQUIPAMENTOS.items() if p[7] and i not in a.MALDITOS and a.tier_de(i) <= 2]
+        alvo = next(i for i in venda if a.raridade_de(i) == "branco")
+        com = sem = 0
+        for n in range(400):
+            com += a._premiar(self.loja(), x, 2, random.Random(n), destaque=(alvo,))["ident"] == alvo
+            sem += a._premiar(self.loja(), x, 2, random.Random(n))["ident"] == alvo
+        self.assertGreater(com, sem)
 
     def test_jogo_soma_os_extras(self):
         loja = self.loja()
