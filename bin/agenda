@@ -1501,10 +1501,19 @@ def proximos_da_arvore(roadmaps, progresso, skill, quantos=4):
     return abertos[:quantos]
 
 
-def tarefa_de_talento(roadmaps, skill, talento, etapa):
+def anotacao_do_talento(roadmaps, progresso, skill, nome):
+    """Notas do talento: as do documento e, nos seus talentos próprios, o objetivo e a leitura que você anotou."""
+    mais = dict(roadmaps.get(skill, {}).get("detalhes", {}).get(nome, {}))
+    for meu in (progresso or {}).get(skill, {}).get("meus", []):
+        if isinstance(meu, dict) and meu["nome"] == nome:
+            mais.update({k: meu[k] for k in ("texto", "leitura") if meu.get(k)})
+    return mais
+
+
+def tarefa_de_talento(roadmaps, skill, talento, etapa, progresso=None):
     """Título, dificuldade e dica de uma etapa de um talento."""
     nome = nome_limpo(talento)
-    leitura = roadmaps.get(skill, {}).get("detalhes", {}).get(talento, {}).get("leitura", "")
+    leitura = anotacao_do_talento(roadmaps, progresso, skill, talento).get("leitura", "")
     if etapa == "estudar":
         return f"Estudar: {nome} · 30 min e um resumo de 5 linhas", "media", leitura
     if etapa == "praticar":
@@ -1568,7 +1577,7 @@ def sugerir_tarefas(historico, existentes, chefe, hoje, rolagem=0, quantas=3, ro
             vencidas = revisoes_vencidas(progresso, skill, hoje)
             for talento, etapa in [(t, "revisar") for t in vencidas[:1]] + \
                     [(t, etapa_do_talento(progresso, skill, t)) for t in proximos_da_arvore(roadmaps, progresso, skill)]:
-                t, d, leitura = tarefa_de_talento(roadmaps, skill, talento, etapa)
+                t, d, leitura = tarefa_de_talento(roadmaps, skill, talento, etapa, progresso)
                 if sem_acento(t) not in ocupados:
                     da_arvore.append((t, d, talento, etapa, leitura))
             if da_arvore and da_arvore[0][3] == "revisar" and sorte.random() < 0.7:
@@ -5330,7 +5339,7 @@ class JanelaDaSkill(Gtk.Window):
         if nome:
             ficha = self.ficha.coluna("Talento")
             escrever_(ficha, nome, "titulo")
-            mais = self.roadmaps.get(self.skill, {}).get("detalhes", {}).get(nome, {})
+            mais = anotacao_do_talento(self.roadmaps, self.progresso, self.skill, nome)
             if "fase" in mais:
                 escrever_(ficha, mais["fase"], "apagado")
             if mais.get("texto", nome) != nome:

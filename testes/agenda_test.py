@@ -1060,6 +1060,16 @@ class EtapasDoTalento(unittest.TestCase):
         self.assertIn("Modelo OSI", a.carregar_progresso()["redes"]["feitos"])
 
 
+class AnotacaoDeTalentoProprio(unittest.TestCase):
+    def test_talento_proprio_leva_objetivo_e_leitura(self):
+        prog = {"redes": {"feitos": {}, "link": "", "meus": [
+            {"nome": "Meu tema", "pede": "", "texto": "Objetivo: X", "leitura": "Livro, cap. 2"}]}}
+        mais = a.anotacao_do_talento({}, prog, "redes", "Meu tema")
+        self.assertEqual((mais["texto"], mais["leitura"]), ("Objetivo: X", "Livro, cap. 2"))
+        self.assertEqual(a.tarefa_de_talento({}, "redes", "Meu tema", "estudar", prog)[2], "Livro, cap. 2")
+        self.assertEqual(a.anotacao_do_talento({}, prog, "redes", "Outro"), {})
+
+
 class AtividadeDoDia(unittest.TestCase):
     def test_uma_por_dia_e_estavel(self):
         self.assertEqual(a.atividade_do_dia(HOJE), a.atividade_do_dia(HOJE))
