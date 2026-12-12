@@ -3861,7 +3861,8 @@ PASTA_DE_ICONES = os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."
 _PIXBUFS = {}
 _FICHA_DE_ICONE = re.compile(r"\{([a-z0-9-]+)(?:\|([a-z]+))?\}")  # {icone} ou {icone|raridade}
 COR_DA_RARIDADE = {"branco": (0.84, 0.81, 0.75), "rosa": (0.85, 0.55, 0.65), "verde": (0.50, 0.68, 0.42),
-                   "azul": (0.44, 0.58, 0.72), "roxo": (0.66, 0.50, 0.82), "maldito": (0.69, 0.28, 0.23)}
+                   "azul": (0.44, 0.58, 0.72), "roxo": (0.66, 0.50, 0.82), "maldito": (0.69, 0.28, 0.23),
+                   "vermelho": (0.86, 0.18, 0.20)}  # o brilho dos corações de uma pessoa
 
 
 def pixbuf_do_icone(nome, tamanho):
@@ -3880,7 +3881,7 @@ def pixbuf_com_sombra(nome, tamanho, raridade):
     """O ícone com um brilho da cor da raridade atrás (a silhueta repetida em volta, esmaecendo)."""
     chave = (nome, tamanho, raridade)
     if chave not in _PIXBUFS:
-        base, folga = pixbuf_do_icone(nome, tamanho), max(2, tamanho // 12)
+        base, folga = pixbuf_do_icone(nome, tamanho), max(2, tamanho // 12) * (2 if raridade == "vermelho" else 1)
         if base is None or raridade not in COR_DA_RARIDADE:
             _PIXBUFS[chave] = base
         else:
@@ -3896,7 +3897,7 @@ def pixbuf_com_sombra(nome, tamanho, raridade):
             for raio in range(folga, 0, -1):
                 for passo in range(16):
                     ang = passo * math.pi / 8
-                    c.set_source_rgba(r, g, b, 0.07 * (1 - raio / (folga + 1)) + 0.03)
+                    c.set_source_rgba(r, g, b, (0.16 if raridade == "vermelho" else 0.07) * (1 - raio / (folga + 1)) + 0.03)
                     c.mask_surface(silhueta, math.cos(ang) * raio, math.sin(ang) * raio)
             Gdk.cairo_set_source_pixbuf(c, base, folga, folga)
             c.paint()
@@ -5710,7 +5711,7 @@ class Ficha(Gtk.Window):
         topo.pack_start(nome_, False, False, 0)
         topo.pack_start(rotulo(" · ".join(filter(None, (LACOS[p['laco']][0], nome_do_circulo(p), fase(p, hoje)))), "apagado"), False, False, 0)
         cheios = coracoes(p, hoje)
-        barra_ = rotulo("{coracao}" * cheios + "{coracao-vazio}" * (CORACOES - cheios), "coracoes")
+        barra_ = rotulo("{coracao|vermelho}" * cheios + "{coracao-vazio}" * (CORACOES - cheios), "coracoes")
         barra_.set_tooltip_text(f"{afeto(p, hoje)} de {CORACOES * PONTOS_DO_CORACAO} pontos de afeto")
         topo.pack_end(barra_, False, False, 0)
         cartao.pack_start(topo, False, False, 0)
@@ -5783,7 +5784,7 @@ class Ficha(Gtk.Window):
         topo.pack_start(rotulo(p["nome"], "titulo"), False, False, 0)
         topo.pack_start(rotulo(" · ".join(filter(None, (LACOS[p['laco']][0], nome_do_circulo(p), fase(p, hoje)))), "apagado"), False, False, 0)
         cheios = coracoes(p, hoje)
-        topo.pack_end(rotulo("{coracao}" * cheios + "{coracao-vazio}" * (CORACOES - cheios), "coracoes"), False, False, 0)
+        topo.pack_end(rotulo("{coracao|vermelho}" * cheios + "{coracao-vazio}" * (CORACOES - cheios), "coracoes"), False, False, 0)
         pagina.pack_start(topo, False, False, 0)
 
         colunas = Gtk.Box(spacing=12, homogeneous=True)
