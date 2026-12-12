@@ -6010,10 +6010,11 @@ class Janela(Gtk.ApplicationWindow):
         self.nivel.get_style_context().add_class("hora")
         self.pet = PetDeMesa(self.abrir_pets)
         self.pet.set_tooltip_text("Seu companheiro. Clique para trocar.")
-        for peca in (linha_nivel, linha_vida, self.barra_xp):  # nome, vida e XP formam um bloco só: quase encostados
+        # nome, vida, moedas e streak em cima; a barra de XP desce e fica colada nos botões das janelas
+        for peca in (linha_nivel, linha_vida, linha_ganhos):
             placar.pack_start(peca, False, False, 2)
-        for peca in (linha_ganhos, janelas):
-            placar.pack_start(peca, False, False, 5)
+        placar.pack_start(self.barra_xp, False, False, 5)
+        placar.pack_start(janelas, False, False, 2)
 
         legenda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)  # glossário + instruções, acima do campo de entrada
         legenda.get_style_context().add_class("guia")
