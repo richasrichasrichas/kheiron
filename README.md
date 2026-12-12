@@ -248,3 +248,7 @@ Um personagem chibi vive no placar da agenda: anda de um lado a outro, pisca, do
 coração quando você ganha XP e abre a troca ao clique. Oito personagens originais, no estilo de gachas de anime (olhos
 grandes, contorno, brilho e emblema de elemento, faíscas). Desbloqueio por marcos: nível, quests, sequência e chefes
 (`PETS` em `bin/agenda`). Desenhado com Cairo, sem imagens.
+- **Waifus e husbandos:** 8 personagens humanos originais (4 waifus, 4 husbandos), só saem da Gacha. Cada invocação tem
+  0,6% de render um de 5 estrelas (Selene, Ayame, Kaien, Alba) e 2,4% de 4 estrelas (Mirai, Hana, Ryo, Noir). Garantia de 5
+  estrelas a cada 80 invocações sem um. Repetido vira 80 (4 estrelas) ou 400 (5 estrelas) cristais. O novo vira seu
+  companheiro na hora; troque clicando no bichinho. Ajustes: `CHANCE_5`, `CHANCE_4`, `GARANTIA_5`.

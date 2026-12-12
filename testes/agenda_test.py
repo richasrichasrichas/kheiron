@@ -2037,7 +2037,7 @@ class Companheiros(unittest.TestCase):
 
     def test_desbloqueios_por_marco(self):
         todos = a.pets_liberados(self.j(feitas=50, nivel=30, recorde=30, vitorias=3))
-        self.assertEqual(set(todos), set(a.PETS))
+        self.assertEqual(set(todos), set(a.PETS) - set(a.PERSONAGENS))  # waifus e husbandos: só pela Gacha
         self.assertIn("coruja" if False else "guia", a.pets_liberados(self.j(nivel=5)))
         self.assertIn("raposa", a.pets_liberados(self.j(recorde=7)))
 
@@ -2051,6 +2051,31 @@ class Companheiros(unittest.TestCase):
         self.assertEqual(a.novos_pets(loja, self.j(nivel=5)), [])  # o que já tinha conta como visto
         self.assertEqual(a.novos_pets(loja, self.j(nivel=15)), ["dragao"])
         self.assertEqual(a.novos_pets(loja, self.j(nivel=15)), [])
+
+    def test_personagens_so_pela_gacha_com_chance_baixa(self):
+        import random
+        loja = {"premios": [], "compras": []}
+        self.assertEqual(a.pets_liberados(dict(self.j(), personagens=[])), ["gato"])
+        n = 40000
+        sorte = random.Random(7)
+        achados = [r for r in (a.sortear_personagem(loja, sorte) for _ in range(n)) if r]
+        taxa = len(achados) / n
+        self.assertTrue(0.02 < taxa < 0.045, taxa)  # perto de 3%
+        self.assertTrue(all(r["estrelas"] in (4, 5) for r in achados))
+        self.assertIn(achados[0]["personagem"], a.PERSONAGENS)
+
+    def test_garantia_de_cinco_estrelas_e_repetida_vira_cristais(self):
+        import random
+        loja = {"premios": [], "compras": [], "sorte": {"giros": 0, "sem_azul": 0, "sem_5": a.GARANTIA_5 - 1}}
+        r = a.sortear_personagem(loja, random.Random(3))
+        self.assertEqual(r["estrelas"], 5)
+        self.assertFalse(r["repetida"])
+        self.assertIn(r["personagem"], a.pets_liberados(dict(self.j(), personagens=list(loja["personagens"]))))
+        loja["sorte"]["sem_5"] = a.GARANTIA_5 - 1
+        loja["personagens"] = {i: 1 for i, p in a.PERSONAGENS.items() if p[8]["estrelas"] == 5}
+        r = a.sortear_personagem(loja, random.Random(3))
+        self.assertTrue(r["repetida"])
+        self.assertEqual(a.extras_da(loja)["cristais"], a.CRISTAIS_DO_REPETIDO[5])
 
     def test_todos_os_pets_desenham_sem_erro(self):
         import cairo
