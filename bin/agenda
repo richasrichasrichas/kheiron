@@ -918,11 +918,17 @@ entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(
 button.casa { padding: 2px; border-width: 2px; border-color: rgba(245,236,217,0.16); border-radius: 8px;
               background-color: rgba(0,0,0,0.42); }
 button.casa.branco { border-color: #d6cfc0; box-shadow: 0 0 9px rgba(214,207,192,0.55), inset 0 0 14px rgba(214,207,192,0.28); }
+button.casa.branco label { text-shadow: 0 0 5px rgba(214,207,192,0.95), 0 0 10px rgba(214,207,192,0.55), 0 1px 2px rgba(0,0,0,0.9); }
 button.casa.rosa { border-color: #d98ca6; box-shadow: 0 0 9px rgba(217,140,166,0.55), inset 0 0 14px rgba(217,140,166,0.28); }
+button.casa.rosa label { text-shadow: 0 0 5px rgba(217,140,166,0.95), 0 0 10px rgba(217,140,166,0.55), 0 1px 2px rgba(0,0,0,0.9); }
 button.casa.verde { border-color: #7fae6a; box-shadow: 0 0 9px rgba(127,174,106,0.55), inset 0 0 14px rgba(127,174,106,0.28); }
+button.casa.verde label { text-shadow: 0 0 5px rgba(127,174,106,0.95), 0 0 10px rgba(127,174,106,0.55), 0 1px 2px rgba(0,0,0,0.9); }
 button.casa.azul { border-color: #6f93b8; box-shadow: 0 0 9px rgba(111,147,184,0.55), inset 0 0 14px rgba(111,147,184,0.28); }
+button.casa.azul label { text-shadow: 0 0 5px rgba(111,147,184,0.95), 0 0 10px rgba(111,147,184,0.55), 0 1px 2px rgba(0,0,0,0.9); }
 button.casa.roxo { border-color: #a97fd0; box-shadow: 0 0 9px rgba(169,127,208,0.55), inset 0 0 14px rgba(169,127,208,0.28); }
+button.casa.roxo label { text-shadow: 0 0 5px rgba(169,127,208,0.95), 0 0 10px rgba(169,127,208,0.55), 0 1px 2px rgba(0,0,0,0.9); }
 button.casa.maldito { border-color: #b0473a; box-shadow: 0 0 9px rgba(176,71,58,0.55), inset 0 0 14px rgba(176,71,58,0.28); }
+button.casa.maldito label { text-shadow: 0 0 5px rgba(176,71,58,0.95), 0 0 10px rgba(176,71,58,0.55), 0 1px 2px rgba(0,0,0,0.9); }
 button.casa.vestido { background-color: rgba(230,200,138,0.30); }
 button.casa:hover { background-color: rgba(230,200,138,0.22); }
 .tabela { border: 1px solid rgba(245,236,217,0.18); border-radius: 8px; padding: 2px; }
@@ -4837,7 +4843,7 @@ class Ficha(Gtk.Window):
         for classe in ("casa",) + tuple(classes):
             botao.get_style_context().add_class(classe)
         dentro = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
-        figura = imagem_do_icone(icone, 30, next((c for c in classes if c in COR_DA_RARIDADE), None))
+        figura = imagem_do_icone(icone, 36, next((c for c in classes if c in COR_DA_RARIDADE), None))
         figura.set_opacity(0.30 if "vazio" in classes else 1)
         dentro.pack_start(figura, False, False, 0)
         dentro.pack_start(Gtk.Label(use_markup=True, label=f"<span size='7800'>{GLib.markup_escape_text(nome)}</span>",

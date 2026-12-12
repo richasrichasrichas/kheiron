@@ -7,9 +7,19 @@ COR, REF = "#e6c88a", "#b8955a"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
 
-def svg(corpo):
+# traço: itens do inventário são mais grossos que a interface; os de linhas finas ou miúdos, mais ainda
+TRACO_DOS_ITENS = 2.1
+TRACO_REFORCADO = 2.6
+FINOS = {"arma-adaga", "arma-arremesso", "arma-arpao", "arma-bastao", "arma-bengala", "arma-cinzel", "arma-funda",
+         "arma-gemeas", "arma-foicinha", "arma-arco", "arma-besta", "arma-mangual", "arma-mangual2", "arma-lanca",
+         "arma-lanca2", "arma-haste", "arma-estoque", "arma-espada", "arma-cetro", "arma-picareta", "arma-noulith",
+         "arma-chakram", "arma-fuso", "arma-pincel", "arma-serrote", "slot-cinto", "slot-bracelete", "slot-brincos",
+         "slot-amuleto", "slot-anel", "item-corda", "item-chave", "item-bomba", "escudo-lanterna", "escudo-orbe"}
+
+
+def svg(corpo, traco=1.7):
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" '
-            f'stroke="{COR}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{corpo}</svg>\n')
+            f'stroke="{COR}" stroke-width="{traco}" stroke-linecap="round" stroke-linejoin="round">{corpo}</svg>\n')
 
 
 def miolo(d, extra=""):
@@ -151,8 +161,10 @@ def gerar():
     n = 0
     for prefixo, grupo in GRUPOS.items():
         for nome, desenho in grupo.items():
-            with open(os.path.join(AQUI, f"{prefixo}{nome}.svg"), "w", encoding="utf-8") as f:
-                f.write(svg(desenho()))
+            completo = f"{prefixo}{nome}"
+            traco = TRACO_REFORCADO if completo in FINOS else TRACO_DOS_ITENS if prefixo else 1.7
+            with open(os.path.join(AQUI, f"{completo}.svg"), "w", encoding="utf-8") as f:
+                f.write(svg(desenho(), traco))
             n += 1
     return n
 
