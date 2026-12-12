@@ -5884,13 +5884,17 @@ def linha(evento, dia, prefixo="", ao_clicar=None):
     quando = " ".join(p for p in (prefixo, evento.get("hora", "")) if p)
     if quando:
         caixa.pack_start(rotulo(quando, "hora"), False, False, 0)
-    titulo = rotulo(evento["titulo"], "feito" if situacao else None, wrap=True)
+    if ao_clicar:  # a lista do dia quebra o texto comprido; a de próximos dias mantém uma linha só (reticências e dica)
+        titulo = rotulo(evento["titulo"], "feito" if situacao else None, wrap=True)
+    else:
+        titulo = rotulo(evento["titulo"], "feito" if situacao else None, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1)
+        titulo.set_tooltip_text(evento["titulo"])
     if situacao == "cancelado":
         titulo.set_markup(f"<s>{GLib.markup_escape_text(evento['titulo'])}</s>")
     caixa.pack_start(titulo, True, True, 0)
     mais = detalhes_do_evento(evento)
     if mais:
-        titulo.set_tooltip_text(mais)
+        titulo.set_tooltip_text(mais if ao_clicar else f"{evento['titulo']}\n{mais}")
         caixa.pack_start(rotulo(mais, "apagado", ellipsize=Pango.EllipsizeMode.END, max_width_chars=30), False, False, 0)
     if evento.get("repete"):
         caixa.pack_end(rotulo("↻", "apagado"), False, False, 0)
