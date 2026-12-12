@@ -3981,6 +3981,62 @@ def definir_metas(dieta, **valores):
     return metas_da_dieta(dieta)
 
 
+TACO = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "dados", "taco.json")
+ALIMENTOS = os.path.expanduser("~/.local/share/agenda/alimentos.json")  # os seus, por 100 g (o que não está na TACO)
+_TACO = []
+
+
+def carregar_taco():
+    """Os alimentos da TACO (4ª edição, NEPA/UNICAMP), cada um por 100 g, lidos uma vez."""
+    if not _TACO:
+        dados = ler_json(TACO, {"alimentos": []})
+        _TACO.extend({"nome": n, "categoria": c, "kcal": k, "proteina": p_, "carbo": cb, "gordura": g, "fibras": f,
+                      "origem": "taco"} for n, c, k, p_, cb, g, f in dados["alimentos"])
+    return _TACO
+
+
+def carregar_alimentos_proprios():
+    return [{**a_, "origem": "meu"} for a_ in ler_json(ALIMENTOS, [])]
+
+
+def buscar_alimentos(consulta, limite=8, taco=None, proprios=None):
+    """Alimentos cujo nome tem todas as palavras da consulta (sem diferenciar acento e maiúscula): os seus primeiro,
+    depois os que começam pela primeira palavra, depois os de nome mais curto."""
+    palavras = sem_acento(consulta).lower().split()
+    if not palavras:
+        return []
+    achados = []
+    for ordem, a_ in enumerate((carregar_alimentos_proprios() if proprios is None else proprios)
+                               + (carregar_taco() if taco is None else taco)):
+        nome = sem_acento(a_["nome"]).lower()
+        if all(w in nome for w in palavras):
+            achados.append((a_["origem"] != "meu", not nome.startswith(palavras[0]), len(nome), ordem, a_))
+    return [a_ for *_, a_ in sorted(achados, key=lambda t: t[:4])[:limite]]
+
+
+def nutrientes_da_porcao(alimento, gramas):
+    """Calorias e macros de `gramas` desse alimento (os números do alimento são por 100 g)."""
+    fator = gramas / 100
+    return {k: round(alimento[k] * fator, 1) for k in NUTRIENTES}
+
+
+def novo_alimento(nome, kcal="", proteina="", carbo="", gordura="", fibras="", proprios=None):
+    """Cadastra um alimento seu (por 100 g). Sem kcal, calcula pelos macros. Nome repetido não vale."""
+    nome = nome.strip()
+    if not nome:
+        raise ValueError("Dê um nome ao alimento.")
+    valores = {k: _numero(v, NUTRIENTES[k][0]) for k, v in
+               (("kcal", kcal), ("proteina", proteina), ("carbo", carbo), ("gordura", gordura), ("fibras", fibras))}
+    if not valores["kcal"]:
+        valores["kcal"] = round(4 * valores["proteina"] + 4 * valores["carbo"] + 9 * valores["gordura"])
+    if not any(valores.values()):
+        raise ValueError("Ponha as calorias ou algum macro (por 100 g).")
+    atuais = carregar_alimentos_proprios() if proprios is None else proprios
+    if any(sem_acento(a_["nome"]).lower() == sem_acento(nome).lower() for a_ in atuais):
+        raise ValueError("Você já tem um alimento com esse nome.")
+    return {"nome": nome, "categoria": "Meus alimentos", **valores}
+
+
 def registrar_agua(dieta, dia, copos):
     """Soma (ou tira, com negativo) copos de água; nunca abaixo de zero."""
     d = dieta.setdefault(dia.isoformat(), {})
@@ -5128,7 +5184,7 @@ class Janela(Gtk.ApplicationWindow):
             self.balao_dieta.remove(filho)
         hoje, dieta = date.today(), ler_json(DIETA, {})
         r, totais, metas = resumo_da_dieta(dieta, hoje), totais_da_dieta(dieta, hoje), metas_da_dieta(dieta)
-        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=400)
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=420)
         caixa.pack_start(rotulo("Dieta · hoje", "hora"), False, False, 0)
         for chave, (nome, unidade) in NUTRIENTES.items():
             linha_ = Gtk.Box(spacing=8)
@@ -5172,7 +5228,7 @@ class Janela(Gtk.ApplicationWindow):
         topo.pack_start(refeicao, True, True, 0)
         topo.pack_start(rotulo("nota", "apagado"), False, False, 0)
         topo.pack_start(nota, False, False, 0)
-        texto = Gtk.Entry(placeholder_text="o que comeu: arroz, feijão, frango...")
+        texto = Gtk.Entry(placeholder_text="descrição da refeição (a busca preenche) e os números, se preferir")
         numeros = Gtk.Box(spacing=4, homogeneous=True)
         campos = {}
         for chave, (nome, unidade) in NUTRIENTES.items():
@@ -5180,6 +5236,112 @@ class Janela(Gtk.ApplicationWindow):
                                       tooltip_text=f"{nome} ({unidade})" + ("; vazio = calcula pelos macros" if chave == "kcal" else ""))
             numeros.pack_start(campos[chave], True, True, 0)
         recado_ = rotulo("", "apagado", wrap=True, max_width_chars=50)
+
+        # busca na TACO (e nos alimentos que você mesmo criou): escolhe, põe a quantidade e soma à refeição
+        busca = Gtk.SearchEntry(placeholder_text="buscar na TACO: arroz, frango grelhado, banana...")
+        lista_ = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        rola = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, max_content_height=130, propagate_natural_height=True,
+                                  no_show_all=True)
+        rola.add(lista_)
+        gramas = Gtk.Entry(text="100", width_chars=6, tooltip_text="Quantidade em gramas (ou ml)")
+        somar_ = Gtk.Button(label="Somar à refeição", sensitive=False)
+        apagar_ = Gtk.Button(label="Apagar", tooltip_text="Apagar este alimento seu", no_show_all=True)
+        escolhido = {"a": None}
+
+        def mostrar(*_):
+            for linha_ in lista_.get_children():
+                lista_.remove(linha_)
+            consulta = busca.get_text().strip()
+            achados = buscar_alimentos(consulta)
+            for a_ in achados:
+                linha_ = Gtk.ListBoxRow()
+                linha_.alimento = a_
+                linha_.add(rotulo(f"{a_['nome']} · {a_['kcal']:g} kcal/100 g" + (" · meu" if a_["origem"] == "meu" else ""),
+                                  ellipsize=Pango.EllipsizeMode.END, max_width_chars=48))
+                lista_.add(linha_)
+            lista_.show_all()
+            rola.set_visible(bool(achados))
+            if consulta and not achados:
+                recado_.set_text("Não achei na TACO nem entre os seus: crie o alimento abaixo.")
+            elif not achados:
+                recado_.set_text("")
+
+        def escolher(_, linha_):
+            escolhido["a"] = linha_.alimento if linha_ else None
+            somar_.set_sensitive(bool(linha_))
+            apagar_.set_visible(bool(linha_) and linha_.alimento["origem"] == "meu")
+
+        def somar(*_):
+            a_ = escolhido["a"]
+            if not a_:
+                return
+            try:
+                g = _numero(gramas.get_text(), "Quantidade")
+                if g <= 0:
+                    raise ValueError("Quantidade em gramas, como 150.")
+                porcao = nutrientes_da_porcao(a_, g)
+                atuais = {k: _numero(c.get_text(), NUTRIENTES[k][0]) for k, c in campos.items()}
+            except ValueError as erro:
+                recado_.set_text(str(erro))
+                return
+            for k, c in campos.items():
+                c.set_text(f"{round(atuais[k] + porcao[k], 1):g}")
+            antes = texto.get_text().strip()
+            texto.set_text((antes + "; " if antes else "") + f"{a_['nome']} {g:g} g")
+            recado_.set_text(f"Somado: {porcao['kcal']:g} kcal. Busque outro alimento ou registre a refeição.")
+
+        def apagar(*_):
+            a_ = escolhido["a"]
+            if a_ and a_["origem"] == "meu":
+                gravar_json(ALIMENTOS, [x for x in ler_json(ALIMENTOS, []) if x["nome"] != a_["nome"]])
+                mostrar()
+
+        busca.connect("search-changed", mostrar)
+        lista_.connect("row-selected", escolher)
+        somar_.connect("clicked", somar)
+        apagar_.connect("clicked", apagar)
+        qtd = Gtk.Box(spacing=6)
+        for w in (rotulo("quantidade (g)", "apagado"), gramas, somar_, apagar_):
+            qtd.pack_start(w, w is somar_, w is somar_, 0)
+        # alimento que não existe na tabela: cria o seu, por 100 g
+        criar = Gtk.Revealer()
+        faixa_c = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        nome_c = Gtk.Entry(placeholder_text="nome do alimento (ex.: Marmita da firma, Whey sabor baunilha)")
+        campos_c = {}
+        linha_c = Gtk.Box(spacing=4, homogeneous=True)
+        for chave, (nome, unidade) in NUTRIENTES.items():
+            campos_c[chave] = Gtk.Entry(placeholder_text=nome if chave == "kcal" else nome[:4] + ".", width_chars=5,
+                                        tooltip_text=f"{nome} ({unidade}) em 100 g" + ("; vazio = calcula pelos macros" if chave == "kcal" else ""))
+            linha_c.pack_start(campos_c[chave], True, True, 0)
+
+        def salvar_alimento(*_):
+            try:
+                novo = novo_alimento(nome_c.get_text(), **{k: c.get_text() for k, c in campos_c.items()})
+            except ValueError as erro:
+                recado_.set_text(str(erro))
+                return
+            gravar_json(ALIMENTOS, ler_json(ALIMENTOS, []) + [novo])
+            nome_c.set_text("")
+            for c in campos_c.values():
+                c.set_text("")
+            criar.set_reveal_child(False)
+            busca.set_text(novo["nome"])
+            mostrar()
+            primeira = lista_.get_row_at_index(0)
+            if primeira:
+                lista_.select_row(primeira)
+            recado_.set_text(f"Alimento salvo: {novo['nome']} ({novo['kcal']:g} kcal/100 g). Ponha a quantidade e some.")
+
+        guardar_c = Gtk.Button(label="Salvar alimento (valores por 100 g)")
+        guardar_c.connect("clicked", salvar_alimento)
+        for w in (nome_c, linha_c, guardar_c):
+            faixa_c.pack_start(w, False, False, 0)
+        criar.add(faixa_c)
+        abrir_c = Gtk.Button(label="Não está na tabela? Criar meu alimento")
+        abrir_c.connect("clicked", lambda *_: criar.set_reveal_child(not criar.get_reveal_child()))
+        busca_caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        for w in (busca, rola, qtd, abrir_c, criar):
+            busca_caixa.pack_start(w, False, False, 0)
 
         def registrar(*_):
             try:
@@ -5206,7 +5368,7 @@ class Janela(Gtk.ApplicationWindow):
         volta.connect("clicked", desfazer)
         botoes.pack_start(salvar_, True, True, 0)
         botoes.pack_start(volta, False, False, 0)
-        for w in (topo, texto, numeros, botoes, recado_):
+        for w in (topo, busca_caixa, texto, numeros, botoes, recado_):
             caixa.pack_start(w, False, False, 0)
         # metas diárias: escondidas até pedir
         revelador = Gtk.Revealer(reveal_child=metas_abertas)

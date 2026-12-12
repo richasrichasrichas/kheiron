@@ -181,5 +181,13 @@ Na linha abaixo do calendário (Hoje, Novo evento, Do dia, Sono, Treino, Dieta) 
   jantar, ceia) leva a descrição, os números e uma nota de 1 a 5. Sem kcal mas com macros, a agenda calcula 4/4/9 kcal por grama de
   proteína/carbo/gordura. Também há contador de copos de água (meta 8). Fica em `~/.local/share/agenda/dieta.json`.
 
+**Busca na TACO:** o balão da dieta tem uma busca nos 591 alimentos da Tabela Brasileira de Composição de Alimentos (TACO, 4ª edição
+ampliada e revisada, NEPA/UNICAMP, 2011; valores por 100 g, guardados em `dados/taco.json`). Escolha o alimento, ponha a quantidade
+em gramas e "Somar à refeição": a descrição e os cinco números são preenchidos (dá para somar vários alimentos na mesma refeição e
+ajustar à mão antes de registrar). A busca ignora acento e exige todas as palavras ("feijao carioca cozido"). Se o alimento não
+existe na tabela, "Criar meu alimento" cadastra o seu por 100 g (sem calorias, a agenda calcula pelos macros); ele fica em
+`~/.local/share/agenda/alimentos.json`, aparece primeiro nas buscas e pode ser apagado. A TACO permite reprodução citando a fonte; a
+conversão para CSV usada aqui vem do repositório isaquetdiniz/taco-api (licença MIT), conferida contra valores conhecidos da tabela.
+
 Treino e Dieta têm categoria própria em Configurações → Estatísticas, com gráficos de minutos por semana, calorias por dia, macros de hoje e copos de água.
 O "Sugerir" (Ctrl+G) voltou para o canto superior direito do painel de hoje.

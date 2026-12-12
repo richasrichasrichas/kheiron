@@ -1586,6 +1586,44 @@ class ContadorDeDieta(unittest.TestCase):
         self.assertEqual(g["Dieta"][0][2][-1], ("12/12", 500))
 
 
+class AlimentosDaTaco(unittest.TestCase):
+    def test_taco_embutida_tem_os_valores_conhecidos(self):
+        taco = {x["nome"]: x for x in a.carregar_taco()}
+        self.assertGreater(len(taco), 550)
+        arroz = taco["Arroz, integral, cozido"]
+        self.assertEqual((arroz["kcal"], arroz["proteina"], arroz["carbo"], arroz["gordura"], arroz["fibras"]),
+                         (123.5, 2.6, 25.8, 1.0, 2.7))
+        self.assertEqual(taco["Banana, prata, crua"]["kcal"], 98.2)
+        self.assertTrue(all(x["kcal"] or x["proteina"] or x["carbo"] or x["gordura"] for x in taco.values()))
+
+    def test_busca_ignora_acento_e_exige_todas_as_palavras(self):
+        nomes = [x["nome"] for x in a.buscar_alimentos("FEIJAO carioca cozido", proprios=[])]
+        self.assertIn("Feijão, carioca, cozido", nomes)
+        self.assertTrue(all("carioca" in n.lower() and "cozido" in n.lower() for n in nomes))
+        self.assertEqual(a.buscar_alimentos("   ", proprios=[]), [])
+        self.assertEqual(a.buscar_alimentos("zzzxxx", proprios=[]), [])
+        self.assertLessEqual(len(a.buscar_alimentos("arroz", 3, proprios=[])), 3)
+
+    def test_porcao_escala_por_100_g(self):
+        arroz = {"kcal": 120.0, "proteina": 2.5, "carbo": 25.0, "gordura": 1.0, "fibras": 2.0}
+        self.assertEqual(a.nutrientes_da_porcao(arroz, 150), {"kcal": 180.0, "proteina": 3.8, "carbo": 37.5, "gordura": 1.5, "fibras": 3.0})
+        self.assertEqual(a.nutrientes_da_porcao(arroz, 0)["kcal"], 0)
+
+    def test_alimento_proprio_vem_primeiro_e_valida(self):
+        meu = {**a.novo_alimento("Marmita da firma", proteina="20", carbo="30", gordura="10", proprios=[]), "origem": "meu"}
+        self.assertEqual(meu["kcal"], 4 * 20 + 4 * 30 + 9 * 10)  # sem kcal: calcula pelos macros
+        achados = a.buscar_alimentos("arroz", proprios=[{**meu, "nome": "Arroz da vó", "origem": "meu"}])
+        self.assertEqual(achados[0]["nome"], "Arroz da vó")
+        with self.assertRaises(ValueError):
+            a.novo_alimento("  ", kcal=100, proprios=[])
+        with self.assertRaises(ValueError):
+            a.novo_alimento("Nada", proprios=[])
+        with self.assertRaises(ValueError):
+            a.novo_alimento("marmita DA FIRMA", kcal=300, proprios=[meu])
+        with self.assertRaises(ValueError):
+            a.novo_alimento("X", kcal="abc", proprios=[])
+
+
 class EventoRapido(unittest.TestCase):
     def test_hora_valida(self):
         casos = {"": "", "19": "19:00", "19:30": "19:30", "19h": "19:00", "19h30": "19:30", "1930": "19:30", "7:05": "07:05",
