@@ -327,3 +327,13 @@ reduzidos a nome (em inglês), músculo principal, equipamento, nível, categori
   sinônimos em `SINONIMOS_DE_EXERCICIO`); clicar num resultado acrescenta o nome ao treino. Alongamentos ficam fora da busca.
 - O grupo muscular das séries vem da base quando o nome é igual ao de um exercício dela; senão, das palavras-chave do nome.
 - Os nomes ficam em inglês porque a base é em inglês. Quem preferir pode digitar o nome em português à mão, que continua valendo.
+
+## Modelos de treino
+
+Nas abas Aeróbico e Força do Treino: monte o treino uma vez, dê um nome e use sempre (`modelos_de_treino.json`, em `~/.local/share/agenda`).
+- **Salvar como modelo:** guarda o que está no formulário (força: exercícios, tipo, minutos e esforço; aeróbico: tipo, distância, minutos,
+  FC e esforço). Mesmo nome troca o modelo. **Apagar** tira o escolhido.
+- **Carregar** (ou só escolher na lista) preenche o formulário. Na força há três modos: *como salvo*, *cargas da última vez* e
+  *com progressão* (a próxima tentativa sugerida de cada exercício: +1 repetição, ou +2,5 kg quando chega a 10 repetições).
+- **Repetir o último** preenche com a sessão mais recente da modalidade.
+- Depois de carregar, é só ajustar o que mudou e registrar.

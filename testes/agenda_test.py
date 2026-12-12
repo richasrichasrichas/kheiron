@@ -2165,6 +2165,67 @@ class TreinoAerobicoEForca(unittest.TestCase):
         self.assertEqual(a.grupo_muscular("Supino"), "Peito")  # sem casar com a base, cai nas palavras-chave
         self.assertIn("Peito", a.descricao_do_exercicio(e))
 
+    def test_modelo_de_forca_salva_normaliza_e_valida(self):
+        m = {"forca": {}, "aerobico": {}}
+        r = a.salvar_modelo(m, "forca", "  Treino   A ", {"texto": "supino 80kg 8x3\nbarra fixa 8x4", "minutos": "60", "intensidade": 4})
+        self.assertEqual(r["texto"], "Supino 80kg 8x3\nBarra fixa 8x4")
+        self.assertIn("Treino A", m["forca"])
+        a.salvar_modelo(m, "forca", "Treino A", {"texto": "Agachamento 100kg 5x5"})  # mesmo nome troca
+        self.assertEqual(len(m["forca"]), 1)
+        for nome, dados in (("", {"texto": "supino 80kg 8x3"}), ("x" * 41, {"texto": "supino 80kg 8x3"}), ("B", {"texto": "lixo"}),
+                            ("B", {"texto": ""})):
+            with self.assertRaises(ValueError):
+                a.salvar_modelo(m, "forca", nome, dados)
+        with self.assertRaises(ValueError):
+            a.salvar_modelo(m, "natacao", "C", {})
+        self.assertIsNotNone(a.apagar_modelo(m, "forca", "Treino A"))
+        self.assertIsNone(a.apagar_modelo(m, "forca", "Treino A"))
+
+    def test_modelo_aerobico(self):
+        m = {"forca": {}, "aerobico": {}}
+        r = a.salvar_modelo(m, "aerobico", "Longão", {"tipo": "corrida", "distancia": "15", "minutos": "90", "intensidade": 3})
+        self.assertEqual(r["distancia"], "15")
+        with self.assertRaises(ValueError):
+            a.salvar_modelo(m, "aerobico", "Errado", {"tipo": "musculacao"})
+
+    def test_aplicar_modelo_como_salvo_ultima_vez_e_progressao(self):
+        t = {}
+        modelo = {"texto": "Supino 80kg 8x3\nBarra fixa 8x4\nRosca 20kg 12x3"}
+        self.assertEqual(a.texto_do_modelo(modelo, t, "progressao"), modelo["texto"])  # sem histórico, vale o modelo
+        a.registrar_forca(t, self.HOJE, 60, 3, "Supino 85kg 6x4\nRosca 20kg 12x3")
+        self.assertEqual(a.texto_do_modelo(modelo, t, "modelo"), modelo["texto"])
+        ultima = a.texto_do_modelo(modelo, t, "ultima").split("\n")
+        self.assertEqual(ultima[0], "Supino 85kg 6x4")
+        self.assertEqual(ultima[1], "Barra fixa 8x4")  # nunca feito: fica como no modelo
+        prog = a.texto_do_modelo(modelo, t, "progressao").split("\n")
+        self.assertEqual(prog[0], "Supino 85kg 7x3")     # +1 repetição, séries do modelo
+        self.assertEqual(prog[2], "Rosca 22.5kg 8x3")    # chegou em 12: sobe a carga e volta as repetições
+
+    def test_formatar_e_interpretar_sao_inversos(self):
+        for linha in ("Supino 80kg 8x3", "Barra fixa 8x4", "Rosca 22.5kg 10x3"):
+            self.assertEqual(a.formatar_serie(a.interpretar_series(linha)[0]), linha)
+
+    def test_repetir_o_ultimo_treino(self):
+        t = {}
+        self.assertIsNone(a.ultima_sessao_de(t, "forca"))
+        a.registrar_forca(t, self.HOJE - timedelta(5), 50, 2, "Supino 70kg 10x3")
+        a.registrar_forca(t, self.HOJE - timedelta(1), 60, 4, "Agachamento 100kg 5x5")
+        a.registrar_aerobico(t, self.HOJE, "corrida", 30, "5", "150", 3)
+        f = a.ultima_sessao_de(t, "forca")
+        self.assertEqual((f["texto"], f["minutos"], f["intensidade"]), ("Agachamento 100kg 5x5", "60", 4))
+        r = a.ultima_sessao_de(t, "aerobico")
+        self.assertEqual((r["tipo"], r["distancia"], r["fc_media"]), ("corrida", "5", "150"))
+
+    def test_modelos_persistem_em_arquivo(self):
+        m = a.carregar_modelos()
+        a.salvar_modelo(m, "forca", "Teste de arquivo", {"texto": "Supino 80kg 8x3"})
+        a.gravar_json(a.MODELOS_DE_TREINO, m)
+        try:
+            self.assertIn("Teste de arquivo", a.carregar_modelos()["forca"])
+        finally:
+            a.apagar_modelo(m, "forca", "Teste de arquivo")
+            a.gravar_json(a.MODELOS_DE_TREINO, m)
+
     def test_carga_aguda_cronica_e_avisos(self):
         t = {}
         for n in range(14, 29):  # histórico estável: 3 sessões por semana de 40 min a intensidade 3

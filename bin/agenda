@@ -4488,22 +4488,104 @@ def resumo_dos_exercicios(treinos, hoje):
     return sorted(por.values(), key=lambda r: -r["volume"])
 
 
-def sugestao_de_carga(treinos, exercicio):
-    """Texto com a última vez e a próxima tentativa (dupla progressão: sobe a carga quando as repetições passam de 10)."""
+def ultima_vez(treinos, exercicio):
+    """(dia, melhor série do exercício na sessão mais recente em que apareceu) ou None."""
     chave = exercicio.strip().lower()
     for dia in sorted(treinos, reverse=True):
         for sessao in reversed(treinos[dia]):
             achadas = [s for s in sessao.get("series", []) if s["exercicio"].lower() == chave]
             if achadas:
-                topo = max(achadas, key=lambda s: (s["carga"], s["reps"]))
-                carga = f"{topo['carga']:g} kg " if topo["carga"] else ""
-                if not topo["carga"]:
-                    alvo = f"{topo['reps'] + 1} repetições"
-                elif topo["reps"] >= 10:
-                    alvo = f"{topo['carga'] + 2.5:g} kg com {max(6, topo['reps'] - 4)} repetições"
-                else:
-                    alvo = f"{topo['carga']:g} kg com {topo['reps'] + 1} repetições"
-                return f"Última vez ({date.fromisoformat(dia):%d/%m}): {carga}{topo['reps']}x{topo['series']}. Tente {alvo}."
+                return dia, max(achadas, key=lambda s: (s["carga"], s["reps"]))
+    return None
+
+
+def proxima_serie(topo):
+    """(carga, repetições) da próxima tentativa, por dupla progressão: sobe a carga quando as repetições chegam a 10."""
+    if not topo["carga"]:
+        return 0.0, topo["reps"] + 1
+    if topo["reps"] >= 10:
+        return topo["carga"] + 2.5, max(6, topo["reps"] - 4)
+    return topo["carga"], topo["reps"] + 1
+
+
+def sugestao_de_carga(treinos, exercicio):
+    """Texto com a última vez e a próxima tentativa."""
+    achada = ultima_vez(treinos, exercicio)
+    if not achada:
+        return None
+    dia, topo = achada
+    carga, reps = proxima_serie(topo)
+    alvo = f"{carga:g} kg com {reps} repetições" if carga else f"{reps} repetições"
+    antes = f"{topo['carga']:g} kg " if topo["carga"] else ""
+    return f"Última vez ({date.fromisoformat(dia):%d/%m}): {antes}{topo['reps']}x{topo['series']}. Tente {alvo}."
+
+
+# ---- modelos de treino: o que você repete, salvo uma vez ----
+MODELOS_DE_TREINO = os.path.expanduser("~/.local/share/agenda/modelos_de_treino.json")  # {"forca": {nome: {...}}, "aerobico": {...}}
+
+
+def carregar_modelos():
+    return {"forca": {}, "aerobico": {}, **ler_json(MODELOS_DE_TREINO, {})}
+
+
+def formatar_serie(s):
+    carga = f" {s['carga']:g}kg" if s["carga"] else ""
+    return f"{s['exercicio']}{carga} {s['reps']}x{s['series']}"
+
+
+def salvar_modelo(modelos, modalidade, nome, dados):
+    """Guarda (ou troca) o modelo `nome`. Força: `texto` com os exercícios, mais minutos e esforço. Aeróbico: tipo, distância,
+    minutos, FC e esforço. ValueError com a mensagem para a tela."""
+    nome = " ".join(nome.split())
+    if not nome:
+        raise ValueError("Dê um nome ao modelo, como 'Treino A'.")
+    if len(nome) > 40:
+        raise ValueError("Nome do modelo com até 40 letras.")
+    if modalidade == "forca":
+        series = interpretar_series(dados.get("texto", ""))
+        modelo = {"tipo": dados.get("tipo") if dados.get("tipo") in FORCA else "musculacao", "texto": "\n".join(formatar_serie(x) for x in series),
+                  "minutos": str(dados.get("minutos", "")).strip(), "intensidade": int(dados.get("intensidade", 3))}
+    elif modalidade == "aerobico":
+        if dados.get("tipo") not in AEROBICOS:
+            raise ValueError("Escolha corrida, caminhada, ciclismo ou natação.")
+        modelo = {"tipo": dados["tipo"], "distancia": str(dados.get("distancia", "")).strip(), "minutos": str(dados.get("minutos", "")).strip(),
+                  "fc_media": str(dados.get("fc_media", "")).strip(), "intensidade": int(dados.get("intensidade", 3))}
+    else:
+        raise ValueError("Modalidade desconhecida.")
+    modelos.setdefault(modalidade, {})[nome] = modelo
+    return modelo
+
+
+def apagar_modelo(modelos, modalidade, nome):
+    return modelos.get(modalidade, {}).pop(nome, None)
+
+
+def texto_do_modelo(modelo, treinos, modo="modelo"):
+    """Os exercícios do modelo prontos para o campo de texto. modo: 'modelo' (como foi salvo), 'ultima' (com as cargas da última
+    vez que fez cada exercício) ou 'progressao' (a próxima tentativa sugerida de cada um)."""
+    linhas = []
+    for s in interpretar_series(modelo["texto"]):
+        achada = ultima_vez(treinos, s["exercicio"]) if modo != "modelo" else None
+        if achada:
+            topo = achada[1]
+            carga, reps = proxima_serie(topo) if modo == "progressao" else (topo["carga"], topo["reps"])
+            s = {**s, "carga": carga, "reps": reps, "series": topo["series"] if modo == "ultima" else s["series"]}
+        linhas.append(formatar_serie(s))
+    return "\n".join(linhas)
+
+
+def ultima_sessao_de(treinos, modalidade):
+    """A sessão mais recente da modalidade ('forca' ou 'aerobico'), como modelo pronto para carregar; None se não há."""
+    for dia in sorted(treinos, reverse=True):
+        for sessao in reversed(treinos[dia]):
+            if modalidade_de(sessao) != modalidade:
+                continue
+            if modalidade == "forca" and sessao.get("series"):
+                return {"tipo": sessao["tipo"], "texto": "\n".join(formatar_serie(x) for x in sessao["series"]),
+                        "minutos": str(sessao["minutos"]), "intensidade": sessao["intensidade"]}
+            if modalidade == "aerobico" and sessao.get("distancia"):
+                return {"tipo": sessao["tipo"], "distancia": f"{sessao['distancia']:g}", "minutos": str(sessao["minutos"]),
+                        "fc_media": str(sessao.get("fc_media", "")), "intensidade": sessao["intensidade"]}
     return None
 
 
@@ -9817,6 +9899,73 @@ class JanelaAvulsa(Ficha):
         # ---- direita: as duas abas de registro ----
         pilha = Gtk.Stack()
         recado_ = rotulo(getattr(self, "mensagem_do_treino", ""), "hora", wrap=True, max_width_chars=50)
+        modelos = carregar_modelos()
+
+        def barra_de_modelos(modalidade, carregar, coletar, com_progressao=False):
+            """Escolher um modelo, repetir o último treino e salvar o que está no formulário como modelo novo."""
+            caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            escolha = Gtk.ComboBoxText()
+            escolha.append("", "Modelos salvos...")
+            for nome_ in sorted(modelos[modalidade]):
+                escolha.append(nome_, nome_)
+            escolha.set_active_id("")
+            modo = Gtk.ComboBoxText()
+            for chave_, nome_ in (("modelo", "como salvo"), ("ultima", "cargas da última vez"), ("progressao", "com progressão")):
+                modo.append(chave_, nome_)
+            modo.set_active_id("progressao" if com_progressao else "modelo")
+            carregar_b = Gtk.Button(label="Carregar", sensitive=bool(modelos[modalidade]))
+            apagar_b = Gtk.Button(label="Apagar", sensitive=bool(modelos[modalidade]))
+            repetir = Gtk.Button(label="Repetir o último", sensitive=ultima_sessao_de(treinos, modalidade) is not None)
+            linha_a = Gtk.Box(spacing=6)
+            linha_a.pack_start(escolha, True, True, 0)
+            if com_progressao:
+                linha_a.pack_start(modo, False, False, 0)
+            linha_a.pack_start(carregar_b, False, False, 0)
+            linha_a.pack_start(apagar_b, False, False, 0)
+            nome_novo = Gtk.Entry(placeholder_text="nome do modelo novo (Treino A, Longão de domingo...)")
+            salvar_b = Gtk.Button(label="Salvar como modelo")
+            linha_b = Gtk.Box(spacing=6)
+            linha_b.pack_start(nome_novo, True, True, 0)
+            linha_b.pack_start(salvar_b, False, False, 0)
+            linha_b.pack_start(repetir, False, False, 0)
+
+            def ao_carregar(*_):
+                nome_ = escolha.get_active_id()
+                if nome_ and nome_ in modelos[modalidade]:
+                    try:
+                        carregar(modelos[modalidade][nome_], modo.get_active_id())
+                    except ValueError as erro:
+                        dizer_erro(recado_, str(erro))
+
+            def ao_apagar(*_):
+                nome_ = escolha.get_active_id()
+                if nome_ and apagar_modelo(modelos, modalidade, nome_):
+                    gravar_json(MODELOS_DE_TREINO, modelos)
+                    gravar(f"Modelo '{nome_}' apagado.")
+
+            def ao_salvar(*_):
+                try:
+                    salvar_modelo(modelos, modalidade, nome_novo.get_text(), coletar())
+                except ValueError as erro:
+                    dizer_erro(recado_, str(erro))
+                    return
+                gravar_json(MODELOS_DE_TREINO, modelos)
+                gravar(f"Modelo '{' '.join(nome_novo.get_text().split())}' salvo.")
+
+            def ao_repetir(*_):
+                ultima = ultima_sessao_de(treinos, modalidade)
+                if ultima:
+                    carregar(ultima, "modelo")
+
+            carregar_b.connect("clicked", ao_carregar)
+            escolha.connect("changed", lambda c: ao_carregar() if c.get_active_id() else None)
+            apagar_b.connect("clicked", ao_apagar)
+            salvar_b.connect("clicked", ao_salvar)
+            nome_novo.connect("activate", ao_salvar)
+            repetir.connect("clicked", ao_repetir)
+            caixa.pack_start(linha_a, False, False, 0)
+            caixa.pack_start(linha_b, False, False, 0)
+            return caixa
 
         aero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=8)
         tipo = Gtk.ComboBoxText()
@@ -9874,7 +10023,18 @@ class JanelaAvulsa(Ficha):
         linha2.pack_start(esforco, False, False, 0)
         botao = botao_primario("Registrar aeróbico")
         botao.connect("clicked", registrar_aero)
-        for w in (linha1, linha2, nota, previa, botao):
+        def carregar_aero(m_, _modo):
+            tipo.set_active_id(m_["tipo"])
+            km.set_text(m_.get("distancia", ""))
+            minutos.set_text(m_.get("minutos", ""))
+            fc.set_text(m_.get("fc_media", ""))
+            esforco.set_value(m_.get("intensidade", 3))
+
+        def coletar_aero():
+            return {"tipo": tipo.get_active_id(), "distancia": km.get_text(), "minutos": minutos.get_text(), "fc_media": fc.get_text(),
+                    "intensidade": esforco.get_value_as_int()}
+
+        for w in (barra_de_modelos("aerobico", carregar_aero, coletar_aero), linha1, linha2, nota, previa, botao):
             aero.pack_start(w, False, False, 0)
         pilha.add_titled(aero, "aerobico", "Aeróbico")
 
@@ -9961,7 +10121,19 @@ class JanelaAvulsa(Ficha):
         linha_f.pack_start(esforco_f, False, False, 0)
         botao_f = botao_primario("Registrar força")
         botao_f.connect("clicked", registrar_forca_)
-        for w in (busca, achados, moldura, linha_f, nota_f, previa_f, botao_f):
+        def carregar_forca(m_, modo_):
+            tipo_f.set_active_id(m_.get("tipo", "musculacao"))
+            texto.get_buffer().set_text(texto_do_modelo(m_, treinos, modo_) if "texto" in m_ else "")
+            minutos_f.set_text(m_.get("minutos", ""))
+            esforco_f.set_value(m_.get("intensidade", 3))
+
+        def coletar_forca():
+            buf = texto.get_buffer()
+            return {"tipo": tipo_f.get_active_id(), "texto": buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False),
+                    "minutos": minutos_f.get_text(), "intensidade": esforco_f.get_value_as_int()}
+
+        for w in (barra_de_modelos("forca", carregar_forca, coletar_forca, com_progressao=True), busca, achados, moldura, linha_f,
+                  nota_f, previa_f, botao_f):
             forca.pack_start(w, False, False, 0)
         pilha.add_titled(forca, "forca", "Força")
 
