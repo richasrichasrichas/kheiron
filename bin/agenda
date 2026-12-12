@@ -873,7 +873,7 @@ SUPRIMENTOS = {
     "chave": ("item-chave", "Chave mestra", "Abre um baú agora.", 90),
     "antidoto": ("item-antidoto", "Antídoto", "Tira uma maldição.", 45),
     "pedra": ("item-pedra", "Pedra de amolar", "Golpes no chefe em dobro hoje.", 55)}
-PROXIMOS_DIAS = 7  # quantos dias o painel "Próximos" olha à frente
+PROXIMOS_DIAS = 14  # quantos dias o painel "Próximos" olha à frente
 REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
@@ -4708,7 +4708,7 @@ class Janela(Gtk.ApplicationWindow):
         for peca in (self.nivel, self.barra_xp, self.sequencia, self.rival, janelas):
             placar.pack_start(peca, False, False, 3)
 
-        legenda = self.placa(esquerda, expandir=True)
+        legenda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)  # glossário + instruções, acima do campo de entrada
         grade = Gtk.Grid(column_spacing=6, row_spacing=2, column_homogeneous=True)
         legenda.pack_start(grade, False, False, 0)
         itens = (("•", "tarefa"), ("×", "feita (Espaço)"), (">", "migrada (>)"), ("<s> • </s>", "cancelada (x)"),
@@ -4721,7 +4721,7 @@ class Janela(Gtk.ApplicationWindow):
                 marca.set_markup(sinal)
             par.pack_start(marca, False, False, 0)
             par.pack_start(rotulo(nome, "apagado"), False, False, 0)
-            grade.attach(par, n % 2, n // 2, 1, 1)
+            grade.attach(par, n % 4, n // 4, 1, 1)
 
         direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         raiz.pack_start(direita, True, True, 0)
@@ -4767,9 +4767,10 @@ class Janela(Gtk.ApplicationWindow):
         novo.pack_start(self.campo, True, True, 0)
         novo.pack_start(self.skill, False, False, 0)
         novo.pack_start(self.repete, False, False, 0)
-        do_dia_placa.pack_start(novo, False, False, 0)
         self.dica = dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · F2 edita · Ctrl+G sugere", "apagado")
-        do_dia_placa.pack_start(dica, False, False, 6)
+        legenda.pack_start(dica, False, False, 0)
+        do_dia_placa.pack_start(legenda, False, False, 6)
+        do_dia_placa.pack_start(novo, False, False, 0)
 
         abaixo = self.placa(direita)
         topo = Gtk.Box(spacing=8)
@@ -4789,7 +4790,7 @@ class Janela(Gtk.ApplicationWindow):
         # (nível, moedas, expedição e os botões das janelas) vai para o canto de baixo da coluna da direita
         direita.remove(abaixo)
         esquerda.pack_start(abaixo, True, True, 0)
-        esquerda.reorder_child(abaixo, 1)  # logo abaixo do calendário, antes da legenda
+        esquerda.reorder_child(abaixo, 1)  # logo abaixo do calendário
         esquerda.remove(placar)
         direita.pack_start(placar, False, False, 0)
 
