@@ -1217,6 +1217,19 @@ class SonoECiclo(unittest.TestCase):
         self.assertFalse(any("Ciclo" in linha for linha in sono))
 
 
+class IconesDaAgenda(unittest.TestCase):
+    def test_todo_botao_de_icone_tem_o_svg(self):
+        import re
+        import xml.etree.ElementTree as ET
+        fonte = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../bin/agenda"), encoding="utf-8").read()
+        usados = set(re.findall(r'botao_de_icone\(\s*"([a-z-]+)"', fonte)) | {"ficha", "expedicao", "habitos", "pessoas"}
+        self.assertGreaterEqual(len(usados), 8)
+        for nome in usados:
+            caminho = os.path.join(a.PASTA_DE_ICONES, nome + ".svg")
+            self.assertTrue(os.path.exists(caminho), nome)
+            self.assertTrue(ET.parse(caminho).getroot().tag.endswith("svg"), nome)
+
+
 class AtividadeDoDia(unittest.TestCase):
     def test_uma_por_dia_e_estavel(self):
         self.assertEqual(a.atividade_do_dia(HOJE), a.atividade_do_dia(HOJE))

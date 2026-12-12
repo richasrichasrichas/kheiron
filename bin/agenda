@@ -85,7 +85,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango, PangoCairo
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo
 
 ARQUIVO = os.path.expanduser("~/.local/share/agenda/eventos.json")
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
@@ -3472,6 +3472,23 @@ def rotulo(texto, classe=None, **opcoes):
     return r
 
 
+PASTA_DE_ICONES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "icones")
+
+
+def botao_de_icone(nome, dica, texto="", tamanho=20):
+    """Botão só com imagem (icones/<nome>.svg, no sépia do tema) e a dica no mouse; sem o arquivo, cai no texto."""
+    caminho = os.path.join(PASTA_DE_ICONES, nome + ".svg")
+    botao = Gtk.Button(tooltip_text=dica)
+    try:
+        botao.set_image(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(caminho, tamanho, tamanho)))
+        botao.set_always_show_image(True)
+    except (GLib.Error, TypeError):
+        botao.set_label(texto or dica)
+    botao.get_accessible().set_name(dica)
+    botao.get_style_context().add_class("icone")
+    return botao
+
+
 def linha(evento, dia, prefixo="", ao_clicar=None):
     situacao = estado(evento, dia)
     caixa = Gtk.Box(spacing=8)
@@ -3530,7 +3547,7 @@ class Janela(Gtk.ApplicationWindow):
         self.calendario.connect("day-selected", lambda *_: (self.cancelar_edicao(), self.atualizar()))
         self.calendario.connect("month-changed", lambda *_: self.marcar())
         placa.pack_start(self.calendario, False, False, 0)
-        hoje = Gtk.Button(label="Hoje")
+        hoje = botao_de_icone("hoje", "Voltar para hoje (Ctrl+H)", "Hoje")
         hoje.connect("clicked", lambda *_: self.ir(date.today()))
         placa.pack_start(hoje, False, False, 6)
 
@@ -3542,9 +3559,9 @@ class Janela(Gtk.ApplicationWindow):
         janelas = Gtk.Box(spacing=4)
         janelas.get_style_context().add_class("assuntos")
         for nome, aba, dica in (("Ficha", "personagem", "Ficha, loja e ajuda (Ctrl+F)"),
-                                ("Expedição", "expedicao", "Ctrl+E"),
-                                ("Hábitos", "habitos", "Ctrl+B"), ("Pessoas", "pessoas", "Ctrl+R")):
-            botao = Gtk.Button(label=nome, tooltip_text=dica)
+                                ("Expedição", "expedicao", "Expedição (Ctrl+E)"),
+                                ("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)")):
+            botao = botao_de_icone({"personagem": "ficha"}.get(aba, aba), dica, nome)
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             janelas.pack_start(botao, True, True, 0)
         for peca in (self.nivel, self.barra_xp, self.sequencia, self.rival, janelas):
@@ -3572,19 +3589,19 @@ class Janela(Gtk.ApplicationWindow):
         cabeca = Gtk.Box(spacing=8)
         cabeca.pack_start(self.titulo, True, True, 0)
         self.rolagem_do_gerador = 0
-        gerar = Gtk.Button(label="🎲 Sugerir", tooltip_text="Sugerir tarefas (Ctrl+G)")
+        gerar = botao_de_icone("sugerir", "Sugerir tarefas (Ctrl+G)", "Sugerir")
         gerar.connect("clicked", lambda *_: self.abrir_gerador())
         cabeca.pack_end(gerar, False, False, 0)
         self.balao = Gtk.Popover(relative_to=gerar, position=Gtk.PositionType.BOTTOM)
-        sorte = Gtk.Button(label="🎯 Do dia", tooltip_text="A atividade sorteada para hoje")
+        sorte = botao_de_icone("do-dia", "A atividade sorteada para hoje", "Do dia")
         sorte.connect("clicked", lambda *_: self.abrir_atividade())
         cabeca.pack_end(sorte, False, False, 0)
         self.balao_atividade = Gtk.Popover(relative_to=sorte, position=Gtk.PositionType.BOTTOM)
-        ciclo = Gtk.Button(label="🔁 Ciclo", tooltip_text="Ciclo de estudo: o que falta em cada frente")
+        ciclo = botao_de_icone("ciclo", "Ciclo de estudo: o que falta em cada frente", "Ciclo")
         ciclo.connect("clicked", lambda *_: self.abrir_ciclo())
         cabeca.pack_end(ciclo, False, False, 0)
         self.balao_ciclo = Gtk.Popover(relative_to=ciclo, position=Gtk.PositionType.BOTTOM)
-        lua = Gtk.Button(label="🌙 Sono", tooltip_text="Sono: registrar a noite e ver a carga do dia")
+        lua = botao_de_icone("sono", "Sono: registrar a noite e ver a carga do dia", "Sono")
         lua.connect("clicked", lambda *_: self.abrir_sono())
         cabeca.pack_end(lua, False, False, 0)
         self.balao_sono = Gtk.Popover(relative_to=lua, position=Gtk.PositionType.BOTTOM)
