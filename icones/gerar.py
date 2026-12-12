@@ -8,8 +8,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 
 
 # traço: itens do inventário são mais grossos que a interface; os de linhas finas ou miúdos, mais ainda
-TRACO_DOS_ITENS = 2.1
-TRACO_REFORCADO = 2.6
+TRACO_DOS_ITENS = 1.9
+TRACO_REFORCADO = 2.2
 FINOS = {"arma-adaga", "arma-arremesso", "arma-arpao", "arma-bastao", "arma-bengala", "arma-cinzel", "arma-funda",
          "arma-gemeas", "arma-foicinha", "arma-arco", "arma-besta", "arma-mangual", "arma-mangual2", "arma-lanca",
          "arma-lanca2", "arma-haste", "arma-estoque", "arma-espada", "arma-cetro", "arma-picareta", "arma-noulith",
