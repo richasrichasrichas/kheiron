@@ -1364,6 +1364,17 @@ class CirculoDaPessoa(unittest.TestCase):
         self.assertEqual(p["circulo"], "vida")
 
 
+class PerfilDaPessoa(unittest.TestCase):
+    def test_time_esporte_e_personalidade(self):
+        self.assertEqual(a.CATEGORIAS_DE_GOSTO["time"][0], "Time do coração")
+        self.assertEqual(a.CATEGORIAS_DE_GOSTO["esporte"][0], "Esporte favorito")
+        p = a.nova_pessoa("Ana", "amigo", date(2026, 12, 12))
+        a.atualizar_perfil(p, {"gostos.time": "Flamengo", "gostos.esporte": "vôlei", "gostos.comida": "",
+                               "personalidade": " intensa e brincalhona "})
+        self.assertEqual(a.preferencias(p, "gostos"), {"esporte": "vôlei", "time": "Flamengo"})
+        self.assertEqual(p["personalidade"], "intensa e brincalhona")
+
+
 class EventoRapido(unittest.TestCase):
     def test_hora_valida(self):
         casos = {"": "", "19": "19:00", "19:30": "19:30", "19h": "19:00", "19h30": "19:30", "1930": "19:30", "7:05": "07:05",

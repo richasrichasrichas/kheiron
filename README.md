@@ -144,3 +144,6 @@ Cada pessoa também tem um **círculo**, de onde ela vem na sua vida: trabalho, 
 círculo é separado do laço (uma colega de trabalho pode virar amiga). Dá para escolher ao cadastrar, no perfil, ou na pergunta que
 aparece para nomes novos do evento rápido. A lista de Pessoas ganhou um filtro por círculo (inclusive "sem círculo", para quem já
 estava cadastrado antes).
+
+No perfil, "Sobre" ganhou **Time do coração** e **Esporte favorito** (em Gostos e em Desgostos, para o time rival) e **Personalidade percebida**
+(um campo só, como você enxerga a pessoa), que aparece também no card da lista.

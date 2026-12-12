@@ -402,6 +402,7 @@ CATEGORIAS_DE_GOSTO = {"comida": ("Comida", "massa, doces"), "bebida": ("Bebida"
                        "musica": ("Música", "bandas, estilos"), "telas": ("Filmes e séries", "terror, animação"),
                        "leitura": ("Livros", "autores, gêneros"), "jogos": ("Jogos", "tabuleiro, videogame"),
                        "passeios": ("Passeios", "praia, museu"), "estilo": ("Cores e estilo", "verde, prata"),
+                       "time": ("Time do coração", "Flamengo, Barça"), "esporte": ("Esporte favorito", "vôlei, F1"),
                        "outros": ("Outros", "o que não couber acima")}
 NOME_DO_TEMPO_JUNTO = {"namorada": "Encontro", "familia": "Visita", "amigo": "Rolê", "colega": "Café",
                        "conhecido": "Conversa"}
@@ -5727,6 +5728,9 @@ class Ficha(Gtk.Window):
         elif faltam is not None:
             partes.append(f"aniversário {p['aniversario']}" + (f" (em {faltam} dias)" if faltam <= 30 else ""))
         cartao.pack_start(rotulo(" · ".join(partes), "apagado"), False, False, 0)
+        if p.get("personalidade"):
+            cartao.pack_start(rotulo("Personalidade: " + p["personalidade"], "apagado", wrap=True, max_width_chars=70),
+                              False, False, 0)
         gostos = preferencias(p, "gostos")
         if gostos:
             cartao.pack_start(rotulo("Gosta de: " + ", ".join(gostos.values()), wrap=True,
@@ -5847,6 +5851,7 @@ class Ficha(Gtk.Window):
                            lambda pilha, _: setattr(self, "lado", pilha.get_visible_child_name() or self.lado))
         sobre.pack_start(Gtk.StackSwitcher(stack=self.lados, halign=Gtk.Align.CENTER), False, False, 0)
         sobre.pack_start(self.lados, False, False, 4)
+        linha_(sobre, "personalidade", "Personalidade percebida", "ex.: tímida, intensa, brincalhona")
         bloco(sobre, "observacoes", "Observações importantes")
         colunas.pack_start(sobre, True, True, 0)
 
