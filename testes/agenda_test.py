@@ -2140,6 +2140,31 @@ class TreinoAerobicoEForca(unittest.TestCase):
         sem = a.semana_do_treino(t, self.HOJE)
         self.assertEqual((sem["carga_max"], sem["repeticoes"]), (80.0, 24))
 
+    def test_base_de_exercicios_carrega(self):
+        base = a.carregar_exercicios()
+        self.assertGreater(len(base), 800)
+        self.assertTrue(all(e["nome"] and "categoria" in e for e in base))
+        self.assertTrue({e["musculo"] for e in base} <= set(a.GRUPO_DO_MUSCULO) | {""})  # nenhum músculo sem grupo
+
+    def test_busca_em_ingles_e_em_portugues(self):
+        ingles = a.buscar_exercicios("bench press")
+        self.assertTrue(ingles and all("bench press" in e["nome"].lower() for e in ingles))
+        for pt, trecho in (("supino", "press"), ("agachamento", "squat"), ("Rosca", "curl"), ("remada", "row"),
+                           ("barra fixa", "up")):
+            r = a.buscar_exercicios(pt)
+            self.assertTrue(r, pt)
+            self.assertTrue(all(trecho in e["nome"].lower() for e in r), pt)
+        self.assertEqual(a.buscar_exercicios(""), [])
+        self.assertEqual(a.buscar_exercicios("xyzabc"), [])
+        self.assertTrue(all(e["categoria"] != "stretching" for e in a.buscar_exercicios("hamstring", limite=50)))
+        self.assertTrue(len(a.buscar_exercicios("supino", limite=3)) <= 3)
+
+    def test_grupo_vem_da_base_quando_o_nome_e_igual(self):
+        e = next(x for x in a.carregar_exercicios() if x["musculo"] == "chest")
+        self.assertEqual(a.grupo_muscular(e["nome"]), "Peito")
+        self.assertEqual(a.grupo_muscular("Supino"), "Peito")  # sem casar com a base, cai nas palavras-chave
+        self.assertIn("Peito", a.descricao_do_exercicio(e))
+
     def test_carga_aguda_cronica_e_avisos(self):
         t = {}
         for n in range(14, 29):  # histórico estável: 3 sessões por semana de 40 min a intensidade 3

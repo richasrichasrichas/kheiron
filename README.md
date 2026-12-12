@@ -318,3 +318,12 @@ continuam em `treino.json` (sessões antigas seguem valendo).
 - **Carga de treino** (minutos x esforço, das duas modalidades): razão entre a semana e a média de 28 dias. Acima de 1,5 avisa
   para segurar; abaixo de 0,8 avisa que ficou abaixo do seu normal. A meta de força é 2 dias por semana (OMS).
 - Estatísticas, categoria "Treino": totais de cada modalidade, os 6 exercícios com mais volume e gráficos semanais de distância e volume.
+
+## Base de exercícios
+
+`dados/exercicios.json`: 880 exercícios do [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) (domínio público, Unlicense),
+reduzidos a nome (em inglês), músculo principal, equipamento, nível, categoria e músculos secundários. Sem instruções nem imagens.
+- Na aba Força do Treino, a busca aceita inglês (`squat`) e português (`supino`, `agachamento`, `remada`, `barra fixa`... pelos
+  sinônimos em `SINONIMOS_DE_EXERCICIO`); clicar num resultado acrescenta o nome ao treino. Alongamentos ficam fora da busca.
+- O grupo muscular das séries vem da base quando o nome é igual ao de um exercício dela; senão, das palavras-chave do nome.
+- Os nomes ficam em inglês porque a base é em inglês. Quem preferir pode digitar o nome em português à mão, que continua valendo.

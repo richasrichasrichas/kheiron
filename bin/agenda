@@ -4369,6 +4369,75 @@ def recordes_aerobicos(treinos):
     return saida
 
 
+# ---- base de exercícios: Free Exercise DB (domínio público), 880 exercícios com músculo, equipamento e nível ----
+BASE_DE_EXERCICIOS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "dados", "exercicios.json")
+_EXERCICIOS = []
+GRUPO_DO_MUSCULO = {"chest": "Peito", "lats": "Costas", "middle back": "Costas", "lower back": "Costas", "traps": "Costas",
+                    "quadriceps": "Pernas", "hamstrings": "Pernas", "glutes": "Pernas", "calves": "Pernas", "adductors": "Pernas",
+                    "abductors": "Pernas", "shoulders": "Ombros", "biceps": "Braços", "triceps": "Braços", "forearms": "Braços",
+                    "abdominals": "Core", "neck": "Outros"}
+MUSCULOS_EM_PT = {"chest": "peito", "lats": "dorsais", "middle back": "meio das costas", "lower back": "lombar", "traps": "trapézio",
+                  "quadriceps": "quadríceps", "hamstrings": "posteriores", "glutes": "glúteos", "calves": "panturrilhas",
+                  "adductors": "adutores", "abductors": "abdutores", "shoulders": "ombros", "biceps": "bíceps", "triceps": "tríceps",
+                  "forearms": "antebraços", "abdominals": "abdômen", "neck": "pescoço"}
+EQUIPAMENTOS_EM_PT = {"barbell": "barra", "dumbbell": "halteres", "body only": "peso do corpo", "cable": "polia", "machine": "máquina",
+                      "kettlebells": "kettlebell", "bands": "elásticos", "medicine ball": "medicine ball", "exercise ball": "bola suíça",
+                      "foam roll": "rolo", "e-z curl bar": "barra W", "other": "outro", "": "sem equipamento"}
+NIVEIS_EM_PT = {"beginner": "iniciante", "intermediate": "intermediário", "expert": "avançado"}
+SINONIMOS_DE_EXERCICIO = {  # o que você digita em português -> palavras que aparecem no nome em inglês
+    "supino": ("bench press", "chest press"), "agachamento": ("squat",), "terra": ("deadlift",),
+    "stiff": ("romanian deadlift", "stiff-leg"), "remada": ("row",), "puxada": ("pulldown", "pull-down"),
+    "barra fixa": ("pull-up", "pullups", "chin-up", "chinup"), "rosca": ("curl",), "triceps": ("tricep", "pushdown", "skullcrusher"),
+    "desenvolvimento": ("shoulder press", "overhead press", "military press"), "elevacao lateral": ("lateral raise",),
+    "elevacao frontal": ("front raise",), "flexao": ("push-up", "pushup"), "abdominal": ("crunch", "sit-up"), "prancha": ("plank",),
+    "afundo": ("lunge", "split squat"), "panturrilha": ("calf raise", "calf press"), "extensora": ("leg extension",),
+    "flexora": ("leg curl",), "leg press": ("leg press",), "crucifixo": ("fly", "flye"), "encolhimento": ("shrug",),
+    "elevacao pelvica": ("hip thrust", "glute bridge"), "paralela": ("dip",), "biceps": ("bicep", "curl"), "gluteo": ("glute",),
+    "ombro": ("shoulder",), "peito": ("chest",), "costas": ("back", "lat "), "perna": ("leg",), "kettlebell": ("kettlebell",),
+    "polia": ("cable",), "halter": ("dumbbell",), "barra": ("barbell",),
+}
+
+
+def carregar_exercicios():
+    """A base de exercícios, lida uma vez: [{"nome","musculo","equipamento","nivel","categoria","secundarios"}]."""
+    if not _EXERCICIOS:
+        dados = ler_json(BASE_DE_EXERCICIOS, {"exercicios": []})
+        _EXERCICIOS.extend(dict(zip(("nome", "musculo", "equipamento", "nivel", "categoria", "secundarios"), linha_))
+                           for linha_ in dados["exercicios"])
+    return _EXERCICIOS
+
+
+def buscar_exercicios(consulta, limite=8, base=None, incluir_alongamento=False):
+    """Exercícios cujo nome casa com a consulta, em inglês (o nome da base) ou em português (pelos sinônimos, como 'supino' para
+    'bench press'; palavras em português sem sinônimo, como 'inclinado', são ignoradas). Sem acento nem maiúscula. O nome que
+    começa pelo termo vem primeiro, depois os mais curtos."""
+    consulta = sem_acento(consulta).lower().strip()
+    if not consulta:
+        return []
+    alternativas = next((ingles for pt, ingles in SINONIMOS_DE_EXERCICIO.items() if pt in consulta), None)
+    achados = []
+    for ordem, e in enumerate(carregar_exercicios() if base is None else base):
+        if e["categoria"] == "stretching" and not incluir_alongamento:
+            continue
+        nome = sem_acento(e["nome"]).lower()
+        if alternativas:
+            casou = any(t in nome for t in alternativas)
+            inicio = any(nome.startswith(t) for t in alternativas)
+        else:
+            casou = all(w in nome for w in consulta.split())
+            inicio = nome.startswith(consulta)
+        if casou:
+            achados.append((not inicio, len(nome), ordem, e))
+    return [e for *_, e in sorted(achados, key=lambda t: t[:3])[:limite]]
+
+
+def descricao_do_exercicio(e):
+    """Uma linha: grupo, músculo principal, equipamento e nível, em português."""
+    partes = [GRUPO_DO_MUSCULO.get(e["musculo"], "Outros"), MUSCULOS_EM_PT.get(e["musculo"], e["musculo"]),
+              EQUIPAMENTOS_EM_PT.get(e["equipamento"], e["equipamento"]), NIVEIS_EM_PT.get(e["nivel"], e["nivel"])]
+    return " · ".join(p for p in partes if p)
+
+
 GRUPOS_MUSCULARES = (  # (grupo, palavras que aparecem no nome do exercício); a primeira que casar vale
     ("Pernas", ("agach", "leg", "stiff", "afundo", "passada", "panturrilha", "gluteo", "glúteo", "extensora", "flexora", "hack", "levantamento terra")),
     ("Costas", ("remada", "puxada", "barra fixa", "pulldown", "serrote", "terra", "costas", "lombar")),
@@ -4382,6 +4451,9 @@ SERIES_POR_GRUPO_NA_SEMANA = (10, 20)  # faixa que a literatura de hipertrofia c
 
 def grupo_muscular(exercicio):
     nome = exercicio.lower()
+    exato = next((e for e in carregar_exercicios() if e["nome"].lower() == nome), None)  # o da base manda
+    if exato and exato["musculo"] in GRUPO_DO_MUSCULO:
+        return GRUPO_DO_MUSCULO[exato["musculo"]]
     return next((g for g, palavras in GRUPOS_MUSCULARES if any(p in nome for p in palavras)), "Outros")
 
 
@@ -9812,6 +9884,27 @@ class JanelaAvulsa(Ficha):
                          False, False, 0)
         texto = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD, left_margin=8, right_margin=8, top_margin=6, bottom_margin=6)
         texto.set_size_request(-1, 110)
+        busca = Gtk.SearchEntry(placeholder_text="Buscar na base de 800+ exercícios (supino, agachamento, squat...)")
+        achados = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+
+        def acrescentar(nome):
+            buf = texto.get_buffer()
+            atual = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)
+            buf.insert(buf.get_end_iter(), ("\n" if atual.strip() and not atual.endswith("\n") else "") + nome + " ")
+            texto.grab_focus()
+
+        def buscar(*_):
+            for filho in achados.get_children():
+                achados.remove(filho)
+            for e in buscar_exercicios(busca.get_text(), 6):
+                botao_e = Gtk.Button(relief=Gtk.ReliefStyle.NONE, halign=Gtk.Align.FILL, tooltip_text="Clique para adicionar ao treino")
+                botao_e.add(rotulo(f"{e['nome']}  ·  {descricao_do_exercicio(e)}", "apagado", halign=Gtk.Align.START, wrap=True,
+                                   max_width_chars=60))
+                botao_e.connect("clicked", lambda _, n=e["nome"]: acrescentar(n))
+                achados.pack_start(botao_e, False, False, 0)
+            achados.show_all()
+
+        busca.connect("search-changed", buscar)
         moldura = Gtk.ScrolledWindow(shadow_type=Gtk.ShadowType.IN, min_content_height=110)
         moldura.add(texto)
         minutos_f = Gtk.Entry(placeholder_text="minutos", width_chars=8)
@@ -9868,7 +9961,7 @@ class JanelaAvulsa(Ficha):
         linha_f.pack_start(esforco_f, False, False, 0)
         botao_f = botao_primario("Registrar força")
         botao_f.connect("clicked", registrar_forca_)
-        for w in (moldura, linha_f, nota_f, previa_f, botao_f):
+        for w in (busca, achados, moldura, linha_f, nota_f, previa_f, botao_f):
             forca.pack_start(w, False, False, 0)
         pilha.add_titled(forca, "forca", "Força")
 
