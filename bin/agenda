@@ -1783,7 +1783,8 @@ def alertas(j):
     return linhas[:3]
 
 
-def raridade_de(ident):
+def degrau_de(ident):
+    """O degrau da peça na sua família (branco→roxo), pela forma de obter: é dele que saem o tier e os stats-base."""
     preco, requisito = EQUIPAMENTOS[ident][7:]
     if ident in MALDITOS:
         return "maldito"
@@ -1792,6 +1793,71 @@ def raridade_de(ident):
     if requisito:
         return "azul" if requisito[1] >= 25 else "verde"
     return "rosa" if ident.endswith(".rosa") else "branco"
+
+
+TIERS = 10
+COR_DOS_DEGRAUS = ("branco", "rosa", "verde", "azul", "roxo")
+# chance de cada raridade (branco, rosa, verde, azul, roxo) nos tiers 1, 5 e 10; os do meio são interpolados
+PESOS_NOS_MARCOS = {1: (0.70, 0.17, 0.13, 0.00, 0.00), 5: (0.06, 0.09, 0.33, 0.34, 0.18),
+                    10: (0.01, 0.02, 0.12, 0.35, 0.50)}
+BONUS_DA_RARIDADE = {"branco": 1.0, "rosa": 1.1, "verde": 1.2, "azul": 1.35, "roxo": 1.5}
+# talentos aprendidos, somando todas as árvores, para o mercador passar a oferecer cada tier
+TALENTOS_PARA_O_TIER = (0, 3, 8, 15, 25, 38, 55, 75, 100, 130)
+
+
+def pesos_do_tier(tier):
+    marcos = sorted(PESOS_NOS_MARCOS)
+    baixo = max(m for m in marcos if m <= tier)
+    alto = min(m for m in marcos if m >= tier)
+    if baixo == alto:
+        return PESOS_NOS_MARCOS[baixo]
+    t = (tier - baixo) / (alto - baixo)
+    return tuple(a + (b - a) * t for a, b in zip(PESOS_NOS_MARCOS[baixo], PESOS_NOS_MARCOS[alto]))
+
+
+def tier_de(ident):
+    """1 a TIERS: o degrau da família ocupa dois tiers vizinhos e a peça cai num deles (fixo por peça); 0 = maldita."""
+    degrau = degrau_de(ident)
+    if degrau == "maldito":
+        return 0
+    return 2 * COR_DOS_DEGRAUS.index(degrau) + 1 + random.Random(f"tier:{ident}").randrange(2)
+
+
+_RARIDADES = {}
+
+
+def raridade_de(ident):
+    """Sorteada uma vez por peça com os pesos do tier dela (mesma semente: não muda de um dia para o outro)."""
+    if ident not in _RARIDADES:
+        if ident in MALDITOS:
+            _RARIDADES[ident] = "maldito"
+        else:
+            _RARIDADES[ident] = random.Random(f"raridade:{ident}").choices(
+                COR_DOS_DEGRAUS, pesos_do_tier(tier_de(ident)))[0]
+    return _RARIDADES[ident]
+
+
+def stats_do_item(ident):
+    """(golpe, defesa, cura): o tier já está nos valores-base; a raridade sorteada multiplica os positivos."""
+    _, _, golpe, defesa, cura, *_ = EQUIPAMENTOS[ident]
+    mult = BONUS_DA_RARIDADE.get(raridade_de(ident), 1.0)
+    return tuple(round(n * mult) if n > 0 else n for n in (golpe, defesa, cura))
+
+
+def preco_do_item(ident):
+    """Preço na loja: o da peça-base vezes o bônus da raridade (0 continua sendo peça de chefe)."""
+    preco = EQUIPAMENTOS[ident][7]
+    return round(preco * BONUS_DA_RARIDADE.get(raridade_de(ident), 1.0) / 5) * 5 if preco else 0
+
+
+def talentos_aprendidos(progresso):
+    return sum(len(d.get("feitos", {})) for d in progresso.values())
+
+
+def tier_liberado(progresso):
+    """O maior tier que o mercador oferece, conforme os talentos aprendidos nas árvores."""
+    total = talentos_aprendidos(progresso)
+    return max(n + 1 for n, minimo in enumerate(TALENTOS_PARA_O_TIER) if total >= minimo)
 
 
 def familia_de(ident):
@@ -1824,16 +1890,18 @@ def subtipo_do_item(ident):
     return tipo.capitalize()
 
 
+PRECO_DE_PECA_DE_CHEFE = 700
+
+
 def tier_do_item(ident):
-    """Tier 1 a 5 na ordem das cores (branco, rosa, verde, azul, roxo); a peça amaldiçoada fica fora da escada."""
-    cor = raridade_de(ident)
-    return "sem tier" if cor == "maldito" else f"Tier {list(RARIDADES).index(cor) + 1}"
+    return "sem tier" if tier_de(ident) == 0 else f"Tier {tier_de(ident)}"
 
 
 def valor_de_venda(ident):
-    """Metade do preço da loja; peça que só cai de chefe ou é maldita não se vende."""
-    preco = EQUIPAMENTOS[ident][7]
-    return f"{preco // 2} moedas" if preco and ident not in MALDITOS else "não se vende"
+    """Metade do preço (de loja ou, para peça de chefe, de referência); a amaldiçoada não se vende."""
+    if ident in MALDITOS:
+        return "não se vende"
+    return f"{max(1, (preco_do_item(ident) or PRECO_DE_PECA_DE_CHEFE) // 2)} moedas"
 
 
 def peso_da_armadura(ident):
@@ -1852,9 +1920,9 @@ def arma_de(x):
 
 def dos_equipados(x):
     """Soma dos efeitos do que está vestido."""
-    pecas = [EQUIPAMENTOS[i] for i in x.get("equipado", {}).values() if i in EQUIPAMENTOS]
-    return {"golpe": sum(p[2] for p in pecas), "defesa": min(DEFESA_MAXIMA, sum(p[3] for p in pecas)),
-            "cura": sum(p[4] for p in pecas)}
+    pecas = [stats_do_item(i) for i in x.get("equipado", {}).values() if i in EQUIPAMENTOS]
+    return {"golpe": sum(p[0] for p in pecas), "defesa": min(DEFESA_MAXIMA, sum(p[1] for p in pecas)),
+            "cura": sum(p[2] for p in pecas)}
 
 
 def golpe_do_dia(x, chefe, registros, iso):
@@ -1911,22 +1979,30 @@ VITRINE = ((("arma",), 2), (("cabeca", "corpo", "luvas", "pernas", "pes"), 3), (
 CHANCE_DE_MALDITO = 0.2
 
 
-def ofertas_do_dia(dia):
-    """As peças à venda no dia. Só dependem da data: comprar não troca a vitrine."""
+def ofertas_do_dia(dia, tier_maximo=TIERS):
+    """As peças à venda no dia. Dependem da data e do tier liberado (comprar não troca a vitrine)."""
     sorte = random.Random(f"mercador:{dia.isoformat()}")
     venda = [i for i, p in EQUIPAMENTOS.items() if p[7] and i not in MALDITOS]
+
+    def sortear(opcoes, quantas):
+        liberadas = [i for i in opcoes if tier_de(i) <= tier_maximo]
+        if len(liberadas) < quantas:  # tier baixo e poucas peças: completa com as de menor tier
+            liberadas = sorted(opcoes, key=lambda i: (tier_de(i), i))[:max(quantas, 4)]
+        return sorte.sample(liberadas, quantas)
+
     ofertas = []
     for espacos, quantas in VITRINE:
-        ofertas += sorte.sample([i for i in venda if EQUIPAMENTOS[i][0] in espacos], quantas)
+        ofertas += sortear([i for i in venda if EQUIPAMENTOS[i][0] in espacos], quantas)
     if sorte.random() < CHANCE_DE_MALDITO:
         return ofertas + [sorte.choice(sorted(MALDITOS))]
-    return ofertas + [sorte.choice([i for i in venda if i not in ofertas])]
+    return ofertas + sortear([i for i in venda if i not in ofertas], 1)
 
 
-def comprar_equipamento(eventos, loja, x, ident, hoje):
-    if ident not in ofertas_do_dia(hoje):
+def comprar_equipamento(eventos, loja, x, ident, hoje, tier_maximo=TIERS):
+    if ident not in ofertas_do_dia(hoje, tier_maximo):
         return False
-    _, nome, _, _, _, _, _, preco, requisito = EQUIPAMENTOS[ident]
+    _, nome, _, _, _, _, _, _, requisito = EQUIPAMENTOS[ident]
+    preco = preco_do_item(ident)
     j = jogo(eventos, hoje, loja)
     if not preco or ident in posses(loja, x) or j["moedas"] < preco or falta_para({"requisito": requisito}, j):
         return False
@@ -1974,7 +2050,8 @@ def resumo_do_traje(soma):
 
 
 def efeitos(ident):
-    _, _, golpe, defesa, cura, atributo, bonus, _, _ = EQUIPAMENTOS[ident]
+    golpe, defesa, cura = stats_do_item(ident)
+    _, _, _, _, _, atributo, bonus, _, _ = EQUIPAMENTOS[ident]
     sinal = lambda n: f"{n:+d}".replace("-", "−")
     partes = [f"{sinal(golpe)}% golpe"] if golpe else []
     partes += [f"{sinal(-defesa)}% dano recebido"] if defesa else []
@@ -4200,14 +4277,14 @@ def _armas_por_efeito():
     linhas = []
     for familia, efeito in FAMILIAS.items():
         tipos = [familia] + [t for t, herdada in HERDA.items() if herdada == familia]
-        exemplos = [next(l[4] for l in _ARSENAL if l[3] == t and l[2] == "arma" and raridade_de(l[0]) == "branco")
+        exemplos = [next(l[4] for l in _ARSENAL if l[3] == t and l[2] == "arma" and degrau_de(l[0]) == "branco")
                     for t in tipos]
         linhas.append((", ".join(exemplos), "2" if familia in DUAS_MAOS else "1", efeito))
     return linhas
 
 
 def _faixa_de_preco(cor):
-    precos = [p[7] for i, p in EQUIPAMENTOS.items() if raridade_de(i) == cor and p[7]]
+    precos = [preco_do_item(i) for i, p in EQUIPAMENTOS.items() if degrau_de(i) == cor and p[7]]
     if not precos:
         return "—"
     return f"◈ {min(precos)}" if min(precos) == max(precos) else f"◈ {min(precos)} a {max(precos)}"
@@ -4297,14 +4374,16 @@ def textos_de_ajuda():
             ("Vestir", f"São {len(ESPACOS)} espaços. Clique numa peça da mochila para vestir e de novo para tirar. "
              "Arma de duas mãos ocupa também a secundária. A arma e o corpo definem o seu job (veja em Ficha). "
              "Passe o mouse para ver os efeitos.", None),
-            ("Raridade", "A cor da borda diz como a peça é obtida.", (
-                ("Cor", "Como consegue", "Exige", "Atributo", "Preço"),
-                [("Branco", "mercador", "nada", "—", _faixa_de_preco("branco")),
-                 ("Rosa", "mercador", "nada", "efeito extra", _faixa_de_preco("rosa")),
-                 ("Verde", "mercador", "skill 10 a 15", "+2", _faixa_de_preco("verde")),
-                 ("Azul", "mercador", "skill 25", "+3", _faixa_de_preco("azul")),
-                 ("Roxo", "só de chefe", "vencer", "+3", "não se vende"),
-                 ("Amaldiçoado", "surpresa do mercador", "coragem", "+3", _faixa_de_preco("maldito"))])),
+            ("Tiers", f"As peças vão do tier 1 ao {TIERS}. O mercador só oferece o tier que as suas árvores de talento "
+             "já alcançaram (soma dos talentos aprendidos). O tier define a força-base da peça.", (
+                ("Tier", "Talentos aprendidos", "Branco", "Rosa", "Verde", "Azul", "Roxo"),
+                [(t, TALENTOS_PARA_O_TIER[t - 1], *(f"{round(100 * q)}%" for q in pesos_do_tier(t)))
+                 for t in range(1, TIERS + 1)])),
+            ("Raridade", "A cor da borda e do brilho. Cada peça tem uma raridade fixa, sorteada com as chances do tier "
+             "dela (a tabela acima). Peça de chefe só cai de chefe; a amaldiçoada é surpresa do mercador.", (
+                ("Cor", "Golpe, defesa e cura", "Preço"),
+                [(RARIDADES[c].capitalize(), f"×{BONUS_DA_RARIDADE[c]:g}", f"×{BONUS_DA_RARIDADE[c]:g}")
+                 for c in COR_DOS_DEGRAUS])),
             ("Efeitos", "Golpe aumenta o dano no chefe. Defesa reduz o dano que você leva (máximo de "
              f"{DEFESA_MAXIMA}%). Cura soma nos dias em que você já curaria. Amaldiçoado só sai quando você morre.",
              None),
@@ -4973,7 +5052,8 @@ class Ficha(Gtk.Window):
 
     def vitrine(self, ident, meus, j):
         """Uma peça à venda: o que faz, quanto custa e o que falta para levar."""
-        espaco, nome, *_, preco, requisito = EQUIPAMENTOS[ident]
+        espaco, nome, *_, requisito = EQUIPAMENTOS[ident]
+        preco = preco_do_item(ident)
         falta = falta_para({"requisito": requisito}, j)
         detalhes = list(dict.fromkeys([subtipo_do_item(ident), ESPACOS[espaco]])) + ([falta] if falta and ident not in meus else [])
         linha_ = self.linha_da_loja(
@@ -4986,11 +5066,11 @@ class Ficha(Gtk.Window):
         hoje = date.today()
         x = carregar_expedicao(hoje)
         meus = posses(self.loja, x)
-        pagina = self.coluna(f"Mercador de hoje · ◈ {j['moedas']} moedas")
+        pagina = self.coluna(f"Mercador de hoje · ◈ {j['moedas']} moedas · tier liberado {tier_liberado(carregar_progresso())} de {TIERS}")
         pagina.pack_start(rotulo("As peças trocam à meia-noite. Passe o mouse para ver o que cada uma faz; "
                                  "peças roxas só caem de chefes.", "apagado"), False, False, 0)
         grade = Gtk.Grid(column_spacing=24, row_spacing=10, column_homogeneous=True)
-        for n, ident in enumerate(ofertas_do_dia(hoje)):
+        for n, ident in enumerate(ofertas_do_dia(hoje, tier_liberado(carregar_progresso()))):
             grade.attach(self.vitrine(ident, meus, j), n % 2, n // 2, 1, 1)
         pagina.pack_start(grade, False, False, 8)
         pagina.pack_start(rotulo("Suprimentos (vão para a bolsa)", "hora"), False, False, 6)
@@ -5009,7 +5089,7 @@ class Ficha(Gtk.Window):
 
     def adquirir(self, ident):
         x = carregar_expedicao(date.today())
-        if comprar_equipamento(self.dona.eventos, self.loja, x, ident, date.today()):
+        if comprar_equipamento(self.dona.eventos, self.loja, x, ident, date.today(), tier_liberado(carregar_progresso())):
             if cabe_sem_tirar_nada(x, ident) and vestir_equipamento(x, self.loja, ident):
                 salvar_expedicao(x)  # espaço livre: já sai vestindo
         self.gravar()  # redesenha mesmo se a vitrine virou à meia-noite

@@ -315,6 +315,12 @@ class Loja(Base):
 
 
 class Chefes(Base):
+    def setUp(self):
+        super().setUp()
+        sem_bonus = mock.patch.dict(a.BONUS_DA_RARIDADE, {c: 1.0 for c in a.BONUS_DA_RARIDADE})
+        sem_bonus.start()
+        self.addCleanup(sem_bonus.stop)
+
     LOJA = {"premios": [], "compras": []}
 
     def golpe(self, d, xp=25, skill=None):
@@ -379,6 +385,12 @@ class Chefes(Base):
 
 
 class Expedicao(Base):
+    def setUp(self):
+        super().setUp()
+        sem_bonus = mock.patch.dict(a.BONUS_DA_RARIDADE, {c: 1.0 for c in a.BONUS_DA_RARIDADE})
+        sem_bonus.start()
+        self.addCleanup(sem_bonus.stop)
+
     def dia_de(self, porta):
         return next(HOJE + timedelta(n) for n in range(400) if a.porta_do_dia(HOJE + timedelta(n)) == porta)
 
@@ -558,6 +570,12 @@ class Conquistas(Base):
 
 
 class Equipamento(Base):
+    def setUp(self):
+        super().setUp()
+        sem_bonus = mock.patch.dict(a.BONUS_DA_RARIDADE, {c: 1.0 for c in a.BONUS_DA_RARIDADE})
+        sem_bonus.start()
+        self.addCleanup(sem_bonus.stop)
+
     def loja(self, *ids):
         return {"compras": [{"premio": "eq:" + i, "custo": 0} for i in ids]}
 
@@ -570,7 +588,7 @@ class Equipamento(Base):
         self.assertEqual(len({p[1] for p in a.EQUIPAMENTOS.values()}), len(ids))
         familias = {(l[2], l[3]) for l in a._ARSENAL if l[0] not in a.MALDITOS}
         for espaco, tipo in familias:
-            cores = [a.raridade_de(l[0]) for l in a._ARSENAL if (l[2], l[3]) == (espaco, tipo)]
+            cores = [a.degrau_de(l[0]) for l in a._ARSENAL if (l[2], l[3]) == (espaco, tipo)]
             esperado = ["branco", "verde", "roxo"]
             if espaco == "arma" or tipo in a.TIPOS_NOMEADOS:
                 esperado = ["azul", "branco", "rosa", "roxo", "verde"]
@@ -592,7 +610,7 @@ class Equipamento(Base):
         self.assertEqual(a.arma_de(x), "mangual")
 
     def test_raridade_pela_forma_de_obter(self):
-        cores = [a.raridade_de(i) for i in ("faca", "estilete", "rondel", "m_lamina", "bacamarte")]
+        cores = [a.degrau_de(i) for i in ("faca", "estilete", "rondel", "m_lamina", "bacamarte")]
         self.assertEqual(cores, ["branco", "verde", "roxo", "maldito", "verde"])
         self.assertEqual([a.EQUIPAMENTOS[i][1] for i in ("faca", "estilete", "rondel")],
                          ["Faca cega", "Main Gauche", "Agulha"])
@@ -1215,6 +1233,49 @@ class SonoECiclo(unittest.TestCase):
         self.assertIn("Sono: sem registro", sono[0])
         self.assertEqual(sono[-1], a.DICA_DE_CARGA["plena"])
         self.assertFalse(any("Ciclo" in linha for linha in sono))
+
+
+class TiersERaridades(unittest.TestCase):
+    def test_tier_vem_do_degrau_e_fica_entre_1_e_10(self):
+        for i in a.EQUIPAMENTOS:
+            t = a.tier_de(i)
+            self.assertEqual(t == 0, i in a.MALDITOS, i)
+            self.assertTrue(0 <= t <= a.TIERS, i)
+            if t:
+                self.assertIn(t, (2 * a.COR_DOS_DEGRAUS.index(a.degrau_de(i)) + 1, 2 * a.COR_DOS_DEGRAUS.index(a.degrau_de(i)) + 2))
+        self.assertEqual({a.tier_de(i) for i in a.EQUIPAMENTOS} - {0}, set(range(1, 11)))
+
+    def test_raridade_e_fixa_e_segue_os_pesos_do_tier(self):
+        self.assertEqual([a.raridade_de(i) for i in a.EQUIPAMENTOS], [a.raridade_de(i) for i in a.EQUIPAMENTOS])
+        for t in (1, 5, 10):
+            self.assertAlmostEqual(sum(a.pesos_do_tier(t)), 1.0)
+        self.assertEqual(a.pesos_do_tier(1)[3:], (0, 0))  # tier 1 não dá azul nem roxo
+        meio = a.pesos_do_tier(5)
+        self.assertLess(meio[0], 0.1)  # pouco branco
+        self.assertGreater(meio[2] + meio[3], 0.6)  # mais verde e azul
+        self.assertTrue(0.1 < meio[4] < 0.3)  # roxo médio
+        contagem = {t: {c: 0 for c in a.COR_DOS_DEGRAUS} for t in range(1, 11)}
+        for i in a.EQUIPAMENTOS:
+            if a.tier_de(i):
+                contagem[a.tier_de(i)][a.raridade_de(i)] += 1
+        baixos = sum(contagem[1].values()) and contagem[1]["branco"] / sum(contagem[1].values())
+        self.assertGreater(baixos, 0.5)  # a maior parte do tier 1 é branca
+        self.assertEqual(contagem[1]["roxo"] + contagem[1]["azul"], 0)
+
+    def test_liberar_tiers_pelos_talentos_aprendidos(self):
+        p = lambda n: {"redes": {"feitos": {f"t{k}": "2026-01-01" for k in range(n)}}}
+        self.assertEqual([a.tier_liberado(p(n)) for n in (0, 3, 8, 129, 130)], [1, 2, 3, 9, 10])
+
+    def test_mercador_respeita_o_tier(self):
+        for n in range(30):
+            for i in a.ofertas_do_dia(HOJE + timedelta(n), 3):
+                if i not in a.MALDITOS:
+                    self.assertLessEqual(a.tier_de(i), 3, i)
+
+    def test_dica_mostra_tier_e_venda(self):
+        texto = a.Ficha.ficha_do_item(None, "javali")
+        self.assertIn(f"Tier {a.tier_de('javali')}", texto)
+        self.assertIn("Venda:", texto)
 
 
 class IconesDaAgenda(unittest.TestCase):

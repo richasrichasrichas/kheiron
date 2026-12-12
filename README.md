@@ -96,3 +96,12 @@ A agenda não usa emoji: os botões e as marcas (coração, estrela, moeda, cris
 e cada arma, peça, escudo e suprimento tem o seu (`arma-<tipo>`, `escudo-<modelo>`, `slot-<espaço>`, `item-<suprimento>`).
 Nos textos, `{coracao}` vira a imagem (`rotulo`/`Fila`); botões só de imagem usam `botao_de_icone` e mantêm a dica ao passar o mouse.
 Para mudar ou acrescentar um ícone, edite `icones/gerar.py` e rode `python3 icones/gerar.py`.
+
+## Tiers e raridades
+
+Toda peça tem um tier de 1 a 10 (o degrau dela na família ocupa dois tiers vizinhos; a escolha é fixa por peça) e uma raridade
+sorteada uma vez, com as chances do tier: no 1 quase tudo é branco (alguns rosa e verde), no 5 predominam verde e azul com pouco
+branco e roxo médio, no 10 metade é roxa. O tier define os stats-base; a raridade multiplica golpe, defesa, cura e preço
+(×1,0 / 1,1 / 1,2 / 1,35 / 1,5). O mercador só oferece o tier que as árvores de talento já alcançaram
+(`TALENTOS_PARA_O_TIER`, soma dos talentos aprendidos). A dica do item mostra nome, raridade, tier, stats e valor de venda
+(metade do preço; ainda não há venda no jogo). Os números ficam no topo de `bin/agenda` (`PESOS_NOS_MARCOS`, `BONUS_DA_RARIDADE`).
