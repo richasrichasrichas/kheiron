@@ -139,3 +139,8 @@ Nomes digitados em "outras pessoas" que ainda não estão em Pessoas geram, depo
 namorada, família, amizade, colega ou conhecido. Cada papel é um preset (`LACOS` e `CORACOES_INICIAIS` em `bin/agenda`): corações
 com que começa (5, 5, 3, 2, 1), dias sem contato que aguenta (2, 7, 14, 21, 30), pontos perdidos por dia e nomes das fases. A pessoa já
 é cadastrada com isso e pode ser editada na janela Pessoas, que também passou a sugerir os corações iniciais pelo papel escolhido.
+
+Cada pessoa também tem um **círculo**, de onde ela vem na sua vida: trabalho, faculdade, vida, família, hobby e grupos ou online. O
+círculo é separado do laço (uma colega de trabalho pode virar amiga). Dá para escolher ao cadastrar, no perfil, ou na pergunta que
+aparece para nomes novos do evento rápido. A lista de Pessoas ganhou um filtro por círculo (inclusive "sem círculo", para quem já
+estava cadastrado antes).

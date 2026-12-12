@@ -387,6 +387,9 @@ LACOS = {"namorada": ("Namorada", 2, 12, ("Esfriando", "Distantes", "Juntos", "A
          "colega": ("Colega", 21, 4, ("Estranhos", "Conhecidos", "Colegas", "Parceiros", "Aliados")),
          "conhecido": ("Conhecido", 30, 2, ("Desconhecidos", "Rosto familiar", "Conhecidos", "Contatos", "Camaradas"))}
 # corações com que cada laço começa ao cadastrar (o resto do preset é o próprio LACOS: carência, perda por dia, fases)
+# de onde a pessoa vem na sua vida (independe do laço: uma colega de trabalho pode virar amiga)
+CIRCULOS = {"trabalho": "Trabalho", "faculdade": "Faculdade", "vida": "Vida", "familia": "Família",
+            "hobby": "Hobby e grupos", "online": "Online"}
 CORACOES_INICIAIS = {"namorada": 5, "familia": 5, "amigo": 3, "colega": 2, "conhecido": 1}
 CORACOES, PONTOS_DO_CORACAO = 10, 100
 # ação: (nome, pontos de afeto, dificuldade da quest que ela vale)
@@ -2259,9 +2262,22 @@ def salvar_pessoas(pessoas):
     os.replace(PESSOAS + ".tmp", PESSOAS)
 
 
-def nova_pessoa(nome, laco, hoje, coracoes=5, aniversario="", gostos=""):
-    return {"id": uuid.uuid4().hex, "nome": nome, "laco": laco, "aniversario": aniversario, "gostos": gostos,
+def nova_pessoa(nome, laco, hoje, coracoes=5, aniversario="", gostos="", circulo=""):
+    return {"circulo": circulo if circulo in CIRCULOS else "", "id": uuid.uuid4().hex, "nome": nome, "laco": laco, "aniversario": aniversario, "gostos": gostos,
             "inicio": hoje.isoformat(), "base": coracoes * PONTOS_DO_CORACAO, "feitas": {}}
+
+
+def nome_do_circulo(pessoa):
+    return CIRCULOS.get(pessoa.get("circulo"), "")
+
+
+def do_circulo(pessoas, circulo):
+    """As pessoas de um círculo; círculo vazio = todas; 'sem' = as que ainda não têm."""
+    if not circulo:
+        return list(pessoas)
+    if circulo == "sem":
+        return [p for p in pessoas if p.get("circulo") not in CIRCULOS]
+    return [p for p in pessoas if p.get("circulo") == circulo]
 
 
 def descricao_do_laco(laco):
@@ -4181,12 +4197,19 @@ class Janela(Gtk.ApplicationWindow):
             escolha.connect("changed", lambda c, e=explicacao: e.set_text(descricao_do_laco(c.get_active_id())))
             area.pack_start(escolha, False, False, 0)
             area.pack_start(explicacao, False, False, 0)
+            area.pack_start(rotulo("E de onde vocês se conhecem?", "apagado"), False, False, 0)
+            onde = Gtk.ComboBoxText()
+            onde.append("", "(não sei / nenhum)")
+            for chave, nome_c in CIRCULOS.items():
+                onde.append(chave, nome_c)
+            onde.set_active_id("")
+            area.pack_start(onde, False, False, 0)
             janela.show_all()
-            resposta, laco = janela.run(), escolha.get_active_id()
+            resposta, laco, circulo = janela.run(), escolha.get_active_id(), onde.get_active_id()
             janela.destroy()
             if resposta == Gtk.ResponseType.OK:
                 cadastradas.append(nova_pessoa(nome, laco, date.today(), CORACOES_INICIAIS[laco],
-                                               aniversario_na_agenda(self.eventos, nome)))
+                                               aniversario_na_agenda(self.eventos, nome), circulo=circulo))
         if cadastradas:
             salvar_pessoas(carregar_pessoas() + cadastradas)
             self.recado("Cadastrada(s) em Pessoas: " + ", ".join(p["nome"] for p in cadastradas) + ".")
@@ -5082,6 +5105,7 @@ class Ficha(Gtk.Window):
         self.secao = "ficha"
         self.balcao = "mercador"
         self.assunto = "anotar"
+        self.circulo_filtrado = ""
         self.perfil = None  # id da pessoa com o perfil aberto
         self.lado = "gostos"  # aba aberta no perfil
         self.campos_do_perfil = {}
@@ -5655,7 +5679,18 @@ class Ficha(Gtk.Window):
         pagina = Gtk.Box(spacing=12)
         lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         ordem = list(LACOS)
-        for p in sorted(pessoas, key=lambda p: (ordem.index(p["laco"]), not esfriando(p, hoje), p["nome"].lower())):
+        filtro = Gtk.ComboBoxText(tooltip_text="Mostrar só um círculo")
+        filtro.append("", "Todos os círculos")
+        for chave, nome in CIRCULOS.items():
+            filtro.append(chave, nome)
+        filtro.append("sem", "Sem círculo")
+        filtro.set_active_id(self.circulo_filtrado if do_circulo(pessoas, self.circulo_filtrado) or not self.circulo_filtrado else "")
+        filtro.connect("changed", lambda c: (setattr(self, "circulo_filtrado", c.get_active_id() or ""),
+                                              self.redesenhar_pessoas()))
+        if len(pessoas) > 1:
+            lista.pack_start(filtro, False, False, 0)
+        for p in sorted(do_circulo(pessoas, self.circulo_filtrado),
+                        key=lambda p: (ordem.index(p["laco"]), not esfriando(p, hoje), p["nome"].lower())):
             lista.pack_start(self.cartao_da_pessoa(p, hoje), False, False, 0)
         if not pessoas:
             lista.pack_start(rotulo("Ninguém aqui ainda. Cadastre ao lado quem você quer cuidar.", "apagado"),
@@ -5672,7 +5707,7 @@ class Ficha(Gtk.Window):
         nome_.get_style_context().add_class("nome")
         nome_.connect("clicked", lambda _, i=p["id"]: self.abrir_perfil(i))
         topo.pack_start(nome_, False, False, 0)
-        topo.pack_start(rotulo(f"{LACOS[p['laco']][0]} · {fase(p, hoje)}", "apagado"), False, False, 0)
+        topo.pack_start(rotulo(" · ".join(filter(None, (LACOS[p['laco']][0], nome_do_circulo(p), fase(p, hoje)))), "apagado"), False, False, 0)
         cheios = coracoes(p, hoje)
         barra_ = rotulo("{coracao}" * cheios + "{coracao-vazio}" * (CORACOES - cheios), "coracoes")
         barra_.set_tooltip_text(f"{afeto(p, hoje)} de {CORACOES * PONTOS_DO_CORACAO} pontos de afeto")
@@ -5718,7 +5753,12 @@ class Ficha(Gtk.Window):
         for chave, dados in LACOS.items():
             self.laco.append(chave, dados[0])
         self.laco.set_active_id("amigo")
-        for peca in (self.nome_pessoa, self.laco):
+        self.circulo = Gtk.ComboBoxText()
+        self.circulo.append("", "círculo: (nenhum)")
+        for chave, nome in CIRCULOS.items():
+            self.circulo.append(chave, nome)
+        self.circulo.set_active_id(self.circulo_filtrado if self.circulo_filtrado in CIRCULOS else "")
+        for peca in (self.nome_pessoa, self.laco, self.circulo):
             caixa.pack_start(peca, False, False, 2)
         caixa.pack_start(rotulo("Corações para começar", "apagado"), False, False, 0)
         self.coracoes_iniciais = Gtk.SpinButton.new_with_range(0, CORACOES, 1)
@@ -5740,7 +5780,7 @@ class Ficha(Gtk.Window):
         voltar.connect("clicked", lambda *_: self.abrir_perfil(None))
         topo.pack_start(voltar, False, False, 0)
         topo.pack_start(rotulo(p["nome"], "titulo"), False, False, 0)
-        topo.pack_start(rotulo(f"{LACOS[p['laco']][0]} · {fase(p, hoje)}", "apagado"), False, False, 0)
+        topo.pack_start(rotulo(" · ".join(filter(None, (LACOS[p['laco']][0], nome_do_circulo(p), fase(p, hoje)))), "apagado"), False, False, 0)
         cheios = coracoes(p, hoje)
         topo.pack_end(rotulo("{coracao}" * cheios + "{coracao-vazio}" * (CORACOES - cheios), "coracoes"), False, False, 0)
         pagina.pack_start(topo, False, False, 0)
@@ -5774,6 +5814,14 @@ class Ficha(Gtk.Window):
         dados.pack_start(rotulo("Laço", "apagado"), False, False, 0)
         dados.pack_start(laco, False, False, 0)
         self.campos_do_perfil["laco"] = laco
+        circulo = Gtk.ComboBoxText()
+        circulo.append("", "(nenhum)")
+        for chave, nome in CIRCULOS.items():
+            circulo.append(chave, nome)
+        circulo.set_active_id(p.get("circulo") if p.get("circulo") in CIRCULOS else "")
+        dados.pack_start(rotulo("Círculo (trabalho, faculdade, vida...)", "apagado"), False, False, 0)
+        dados.pack_start(circulo, False, False, 0)
+        self.campos_do_perfil["circulo"] = circulo
         linha_(dados, "aniversario", "Aniversário", "dia/mês")
         bloco(dados, "contatos", "Contatos (um por linha)")
         colunas.pack_start(dados, True, True, 0)
@@ -5909,7 +5957,7 @@ class Ficha(Gtk.Window):
         if not nome:
             return
         p = nova_pessoa(nome, self.laco.get_active_id(), date.today(), self.coracoes_iniciais.get_value_as_int(),
-                        aniversario_na_agenda(self.dona.eventos, nome))
+                        aniversario_na_agenda(self.dona.eventos, nome), circulo=self.circulo.get_active_id())
         salvar_pessoas(carregar_pessoas() + [p])
         self.perfil = p["id"]
         self.redesenhar_pessoas()

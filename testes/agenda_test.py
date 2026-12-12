@@ -1343,6 +1343,27 @@ class PapelDaPessoa(unittest.TestCase):
         self.assertEqual(dict(a.acoes_de(p))["junto"], "Café")
 
 
+class CirculoDaPessoa(unittest.TestCase):
+    def test_circulo_na_criacao_e_filtro(self):
+        h = date(2026, 12, 12)
+        a1 = a.nova_pessoa("Ana", "colega", h, circulo="trabalho")
+        a2 = a.nova_pessoa("Bia", "amigo", h, circulo="inventado")
+        a3 = a.nova_pessoa("Caio", "amigo", h, circulo="faculdade")
+        self.assertEqual((a1["circulo"], a2["circulo"], a.nome_do_circulo(a1), a.nome_do_circulo(a2)),
+                         ("trabalho", "", "Trabalho", ""))
+        todas = [a1, a2, a3]
+        self.assertEqual([p["nome"] for p in a.do_circulo(todas, "")], ["Ana", "Bia", "Caio"])
+        self.assertEqual([p["nome"] for p in a.do_circulo(todas, "faculdade")], ["Caio"])
+        self.assertEqual([p["nome"] for p in a.do_circulo(todas, "sem")], ["Bia"])
+        antiga = {"nome": "Velha", "laco": "amigo"}  # cadastro de antes dos círculos
+        self.assertEqual(a.do_circulo([antiga], "sem"), [antiga])
+
+    def test_perfil_grava_o_circulo(self):
+        p = a.nova_pessoa("Ana", "amigo", date(2026, 12, 12))
+        a.atualizar_perfil(p, {"circulo": "vida"})
+        self.assertEqual(p["circulo"], "vida")
+
+
 class EventoRapido(unittest.TestCase):
     def test_hora_valida(self):
         casos = {"": "", "19": "19:00", "19:30": "19:30", "19h": "19:00", "19h30": "19:30", "1930": "19:30", "7:05": "07:05",
