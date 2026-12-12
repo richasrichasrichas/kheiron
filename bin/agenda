@@ -1824,6 +1824,18 @@ def subtipo_do_item(ident):
     return tipo.capitalize()
 
 
+def tier_do_item(ident):
+    """Tier 1 a 5 na ordem das cores (branco, rosa, verde, azul, roxo); a peça amaldiçoada fica fora da escada."""
+    cor = raridade_de(ident)
+    return "sem tier" if cor == "maldito" else f"Tier {list(RARIDADES).index(cor) + 1}"
+
+
+def valor_de_venda(ident):
+    """Metade do preço da loja; peça que só cai de chefe ou é maldita não se vende."""
+    preco = EQUIPAMENTOS[ident][7]
+    return f"{preco // 2} moedas" if preco and ident not in MALDITOS else "não se vende"
+
+
 def peso_da_armadura(ident):
     """Leve, média ou pesada, pelo que vai no corpo; sem nada, leve."""
     tipo = TIPO_DE.get(ident)
@@ -4875,15 +4887,17 @@ class Ficha(Gtk.Window):
 
     def ficha_do_item(self, ident):
         espaco, nome = EQUIPAMENTOS[ident][:2]
-        texto = f"{' · '.join(dict.fromkeys([nome, subtipo_do_item(ident), ESPACOS[espaco]]))}\n" + efeitos(ident).replace(" · ", "\n")
+        texto = (f"{nome} · {RARIDADES[raridade_de(ident)]} · {tier_do_item(ident)}\n"
+                 f"{' · '.join(dict.fromkeys([subtipo_do_item(ident), ESPACOS[espaco]]))}\n"
+                 + efeitos(ident).replace(" · ", "\n"))
         if espaco == "arma":
             estilo = estilo_da_arma(ident)
             nomes = ", ".join(f"{t} {h[0]}" for t, h in zip("QWE", HABILIDADES_DA_ARMA[estilo]))
-            texto += f"\nEstilo: {ESTILOS[estilo][0]}\nHabilidades: {nomes}"
+            texto += f"\nHabilidades: {nomes}"
         if espaco == "corpo":
             peso = peso_da_armadura(ident)
             texto += f"\nArmadura {PESOS[peso]}\nHabilidade: R {HABILIDADE_DO_PEITO[peso][0]}"
-        return texto
+        return texto + f"\nVenda: {valor_de_venda(ident)}"
 
     def classes_do_item(self, ident):
         return (raridade_de(ident),)
