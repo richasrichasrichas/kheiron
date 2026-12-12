@@ -907,9 +907,9 @@ CSS = b"""
 window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: Inter;
          background-image: radial-gradient(circle at top left, rgba(245,236,217,0.14), rgba(245,236,217,0) 320px),
                            radial-gradient(circle at bottom right, rgba(230,200,138,0.10), rgba(230,200,138,0) 280px); }
-button.fechar { min-width: 26px; min-height: 26px; padding: 0; border-radius: 13px; border-color: transparent;
-                background-image: none; background-color: rgba(0,0,0,0.30); color: #f0e4cc; font-size: 16px; }
-button.fechar:hover { background-color: rgba(176,71,58,0.60); }
+button.fechar { min-width: 28px; min-height: 28px; padding: 0; border-radius: 8px; background-image: none;
+                background-color: rgba(0,0,0,0.25); border-color: rgba(245,236,217,0.10); }
+button.fechar:hover { background-color: rgba(176,71,58,0.35); border-color: rgba(176,71,58,0.60); }
 .placa { padding: 16px; border-radius: 12px; border: 1px solid rgba(245,236,217,0.05);
          border-top-color: rgba(245,236,217,0.40); border-left-color: rgba(245,236,217,0.20);
          background-image: linear-gradient(160deg, rgba(245,236,217,0.06), rgba(245,236,217,0.01) 55%); }
@@ -6201,8 +6201,12 @@ class ComBotaoFechar:
         super().__init__(*args, **kwargs)
         self._sobreposicao = Gtk.Overlay()
         Gtk.Window.add(self, self._sobreposicao)
-        fechar = Gtk.Button(label="×", halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=6, margin_end=6,
-                            tooltip_text="Fechar a janela", can_focus=False)
+        fechar = botao_de_icone("fechar", "Fechar a janela", "x", tamanho=16)  # o x é um ícone sépia, como os demais botões
+        fechar.set_halign(Gtk.Align.END)
+        fechar.set_valign(Gtk.Align.START)
+        fechar.set_margin_top(6)
+        fechar.set_margin_end(6)
+        fechar.set_can_focus(False)
         fechar.get_style_context().add_class("fechar")
         fechar.connect("clicked", lambda *_: self.close())
         self._sobreposicao.add_overlay(fechar)
