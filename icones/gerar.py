@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Gera os ícones sépia da agenda (icones/*.svg). Rode: python3 icones/gerar.py
 Nomes: ui (botões e marcas), arma-<tipo>, escudo-<tipo>, slot-<espaço> e item-<suprimento>."""
+import math
 import os
+import re
 
 COR, REF = "#e6c88a", "#b8955a"
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -18,6 +20,7 @@ FINOS = {"arma-adaga", "arma-arremesso", "arma-arpao", "arma-bastao", "arma-beng
 
 
 def svg(corpo, traco=1.7):
+    corpo = re.sub(r"@([0-9.]+)@", lambda m: f"{traco / float(m.group(1)):.2f}", corpo)  # traço certo dentro de grupos escalados
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" '
             f'stroke="{COR}" stroke-width="{traco}" stroke-linecap="round" stroke-linejoin="round">{corpo}</svg>\n')
 
@@ -153,6 +156,82 @@ UI = {
     "check": lambda: linha("M5 12.500l4.500 4.500L19 7"),
     "moeda": lambda: circulo(12, 12, 8.500) + linha("M12 7.500v9M9.500 10c0-1.200 1-2 2.500-2s2.500.8 2.500 2-1 1.800-2.500 2-2.500 1-2.500 2.200 1 2 2.500 2 2.500-.8 2.500-2"),
 }
+
+def girado(corpo, ang=45, esc=1.05, cx=12, cy=12):
+    """Desenha-se a arma em pé (ponta para cima) e ela é girada para a diagonal, com o traço compensado."""
+    return (f'<g transform="translate({cx} {cy}) rotate({ang}) scale({esc}) translate({-cx} {-cy})" '
+            f'stroke-width="@{esc}@">{corpo}</g>')
+
+
+def lamina(topo, base, meia=2.0):
+    return miolo(f"M12 {topo}l{meia} 3V{base}h{-2 * meia}V{topo + 3}z")
+
+
+def punho(de, ate, pomo=True):
+    return linha(f"M12 {de}V{ate}") + (circulo(12, ate + 1.3, 1.2) if pomo else "")
+
+
+def estrela(pontas, r_ext, r_int, cx=12, cy=12):
+    pts = []
+    for k in range(pontas * 2):
+        r = r_ext if k % 2 == 0 else r_int
+        a = math.pi * k / pontas - math.pi / 2
+        pts.append(f"{cx + r * math.cos(a):.1f} {cy + r * math.sin(a):.1f}")
+    return "M" + "L".join(pts) + "z"
+
+
+def adaga_em_pe():
+    return lamina(5, 13, 1.6) + linha("M9 13.5h6") + punho(13.5, 17.5)
+
+
+ARMAS.update({
+    "espada": lambda: girado(lamina(1.5, 15) + linha("M7 15.5h10") + punho(15.5, 19.5)),
+    "adaga": lambda: girado(adaga_em_pe(), esc=1.3),
+    "montante": lambda: girado(lamina(1, 16, 2.4) + linha("M6 16.5h12") + punho(16.5, 20)),
+    "estoque": lambda: girado(linha("M12 1.5V15") + circulo(12, 17, 3, False) + linha("M12 20v2.5")),
+    "gemeas": lambda: (girado(adaga_em_pe(), ang=-35, esc=1.05, cy=13) + girado(adaga_em_pe(), ang=35, esc=1.05, cy=13)),
+    "cutelo": lambda: girado(miolo("M8 3h8v9a2 2 0 0 1-2 2H8z") + circulo(10.2, 5.6, 1, False) + linha("M12 14v8")),
+    "cutelo2": lambda: girado(miolo("M9 2.5c6 0 8 5 6 12H9z") + linha("M12 14.5v7.500")),
+    "clava": lambda: girado(miolo("M10 2h4l1.200 8-1.700 12h-3L8.800 10z")),
+    "maca": lambda: girado(circulo(12, 6.500, 4) + linha("M12 2.500V1M8 6.500H6.500M16 6.500h1.500M12 10.500v11.500") + ponto(12, 6.500, 1)),
+    "martelo": lambda: girado(miolo("M6 3h12v6H6z") + linha("M12 9v13"), esc=0.88),
+    "mangual": lambda: girado(linha("M12 22V13c0-3 3-4 3-6") + circulo(15, 5, 3) + ponto(15, 5, .9), esc=0.88),
+    "mangual2": lambda: girado(linha("M12 22V13c0-3 3-4 3-6") + circulo(15, 5, 2.500) + linha("M15 1v1.500M15 8.500V10M11 5h1.500M17.500 5H19M12.200 2.200l1 1M16.800 6.800l1 1"), esc=0.88),
+    "picareta": lambda: girado(miolo("M2.500 11C5 4 19 4 21.500 11 17 8 7 8 2.500 11z") + linha("M12 7.500V22"), esc=0.88),
+    "machado": lambda: girado(miolo("M12 3.500c3-2 7-1.500 8.500 1.500-1 4.500-4.500 6.500-8.500 7z") + linha("M12 2v20"), esc=0.88),
+    "machadao": lambda: girado(miolo("M12 4c3-2 7-1.500 8.500 1.500C19.500 10 16 12 12 12zM12 4C9 2 5 2.500 3.500 5.500 4.500 10 8 12 12 12z") + linha("M12 2v20"), esc=0.88),
+    "lanca": lambda: girado(miolo("M12 1.500c3 2.500 3 5.500 0 8-3-2.500-3-5.500 0-8z") + linha("M12 9.500V22")),
+    "lanca2": lambda: girado(miolo("M12 1.500l2.500 4.500h2.500L14 10H10L7 6h2.500z") + linha("M12 10v12M9 12.500h6"), esc=0.88),
+    "haste": lambda: girado(linha("M12 1.500V6") + miolo("M12 5c5 0 7.500 2.500 7.500 5.500-3-.5-5-.5-7.500 0z") + linha("M12 4v18M12 11.500H9"), esc=0.88),
+    "arpao": lambda: girado(miolo("M12 1.500L15 7H9z") + linha("M9 7l-2.500 3.500M15 7l2.500 3.500M12 7v15")),
+    "arremesso": lambda: girado(miolo("M12 1.500l2 4h-4z") + linha("M12 5.500V21M12 18l-2.500 3M12 18l2.500 3M12 14.500l-2 2.500M12 14.500l2 2.500")),
+    "besta": lambda: miolo("M10.500 8h3v13h-3z") + linha("M3 6c3 5 15 5 18 0") + linha("M3 6l9 3 9-3") + linha("M12 9V3"),
+    "funda": lambda: circulo(8, 16, 4, False) + linha("M8 12C8 5 17 3 19 8") + circulo(19, 8.500, 2.300) + linha("M12 16h3"),
+    "punhos": lambda: "".join(circulo(x, 11.500, 2.800, False) for x in (6, 10.700, 15.400, 20)) + linha("M3.500 16.500h18M4 8h17"),
+    "bengala": lambda: linha("M12 22V10C8 10 7 5 11 3.500 14 2.500 17 4.500 16 7.500"),
+    "cetro": lambda: circulo(12, 7, 3.800) + linha("M12 10.800V22M12 1.500V3M6.500 7H5M19 7h-1.500M8 3l1 1M16 3l-1 1"),
+    "bastao": lambda: girado(linha("M12 1.500v21") + miolo("M9.500 4h5v2.500h-5zM9.500 17.500h5V20h-5z")),
+    "cinzel": lambda: girado(miolo("M10.500 1.500h3l.5 10-2 2-2-2z") + miolo("M9.500 14h5v8h-5z")),
+    "pincel": lambda: girado(miolo("M12 1.500c2.500 3 3.500 6 3.500 9h-7c0-3 1-6 3.500-9z") + miolo("M9.500 10.500h5v3h-5z") + linha("M12 13.500V22")),
+    "foicinha": lambda: miolo("M18.500 4C10 2.500 4.500 8 5.500 15.500l2.500-1C8 10 11 6.500 18.500 6.500z") + linha("M5.500 15.500L4 21"),
+    "fuso": lambda: linha("M12 1.500v21") + miolo("M6.500 15c0-3.500 11-3.500 11 0s-11 3.500-11 0z") + linha("M9.800 5h4.400M10.200 8h3.600M10.800 11h2.400"),
+    "chakram": lambda: miolo(estrela(8, 10, 7)) + circulo(12, 12, 3, False),
+    "fogo": lambda: miolo("M3 7h17v4.500h-9L9.500 17H5.500l1.500-5.500H3z") + linha("M20 7v4.500") + ponto(7.500, 9.200, .9),
+})
+
+SLOTS_NOVOS = {
+    "cabeca": lambda: miolo("M5 21v-8a7 7 0 0 1 14 0v8h-4v-4H9v4z") + linha("M9 12.500h6"),
+    "capa": lambda: miolo("M8 3h8l4.500 18-8.500-3-8.500 3z") + circulo(12, 4.500, 1.400),
+    "bracelete": lambda: miolo("M3.500 12c0-3.500 3.800-5.500 8.500-5.500s8.500 2 8.500 5.500-3.800 5.500-8.500 5.500-8.500-2-8.500-5.500z") + linha("M6.500 12c0-1.800 2.500-3 5.500-3s5.500 1.200 5.500 3") + circulo(12, 17.800, 1.600),
+    "brincos": lambda: linha("M12 2.500c-2 0-3 1.200-3 2.500s1 2.500 3 2.500") + circulo(12, 10, 1.500, False) + miolo("M12 12l3 4-3 5-3-5z"),
+}
+ITENS_NOVOS = {
+    "corda": lambda: miolo("M4 12a8 4.500 0 1 0 16 0a8 4.500 0 1 0-16 0") + linha("M7.500 12a4.500 2.500 0 1 0 9 0a4.500 2.500 0 1 0-9 0") + linha("M20 12c1.500 0 2.500 1.500 2 4"),
+}
+SLOTS.update(SLOTS_NOVOS)
+ITENS.update(ITENS_NOVOS)
+SLOTS["arma"] = lambda: ARMAS["espada"]()
+
 
 GRUPOS = {"": UI, "arma-": ARMAS, "escudo-": ESCUDOS, "slot-": SLOTS, "item-": ITENS}
 
