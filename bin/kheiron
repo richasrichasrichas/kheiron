@@ -9493,10 +9493,11 @@ class PetDeMesa(Gtk.DrawingArea):
     """O companheiro: anda de um lado a outro, pisca, dorme de madrugada, pula quando você ganha algo e responde ao clique."""
 
     ALTURA = 76
+    LARGURA = 200
 
     def __init__(self, ao_clicar):
-        super().__init__()
-        self.set_size_request(-1, self.ALTURA)
+        super().__init__(halign=Gtk.Align.START)  # só a faixa onde ele anda, no canto: não ocupa a largura da coluna
+        self.set_size_request(self.LARGURA, self.ALTURA)
         self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
         self.connect("draw", self.desenhar)
         self.connect("button-press-event", lambda *_: ao_clicar(self))
@@ -9505,6 +9506,11 @@ class PetDeMesa(Gtk.DrawingArea):
         self.coracao = 0
         self.dormindo = False
         self.fala, self.fala_ate = "", 0
+        # a fala é um balão à parte (popover), que pode ser mais largo que a faixa do pet e quebra o texto em linhas
+        self.balao = Gtk.Popover(relative_to=self, modal=False, position=Gtk.PositionType.TOP)
+        self.texto_do_balao = Gtk.Label(wrap=True, max_width_chars=30, margin=8)
+        self.texto_do_balao.show()
+        self.balao.add(self.texto_do_balao)
         self.timer = GLib.timeout_add(70, self.tique)
 
     def mudar(self, ident):
@@ -9513,6 +9519,12 @@ class PetDeMesa(Gtk.DrawingArea):
 
     def falar(self, texto, tempo=60):
         self.fala, self.fala_ate = texto, self.t + tempo
+        if self.get_mapped():
+            self.texto_do_balao.set_text(texto)
+            alvo = Gdk.Rectangle()
+            alvo.x, alvo.y, alvo.width, alvo.height = int(self.x) - 8, 8, 16, 16
+            self.balao.set_pointing_to(alvo)
+            self.balao.popup()
 
     def pular(self, coracao=True):
         if self.altura_do_pulo == 0:
@@ -9523,6 +9535,9 @@ class PetDeMesa(Gtk.DrawingArea):
         if not self.get_mapped():
             return True
         self.t += 1
+        if self.fala and self.t >= self.fala_ate:
+            self.fala = ""
+            self.balao.popdown()
         agora = datetime.now().hour
         self.dormindo = agora >= 23 or agora < 6
         largura = max(self.get_allocated_width(), 120)
@@ -9921,26 +9936,6 @@ class PetDeMesa(Gtk.DrawingArea):
             cr.set_source_rgba(0.80, 0.66, 0.45, 0.5 + 0.5 * math.sin(self.t / 6))
             cr.move_to(self.x + 14, chao - 44 - (self.t % 20) / 3)
             cr.show_text("z")
-        if self.t < self.fala_ate and self.fala:  # o balão de fala
-            cr.set_font_size(13)
-            fala, limite = self.fala, max(self.get_allocated_width() - 16, 60)
-            while len(fala) > 4 and cr.text_extents(fala).x_advance + 16 > limite:  # nunca passa da borda: corta com reticências
-                fala = fala[:-2].rstrip(" .,!?") + "…"
-            largura = cr.text_extents(fala).x_advance + 16
-            bx = min(max(self.x + 20, 4), max(self.get_allocated_width() - largura - 4, 4)) if self.get_allocated_width() else self.x + 20
-            by = 4
-            cr.new_sub_path()
-            for cx_, cy_, a0 in ((bx + largura - 8, by + 8, -0.5), (bx + largura - 8, by + 24, 0), (bx + 8, by + 24, 0.5), (bx + 8, by + 8, 1)):
-                cr.arc(cx_, cy_, 8, a0 * math.pi, (a0 + 0.5) * math.pi)
-            cr.close_path()
-            cr.set_source_rgba(1.0, 0.97, 0.90, 0.96)
-            cr.fill_preserve()
-            cr.set_source_rgba(*CONTORNO, 0.9)
-            cr.set_line_width(1.2)
-            cr.stroke()
-            cr.set_source_rgb(*CONTORNO)
-            cr.move_to(bx + 8, by + 21)
-            cr.show_text(fala)
         if self.coracao:
             cr.set_source_rgba(0.90, 0.35, 0.40, min(1, self.coracao / 6))
             cx, cy = self.x + 18, chao - pulo - pairar - 56 - (14 - self.coracao)
