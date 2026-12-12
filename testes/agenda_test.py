@@ -2259,6 +2259,149 @@ class TreinoAerobicoEForca(unittest.TestCase):
         self.assertIn("intensidade", a.descricao_da_sessao({"tipo": "esporte", "minutos": 30, "intensidade": 3}))
 
 
+class AntropometriaEGastoReal(unittest.TestCase):
+    HOJE = date(2026, 3, 1)
+
+    def pessoa(self, **kw):
+        base = {"altura": 180, "meta": None, "registros": {}, "pessoa": {"sexo": "m", "nascimento": "1996-03-01", "atividade": "moderado"}}
+        base.update(kw)
+        return base
+
+    def simular(self, gasto_verdadeiro=2600, ingestao=2100, dias=35, ruido=0.0, peso0=85.0):
+        """Gera pesagens e dieta de um corpo cujo gasto verdadeiro é conhecido (energia -> peso, 7700 kcal/kg)."""
+        corpo, dieta, peso = self.pessoa(), {}, peso0
+        import random
+        rng = random.Random(4)
+        for n in range(dias, -1, -1):
+            dia = self.HOJE - timedelta(days=n)
+            dieta[dia.isoformat()] = {"refeicoes": [{"kcal": ingestao + rng.uniform(-100, 100)}]}
+            corpo["registros"][dia.isoformat()] = {"peso": round(peso + rng.uniform(-ruido, ruido), 1)}
+            peso += (ingestao - gasto_verdadeiro) / a.KCAL_POR_KG
+        return corpo, dieta
+
+    def test_registrar_todas_as_medidas_e_dobras(self):
+        c = {}
+        a.registrar_corpo(c, self.HOJE, "80,5", "", "85", extras={"pescoco": "38", "quadril": "98", "braco_d": "34,5", "dobra_triceps": "12"})
+        r = c["registros"][self.HOJE.isoformat()]
+        self.assertEqual((r["peso"], r["cintura"], r["pescoco"], r["braco_d"], r["dobra_triceps"]), (80.5, 85.0, 38.0, 34.5, 12.0))
+        self.assertNotIn("gordura", r)
+        for ruim in ({"pescoco": "5"}, {"dobra_triceps": "200"}, {"inventada": "1"}, {"dobra_x": "5"}, {"braco_d": "abc"}):
+            with self.assertRaises(ValueError):
+                a.registrar_corpo({}, self.HOJE, "80", extras=ruim)
+
+    def test_formulas_de_gordura(self):
+        navy = a.gordura_navy("m", 178, 85, 38)
+        self.assertAlmostEqual(navy, 23.0, delta=0.5)
+        self.assertIsNone(a.gordura_navy("m", 178, 35, 38))  # cintura menor que pescoço não calcula
+        self.assertIsNone(a.gordura_navy("f", 165, 70, 33))   # mulher precisa do quadril
+        self.assertGreater(a.gordura_navy("f", 165, 70, 33, 95), 15)
+        sete = {k: 100 / 7 for k in a.DOBRAS}
+        pct, n = a.gordura_jackson_pollock("m", 30, sete)
+        self.assertEqual(n, 7)
+        self.assertAlmostEqual(pct, 14.6, delta=0.3)
+        pct3, n3 = a.gordura_jackson_pollock("f", 30, {"triceps": 15, "suprailiaca": 15, "coxa": 20})
+        self.assertEqual(n3, 3)
+        self.assertTrue(10 < pct3 < 35)
+        self.assertIsNone(a.gordura_jackson_pollock("m", 30, {"peitoral": 10}))
+
+    def test_composicao_escolhe_a_melhor_fonte(self):
+        c = self.pessoa()
+        a.registrar_corpo(c, self.HOJE, "80", cintura="85", extras={"pescoco": "38", "quadril": "98"})
+        comp = a.composicao_corporal(c, self.HOJE)
+        self.assertEqual(comp["fonte"], "Fita métrica (método da Marinha)")
+        self.assertAlmostEqual(comp["imc"], 80 / 1.8 ** 2)
+        self.assertAlmostEqual(comp["rcq"], 85 / 98)
+        self.assertAlmostEqual(comp["rce"], 85 / 180)
+        a.registrar_corpo(c, self.HOJE, "80", "15", "85", {"pescoco": "38"})  # medida direta passa na frente
+        comp = a.composicao_corporal(c, self.HOJE)
+        self.assertEqual((comp["fonte"], comp["gordura"], comp["massa_gorda"], comp["massa_magra"]),
+                         ("Medida direta (bioimpedância ou outra)", 15.0, 12.0, 68.0))
+        self.assertIsNotNone(comp["ffmi"])
+
+    def test_gasto_inicial_mifflin_e_katch(self):
+        c = self.pessoa()
+        a.registrar_corpo(c, self.HOJE, "80")
+        g = a.tmb_e_gasto_inicial(c, self.HOJE)
+        self.assertEqual((g["tmb"], g["metodo"]), (1780, "Mifflin-St Jeor"))  # 10*80+6.25*180-5*30+5
+        self.assertEqual(g["gasto"], round(1780 * 1.55))
+        a.registrar_corpo(c, self.HOJE, "80", "15")
+        g = a.tmb_e_gasto_inicial(c, self.HOJE)
+        self.assertEqual((g["tmb"], g["metodo"]), (round(370 + 21.6 * 68), "Katch-McArdle"))
+        self.assertIsNone(a.tmb_e_gasto_inicial({"registros": {}}, self.HOJE))  # sem perfil
+        f = self.pessoa(); f["pessoa"]["sexo"] = "f"
+        a.registrar_corpo(f, self.HOJE, "80")
+        self.assertEqual(a.tmb_e_gasto_inicial(f, self.HOJE)["tmb"], 1780 - 166)
+
+    def test_pessoa_valida(self):
+        c = {}
+        a.definir_pessoa(c, "M", "25/03/1995", "alto", "perder", "0,7")
+        self.assertEqual(c["pessoa"], {"sexo": "m", "nascimento": "1995-03-25", "atividade": "alto", "objetivo": "perder", "ritmo": 0.7})
+        for ruim in ({"sexo": "x"}, {"nascimento": "ontem"}, {"nascimento": "2025-01-01"}, {"atividade": "nenhum"},
+                     {"objetivo": "voar"}, {"ritmo": "5"}):
+            with self.assertRaises(ValueError):
+                a.definir_pessoa({}, **ruim)
+
+    def test_gasto_real_acha_o_gasto_verdadeiro(self):
+        corpo, dieta = self.simular(gasto_verdadeiro=2600, ingestao=2100, ruido=0.2)
+        g = a.gasto_real(corpo, dieta, self.HOJE)
+        self.assertIsNone(g["motivo"])
+        self.assertAlmostEqual(g["bruto"], 2600, delta=200)
+        self.assertLess(g["kg_por_semana"], 0)
+        self.assertEqual(g["confianca"], 0.9)
+        # a fórmula chuta ~2760 (Mifflin x 1,55); a mistura fica entre a fórmula e a medida, mais perto da medida
+        self.assertLess(abs(g["estimado"] - 2600), abs(g["inicial"]["gasto"] - 2600))
+
+    def test_gasto_real_em_ganho_e_em_manutencao(self):
+        corpo, dieta = self.simular(gasto_verdadeiro=2400, ingestao=2900, ruido=0.1)
+        self.assertAlmostEqual(a.gasto_real(corpo, dieta, self.HOJE)["bruto"], 2400, delta=200)
+        corpo, dieta = self.simular(gasto_verdadeiro=2800, ingestao=2800, ruido=0.1)
+        g = a.gasto_real(corpo, dieta, self.HOJE)
+        self.assertAlmostEqual(g["bruto"], 2800, delta=200)
+        self.assertAlmostEqual(g["kg_por_semana"], 0, delta=0.15)
+
+    def test_gasto_real_pede_dados_e_ignora_dia_incompleto(self):
+        corpo, dieta = self.simular(dias=8)
+        self.assertIn("Faltam", a.gasto_real(corpo, dieta, self.HOJE)["motivo"])
+        corpo, dieta = self.simular()
+        pouca = {d: ({"refeicoes": [{"kcal": 300}]} if n % 3 else v) for n, (d, v) in enumerate(dieta.items())}  # 2 em 3 incompletos
+        g = a.gasto_real(corpo, pouca, self.HOJE)
+        self.assertIn("dieta completos", g["motivo"])
+        self.assertEqual(g["estimado"], g["inicial"]["gasto"])  # sem dados, fica na fórmula
+        corpo, dieta = self.simular(ingestao=1500, gasto_verdadeiro=9000, dias=35)  # perda absurda de peso: conta implausível
+        self.assertIn("fora do plausível", a.gasto_real(corpo, dieta, self.HOJE)["motivo"])
+
+    def test_confianca_cresce_com_os_dados(self):
+        pouco, d1 = self.simular(dias=14)
+        muito, d2 = self.simular(dias=35)
+        self.assertLess(a.gasto_real(pouco, d1, self.HOJE)["confianca"], a.gasto_real(muito, d2, self.HOJE)["confianca"])
+
+    def test_historico_do_gasto(self):
+        corpo, dieta = self.simular(dias=60, ruido=0.1)
+        h = a.historico_do_gasto(corpo, dieta, self.HOJE, 4)
+        self.assertTrue(h)
+        self.assertTrue(all(2000 < v < 3200 for _, v in h))
+
+    def test_calorias_alvo_e_travas(self):
+        c = self.pessoa()
+        a.registrar_corpo(c, self.HOJE, "80")
+        manter = a.calorias_alvo(c, 2500, self.HOJE)
+        self.assertEqual((manter["kcal"], manter["ajuste"]), (2500, 0))
+        self.assertEqual(manter["proteina"], 160)
+        self.assertAlmostEqual(manter["proteina"] * 4 + manter["gordura"] * 9 + manter["carbo"] * 4, 2500, delta=20)
+        c["pessoa"].update(objetivo="perder", ritmo=0.5)
+        perder = a.calorias_alvo(c, 2500, self.HOJE)
+        self.assertEqual(perder["ajuste"], round(-80 * 0.005 * 7700 / 7))  # -440
+        c["pessoa"]["ritmo"] = 1.0
+        agressivo = a.calorias_alvo(c, 2000, self.HOJE)
+        self.assertEqual(agressivo["ajuste"], -500)  # limitado a 25% do gasto
+        self.assertTrue(agressivo["avisos"])
+        piso = a.calorias_alvo(c, 1600, self.HOJE)
+        self.assertEqual(piso["kcal"], 1500)
+        c["pessoa"].update(objetivo="ganhar", ritmo=0.25)
+        self.assertGreater(a.calorias_alvo(c, 2500, self.HOJE)["kcal"], 2500)
+        self.assertIsNone(a.calorias_alvo(c, None, self.HOJE))
+
+
 class ComposicaoCorporal(unittest.TestCase):
     HOJE = date(2026, 3, 1)
 

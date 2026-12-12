@@ -4898,28 +4898,6 @@ def carregar_corpo():
     return {"altura": None, "meta": None, "registros": {}, **ler_json(CORPO, {})}
 
 
-def registrar_corpo(corpo, dia, peso, gordura=None, cintura=None):
-    """Anota (ou corrige) o dia. Vírgula decimal vale. ValueError com a mensagem para a tela se algo não fizer sentido."""
-    def numero(texto, nome, minimo, maximo, unidade, obrigatorio=False):
-        texto = str(texto).strip().replace(",", ".")
-        if not texto:
-            if obrigatorio:
-                raise ValueError(f"Informe o {nome}.")
-            return None
-        try:
-            valor = float(texto)
-        except ValueError:
-            raise ValueError(f"{nome.capitalize()}: use um número, como {minimo + 1:g}.") from None
-        if not minimo <= valor <= maximo:
-            raise ValueError(f"{nome.capitalize()} entre {minimo:g} e {maximo:g} {unidade}.")
-        return round(valor, 1)
-
-    registro = {"peso": numero(peso, "peso", 20, 400, "kg", True), "gordura": numero(gordura, "percentual de gordura", 2, 70, "%"),
-                "cintura": numero(cintura, "cintura", 30, 250, "cm")}
-    corpo.setdefault("registros", {})[dia.isoformat()] = {k: v for k, v in registro.items() if v is not None}
-    return registro
-
-
 def definir_perfil(corpo, altura=None, meta=None):
     """Altura em cm (para IMC e razão cintura-altura) e peso-meta em kg; texto vazio apaga."""
     for chave, valor, minimo, maximo, nome in (("altura", altura, 100, 250, "altura"), ("meta", meta, 20, 400, "meta")):
@@ -5005,6 +4983,286 @@ def resumo_do_corpo(corpo, hoje):
         aviso = ("A tendência está caindo mais de 1% do peso por semana há 4 semanas. Nesse ritmo vale conversar com um "
                  "médico ou nutricionista antes de continuar.")
     return {"linhas": linhas, "aviso": aviso, "serie": serie}
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# Antropometria e gasto calórico. O ponto de partida é uma fórmula (Mifflin-St Jeor ou Katch-McArdle) vezes um fator de atividade;
+# à medida que você registra peso e dieta, o gasto REAL é estimado pelo balanço de energia: o que comeu menos o que o peso
+# acumulou (7700 kcal por kg), e a estimativa vai deixando de depender da fórmula conforme os dados confirmam.
+# ------------------------------------------------------------------------------------------------------------------
+MEDIDAS = {  # chave: (rótulo, unidade, mínimo, máximo)
+    "pescoco": ("Pescoço", "cm", 20, 70), "ombros": ("Ombros", "cm", 70, 200), "torax": ("Tórax", "cm", 50, 220),
+    "braco_d": ("Braço direito", "cm", 10, 80), "braco_e": ("Braço esquerdo", "cm", 10, 80), "antebraco": ("Antebraço", "cm", 10, 60),
+    "cintura": ("Cintura", "cm", 30, 250), "abdomen": ("Abdômen", "cm", 30, 250), "quadril": ("Quadril", "cm", 40, 250),
+    "coxa_d": ("Coxa direita", "cm", 20, 120), "coxa_e": ("Coxa esquerda", "cm", 20, 120), "panturrilha": ("Panturrilha", "cm", 15, 80),
+}
+DOBRAS = {  # chave: (rótulo, mínimo, máximo) em mm
+    "triceps": ("Tríceps", 2, 80), "subescapular": ("Subescapular", 2, 80), "peitoral": ("Peitoral", 2, 80),
+    "axilar": ("Axilar média", 2, 80), "suprailiaca": ("Supra-ilíaca", 2, 80), "abdominal": ("Abdominal", 2, 80),
+    "coxa": ("Coxa", 2, 80),
+}
+FATORES_DE_ATIVIDADE = {"sedentario": (1.2, "Sedentário (pouco ou nenhum exercício)"), "leve": (1.375, "Leve (1 a 3 dias por semana)"),
+                        "moderado": (1.55, "Moderado (3 a 5 dias por semana)"), "alto": (1.725, "Alto (6 a 7 dias por semana)"),
+                        "muito_alto": (1.9, "Muito alto (treino pesado diário ou trabalho braçal)")}
+OBJETIVOS = {"manter": "Manter o peso", "perder": "Perder gordura", "ganhar": "Ganhar massa"}
+KCAL_POR_KG = 7700  # energia de 1 kg de tecido ganho ou perdido (mistura típica de gordura e água)
+JANELA_DO_GASTO = 28  # dias olhados para estimar o gasto real
+KCAL_MINIMA_VALIDA = 800  # dia com menos que isso foi registro incompleto, não jejum: não entra na conta
+MIN_PESAGENS_PARA_GASTO, MIN_DIAS_DE_DIETA, MIN_DIAS_ENTRE_PESAGENS = 5, 10, 10
+LIMITE_DO_DEFICIT = 0.25  # o alvo nunca fica mais de 25% abaixo do gasto
+PISO_CALORICO = {"m": 1500, "f": 1200}
+
+
+def _numero_de(texto, nome, minimo, maximo, unidade):
+    texto = "" if texto is None else str(texto).strip().replace(",", ".")
+    if not texto:
+        return None
+    try:
+        valor = float(texto)
+    except ValueError:
+        raise ValueError(f"{nome}: use um número.") from None
+    if not minimo <= valor <= maximo:
+        raise ValueError(f"{nome} entre {minimo:g} e {maximo:g} {unidade}.")
+    return round(valor, 1)
+
+
+def registrar_corpo(corpo, dia, peso, gordura=None, cintura=None, extras=None):
+    """Anota (ou corrige) o dia: peso (obrigatório), % de gordura, cintura e, em `extras`, qualquer outra medida de MEDIDAS e
+    dobra cutânea (chave 'dobra_triceps' etc.). Vírgula decimal vale. ValueError com a mensagem para a tela."""
+    registro = {"peso": _numero_de(peso, "Peso", 20, 400, "kg"), "gordura": _numero_de(gordura, "Percentual de gordura", 2, 70, "%"),
+                "cintura": _numero_de(cintura, "Cintura", 30, 250, "cm")}
+    if registro["peso"] is None:
+        raise ValueError("Informe o peso.")
+    for chave, valor in (extras or {}).items():
+        if chave.startswith("dobra_") and chave[6:] in DOBRAS:
+            nome, minimo, maximo = DOBRAS[chave[6:]]
+            registro[chave] = _numero_de(valor, f"Dobra {nome.lower()}", minimo, maximo, "mm")
+        elif chave in MEDIDAS and chave != "cintura":
+            nome, unidade, minimo, maximo = MEDIDAS[chave]
+            registro[chave] = _numero_de(valor, nome, minimo, maximo, unidade)
+        elif chave not in ("peso", "gordura", "cintura"):
+            raise ValueError(f"Medida desconhecida: {chave}.")
+    corpo.setdefault("registros", {})[dia.isoformat()] = {k: v for k, v in registro.items() if v is not None}
+    return registro
+
+
+def definir_pessoa(corpo, sexo=None, nascimento=None, atividade=None, objetivo=None, ritmo=None):
+    """Dados que as fórmulas pedem: sexo ('m' ou 'f'), nascimento (AAAA-MM-DD ou DD/MM/AAAA), nível de atividade, objetivo e o
+    ritmo em % do peso por semana (0,1 a 1). Só muda o que veio preenchido."""
+    pessoa = corpo.setdefault("pessoa", {})
+    if sexo is not None and str(sexo).strip():
+        if str(sexo).strip().lower() not in ("m", "f"):
+            raise ValueError("Sexo: m ou f (a fórmula pede o biológico).")
+        pessoa["sexo"] = str(sexo).strip().lower()
+    if nascimento is not None and str(nascimento).strip():
+        texto = str(nascimento).strip()
+        try:
+            dia = datetime.strptime(texto, "%d/%m/%Y").date() if "/" in texto else date.fromisoformat(texto)
+        except ValueError:
+            raise ValueError("Nascimento no formato 25/03/1995.") from None
+        if not 10 <= (date.today() - dia).days / 365.25 <= 100:
+            raise ValueError("Nascimento fora do razoável (10 a 100 anos).")
+        pessoa["nascimento"] = dia.isoformat()
+    if atividade is not None and str(atividade).strip():
+        if atividade not in FATORES_DE_ATIVIDADE:
+            raise ValueError("Nível de atividade desconhecido.")
+        pessoa["atividade"] = atividade
+    if objetivo is not None and str(objetivo).strip():
+        if objetivo not in OBJETIVOS:
+            raise ValueError("Objetivo desconhecido.")
+        pessoa["objetivo"] = objetivo
+    if ritmo is not None and str(ritmo).strip():
+        pessoa["ritmo"] = _numero_de(ritmo, "Ritmo", 0.1, 1.0, "% do peso por semana")
+    return pessoa
+
+
+def idade_em(nascimento, hoje):
+    nasc = date.fromisoformat(nascimento)
+    return hoje.year - nasc.year - ((hoje.month, hoje.day) < (nasc.month, nasc.day))
+
+
+def gordura_navy(sexo, altura, cintura, pescoco, quadril=None):
+    """% de gordura pelo método da Marinha dos EUA (fita métrica; erro típico de 3 a 4 pontos). Medidas em cm."""
+    if sexo == "m":
+        if cintura <= pescoco:
+            return None
+        return 86.010 * math.log10(cintura - pescoco) - 70.041 * math.log10(altura) + 36.76
+    if not quadril or cintura + quadril <= pescoco:
+        return None
+    return 163.205 * math.log10(cintura + quadril - pescoco) - 97.684 * math.log10(altura) - 78.387
+
+
+def _siri(densidade):
+    return 495 / densidade - 450
+
+
+def gordura_jackson_pollock(sexo, idade, dobras):
+    """% de gordura por dobras cutâneas (Jackson-Pollock com Siri): 7 dobras se tiver todas; senão 3 (peitoral, abdominal e coxa
+    no homem; tríceps, supra-ilíaca e coxa na mulher). None se faltar dobra. Devolve (percentual, quantas dobras)."""
+    sete = ("peitoral", "axilar", "triceps", "subescapular", "abdominal", "suprailiaca", "coxa")
+    if all(dobras.get(k) for k in sete):
+        soma = sum(dobras[k] for k in sete)
+        if sexo == "m":
+            densidade = 1.112 - 0.00043499 * soma + 0.00000055 * soma ** 2 - 0.00028826 * idade
+        else:
+            densidade = 1.097 - 0.00046971 * soma + 0.00000056 * soma ** 2 - 0.00012828 * idade
+        return _siri(densidade), 7
+    tres = ("peitoral", "abdominal", "coxa") if sexo == "m" else ("triceps", "suprailiaca", "coxa")
+    if all(dobras.get(k) for k in tres):
+        soma = sum(dobras[k] for k in tres)
+        if sexo == "m":
+            densidade = 1.10938 - 0.0008267 * soma + 0.0000016 * soma ** 2 - 0.0002574 * idade
+        else:
+            densidade = 1.0994921 - 0.0009929 * soma + 0.0000023 * soma ** 2 - 0.0001392 * idade
+        return _siri(densidade), 3
+    return None
+
+
+def ultimo_registro_com(corpo, chave):
+    """O valor mais recente de uma medida (a mais nova que tenha esse campo)."""
+    for dia in sorted(corpo.get("registros", {}), reverse=True):
+        if corpo["registros"][dia].get(chave):
+            return corpo["registros"][dia][chave]
+    return None
+
+
+def composicao_corporal(corpo, hoje):
+    """Tudo o que as medidas atuais permitem calcular: IMC, razões, % de gordura por cada método e a melhor estimativa.
+    Devolve {"peso","imc","rcq","rce","estimativas":[(método, %)],"gordura","fonte","massa_magra","massa_gorda","ffmi"}."""
+    pessoa, altura = corpo.get("pessoa", {}), corpo.get("altura")
+    peso = ultimo_registro_com(corpo, "peso")
+    saida = {"peso": peso, "imc": None, "rcq": None, "rce": None, "estimativas": [], "gordura": None, "fonte": None,
+             "massa_magra": None, "massa_gorda": None, "ffmi": None}
+    if not peso:
+        return saida
+    cintura, quadril, pescoco = (ultimo_registro_com(corpo, k) for k in ("cintura", "quadril", "pescoco"))
+    if altura:
+        saida["imc"] = peso / (altura / 100) ** 2
+        if cintura:
+            saida["rce"] = cintura / altura
+    if cintura and quadril:
+        saida["rcq"] = cintura / quadril
+    direta = ultimo_registro_com(corpo, "gordura")
+    if direta:
+        saida["estimativas"].append(("Medida direta (bioimpedância ou outra)", direta))
+    sexo = pessoa.get("sexo")
+    if sexo and pessoa.get("nascimento"):
+        dobras = {k: ultimo_registro_com(corpo, "dobra_" + k) for k in DOBRAS}
+        jp = gordura_jackson_pollock(sexo, idade_em(pessoa["nascimento"], hoje), dobras)
+        if jp:
+            saida["estimativas"].append((f"Dobras cutâneas (Jackson-Pollock {jp[1]})", jp[0]))
+    if sexo and altura and cintura and pescoco:
+        navy = gordura_navy(sexo, altura, cintura, pescoco, quadril)
+        if navy:
+            saida["estimativas"].append(("Fita métrica (método da Marinha)", navy))
+    estimativas = [(n, round(v, 1)) for n, v in saida["estimativas"] if 2 <= v <= 60]
+    saida["estimativas"] = estimativas
+    if estimativas:  # a ordem de confiança é a da lista: medida direta, dobras, fita
+        saida["fonte"], saida["gordura"] = estimativas[0]
+        saida["massa_gorda"] = round(peso * saida["gordura"] / 100, 1)
+        saida["massa_magra"] = round(peso - saida["massa_gorda"], 1)
+        if altura:
+            saida["ffmi"] = saida["massa_magra"] / (altura / 100) ** 2
+    return saida
+
+
+def tmb_e_gasto_inicial(corpo, hoje):
+    """(TMB, método, gasto diário inicial) pela fórmula, ou None se faltar dado. Usa Katch-McArdle quando há massa magra
+    (mais fiel em quem treina) e Mifflin-St Jeor nos outros casos."""
+    pessoa, altura = corpo.get("pessoa", {}), corpo.get("altura")
+    peso = ultimo_registro_com(corpo, "peso")
+    if not (pessoa.get("sexo") and pessoa.get("nascimento") and altura and peso):
+        return None
+    comp = composicao_corporal(corpo, hoje)
+    if comp["massa_magra"]:
+        tmb, metodo = 370 + 21.6 * comp["massa_magra"], "Katch-McArdle"
+    else:
+        idade = idade_em(pessoa["nascimento"], hoje)
+        tmb, metodo = 10 * peso + 6.25 * altura - 5 * idade + (5 if pessoa["sexo"] == "m" else -161), "Mifflin-St Jeor"
+    fator = FATORES_DE_ATIVIDADE[pessoa.get("atividade", "leve")][0]
+    return {"tmb": round(tmb), "metodo": metodo, "fator": fator, "gasto": round(tmb * fator)}
+
+
+def _inclinacao(pontos):
+    """Inclinação (kg por dia) da reta de mínimos quadrados em [(dia_indice, peso)]."""
+    n = len(pontos)
+    mx, my = sum(x for x, _ in pontos) / n, sum(y for _, y in pontos) / n
+    den = sum((x - mx) ** 2 for x, _ in pontos)
+    return sum((x - mx) * (y - my) for x, y in pontos) / den if den else 0.0
+
+
+def gasto_real(corpo, dieta, hoje, janela=JANELA_DO_GASTO):
+    """Gasto calórico real pelo balanço de energia da janela: média do que comeu menos o que o peso acumulou (kg x 7700).
+    A inclinação vem da reta dos pesos; só entram dias de dieta com registro completo (>= 800 kcal). A estimativa mistura a
+    fórmula inicial e a medida: quanto mais dias de dieta e pesagens, mais manda a medida (no máximo 90%).
+    Devolve {"estimado","bruto","confianca","dias_dieta","pesagens","kg_por_semana","kcal_media","inicial","motivo"}."""
+    inicial = tmb_e_gasto_inicial(corpo, hoje)
+    saida = {"estimado": inicial["gasto"] if inicial else None, "bruto": None, "confianca": 0.0, "dias_dieta": 0, "pesagens": 0,
+             "kg_por_semana": None, "kcal_media": None, "inicial": inicial, "motivo": None}
+    dias = [hoje - timedelta(days=n) for n in range(janela)]
+    kcal = [totais_da_dieta(dieta, d)["kcal"] for d in dias]
+    validas = [k for k in kcal if k >= KCAL_MINIMA_VALIDA]
+    pesos = [((d - dias[-1]).days, corpo["registros"][d.isoformat()]["peso"]) for d in reversed(dias)
+             if corpo.get("registros", {}).get(d.isoformat(), {}).get("peso")]
+    saida["dias_dieta"], saida["pesagens"] = len(validas), len(pesos)
+    if len(pesos) < MIN_PESAGENS_PARA_GASTO or (pesos[-1][0] - pesos[0][0] if pesos else 0) < MIN_DIAS_ENTRE_PESAGENS:
+        saida["motivo"] = (f"Faltam pesagens: preciso de {MIN_PESAGENS_PARA_GASTO} em pelo menos {MIN_DIAS_ENTRE_PESAGENS} dias "
+                           f"de intervalo (tenho {len(pesos)}).")
+        return saida
+    if len(validas) < MIN_DIAS_DE_DIETA:
+        saida["motivo"] = f"Faltam dias de dieta completos: preciso de {MIN_DIAS_DE_DIETA} nos últimos {janela} (tenho {len(validas)})."
+        return saida
+    kg_dia = _inclinacao(pesos)
+    media = sum(validas) / len(validas)
+    bruto = media - kg_dia * KCAL_POR_KG
+    saida.update(bruto=round(bruto), kg_por_semana=round(kg_dia * 7, 2), kcal_media=round(media))
+    if not 1000 <= bruto <= 6500:
+        saida["motivo"] = (f"A conta deu {bruto:.0f} kcal, fora do plausível: provavelmente a dieta está incompleta ou o peso "
+                           "variou por água. Não usei.")
+        return saida
+    confianca = min(1.0, len(validas) / 21) * min(1.0, len(pesos) / 10) * 0.9
+    saida["confianca"] = round(confianca, 2)
+    saida["estimado"] = round(bruto if not inicial else (1 - confianca) * inicial["gasto"] + confianca * bruto)
+    return saida
+
+
+def historico_do_gasto(corpo, dieta, hoje, semanas=8):
+    """[(dia, estimado)] com o gasto real estimado ao fim de cada uma das últimas semanas, para ver a evolução."""
+    saida = []
+    for n in range(semanas - 1, -1, -1):
+        dia = hoje - timedelta(weeks=n)
+        g = gasto_real({**corpo, "registros": {d: r for d, r in corpo.get("registros", {}).items() if d <= dia.isoformat()}},
+                       dieta, dia)
+        if g["bruto"] and g["estimado"]:
+            saida.append((dia.isoformat(), g["estimado"]))
+    return saida
+
+
+def calorias_alvo(corpo, gasto, hoje):
+    """Alvo diário pelo objetivo: manter = o gasto; perder/ganhar = o gasto menos/mais (ritmo % do peso por semana x 7700 / 7).
+    O déficit nunca passa de 25% do gasto nem leva abaixo do piso de 1200 (mulher) ou 1500 (homem) kcal.
+    Devolve {"kcal","ajuste","proteina","gordura","carbo","avisos"} ou None sem gasto ou sem peso."""
+    peso = ultimo_registro_com(corpo, "peso")
+    if not gasto or not peso:
+        return None
+    pessoa = corpo.get("pessoa", {})
+    objetivo, ritmo = pessoa.get("objetivo", "manter"), pessoa.get("ritmo") or 0.5
+    ajuste = 0.0 if objetivo == "manter" else (-1 if objetivo == "perder" else 1) * peso * ritmo / 100 * KCAL_POR_KG / 7
+    avisos = []
+    if objetivo == "perder":
+        limite = -gasto * LIMITE_DO_DEFICIT
+        if ajuste < limite:
+            ajuste = limite
+            avisos.append(f"Déficit limitado a {LIMITE_DO_DEFICIT * 100:.0f}% do gasto: déficit maior come músculo e piora o treino.")
+    kcal = gasto + ajuste
+    piso = PISO_CALORICO.get(pessoa.get("sexo"), 1200)
+    if kcal < piso:
+        kcal = piso
+        avisos.append(f"Alvo subiu ao piso de {piso} kcal. Abaixo disso, só com acompanhamento profissional.")
+    proteina = round(2.0 * peso)
+    gordura = round(kcal * 0.25 / 9)
+    carbo = max(0, round((kcal - proteina * 4 - gordura * 9) / 4))
+    return {"kcal": round(kcal), "ajuste": round(ajuste), "proteina": proteina, "gordura": gordura, "carbo": carbo, "avisos": avisos}
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -5671,7 +5929,6 @@ class Janela(Gtk.ApplicationWindow):
         self.balao_dieta = Gtk.Popover(relative_to=maca, position=Gtk.PositionType.BOTTOM)
         silhueta = botao_de_icone("corpo", "Composição corporal: peso, gordura e cintura (Ctrl+M)", "Corpo", tamanho=28)
         silhueta.connect("clicked", lambda *_: self.abrir_corpo())
-        self.balao_corpo = Gtk.Popover(relative_to=silhueta, position=Gtk.PositionType.BOTTOM)
         for botao_, nome_ in ((sorte, "Do dia"), (lua, "Sono"), (halter, "Treino"), (maca, "Dieta"), (silhueta, "Corpo")):
             com_nome_embaixo(botao_, nome_)
         for botao_, nome_ in ((hoje, "Hoje"), (marcar, "Novo evento")):  # os dois de cima levam o nome ao lado do ícone
@@ -6346,82 +6603,8 @@ class Janela(Gtk.ApplicationWindow):
         self.abrir_ficha("treino")
 
     def abrir_corpo(self):
-        """Composição corporal: o resumo da tendência, o formulário do dia e o perfil (altura e meta)."""
-        for filho in self.balao_corpo.get_children():
-            self.balao_corpo.remove(filho)
-        hoje, corpo = date.today(), carregar_corpo()
-        r = resumo_do_corpo(corpo, hoje)
-        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=380)
-        caixa.pack_start(rotulo("Composição corporal", "hora"), False, False, 0)
-        for linha_ in r["linhas"]:
-            caixa.pack_start(rotulo(linha_, "apagado", wrap=True, max_width_chars=48), False, False, 0)
-        if r["aviso"]:
-            caixa.pack_start(rotulo(r["aviso"], "hora", wrap=True, max_width_chars=48), False, False, 4)
-        hoje_ = corpo.get("registros", {}).get(hoje.isoformat(), {})
-        caixa.pack_start(rotulo("Anotar hoje", "hora"), False, False, 4)
-        peso = Gtk.Entry(placeholder_text="peso (kg)", width_chars=8, text=str(hoje_.get("peso", "")))
-        gordura = Gtk.Entry(placeholder_text="gordura (%)", width_chars=8, text=str(hoje_.get("gordura", "")))
-        cintura = Gtk.Entry(placeholder_text="cintura (cm)", width_chars=8, text=str(hoje_.get("cintura", "")))
-        campos = Gtk.Box(spacing=6)
-        for w in (peso, gordura, cintura):
-            campos.pack_start(w, True, True, 0)
-        recado_ = rotulo("", "apagado", wrap=True, max_width_chars=48)
-
-        def registrar(*_):
-            try:
-                registrar_corpo(corpo, hoje, peso.get_text(), gordura.get_text(), cintura.get_text())
-            except ValueError as erro:
-                dizer_erro(recado_, str(erro))
-                return
-            gravar_json(CORPO, corpo)
-            self.abrir_corpo()
-
-        def desfazer(*_):
-            if desfazer_corpo(corpo, hoje):
-                gravar_json(CORPO, corpo)
-            self.abrir_corpo()
-
-        for w in (peso, gordura, cintura):
-            w.connect("activate", registrar)
-        botoes = Gtk.Box(spacing=6)
-        salvar_ = botao_primario("Registrar")
-        salvar_.connect("clicked", registrar)
-        volta = Gtk.Button(label="Apagar o de hoje", sensitive=bool(hoje_))
-        volta.connect("clicked", desfazer)
-        botoes.pack_start(salvar_, True, True, 0)
-        botoes.pack_start(volta, False, False, 0)
-        caixa.pack_start(campos, False, False, 0)
-        caixa.pack_start(botoes, False, False, 0)
-        caixa.pack_start(recado_, False, False, 0)
-        caixa.pack_start(rotulo("Perfil (para IMC, cintura/altura e meta)", "hora"), False, False, 4)
-        altura = Gtk.Entry(placeholder_text="altura (cm)", width_chars=8, text=str(corpo.get("altura") or ""))
-        meta = Gtk.Entry(placeholder_text="peso-meta (kg)", width_chars=8, text=str(corpo.get("meta") or ""))
-
-        def guardar_perfil(*_):
-            try:
-                definir_perfil(corpo, altura.get_text(), meta.get_text())
-            except ValueError as erro:
-                dizer_erro(recado_, str(erro))
-                return
-            gravar_json(CORPO, corpo)
-            self.abrir_corpo()
-
-        for w in (altura, meta):
-            w.connect("activate", guardar_perfil)
-        perfil = Gtk.Box(spacing=6)
-        perfil.pack_start(altura, True, True, 0)
-        perfil.pack_start(meta, True, True, 0)
-        ok = Gtk.Button(label="Salvar")
-        ok.connect("clicked", guardar_perfil)
-        perfil.pack_start(ok, False, False, 0)
-        caixa.pack_start(perfil, False, False, 0)
-        caixa.pack_start(rotulo("O peso oscila 1 a 2 kg por dia com água e sal: olhe a tendência, não o número de hoje. "
-                                "Isto não dá recompensa por resultado, de propósito.", "apagado", wrap=True, max_width_chars=48),
-                         False, False, 6)
-        self.balao_corpo.add(caixa)
-        caixa.show_all()
-        self.balao_corpo.popup()
-        peso.grab_focus()
+        """Corpo: resultados, medidas e perfil (janela própria)."""
+        self.abrir_ficha("corpo")
 
     def abrir_dieta(self, metas_abertas=False):
         """Contador de dieta: calorias, proteína, carboidrato, gordura e fibras do dia contra as metas, mais água."""
@@ -9738,7 +9921,7 @@ class JanelaAvulsa(Ficha):
     """Expedição, Hábitos e Pessoas, cada uma na sua janela, fora da ficha."""
     TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas", "loja": "Loja",
                "configuracoes": "Configurações", "estatisticas": "Estatísticas",
-               "passe": "Passe e sorte", "treino": "Treino"}
+               "passe": "Passe e sorte", "treino": "Treino", "corpo": "Corpo"}
 
     def __init__(self, dona, qual):
         super().__init__(dona, qual)
@@ -10158,6 +10341,215 @@ class JanelaAvulsa(Ficha):
         corpo.pack_start(self.dona.rolagem(direita), True, True, 0)
         return corpo
 
+    def pagina_corpo(self):
+        """Corpo em três abas: os resultados (composição, gasto inicial e real, alvo calórico), as medidas do dia e o perfil."""
+        hoje, corpo, dieta = date.today(), carregar_corpo(), ler_json(DIETA, {})
+
+        def gravar(texto=""):
+            gravar_json(CORPO, corpo)
+            self.mensagem_do_corpo = texto
+            self.dona.atualizar()
+            self.montar()
+
+        pilha = Gtk.Stack()
+        recado_ = rotulo(getattr(self, "mensagem_do_corpo", ""), "hora", wrap=True, max_width_chars=70)
+
+        # ---------------- resultados ----------------
+        res = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=10)
+        r = resumo_do_corpo(corpo, hoje)
+        bloco = self.coluna("Peso")
+        for linha_ in r["linhas"]:
+            bloco.pack_start(rotulo(linha_, "apagado", wrap=True, max_width_chars=80), False, False, 0)
+        if r["aviso"]:
+            bloco.pack_start(rotulo(r["aviso"], "hora", wrap=True, max_width_chars=80), False, False, 4)
+        res.pack_start(bloco, False, False, 0)
+
+        comp = composicao_corporal(corpo, hoje)
+        bloco = self.coluna("Composição corporal")
+        if not comp["peso"]:
+            bloco.pack_start(rotulo("Registre as medidas na aba Medidas.", "apagado"), False, False, 0)
+        else:
+            if comp["imc"]:
+                bloco.pack_start(rotulo(f"IMC {comp['imc']:.1f}", "apagado"), False, False, 0)
+            if comp["rcq"]:
+                bloco.pack_start(rotulo(f"Cintura/quadril {comp['rcq']:.2f} (referência de menor risco: abaixo de "
+                                        f"{0.90 if corpo.get('pessoa', {}).get('sexo') != 'f' else 0.85:.2f})", "apagado", wrap=True,
+                                        max_width_chars=80), False, False, 0)
+            if comp["rce"]:
+                bloco.pack_start(rotulo(f"Cintura/altura {comp['rce']:.2f} (referência: abaixo de 0,50)", "apagado"), False, False, 0)
+            for metodo, valor in comp["estimativas"]:
+                marca = "  <- usada" if metodo == comp["fonte"] else ""
+                bloco.pack_start(rotulo(f"Gordura por {metodo}: {valor:g}%{marca}", "apagado", wrap=True, max_width_chars=80),
+                                 False, False, 0)
+            if comp["gordura"]:
+                bloco.pack_start(rotulo(f"{comp['massa_gorda']:g} kg de gordura · {comp['massa_magra']:g} kg de massa magra"
+                                        + (f" · FFMI {comp['ffmi']:.1f}" if comp["ffmi"] else ""), wrap=True, max_width_chars=80),
+                                 False, False, 4)
+            else:
+                bloco.pack_start(rotulo("Para estimar a gordura: meça cintura e pescoço (e quadril, se mulher), as dobras cutâneas, "
+                                        "ou informe o % de uma bioimpedância.", "apagado", wrap=True, max_width_chars=80), False, False, 0)
+        res.pack_start(bloco, False, False, 0)
+
+        g = gasto_real(corpo, dieta, hoje)
+        bloco = self.coluna("Gasto calórico")
+        ini = g["inicial"]
+        if ini:
+            bloco.pack_start(rotulo(f"Inicial (fórmula): TMB {ini['tmb']} kcal ({ini['metodo']}) x {ini['fator']:g} de atividade = "
+                                    f"{ini['gasto']} kcal por dia", wrap=True, max_width_chars=80), False, False, 0)
+        else:
+            bloco.pack_start(rotulo("Para o gasto inicial, preencha sexo, nascimento e altura na aba Perfil e registre o peso.",
+                                    "apagado", wrap=True, max_width_chars=80), False, False, 0)
+        if g["bruto"]:
+            bloco.pack_start(rotulo(f"Real, medido pelo balanço dos últimos {JANELA_DO_GASTO} dias: {g['bruto']} kcal "
+                                    f"(comeu em média {g['kcal_media']} kcal e o peso mudou {g['kg_por_semana']:+.2f} kg por semana)",
+                                    wrap=True, max_width_chars=80), False, False, 4)
+        if g["estimado"]:
+            bloco.pack_start(rotulo(f"Estimativa atual: {g['estimado']} kcal por dia · confiança {g['confianca'] * 100:.0f}%", "hora"),
+                             False, False, 4)
+        if g["motivo"]:
+            bloco.pack_start(rotulo(g["motivo"], "apagado", wrap=True, max_width_chars=80), False, False, 0)
+        for rotulo_, atual, meta in (("Dias de dieta completos", g["dias_dieta"], 21), ("Pesagens", g["pesagens"], 10)):
+            linha_ = Gtk.Box(spacing=8)
+            linha_.pack_start(rotulo(f"{rotulo_}: {atual} de {meta}", width_chars=26), False, False, 0)
+            linha_.pack_start(Gtk.ProgressBar(fraction=min(1.0, atual / meta), valign=Gtk.Align.CENTER), True, True, 0)
+            bloco.pack_start(linha_, False, False, 0)
+        evolucao = historico_do_gasto(corpo, dieta, hoje)
+        if len(evolucao) >= 2:
+            bloco.pack_start(rotulo("Evolução semanal: " + " · ".join(f"{date.fromisoformat(d):%d/%m} {v}" for d, v in evolucao),
+                                    "apagado", wrap=True, max_width_chars=80), False, False, 4)
+        res.pack_start(bloco, False, False, 0)
+
+        alvo = calorias_alvo(corpo, g["estimado"], hoje)
+        bloco = self.coluna("Meta calórica")
+        if alvo:
+            objetivo = OBJETIVOS[corpo.get("pessoa", {}).get("objetivo", "manter")]
+            bloco.pack_start(rotulo(f"{objetivo}: {alvo['kcal']} kcal por dia ({alvo['ajuste']:+d} sobre o gasto)", "hora"),
+                             False, False, 0)
+            bloco.pack_start(rotulo(f"Proteína {alvo['proteina']} g (2 g por kg) · gordura {alvo['gordura']} g · carboidrato {alvo['carbo']} g",
+                                    "apagado"), False, False, 0)
+            for aviso in alvo["avisos"]:
+                bloco.pack_start(rotulo(aviso, "apagado", wrap=True, max_width_chars=80), False, False, 0)
+
+            def aplicar(*_):
+                definir_metas(dieta, kcal=str(alvo["kcal"]), proteina=str(alvo["proteina"]), carbo=str(alvo["carbo"]),
+                              gordura=str(alvo["gordura"]))
+                gravar_json(DIETA, dieta)
+                gravar("Metas da dieta atualizadas com este alvo.")
+
+            botao = botao_primario("Aplicar às metas da dieta")
+            botao.connect("clicked", aplicar)
+            bloco.pack_start(botao, False, False, 4)
+        else:
+            bloco.pack_start(rotulo("Aparece quando houver um gasto estimado.", "apagado"), False, False, 0)
+        res.pack_start(bloco, False, False, 0)
+        pilha.add_titled(self.dona.rolagem(res), "resultados", "Resultados")
+
+        # ---------------- medidas ----------------
+        hoje_ = corpo.get("registros", {}).get(hoje.isoformat(), {})
+        campos = {}
+        grade = Gtk.Grid(column_spacing=10, row_spacing=6, margin=10)
+
+        def campo(chave, rotulo_, unidade, coluna, linha_):
+            entrada = Gtk.Entry(width_chars=7, text=str(hoje_.get(chave, "")), placeholder_text=unidade, xalign=1)
+            campos[chave] = entrada
+            grade.attach(rotulo(rotulo_, "apagado"), coluna * 2, linha_, 1, 1)
+            grade.attach(entrada, coluna * 2 + 1, linha_, 1, 1)
+
+        campo("peso", "Peso", "kg", 0, 0)
+        campo("gordura", "Gordura medida", "%", 0, 1)
+        outras = [(k, v[0], v[1]) for k, v in MEDIDAS.items()]
+        for n, (chave, nome, unidade) in enumerate(outras):
+            campo(chave, nome, unidade, 1 if n >= 6 else 0, 2 + n if n < 6 else n - 4)
+        grade.attach(rotulo("Dobras cutâneas (mm)", "hora"), 0, 9, 4, 1)
+        for n, (chave, (nome, *_)) in enumerate(DOBRAS.items()):
+            campo("dobra_" + chave, nome, "mm", n // 4, 10 + n % 4)
+
+        def registrar(*_):
+            try:
+                extras = {k: w.get_text() for k, w in campos.items() if k not in ("peso", "gordura", "cintura") and w.get_text().strip()}
+                registrar_corpo(corpo, hoje, campos["peso"].get_text(), campos["gordura"].get_text(), campos["cintura"].get_text(), extras)
+            except ValueError as erro:
+                dizer_erro(recado_, str(erro))
+                return
+            gravar("Medidas de hoje registradas.")
+
+        def apagar(*_):
+            if desfazer_corpo(corpo, hoje):
+                gravar("Registro de hoje apagado.")
+
+        for w in campos.values():
+            w.connect("activate", registrar)
+        medidas = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=6)
+        medidas.pack_start(rotulo("Registre o que tiver: só o peso é obrigatório. As medidas anteriores continuam valendo para as "
+                                  "contas até você anotar de novo. Fita sempre na mesma hora e no mesmo ponto.", "apagado", wrap=True,
+                                  max_width_chars=80), False, False, 0)
+        medidas.pack_start(grade, False, False, 0)
+        botoes = Gtk.Box(spacing=6)
+        salvar_ = botao_primario("Registrar medidas de hoje")
+        salvar_.connect("clicked", registrar)
+        volta = Gtk.Button(label="Apagar o de hoje", sensitive=bool(hoje_))
+        volta.connect("clicked", apagar)
+        botoes.pack_start(salvar_, True, True, 0)
+        botoes.pack_start(volta, False, False, 0)
+        medidas.pack_start(botoes, False, False, 0)
+        pilha.add_titled(self.dona.rolagem(medidas), "medidas", "Medidas")
+
+        # ---------------- perfil ----------------
+        pessoa = corpo.get("pessoa", {})
+        perfil = Gtk.Grid(column_spacing=10, row_spacing=8, margin=14)
+        altura = Gtk.Entry(text=str(corpo.get("altura") or ""), placeholder_text="cm", width_chars=10)
+        meta = Gtk.Entry(text=str(corpo.get("meta") or ""), placeholder_text="kg", width_chars=10)
+        sexo = Gtk.ComboBoxText()
+        for chave, nome in (("", "escolha"), ("m", "Masculino"), ("f", "Feminino")):
+            sexo.append(chave, nome)
+        sexo.set_active_id(pessoa.get("sexo", ""))
+        nasc = Gtk.Entry(placeholder_text="25/03/1995", width_chars=10,
+                         text=date.fromisoformat(pessoa["nascimento"]).strftime("%d/%m/%Y") if pessoa.get("nascimento") else "")
+        atividade = Gtk.ComboBoxText()
+        for chave, (_, nome) in FATORES_DE_ATIVIDADE.items():
+            atividade.append(chave, nome)
+        atividade.set_active_id(pessoa.get("atividade", "leve"))
+        objetivo = Gtk.ComboBoxText()
+        for chave, nome in OBJETIVOS.items():
+            objetivo.append(chave, nome)
+        objetivo.set_active_id(pessoa.get("objetivo", "manter"))
+        ritmo = Gtk.Entry(text=str(pessoa.get("ritmo") or 0.5).replace(".", ","), width_chars=10)
+        linhas_ = (("Altura (cm)", altura), ("Peso-meta (kg)", meta), ("Sexo biológico (para as fórmulas)", sexo),
+                   ("Nascimento", nasc), ("Nível de atividade", atividade), ("Objetivo", objetivo),
+                   ("Ritmo (% do peso por semana)", ritmo))
+        for n, (nome, w) in enumerate(linhas_):
+            perfil.attach(rotulo(nome, "apagado"), 0, n, 1, 1)
+            perfil.attach(w, 1, n, 1, 1)
+
+        def salvar_perfil(*_):
+            try:
+                definir_perfil(corpo, altura.get_text(), meta.get_text())
+                definir_pessoa(corpo, sexo.get_active_id(), nasc.get_text(), atividade.get_active_id(), objetivo.get_active_id(),
+                               ritmo.get_text())
+            except ValueError as erro:
+                dizer_erro(recado_, str(erro))
+                return
+            gravar("Perfil salvo.")
+
+        ok = botao_primario("Salvar perfil")
+        ok.connect("clicked", salvar_perfil)
+        perfil.attach(ok, 1, len(linhas_), 1, 1)
+        perfil.attach(rotulo("O nível de atividade só vale para o gasto inicial: depois o gasto real, medido por peso e dieta, "
+                             "assume. O ritmo de perda é limitado a 25% de déficit.", "apagado", wrap=True, max_width_chars=60),
+                      0, len(linhas_) + 1, 2, 1)
+        pilha.add_titled(perfil, "perfil", "Perfil")
+
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        caixa.pack_start(Gtk.StackSwitcher(stack=pilha, halign=Gtk.Align.CENTER), False, False, 0)
+        caixa.pack_start(pilha, True, True, 0)
+        caixa.pack_start(recado_, False, False, 0)
+        caixa.pack_start(rotulo("As fórmulas são estimativas e o peso oscila com água e sal: olhe a tendência. Isto não dá "
+                                "recompensa por resultado, de propósito.", "apagado", wrap=True, max_width_chars=90), False, False, 0)
+        if getattr(self, "aba_do_corpo", None):
+            pilha.set_visible_child_name(self.aba_do_corpo)
+        pilha.connect("notify::visible-child-name", lambda p, _: setattr(self, "aba_do_corpo", p.get_visible_child_name() or "resultados"))
+        return caixa
+
     def pagina_estatisticas(self):
         """O que a agenda guarda, uma categoria por vez (lista à esquerda, números à direita)."""
         hoje = date.today()
@@ -10230,6 +10622,8 @@ class JanelaAvulsa(Ficha):
             pagina = self.pagina_passe()
         elif self.aba == "treino":
             pagina = self.pagina_treino()
+        elif self.aba == "corpo":
+            pagina = self.pagina_corpo()
         else:
             pagina = self.pagina_habitos() if self.aba == "habitos" else self.pagina_pessoas()
         self.raiz.pack_start(pagina, True, True, 0)

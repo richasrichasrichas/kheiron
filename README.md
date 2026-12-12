@@ -337,3 +337,20 @@ Nas abas Aeróbico e Força do Treino: monte o treino uma vez, dê um nome e use
   *com progressão* (a próxima tentativa sugerida de cada exercício: +1 repetição, ou +2,5 kg quando chega a 10 repetições).
 - **Repetir o último** preenche com a sessão mais recente da modalidade.
 - Depois de carregar, é só ajustar o que mudou e registrar.
+
+## Antropometria e gasto calórico real
+
+O botão Corpo (Ctrl+M) agora tem três abas: Resultados, Medidas e Perfil.
+- **Medidas:** peso (obrigatório), % de gordura medida, pescoço, ombros, tórax, braços, antebraço, cintura, abdômen, quadril, coxas,
+  panturrilha e as 7 dobras cutâneas (tríceps, subescapular, peitoral, axilar, supra-ilíaca, abdominal, coxa). Vale o que você tiver;
+  a medida mais recente de cada campo entra nas contas.
+- **Composição:** IMC, cintura/quadril, cintura/altura e % de gordura por três métodos, usados nesta ordem de confiança: medida
+  direta, dobras (Jackson-Pollock de 7 ou 3 dobras, com Siri) e fita (método da Marinha). Dá massa gorda, massa magra e FFMI.
+- **Gasto inicial:** Katch-McArdle quando há massa magra, senão Mifflin-St Jeor, vezes o fator de atividade do Perfil.
+- **Gasto real:** balanço de energia dos últimos 28 dias, ou seja, a média do que você comeu (da Dieta) menos o que o peso acumulou
+  (inclinação da reta dos pesos x 7700 kcal/kg). Só entram dias de dieta com 800 kcal ou mais. Precisa de 5 pesagens em 10 dias ou
+  mais e de 10 dias de dieta completos. A estimativa mistura a fórmula e a medida: a confiança sobe com os dias registrados
+  (até 90%) e a medida passa a mandar. Resultado fora de 1000 a 6500 kcal é descartado como registro incompleto.
+- **Meta calórica:** pelo objetivo (manter, perder ou ganhar, em % do peso por semana), com proteína de 2 g/kg. O déficit nunca passa
+  de 25% do gasto nem fica abaixo de 1500 kcal (homem) ou 1200 kcal (mulher). Um botão aplica o alvo às metas da dieta.
+- Não dá recompensa por resultado, de propósito.
