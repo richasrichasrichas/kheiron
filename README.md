@@ -89,3 +89,10 @@ Para conectar, uma vez:
    (no aviso de app não verificado: Avançado → continuar). Depois apague o JSON.
 
 Desconectar: `agenda-google --sair`. Token e eventos ficam em `~/.local/state/agenda/`, fora do git.
+
+## Ícones
+
+A agenda não usa emoji: os botões e as marcas (coração, estrela, moeda, cristal, energia…) são imagens em `icones/*.svg`, no sépia do tema,
+e cada arma, peça, escudo e suprimento tem o seu (`arma-<tipo>`, `escudo-<modelo>`, `slot-<espaço>`, `item-<suprimento>`).
+Nos textos, `{coracao}` vira a imagem (`rotulo`/`Fila`); botões só de imagem usam `botao_de_icone` e mantêm a dica ao passar o mouse.
+Para mudar ou acrescentar um ícone, edite `icones/gerar.py` e rode `python3 icones/gerar.py`.

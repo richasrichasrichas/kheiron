@@ -368,7 +368,7 @@ class Chefes(Base):
         a.salvar_expedicao({**a.nova_expedicao(HOJE), "andar": 5,
                             "chefe": {"skill": "redes", "andar": 5, "vida": 100, "dano": 0}})
         antes = a.jogo([], HOJE)
-        self.assertIn("⚔", a.mensagem([], HOJE, manha=True)[1])
+        self.assertIn("Chefe Aranha", a.mensagem([], HOJE, manha=True)[1])
         e = quest("golpe", skill="redes")
         a.salvar([e])
         a.atualizar_historico(e, HOJE)
@@ -878,7 +878,7 @@ class Pessoas(unittest.TestCase):
         amanha = (HOJE + timedelta(1)).strftime("%d/%m")
         p = a.nova_pessoa("Lia", "amigo", HOJE - timedelta(30), aniversario=amanha)
         self.assertEqual(a.aviso_de_pessoas([p], [], HOJE),
-                         ["♥ Aniversário de Lia amanhã.", "♡ Sem contato: Lia (30 dias)."])
+                         ["Aniversário de Lia amanhã.", "Sem contato: Lia (30 dias)."])
 
     def test_links_e_presentes(self):
         self.assertEqual(a.arrumar_link(" loja.com.br/item?x=1 "), "https://loja.com.br/item?x=1")
@@ -1224,10 +1224,19 @@ class IconesDaAgenda(unittest.TestCase):
         fonte = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../bin/agenda"), encoding="utf-8").read()
         usados = set(re.findall(r'botao_de_icone\(\s*"([a-z-]+)"', fonte)) | {"ficha", "expedicao", "habitos", "pessoas"}
         self.assertGreaterEqual(len(usados), 8)
+        usados |= set(a.ICONES.values()) | set(a.VAZIOS.values()) | {v[0] for v in a.SUPRIMENTOS.values()}
+        usados |= {"reliquia", "mochila", "moeda", "cristal", "energia", "chefe", "aviso", "maldicao", "check", "bandeira",
+                    "coracao", "coracao-vazio", "estrela", "estrela-vazia"}  # os {icone} dentro dos textos
         for nome in usados:
             caminho = os.path.join(a.PASTA_DE_ICONES, nome + ".svg")
             self.assertTrue(os.path.exists(caminho), nome)
             self.assertTrue(ET.parse(caminho).getroot().tag.endswith("svg"), nome)
+
+    def test_nenhum_emoji_na_agenda(self):
+        import re
+        fonte = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../bin/agenda"), encoding="utf-8").read()
+        emojis = re.findall("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B1B\u2B50\u23F0-\u23FF]", fonte)
+        self.assertEqual(emojis, [])
 
 
 class AtividadeDoDia(unittest.TestCase):
