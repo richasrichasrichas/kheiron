@@ -1,0 +1,6 @@
+[Unit]
+Description=Cobra as tarefas do Kheiron
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/kheiron --cobrar

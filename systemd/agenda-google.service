@@ -1,7 +1,0 @@
-[Unit]
-Description=Sincroniza a agenda com o Google Agenda
-ConditionPathExists=%h/.local/state/agenda/google-token.json
-
-[Service]
-Type=oneshot
-ExecStart=%h/.local/bin/agenda-google

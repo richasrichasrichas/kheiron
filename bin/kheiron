@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Agenda sépia com bullet journal: calendário, registro do dia, pendências e próximos.
-Abre no login e com Super+A. Os registros ficam em ~/.local/share/agenda/eventos.json.
+"""Kheiron, agenda sépia com bullet journal: calendário, registro do dia, pendências e próximos.
+Abre no login e com Super+A. Os registros ficam em ~/.local/share/kheiron/eventos.json.
 
 Escrever (Enter adiciona):
   comprar pão        • tarefa
@@ -15,10 +15,10 @@ No item selecionado (↓ sai do campo):
   * prioridade       Delete apaga
 Alt+← → muda o dia · Ctrl+H hoje · Esc fecha.
 
-Ciclo de estudo (botão Ciclo, `agenda --ciclo`): blocos concluídos de cada frente e qual está mais atrasada.
-Sono (botão Sono, `agenda --sono 23:30 07:00 4`): anota a noite (deitou, acordou, qualidade 1-5) e mostra a carga do dia
-(plena, leve ou recuperacao). Metas e frentes: ~/.local/share/agenda/estudo.json.
-Cobrança (timer agenda-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e a cada 2h de uso;
+Ciclo de estudo (botão Ciclo, `kheiron --ciclo`): blocos concluídos de cada frente e qual está mais atrasada.
+Sono (botão Sono, `kheiron --sono 23:30 07:00 4`): anota a noite (deitou, acordou, qualidade 1-5) e mostra a carga do dia
+(plena, leve ou recuperacao). Metas e frentes: ~/.local/share/kheiron/estudo.json.
+Cobrança (timer kheiron-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e a cada 2h de uso;
 às 22h, se sobrar tarefa, a janela abre sozinha. Opções: --cobrar, --avisar, --barra.
 
 Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
@@ -49,7 +49,7 @@ A loja também vende Poção de foco (dobra o XP de skill do dia), Selo de prese
 ferrugem numa skill), relíquias e troféus desbloqueados por nível, e recompensas suas.
 Os preços mágicos sobem 10% do base por nível da skill (a escolhida no selo; a mais alta nos outros).
 Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e só vale hoje ou ontem.
-Backup diário em ~/.local/share/agenda-backups/.
+Backup diário em ~/.local/share/kheiron-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
 Ctrl+F abre a ficha; Loja, Expedição, Hábitos e Pessoas têm janelas próprias. Moedas (◈) compram coisas do jogo: equipamento, suprimentos, itens mágicos e
 troféus. Cristais, que só vêm de quests, compram as recompensas de verdade.
@@ -68,7 +68,7 @@ Cada dia sorteia uma porta; a arma e o peito dão habilidades (Q W E R), pagas c
 um pacto por semana vale um baú
 ou uma maldição. A janela Expedição mostra também o mapa e o diário.
 
-Números: `agenda --numeros`. A base ~/.local/share/agenda/agenda.db (SQLite) é atualizada a cada
+Números: `kheiron --numeros`. A base ~/.local/share/kheiron/agenda.db (SQLite) é atualizada a cada
 gravação e lembra também o que foi apagado. Itens do Google não entram.
 """
 import bisect
@@ -93,24 +93,42 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo
 
-ARQUIVO = os.path.expanduser("~/.local/share/agenda/eventos.json")
+def migrar_pastas():
+    """Quando o programa se chamava agenda, os dados ficavam em .../agenda. Na primeira execução como Kheiron a pasta é renomeada
+    (nada é copiado nem apagado) e o nome antigo vira um atalho para a nova, para scripts e programas que ainda a usem."""
+    for base, antigo, novo in (("~/.local/share", "agenda", "kheiron"), ("~/.local/share", "agenda-backups", "kheiron-backups"),
+                               ("~/.local/state", "agenda", "kheiron")):
+        base = os.path.expanduser(base)
+        de, para = os.path.join(base, antigo), os.path.join(base, novo)
+        try:
+            if os.path.isdir(de) and not os.path.islink(de) and not os.path.exists(para):
+                os.rename(de, para)
+                os.symlink(para, de)
+        except OSError as erro:
+            print(f"kheiron: não consegui migrar {de}: {erro}", file=sys.stderr)
+
+
+migrar_pastas()
+
+
+ARQUIVO = os.path.expanduser("~/.local/share/kheiron/eventos.json")
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
          "agosto", "setembro", "outubro", "novembro", "dezembro")
 MARCA = {"tarefa": "•", "evento": "○", "nota": "–"}
 ESTADO = {"feito": "×", "migrado": ">", "cancelado": "•"}
-MEMORIA = os.path.expanduser("~/.local/state/agenda/cobranca.json")
+MEMORIA = os.path.expanduser("~/.local/state/kheiron/cobranca.json")
 FAIXAS = (8, 12, 18, 22)
 PASSO = 5            # minutos entre execuções do timer
 USO = 120            # minutos de uso entre cobranças
 FOLGA = 15           # minutos mínimos entre dois avisos
 SINAL_BARRA = 10     # "signal" do custom/agenda no waybar
-BANCO = os.path.expanduser("~/.local/share/agenda/agenda.db")
-GOOGLE = os.path.expanduser("~/.local/state/agenda/google.json")  # escrito pelo agenda-google
-SONO = os.path.expanduser("~/.local/share/agenda/sono.json")  # {dia que acordou: {deitou, acordou, qualidade}}
-ESTUDO = os.path.expanduser("~/.local/share/agenda/estudo.json")  # metas de sono e o ciclo de estudo (editável)
-CICLO = os.path.expanduser("~/.local/share/agenda/ciclo.json")  # {inicio, numero} do ciclo em andamento
-DIARIO = os.path.expanduser("~/.local/share/agenda/diario.json")  # {dia: {humor, como_foi, itens}} do balanço das 20h
+BANCO = os.path.expanduser("~/.local/share/kheiron/agenda.db")
+GOOGLE = os.path.expanduser("~/.local/state/kheiron/google.json")  # escrito pelo kheiron-google
+SONO = os.path.expanduser("~/.local/share/kheiron/sono.json")  # {dia que acordou: {deitou, acordou, qualidade}}
+ESTUDO = os.path.expanduser("~/.local/share/kheiron/estudo.json")  # metas de sono e o ciclo de estudo (editável)
+CICLO = os.path.expanduser("~/.local/share/kheiron/ciclo.json")  # {inicio, numero} do ciclo em andamento
+DIARIO = os.path.expanduser("~/.local/share/kheiron/diario.json")  # {dia: {humor, como_foi, itens}} do balanço das 20h
 ORIGEM = {"aniversario": "{coracao}", "feriado": "{bandeira}", "google": "◇"}
 # Skills como no RuneScape: níveis 1–99 com a mesma curva de XP, e uma patente que muda
 # nos níveis 1, 10, 25, 50 e 99 (a capa).
@@ -375,12 +393,12 @@ ATRIBUTO_DO_SUBEIXO = {"programacao": "int", "redes": "int", "financas": "int", 
                        "literatura": "car"}
 TIPOS_PREMIO = {"descanso": "Descanso", "consumivel": "Consumível", "equipamento": "Equipamento",
                 "colecionavel": "Colecionável"}
-LOJA = os.path.expanduser("~/.local/share/agenda/loja.json")
-BACKUPS = os.path.expanduser("~/.local/share/agenda-backups")
+LOJA = os.path.expanduser("~/.local/share/kheiron/loja.json")
+BACKUPS = os.path.expanduser("~/.local/share/kheiron-backups")
 # roadmap de cada skill (os itens vêm do arquivo ao lado do programa) e o que você já marcou nele
-ROADMAPS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "agenda-roadmaps.json")
-PROGRESSO = os.path.expanduser("~/.local/share/agenda/roadmaps.json")
-PESSOAS = os.path.expanduser("~/.local/share/agenda/pessoas.json")
+ROADMAPS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "kheiron-roadmaps.json")
+PROGRESSO = os.path.expanduser("~/.local/share/kheiron/roadmaps.json")
+PESSOAS = os.path.expanduser("~/.local/share/kheiron/pessoas.json")
 # relacionamentos, ao jeito de um dating sim. laço: (nome, dias sem contato que não custam nada,
 # pontos perdidos por dia depois disso, fases a cada dois corações)
 LACOS = {"namorada": ("Namorada", 2, 12, ("Esfriando", "Distantes", "Juntos", "Apaixonados", "Alma gêmea")),
@@ -408,7 +426,7 @@ CATEGORIAS_DE_GOSTO = {"comida": ("Comida", "massa, doces"), "bebida": ("Bebida"
                        "outros": ("Outros", "o que não couber acima")}
 NOME_DO_TEMPO_JUNTO = {"namorada": "Encontro", "familia": "Visita", "amigo": "Rolê", "colega": "Café",
                        "conhecido": "Conversa"}
-EXPEDICAO = os.path.expanduser("~/.local/share/agenda/expedicao.json")
+EXPEDICAO = os.path.expanduser("~/.local/share/kheiron/expedicao.json")
 # o roguelike: dano e cura aplicados quando um dia fecha (dois dias depois, quando já não dá para concluir)
 VIDA, DANO_ABERTA, DANO_FUGA, DANO_VAZIO, DANO_MAXIMO = 100, 8, 2, 10, 30
 CURA_LIMPO, CURA_DESCANSO, CHEFE, ANDARES_POR_RELIQUIA = 10, 15, 20, 3
@@ -1287,7 +1305,7 @@ def salvar(eventos):
     try:
         registrar(eventos)
     except sqlite3.Error as erro:  # a contagem nunca pode impedir a gravação
-        print(f"agenda: base não atualizada: {erro}", file=sys.stderr)
+        print(f"kheiron: base não atualizada: {erro}", file=sys.stderr)
     subprocess.run(["pkill", f"-RTMIN+{SINAL_BARRA}", "-x", "waybar"], check=False)
 
 
@@ -3550,7 +3568,7 @@ def insights(j, historico, eventos, pessoas, sono, progresso, hoje, estudo=None,
             lei.append("Ainda não há noites boas e ruins suficientes (3 de cada) para comparar rendimento.")
     else:
         lei.append(f"{len(noites)} noite(s) registrada(s); preciso de {MIN_NOITES} para dizer algo sobre o seu sono "
-                   "(agenda --sono 23:30 07:00 4).")
+                   "(kheiron --sono 23:30 07:00 4).")
     out["Sono e energia"] = {"numeros": num, "leituras": lei, "alertas": ale, "graficos": [
         ("Horas dormidas · últimas noites", "linha", [(f"{d[8:]}/{d[5:7]}", round(h, 1)) for d, h in horas[-14:]], None)]}
 
@@ -4057,8 +4075,8 @@ def ler_json(caminho, padrao):
         return padrao
 
 
-TREINO = os.path.expanduser("~/.local/share/agenda/treino.json")  # {dia: [{tipo, minutos, intensidade, nota}]}
-DIETA = os.path.expanduser("~/.local/share/agenda/dieta.json")  # {dia: {"refeicoes": [{refeicao, texto, qualidade}], "agua": copos}}
+TREINO = os.path.expanduser("~/.local/share/kheiron/treino.json")  # {dia: [{tipo, minutos, intensidade, nota}]}
+DIETA = os.path.expanduser("~/.local/share/kheiron/dieta.json")  # {dia: {"refeicoes": [{refeicao, texto, qualidade}], "agua": copos}}
 TIPOS_DE_TREINO = {"musculacao": "Musculação", "corrida": "Corrida", "caminhada": "Caminhada", "esporte": "Esporte",
                    "mobilidade": "Alongamento ou yoga", "outro": "Outro"}
 REFEICOES = {"cafe": "Café da manhã", "almoco": "Almoço", "lanche": "Lanche", "jantar": "Jantar", "ceia": "Ceia"}
@@ -4150,7 +4168,7 @@ def definir_metas(dieta, **valores):
 
 
 TACO = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "dados", "taco.json")
-ALIMENTOS = os.path.expanduser("~/.local/share/agenda/alimentos.json")  # os seus, por 100 g (o que não está na TACO)
+ALIMENTOS = os.path.expanduser("~/.local/share/kheiron/alimentos.json")  # os seus, por 100 g (o que não está na TACO)
 _TACO = []
 
 
@@ -4521,7 +4539,7 @@ def sugestao_de_carga(treinos, exercicio):
 
 
 # ---- modelos de treino: o que você repete, salvo uma vez ----
-MODELOS_DE_TREINO = os.path.expanduser("~/.local/share/agenda/modelos_de_treino.json")  # {"forca": {nome: {...}}, "aerobico": {...}}
+MODELOS_DE_TREINO = os.path.expanduser("~/.local/share/kheiron/modelos_de_treino.json")  # {"forca": {nome: {...}}, "aerobico": {...}}
 
 
 def carregar_modelos():
@@ -4889,7 +4907,7 @@ def posicao_por_nome(nome):
 # não o número de hoje. Não entra no elo nem em recompensa de resultado, só no registro: premiar o número de balança
 # empurra para restrição e culpa.
 # ------------------------------------------------------------------------------------------------------------------
-CORPO = os.path.expanduser("~/.local/share/agenda/corpo.json")  # {altura, meta, registros: {dia: {peso, gordura, cintura}}}
+CORPO = os.path.expanduser("~/.local/share/kheiron/corpo.json")  # {altura, meta, registros: {dia: {peso, gordura, cintura}}}
 SUAVIZACAO_DO_PESO = 0.1  # média móvel exponencial: cada pesagem puxa 10% da tendência
 RITMO_RAPIDO_PCT = 1.0  # perda acima de 1% do peso por semana, mantida, merece conversa com profissional
 
@@ -5567,7 +5585,7 @@ def resumo_do_sono(hoje):
         linhas = [f"Sono: {horas_de_sono(registro):.1f} h (qualidade {registro['qualidade']}/5), "
                   f"dívida da semana {divida_de_sono(sono, hoje, estudo['alvo_horas']):.1f} h. Carga de hoje: {carga}."]
     else:
-        linhas = ["Sono: sem registro de hoje (agenda --sono 23:30 07:00 4)."]
+        linhas = ["Sono: sem registro de hoje (kheiron --sono 23:30 07:00 4)."]
     return linhas + [dica]
 
 
@@ -5651,7 +5669,7 @@ def cobrar():
     try:
         fazer_backup(date.today())
     except (OSError, sqlite3.Error) as erro:
-        print(f"agenda: backup falhou: {erro}", file=sys.stderr)
+        print(f"kheiron: backup falhou: {erro}", file=sys.stderr)
     try:
         with open(MEMORIA, encoding="utf-8") as f:
             memoria = json.load(f)
@@ -5661,13 +5679,13 @@ def cobrar():
         for titulo, corpo in fechar_dias(carregar(), date.today()):
             solto("notify-send", "-a", "Agenda", "-i", "x-office-calendar", titulo, corpo)
     except (OSError, ValueError, sqlite3.Error) as erro:
-        print(f"agenda: expedição falhou: {erro}", file=sys.stderr)
+        print(f"kheiron: expedição falhou: {erro}", file=sys.stderr)
     try:
         fim = fechar_ciclo(carregar_historico(), carregar_estudo(), date.today())
         if fim:
             solto("notify-send", "-a", "Agenda", "-i", "x-office-calendar", "Ciclo de estudo", fim)
     except (OSError, ValueError, KeyError, sqlite3.Error) as erro:
-        print(f"agenda: ciclo falhou: {erro}", file=sys.stderr)
+        print(f"kheiron: ciclo falhou: {erro}", file=sys.stderr)
     travado = subprocess.run(["pgrep", "-x", "hyprlock"], capture_output=True).returncode == 0
     agora = datetime.now()
     antes = memoria.get("faixas", []) if memoria.get("dia") == agora.date().isoformat() else []
@@ -10799,7 +10817,7 @@ class Planejamento(Balanco):
 
 class Agenda(Gtk.Application):
     def __init__(self):
-        super().__init__(application_id="br.local.agenda", flags=Gio.ApplicationFlags.FLAGS_NONE)
+        super().__init__(application_id="br.local.kheiron", flags=Gio.ApplicationFlags.FLAGS_NONE)
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
@@ -10832,10 +10850,10 @@ if __name__ == "__main__":
         resto = sys.argv[sys.argv.index("--sono") + 1:]
         if not resto:
             print("\n".join(resumo_do_sono(date.today())))
-            print("Para anotar a noite: agenda --sono HORA_DE_DEITAR HORA_DE_ACORDAR [qualidade 1-5]  (ex.: --sono 23:30 07:00 4)")
+            print("Para anotar a noite: kheiron --sono HORA_DE_DEITAR HORA_DE_ACORDAR [qualidade 1-5]  (ex.: --sono 23:30 07:00 4)")
             sys.exit()
         if len(resto) < 2:
-            sys.exit("uso: agenda --sono HORA_DE_DEITAR HORA_DE_ACORDAR [qualidade 1-5]  (ex.: --sono 23:30 07:00 4)")
+            sys.exit("uso: kheiron --sono HORA_DE_DEITAR HORA_DE_ACORDAR [qualidade 1-5]  (ex.: --sono 23:30 07:00 4)")
         print(anotar_sono(date.today(), resto[0], resto[1], resto[2] if len(resto) > 2 else 3))
         sys.exit()
     if "--ciclo" in sys.argv:
@@ -10848,5 +10866,5 @@ if __name__ == "__main__":
     if "--barra" in sys.argv:
         print(json.dumps(barra(carregar(), date.today()), ensure_ascii=False))
         sys.exit()
-    GLib.set_prgname("br.local.agenda")
+    GLib.set_prgname("br.local.kheiron")
     sys.exit(Agenda().run(sys.argv))

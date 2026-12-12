@@ -14,7 +14,7 @@ from importlib.machinery import SourceFileLoader
 CASA = tempfile.mkdtemp(prefix="agenda-teste-")
 os.environ["HOME"] = CASA
 sys.dont_write_bytecode = True
-_carregador = SourceFileLoader("agenda", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../bin/agenda"))
+_carregador = SourceFileLoader("agenda", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../bin/kheiron"))
 a = importlib.util.module_from_spec(importlib.util.spec_from_loader("agenda", _carregador))
 _carregador.exec_module(a)
 a.subprocess.run = lambda *x, **k: None  # não mexe na barra nem manda aviso
@@ -1722,7 +1722,7 @@ class IconesDaAgenda(unittest.TestCase):
     def test_todo_botao_de_icone_tem_o_svg(self):
         import re
         import xml.etree.ElementTree as ET
-        fonte = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../bin/agenda"), encoding="utf-8").read()
+        fonte = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../bin/kheiron"), encoding="utf-8").read()
         usados = set(re.findall(r'botao_de_icone\(\s*"([a-z-]+)"', fonte)) | {"ficha", "expedicao", "habitos", "pessoas"}
         self.assertGreaterEqual(len(usados), 8)
         usados |= set(a.ICONES.values()) | set(a.VAZIOS.values()) | {v[0] for v in a.SUPRIMENTOS.values()}
@@ -1735,7 +1735,7 @@ class IconesDaAgenda(unittest.TestCase):
 
     def test_nenhum_emoji_na_agenda(self):
         import re
-        fonte = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../bin/agenda"), encoding="utf-8").read()
+        fonte = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../bin/kheiron"), encoding="utf-8").read()
         emojis = re.findall("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B1B\u2B50\u23F0-\u23FF]", fonte)
         self.assertEqual(emojis, [])
 
@@ -2257,6 +2257,42 @@ class TreinoAerobicoEForca(unittest.TestCase):
         self.assertIn("5 km", a.descricao_da_sessao(t[(self.HOJE - timedelta(1)).isoformat()][0]))
         self.assertIn("séries", a.descricao_da_sessao(t[self.HOJE.isoformat()][0]))
         self.assertIn("intensidade", a.descricao_da_sessao({"tipo": "esporte", "minutos": 30, "intensidade": 3}))
+
+
+class MigracaoDoNomeAntigo(unittest.TestCase):
+    def test_renomeia_as_pastas_e_deixa_atalho(self):
+        casa = tempfile.mkdtemp(prefix="kheiron-migra-")
+        antigo = os.path.join(casa, ".local", "share", "agenda")
+        os.makedirs(antigo)
+        open(os.path.join(antigo, "loja.json"), "w").write('{"a": 1}')
+        os.makedirs(os.path.join(casa, ".local", "state", "agenda"))
+        antes = os.environ["HOME"]
+        os.environ["HOME"] = casa
+        try:
+            a.migrar_pastas()
+            novo = os.path.join(casa, ".local", "share", "kheiron")
+            self.assertEqual(open(os.path.join(novo, "loja.json")).read(), '{"a": 1}')
+            self.assertTrue(os.path.islink(antigo))
+            self.assertEqual(os.path.realpath(os.path.join(antigo, "loja.json")), os.path.realpath(os.path.join(novo, "loja.json")))
+            self.assertTrue(os.path.isdir(os.path.join(casa, ".local", "state", "kheiron")))
+            a.migrar_pastas()  # segunda vez não muda nada nem quebra
+            self.assertTrue(os.path.islink(antigo))
+        finally:
+            os.environ["HOME"] = antes
+            shutil.rmtree(casa, ignore_errors=True)
+
+    def test_nao_mexe_quando_a_pasta_nova_ja_existe(self):
+        casa = tempfile.mkdtemp(prefix="kheiron-migra-")
+        for nome in ("agenda", "kheiron"):
+            os.makedirs(os.path.join(casa, ".local", "share", nome))
+        antes = os.environ["HOME"]
+        os.environ["HOME"] = casa
+        try:
+            a.migrar_pastas()
+            self.assertFalse(os.path.islink(os.path.join(casa, ".local", "share", "agenda")))
+        finally:
+            os.environ["HOME"] = antes
+            shutil.rmtree(casa, ignore_errors=True)
 
 
 class AntropometriaEGastoReal(unittest.TestCase):

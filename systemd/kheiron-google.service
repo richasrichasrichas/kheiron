@@ -1,0 +1,7 @@
+[Unit]
+Description=Sincroniza o Kheiron com o Google Agenda
+ConditionPathExists=%h/.local/state/kheiron/google-token.json
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/kheiron-google

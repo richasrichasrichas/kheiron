@@ -1,6 +1,0 @@
-[Unit]
-Description=Cobra as tarefas da agenda
-
-[Service]
-Type=oneshot
-ExecStart=%h/.local/bin/agenda --cobrar

@@ -2,11 +2,11 @@
 """Traz do Google Agenda aniversários, feriados e compromissos para a agenda. Só leitura.
 A rotina (o que se repete toda semana ou mais) fica de fora.
 
-  agenda-google --entrar client_secret.json   autoriza no navegador (uma vez) e sincroniza
-  agenda-google                               sincroniza (é o que o timer faz)
-  agenda-google --sair                        revoga o acesso e apaga o que foi baixado
+  kheiron-google --entrar client_secret.json   autoriza no navegador (uma vez) e sincroniza
+  kheiron-google                               sincroniza (é o que o timer faz)
+  kheiron-google --sair                        revoga o acesso e apaga o que foi baixado
 
-Credencial, token e cópia dos eventos ficam em ~/.local/state/agenda/ (só você lê).
+Credencial, token e cópia dos eventos ficam em ~/.local/state/kheiron/ (só você lê).
 """
 import base64
 import hashlib
@@ -22,7 +22,14 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-PASTA = os.path.expanduser("~/.local/state/agenda")
+_ANTIGA = os.path.expanduser("~/.local/state/agenda")  # nome antigo: a pasta é renomeada (e o nome antigo vira atalho)
+PASTA = os.path.expanduser("~/.local/state/kheiron")
+if os.path.isdir(_ANTIGA) and not os.path.islink(_ANTIGA) and not os.path.exists(PASTA):
+    try:
+        os.rename(_ANTIGA, PASTA)
+        os.symlink(PASTA, _ANTIGA)
+    except OSError:
+        pass
 CREDENCIAL = os.path.join(PASTA, "google-credencial.json")
 TOKEN = os.path.join(PASTA, "google-token.json")
 COPIA = os.path.join(PASTA, "google.json")
@@ -114,7 +121,7 @@ def listar(calendario, token, desde, ate, buscar=pedir):
 
 def sincronizar():
     if not os.path.exists(TOKEN):
-        print("ainda não conectado: rode agenda-google --entrar client_secret.json")
+        print("ainda não conectado: rode kheiron-google --entrar client_secret.json")
         return 0
     cliente = ler(CREDENCIAL)
     try:
@@ -138,7 +145,7 @@ def sincronizar():
         print(f"Google recusou (HTTP {erro.code}): {detalhe}", file=sys.stderr)
         if "invalid_grant" in detalhe and not os.path.exists(AVISADO):
             subprocess.run(["notify-send", "-a", "Agenda", "-u", "critical", "Google Agenda desconectado",
-                            "Rode: agenda-google --entrar client_secret.json"], check=False)
+                            "Rode: kheiron-google --entrar client_secret.json"], check=False)
             open(AVISADO, "w").close()
         return 1
     except (urllib.error.URLError, TimeoutError) as erro:
