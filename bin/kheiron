@@ -10597,7 +10597,12 @@ class JanelaAvulsa(Ficha):
         todos = insights(j, carregar_historico(), self.dona.eventos, carregar_pessoas(), ler_json(SONO, {}),
                          carregar_progresso(), hoje)
         todos["Comparativo"] = comparativo(ler_json(SONO, {}), ler_json(TREINO, {}), hoje)
-        for categoria, linhas in [*dados.items(), *[(k, v) for k, v in todos.items()]]:
+        ordem = [*dados.items(), *todos.items()]
+        prioridades = next((par for par in ordem if par[0] == "Prioridades"), None)
+        if prioridades:  # as prioridades vêm logo depois do panorama geral, antes das estatísticas soltas
+            ordem.remove(prioridades)
+            ordem.insert(1, prioridades)
+        for categoria, linhas in ordem:
             if isinstance(linhas, dict):  # as áreas de insights: gráficos, leituras em texto e os números
                 desenhos = {**desenhos, categoria: [g for g in linhas["graficos"] if any(v for _, v in g[2])]}
                 texto_ = linhas["leituras"]
