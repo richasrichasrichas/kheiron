@@ -276,3 +276,14 @@ Cada noite registrada (botão Sono) é uma partida contra a sua própria meta de
   Série perdida volta para 75 PDL. Mestre não tem divisões.
 - **Sem decaimento:** noite sem registro não é partida e não tira PDL. O estado é recalculado do `sono.json`.
 - Ajustes: `JANELA_DO_ELO`, `HORAS_PARA_VENCER`, `premio_da_partida` em `bin/agenda`.
+
+## Comparativo com populações de referência (Estatísticas, categoria "Comparativo")
+
+Compara o seu sono (média de 14 dias) e a sua atividade da semana com médias publicadas; não existe ranking de pessoas reais.
+- **Mundo (sono):** média de 7,2 h, desvio de 1,1 h. Fonte: pesquisa em 20 países (Japão 6h18, França 7h52, média cerca de 7h15).
+- **Atletas de elite:** 6,07 h medido por actigrafia (diziam dormir 7h16).
+- **Militares em serviço:** 5,68 h em média (Rangers 5h24 e 4h12 em campo), de revisões sistemáticas do sono militar.
+- **Atividade:** meta da OMS de 150 min por semana; 31,3% dos adultos do mundo não chegam a ela (Lancet Global Health, 2022).
+  Treino moderado (intensidade 2 e 3) vale 1 min, vigoroso (4 e 5) vale 2, leve não conta.
+- O percentil usa uma curva normal em volta da média (aproximação). As populações diferem em idade, rotina e método de medição.
+  Os valores estão em `POPULACOES_DE_SONO`; troque se achar fontes melhores.

@@ -2026,6 +2026,30 @@ class PasseMissoesESorte(unittest.TestCase):
         self.assertGreaterEqual(j["moedas"], 100)
 
 
+class ComparativoSocial(unittest.TestCase):
+    def test_percentil_normal(self):
+        self.assertAlmostEqual(a.percentil_normal(7.2, 7.2, 1.1), 0.5)
+        self.assertGreater(a.percentil_normal(8, 5.7, 0.9), 0.99)
+        self.assertLess(a.percentil_normal(4, 7.2, 1.1), 0.01)
+
+    def test_atividade_no_padrao_da_oms(self):
+        hoje = date(2026, 1, 10)
+        treinos = {"2026-01-10": [{"minutos": 30, "intensidade": 3}, {"minutos": 20, "intensidade": 5}, {"minutos": 60, "intensidade": 1}],
+                   "2025-12-01": [{"minutos": 500, "intensidade": 5}]}
+        self.assertEqual(a.minutos_equivalentes(treinos, hoje), 30 + 40)  # leve não conta e o antigo sai da janela
+
+    def test_comparativo_precisa_de_noites_e_compara(self):
+        hoje = date(2026, 1, 10)
+        vazio = a.comparativo({}, {}, hoje)
+        self.assertTrue(any("pelo menos 3 noites" in l for l in vazio["leituras"]))
+        sono = {(hoje - timedelta(n)).isoformat(): {"deitou": "23:00", "acordou": "07:00", "qualidade": 3} for n in range(5)}
+        r = a.comparativo(sono, {hoje.isoformat(): [{"minutos": 200, "intensidade": 3}]}, hoje)
+        nomes = [n for n, _ in r["numeros"]]
+        self.assertIn("População adulta mundial", nomes)
+        self.assertIn("Militares em serviço", nomes)
+        self.assertTrue(any("bate a meta" in v for _, v in r["numeros"]))
+
+
 class RanqueadaDoSono(unittest.TestCase):
     def noites(self, *regs):
         """regs: (deitou, acordou, qualidade) por dia consecutivo."""

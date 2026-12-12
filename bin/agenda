@@ -4443,6 +4443,60 @@ def texto_da_partida(entrada):
     return " · ".join(partes)
 
 
+# ------------------------------------------------------------------------------------------------------------------
+# Comparativo: onde você está frente a populações de referência. Não há outras pessoas aqui: são médias publicadas, e o
+# percentil vem de uma curva normal em volta delas (uma aproximação, não um ranking real).
+# ------------------------------------------------------------------------------------------------------------------
+# (nome, média de horas por noite, desvio, fonte resumida)
+POPULACOES_DE_SONO = (
+    ("População adulta mundial", 7.2, 1.1, "pesquisa em 20 países: de 6h18 (Japão) a 7h52 (França), média cerca de 7h15"),
+    ("Atletas de elite (medido por actigrafia)", 6.07, 0.7, "estudo com atletas: 6h04 medido contra 7h16 que diziam dormir"),
+    ("Militares em serviço", 5.68, 0.9, "revisão sistemática: 5h41 em média; Rangers 5h24, e 4h12 em campo"),
+)
+META_DA_OMS = 150  # minutos por semana de atividade moderada (ou 75 vigorosa)
+INSUFICIENTES_NO_MUNDO = 0.313  # 31,3% dos adultos não chegam à meta (Lancet Global Health, 2022)
+
+
+def percentil_normal(x, media, desvio):
+    """Que fração da população fica abaixo de x, numa curva normal."""
+    return 0.5 * (1 + math.erf((x - media) / (desvio * math.sqrt(2))))
+
+
+def minutos_equivalentes(treinos, hoje, dias=7):
+    """Atividade da semana no padrão da OMS: moderada (intensidade 2 e 3) vale 1, vigorosa (4 e 5) vale 2, leve não conta."""
+    total = 0
+    for n in range(dias):
+        for sessao in treinos.get((hoje - timedelta(days=n)).isoformat(), []):
+            total += sessao["minutos"] * (2 if sessao["intensidade"] >= 4 else 1 if sessao["intensidade"] >= 2 else 0)
+    return total
+
+
+def comparativo(sono, treinos, hoje):
+    """Leituras e números do sono e da atividade frente às populações de referência."""
+    leituras, numeros = [], []
+    noites = [horas_de_sono(sono[d]) for d in sono if (hoje - date.fromisoformat(d)).days < 14 and d <= hoje.isoformat()]
+    if len(noites) >= 3:
+        media = sum(noites) / len(noites)
+        numeros.append(("Seu sono (14 dias)", f"{media:.1f} h por noite ({len(noites)} noites)"))
+        for nome, ref, dp, _ in POPULACOES_DE_SONO:
+            numeros.append((nome, f"você dorme mais que {percentil_normal(media, ref, dp) * 100:.0f}% (média {ref:.1f} h)"))
+        leituras.append("Quem opera em alta performance forçada (militares, atletas de elite) dorme menos que a média mundial, e "
+                        "o preço aparece nos estudos: mais lesões e pior desempenho cognitivo. Ficar à frente deles no sono não é "
+                        "folga; é o que sustenta o desempenho.")
+    else:
+        leituras.append("Registre pelo menos 3 noites no botão Sono para comparar o seu sono.")
+    equivalente = minutos_equivalentes(treinos, hoje)
+    numeros.append(("Atividade da semana (padrão OMS)", f"{equivalente} min de {META_DA_OMS}"))
+    if equivalente >= META_DA_OMS:
+        numeros.append(("Frente ao mundo", f"você bate a meta que {INSUFICIENTES_NO_MUNDO * 100:.1f}% dos adultos não alcançam"))
+    else:
+        numeros.append(("Frente ao mundo", f"faltam {META_DA_OMS - equivalente} min para sair dos {INSUFICIENTES_NO_MUNDO * 100:.1f}% "
+                                           "de adultos abaixo da meta"))
+    leituras.append("Isto compara você com médias de estudos publicados, não com pessoas reais, e só vale como bússola: as "
+                    "populações têm idade, rotina e método de medição diferentes. Sem ranking de colegas, de propósito.")
+    return {"graficos": [], "leituras": leituras, "numeros": numeros}
+
+
 def divida_de_sono(sono, hoje, alvo=8.0, dias=7):
     """Horas que faltaram, somadas nas noites registradas dos últimos `dias` dias."""
     total = 0.0
@@ -9206,6 +9260,7 @@ class JanelaAvulsa(Ficha):
         pilha = Gtk.Stack()
         todos = insights(j, carregar_historico(), self.dona.eventos, carregar_pessoas(), ler_json(SONO, {}),
                          carregar_progresso(), hoje)
+        todos["Comparativo"] = comparativo(ler_json(SONO, {}), ler_json(TREINO, {}), hoje)
         for categoria, linhas in [*dados.items(), *[(k, v) for k, v in todos.items()]]:
             if isinstance(linhas, dict):  # as áreas de insights: gráficos, leituras em texto e os números
                 desenhos = {**desenhos, categoria: [g for g in linhas["graficos"] if any(v for _, v in g[2])]}
