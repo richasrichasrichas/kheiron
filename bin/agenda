@@ -887,6 +887,9 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 .apagado { color: #a8987a; }
 .hora { color: #e6c88a; font-weight: 600; }
 .streak { font-size: 22px; font-weight: 800; color: #f2c46a; }
+.mini { font-size: 12px; }
+.secao { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #b8955a; }
+.guia { border-top: 1px solid rgba(245,236,217,0.08); padding-top: 8px; }
 .coracoes { color: #e0707e; font-size: 17px; }
 button.nome { background: transparent; border-color: transparent; padding: 0 4px; min-height: 0; }
 button.nome label { font-size: 20px; font-weight: 700; color: #f5ecd9; }
@@ -4721,23 +4724,31 @@ class Janela(Gtk.ApplicationWindow):
         linha_ganhos = Gtk.Box(spacing=8)
         linha_ganhos.pack_start(self.sequencia, True, True, 0)
         linha_ganhos.pack_end(self.streak, False, False, 0)
-        for peca in (linha_nivel, self.vida, self.barra_xp, linha_ganhos, self.rival, janelas):
-            placar.pack_start(peca, False, False, 3)
+        linha_vida = Gtk.Box(spacing=12)  # vida da expedição e o chefe da vez, na mesma linha
+        linha_vida.pack_start(self.vida, False, False, 0)
+        linha_vida.pack_start(self.rival, True, True, 0)
+        self.nivel.get_style_context().add_class("hora")
+        for peca in (linha_nivel, linha_vida, self.barra_xp, linha_ganhos, janelas):
+            placar.pack_start(peca, False, False, 5)
 
-        legenda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)  # glossário + instruções, acima do campo de entrada
-        grade = Gtk.Grid(column_spacing=6, row_spacing=2, column_homogeneous=True)
+        legenda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)  # glossário + instruções, acima do campo de entrada
+        legenda.get_style_context().add_class("guia")
+        grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=16, row_spacing=2, homogeneous=False,
+                            min_children_per_line=2, max_children_per_line=12)
         legenda.pack_start(grade, False, False, 0)
         itens = (("•", "tarefa"), ("×", "feita (Espaço)"), (">", "migrada (>)"), ("<s> • </s>", "cancelada (x)"),
                  ("{estrela}", "prioridade (*)"), ("○", "evento"), ("–", "nota"), ("{coracao}", "aniversário"),
                  ("{bandeira}", "feriado"), ("◇", "do Google"))
-        for n, (sinal, nome) in enumerate(itens):
-            par = Gtk.Box(spacing=4)
+        for sinal, nome in itens:
+            par = Gtk.Box(spacing=5)
             marca = rotulo(sinal, "hora", width_chars=2)
             if "{" not in sinal:
                 marca.set_markup(sinal)
+            texto_ = rotulo(nome, "apagado")
+            texto_.get_style_context().add_class("mini")
             par.pack_start(marca, False, False, 0)
-            par.pack_start(rotulo(nome, "apagado"), False, False, 0)
-            grade.attach(par, n % 4, n // 4, 1, 1)
+            par.pack_start(texto_, False, False, 0)
+            grade.add(par)
 
         direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         raiz.pack_start(direita, True, True, 0)
@@ -4784,13 +4795,14 @@ class Janela(Gtk.ApplicationWindow):
         novo.pack_start(self.skill, False, False, 0)
         novo.pack_start(self.repete, False, False, 0)
         self.dica = dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · F2 edita · Ctrl+G sugere", "apagado")
+        dica.get_style_context().add_class("mini")
         legenda.pack_start(dica, False, False, 0)
         do_dia_placa.pack_start(legenda, False, False, 6)
         do_dia_placa.pack_start(novo, False, False, 0)
 
         abaixo = self.placa(direita)
         topo = Gtk.Box(spacing=8)
-        self.nome_abaixo = rotulo("", "apagado")
+        self.nome_abaixo = rotulo("", "secao")
         topo.pack_start(self.nome_abaixo, True, True, 0)
         self.trazer = Gtk.Button(label="Trazer para hoje", no_show_all=True)
         self.trazer.connect("clicked", lambda *_: self.migrar_pendentes())
@@ -4826,7 +4838,7 @@ class Janela(Gtk.ApplicationWindow):
         return s
 
     def vazio(self, texto):
-        r = rotulo(texto, "apagado")
+        r = rotulo(texto, "apagado", valign=Gtk.Align.START, margin_top=6, margin_start=4)
         r.show()
         return r
 
@@ -4991,8 +5003,8 @@ class Janela(Gtk.ApplicationWindow):
             for e in do_dia(self.todos(), d):
                 if not estado(e, d) and not e_rotina(e):  # a rotina já aparece no dia; aqui só o que foge dela
                     self.futuros.add(linha(e, d, curta(d)))
-        self.nome_abaixo.set_text(f"{len(atrasadas)} pendente(s) e próximos {PROXIMOS_DIAS} dias" if atrasadas
-                                  else f"Próximos {PROXIMOS_DIAS} dias")
+        self.nome_abaixo.set_text((f"{len(atrasadas)} PENDENTE(S) E PRÓXIMOS {PROXIMOS_DIAS} DIAS" if atrasadas
+                                   else f"PRÓXIMOS {PROXIMOS_DIAS} DIAS"))
         self.trazer.set_visible(bool(atrasadas))
         j = jogo(self.eventos, date.today(), carregar_loja())
         self.nivel.set_text(f"Nível {j['nivel']} · {com_titulo(j)}")
