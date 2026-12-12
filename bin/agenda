@@ -877,24 +877,38 @@ PROXIMOS_DIAS = 14  # quantos dias o painel "Próximos" olha à frente
 REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
+/* Sistema visual da agenda (ASCII: este bloco e bytes).
+   Identidade: sepia quente, neutra em 90% da tela, um so acento (dourado); cores de estado (vida em vermelho,
+   raridades) so onde significam algo. Escala de espaco 4, 8, 12, 16, 24. Dois raios: 12 nos paineis e baloes,
+   8 nos controles e linhas. Texto nunca abaixo de 13 px; rotulos em frase normal, sem caixa alta. Um botao
+   cheio (.primaria) por tela; o resto e o botao comum; todo controle responde ao mouse. */
+@define-color accent #e6c88a;
+@define-color ink #f0e4cc;
+@define-color muted #a8987a;
+@define-color line rgba(245,236,217,0.10);
 window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: Inter;
          background-image: radial-gradient(circle at top left, rgba(245,236,217,0.14), rgba(245,236,217,0) 320px),
                            radial-gradient(circle at bottom right, rgba(230,200,138,0.10), rgba(230,200,138,0) 280px); }
-.placa { padding: 12px; border-radius: 12px; border: 1px solid rgba(245,236,217,0.05);
+.placa { padding: 16px; border-radius: 12px; border: 1px solid rgba(245,236,217,0.05);
          border-top-color: rgba(245,236,217,0.40); border-left-color: rgba(245,236,217,0.20);
          background-image: linear-gradient(160deg, rgba(245,236,217,0.06), rgba(245,236,217,0.01) 55%); }
 .titulo { font-size: 20px; font-weight: 700; color: #f5ecd9; }
-.apagado { color: #a8987a; }
+.apagado { color: @muted; }
 .hora { color: #e6c88a; font-weight: 600; }
 .streak { font-size: 22px; font-weight: 800; color: #f2c46a; }
-.mini { font-size: 12px; }
-.secao { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #b8955a; }
-.guia { border-top: 1px solid rgba(245,236,217,0.08); padding-top: 8px; }
+.mini { font-size: 13px; }
+.secao { font-size: 13px; font-weight: 600; color: @accent; }
+.guia { border-top: 1px solid @line; padding-top: 12px; }
+button.primaria { background-color: @accent; background-image: none; color: #1f1810; font-weight: 700; border-color: @accent; }
+button.primaria label { color: #1f1810; }
+button.primaria:hover { background-color: #f1d9a3; }
+button.primaria:active { background-color: #c9a566; }
+button.primaria:disabled, button.primaria:disabled label { background-color: rgba(230,200,138,0.25); color: #6f6250; }
 .coracoes { color: #e0707e; font-size: 17px; }
 button.nome { background: transparent; border-color: transparent; padding: 0 4px; min-height: 0; }
 button.nome label { font-size: 20px; font-weight: 700; color: #f5ecd9; }
 button.nome:hover { background: rgba(230,200,138,0.18); }
-.texto { border-radius: 9px; border: 1px solid rgba(245,236,217,0.07); border-top-color: rgba(245,236,217,0.34);
+.texto { border-radius: 8px; border: 1px solid rgba(245,236,217,0.07); border-top-color: rgba(245,236,217,0.34);
          background-color: rgba(0,0,0,0.25); padding: 4px 8px; }
 textview, textview text { background-color: transparent; color: #f0e4cc; }
 .compacto entry { min-height: 28px; }
@@ -931,17 +945,21 @@ row:selected, row:focus {
     background-color: transparent; border-top-color: rgba(245,236,217,0.55);
     border-left-color: rgba(245,236,217,0.28); color: #f5ecd9; }
 entry, combobox button, button {
-    background-image: none; background-color: rgba(0,0,0,0.25); color: #f0e4cc; box-shadow: none;
-    text-shadow: none; border-radius: 9px; border: 1px solid rgba(245,236,217,0.07);
+    background-image: none; background-color: rgba(0,0,0,0.25); color: @ink; box-shadow: none;
+    text-shadow: none; border-radius: 8px; border: 1px solid rgba(245,236,217,0.07);
+    transition: background-color 120ms ease-out, border-color 120ms ease-out;
     border-top-color: rgba(245,236,217,0.34); border-left-color: rgba(245,236,217,0.18); }
 button:hover { background-color: rgba(230,200,138,0.22); }
+button:active { background-color: rgba(230,200,138,0.38); }
+button:focus { border-color: rgba(230,200,138,0.70); }
+row:hover { background-color: rgba(230,200,138,0.08); }
 button:disabled, button:disabled label { color: #6f6250; border-top-color: rgba(245,236,217,0.10); }
 button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
 stacksidebar row label { color: #d8c8a8; }
 stacksidebar row:selected label { color: #f0e4cc; }
 popover, popover.background { background-color: rgb(30, 22, 15); background-image: none; color: #f0e4cc;
-                              border: 1px solid rgba(230,200,138,0.35); border-radius: 8px; }
+                              border: 1px solid rgba(230,200,138,0.35); border-radius: 12px; }
 popover label, popover checkbutton, popover calendar { color: #f0e4cc; }
 popover calendar { background-color: transparent; }
 popover calendar:indeterminate, popover calendar.other-month { color: #7d6f58; }
@@ -4587,6 +4605,13 @@ def botao_de_texto(texto, **opcoes):
     return botao
 
 
+def botao_primario(texto):
+    """A ação principal de uma tela: o único botão cheio de dourado (um por vista); os outros ficam no estilo comum."""
+    botao = Gtk.Button(label=texto)
+    botao.get_style_context().add_class("primaria")
+    return botao
+
+
 def botao_de_icone(nome, dica, texto="", tamanho=20):
     """Botão só com imagem (icones/<nome>.svg, no sépia do tema) e a dica no mouse; sem o arquivo, cai no texto."""
     botao = Gtk.Button(tooltip_text=dica)
@@ -4655,10 +4680,10 @@ class Janela(Gtk.ApplicationWindow):
         GLib.timeout_add_seconds(5, self.checar_noite)  # e a cada minuto, enquanto a agenda estiver aberta
         GLib.timeout_add_seconds(60, self.checar_noite)
 
-        raiz = Gtk.Box(spacing=12, margin=14)
+        raiz = Gtk.Box(spacing=16, margin=16)
         self.add(raiz)
 
-        esquerda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        esquerda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         raiz.pack_start(esquerda, False, False, 0)
         placa = self.placa(esquerda)
         self.calendario = Gtk.Calendar()
@@ -4750,7 +4775,7 @@ class Janela(Gtk.ApplicationWindow):
             par.pack_start(texto_, False, False, 0)
             grade.add(par)
 
-        direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        direita = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         raiz.pack_start(direita, True, True, 0)
 
         do_dia_placa = self.placa(direita, expandir=True)
@@ -4775,7 +4800,7 @@ class Janela(Gtk.ApplicationWindow):
         do_dia_placa.pack_start(cabeca, False, False, 0)
         self.lista = Gtk.ListBox(activate_on_single_click=False)
         self.lista.connect("row-activated", lambda _, r: self.mudar(r.evento, "feito"))
-        self.lista.set_placeholder(self.vazio("Nada marcado."))
+        self.lista.set_placeholder(self.vazio("Nada marcado para este dia. Digite uma tarefa abaixo."))
         do_dia_placa.pack_start(self.rolagem(self.lista), True, True, 6)
         novo = Gtk.Box(spacing=6)
         self.campo = Gtk.Entry(placeholder_text="tarefa · 14:30 evento · - nota")
@@ -4809,7 +4834,7 @@ class Janela(Gtk.ApplicationWindow):
         topo.pack_end(self.trazer, False, False, 0)
         abaixo.pack_start(topo, False, False, 0)
         self.futuros = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
-        self.futuros.set_placeholder(self.vazio("Agenda livre."))
+        self.futuros.set_placeholder(self.vazio("Nenhum compromisso à vista."))
         self.futuros.connect("row-activated", lambda _, r: self.ir(r.dia))
         rola = self.rolagem(self.futuros)
         rola.set_size_request(-1, 130)
@@ -4955,7 +4980,7 @@ class Janela(Gtk.ApplicationWindow):
                 GLib.idle_add(lambda: self.perguntar_papeis(novas) and False)
 
         titulo.connect("activate", marcar_)
-        botao = Gtk.Button(label="Marcar")
+        botao = botao_primario("Marcar")
         botao.connect("clicked", marcar_)
         caixa.pack_start(titulo, False, False, 0)
         caixa.pack_start(linha_, False, False, 0)
@@ -5003,8 +5028,8 @@ class Janela(Gtk.ApplicationWindow):
             for e in do_dia(self.todos(), d):
                 if not estado(e, d) and not e_rotina(e):  # a rotina já aparece no dia; aqui só o que foge dela
                     self.futuros.add(linha(e, d, curta(d)))
-        self.nome_abaixo.set_text((f"{len(atrasadas)} PENDENTE(S) E PRÓXIMOS {PROXIMOS_DIAS} DIAS" if atrasadas
-                                   else f"PRÓXIMOS {PROXIMOS_DIAS} DIAS"))
+        self.nome_abaixo.set_text(f"{len(atrasadas)} pendente(s) e próximos {PROXIMOS_DIAS} dias" if atrasadas
+                                  else f"Próximos {PROXIMOS_DIAS} dias")
         self.trazer.set_visible(bool(atrasadas))
         j = jogo(self.eventos, date.today(), carregar_loja())
         self.nivel.set_text(f"Nível {j['nivel']} · {com_titulo(j)}")
@@ -5170,7 +5195,7 @@ class Janela(Gtk.ApplicationWindow):
             self.balao_sono.get_children()[0].pack_start(rotulo(texto, "hora"), False, False, 0)
             self.balao_sono.show_all()
 
-        botao = Gtk.Button(label="Registrar")
+        botao = botao_primario("Registrar")
         botao.connect("clicked", registrar)
         caixa.pack_start(botao, False, False, 0)
         caixa.pack_start(recado_, False, False, 0)
@@ -5225,7 +5250,7 @@ class Janela(Gtk.ApplicationWindow):
         minutos.connect("activate", registrar)
         nota.connect("activate", registrar)
         botoes = Gtk.Box(spacing=6)
-        salvar_ = Gtk.Button(label="Registrar")
+        salvar_ = botao_primario("Registrar")
         salvar_.connect("clicked", registrar)
         volta = Gtk.Button(label="Desfazer o último de hoje", sensitive=bool(treinos.get(hoje.isoformat())))
         volta.connect("clicked", desfazer)
@@ -5422,7 +5447,7 @@ class Janela(Gtk.ApplicationWindow):
         for c in campos.values():
             c.connect("activate", registrar)
         botoes = Gtk.Box(spacing=6)
-        salvar_ = Gtk.Button(label="Registrar")
+        salvar_ = botao_primario("Registrar")
         salvar_.connect("clicked", registrar)
         volta = Gtk.Button(label="Desfazer a última", sensitive=bool(dieta.get(hoje.isoformat(), {}).get("refeicoes")))
         volta.connect("clicked", desfazer)
@@ -6744,7 +6769,7 @@ class Ficha(Gtk.Window):
         self.coracoes_iniciais.set_value(CORACOES_INICIAIS[self.laco.get_active_id()])
         self.laco.connect("changed", lambda c: self.coracoes_iniciais.set_value(CORACOES_INICIAIS[c.get_active_id()]))
         caixa.pack_start(self.coracoes_iniciais, False, False, 2)
-        salvar_ = Gtk.Button(label="Adicionar")
+        salvar_ = botao_primario("Adicionar")
         salvar_.connect("clicked", lambda *_: self.gravar_pessoa())
         self.nome_pessoa.connect("activate", lambda *_: self.gravar_pessoa())
         caixa.pack_start(salvar_, False, False, 4)
