@@ -255,3 +255,12 @@ grandes, contorno, brilho e emblema de elemento, faíscas). Desbloqueio por marc
 - **Vínculo:** o XP que você ganha com um companheiro ativo sobe o vínculo dele (nível 1 com 40 XP, nível 10 com 2200).
   Cada nível paga cristais, e os níveis 3, 6 e 10 pagam 1 ficha. Ele comenta o que você faz num balão de fala e, de vez em
   quando, puxa conversa. Cada personagem tem o seu vínculo; ver na lista de troca.
+
+## Recompensa com base em pesquisa (Pavlov, autodeterminação, SHARP-G-R)
+
+- **Sinal sempre igual, na hora (condicionamento clássico):** toda quest concluída toca o mesmo som curto (o crítico, um
+  arpejo mais alto), junto do ganho na tela e do pulo do companheiro. Dá para desligar no Passe.
+- **Autonomia, competência e vínculo (teoria da autodeterminação):** bênção do dia que você escolhe (foco, sorte ou ouro),
+  progresso sempre visível (passe, vínculo, barra de XP) e o companheiro que reage a você.
+- **Fim do dia (segurança por desenho):** o SHARP-G-R lista "sem ponto final" e login repetido como fatores de risco. Por isso há
+  "Dia completo" ao resgatar as 3 missões e um teto de 30 invocações por dia (`INVOCACOES_POR_DIA`).

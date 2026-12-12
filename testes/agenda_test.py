@@ -2026,6 +2026,40 @@ class PasseMissoesESorte(unittest.TestCase):
         self.assertGreaterEqual(j["moedas"], 100)
 
 
+class BencaoSomELimite(unittest.TestCase):
+    def test_bencao_uma_por_dia(self):
+        loja = {}
+        self.assertTrue(a.escolher_bencao(loja, HOJE, "foco"))
+        self.assertFalse(a.escolher_bencao(loja, HOJE, "ouro"))  # já escolheu
+        self.assertEqual(a.bencao_do_dia(loja, HOJE), "foco")
+        self.assertIsNone(a.bencao_do_dia(loja, HOJE + timedelta(1)))
+        self.assertFalse(a.escolher_bencao(loja, HOJE + timedelta(1), "inexistente"))
+
+    def test_sorte_aumenta_o_critico(self):
+        n = 3000
+        base = sum(a.e_critico(f"q{i}", "2026-01-01") for i in range(n))
+        com = sum(a.e_critico(f"q{i}", "2026-01-01", a.CRITICO_COM_SORTE) for i in range(n))
+        self.assertGreater(com, base * 2)
+
+    def test_invocacoes_tem_teto_diario(self):
+        import random
+        x = a.nova_expedicao(HOJE)
+        loja = {"premios": [], "compras": []}
+        rng = random.Random(1)
+        for _ in range(a.INVOCACOES_POR_DIA // 10):
+            self.assertTrue(a.invocar(loja, x, 8, 10 ** 6, dez=True, sorte=rng, dia=HOJE))
+        self.assertIsNone(a.invocar(loja, x, 8, 10 ** 6, sorte=rng, dia=HOJE))  # teto do dia
+        a.dar(loja, "fichas", 1)
+        self.assertIsNone(a.invocar_ficha(loja, x, 8, rng, dia=HOJE))
+        self.assertTrue(a.invocar(loja, x, 8, 10 ** 6, sorte=rng, dia=HOJE + timedelta(1)))
+
+    def test_som_gera_arquivo_wav(self):
+        import wave
+        caminho = a.gerar_som(True)
+        with wave.open(caminho) as w:
+            self.assertGreater(w.getnframes(), 1000)
+
+
 class Companheiros(unittest.TestCase):
     def j(self, **kw):
         base = {"feitas": 0, "nivel": 1, "recorde": 0, "vitorias": 0}

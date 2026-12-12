@@ -1060,9 +1060,26 @@ ARRANCADA_MINUTOS, ARRANCADA_ELOS = 30, 2
 LIMITE_CONTATOS_COM_XP = 3  # contatos em Pessoas que rendem quest por dia (o resto só soma afeto)
 
 
-def e_critico(ident, dia):
+BENCAOES = {"foco": "Foco: +20% de XP hoje", "sorte": "Sorte: crítico 3 vezes mais provável hoje",
+            "ouro": "Ouro: +50% de moedas hoje"}
+CRITICO_COM_SORTE = 0.36
+
+
+def bencao_do_dia(loja, dia):
+    return (loja or {}).get("bencao", {}).get(dia if isinstance(dia, str) else dia.isoformat())
+
+
+def escolher_bencao(loja, dia, ident):
+    """Uma bênção por dia, escolhida por você de manhã; depois de escolhida, vale até a meia-noite."""
+    if ident not in BENCAOES or bencao_do_dia(loja, dia):
+        return False
+    loja.setdefault("bencao", {})[dia.isoformat()] = ident
+    return True
+
+
+def e_critico(ident, dia, chance=None):
     """Sorteio fixo por quest e dia: desfazer e concluir de novo não rola o dado outra vez."""
-    return random.Random(f"critico:{ident}:{dia}").random() < CRITICO_CHANCE
+    return random.Random(f"critico:{ident}:{dia}").random() < (CRITICO_CHANCE if chance is None else chance)
 
 
 def elos_do_combo(momentos, agora):
@@ -1092,10 +1109,13 @@ def bonus_de_conclusao(banco, e, dia, agora, xp, moedas):
         ARRANCADA["ate"] = None
     info["combo"] = multiplicador_do_combo(elos)
     criticos = sum(1 for r in linhas if r[1] > DIFICULDADES.get(r[2], DIFICULDADES["facil"])[2])
-    info["critico"] = criticos < CRITICOS_POR_DIA and e_critico(e["id"], dia)
+    bencao = bencao_do_dia(carregar_loja(), dia)
+    info["bencao"] = bencao
+    info["critico"] = criticos < CRITICOS_POR_DIA and e_critico(e["id"], dia, CRITICO_COM_SORTE if bencao == "sorte" else None)
     info["semana"] = bool(e.get("subeixo")) and e.get("subeixo") == skill_da_semana(agora.date())
     fator = info["combo"] * (2 if info["critico"] else 1) * (BONUS_DA_SEMANA if info["semana"] else 1)
-    return round(xp * fator), round(moedas * fator), info
+    return (round(xp * fator * (1.2 if bencao == "foco" else 1)), round(moedas * fator * (1.5 if bencao == "ouro" else 1)),
+            info)
 
 
 def inserir_no_historico(banco, e, dia, agora=None):
@@ -5237,6 +5257,8 @@ class Janela(Gtk.ApplicationWindow):
             deu_ficha = ficha_do_dia(loja_, date.today())
             salvar_loja(loja_)
             self.pet.falar(fala_do_pet("critico" if ganho["critico"] else "feito"))
+            if loja_.get("som", True):
+                tocar_som(ganho["critico"])
             if niveis:
                 n, tipo, qtd = niveis[-1]
                 self.pet.falar(f"Vínculo nível {n}! Ganhou {texto_da_recompensa(tipo, qtd)}.", 90)
@@ -6783,16 +6805,20 @@ class Ficha(Gtk.Window):
                 GLib.timeout_add(450, self.revelar)
 
         botoes = Gtk.Box(spacing=8)
+        restantes = INVOCACOES_POR_DIA - invocacoes_de_hoje(self.loja, hoje)
         um = botao_primario(f"Invocar ×1 · ◈ {CUSTO_DA_INVOCACAO}")
-        um.set_sensitive(j["moedas"] >= CUSTO_DA_INVOCACAO)
+        um.set_sensitive(j["moedas"] >= CUSTO_DA_INVOCACAO and restantes >= 1)
         um.connect("clicked", lambda *_: concluir(invocar(self.loja, x, tier, j["moedas"], destaque=destaque)))
-        dez = Gtk.Button(label=f"Invocar ×10 · ◈ {CUSTO_DE_DEZ} (verde ou melhor garantido)", sensitive=j["moedas"] >= CUSTO_DE_DEZ)
+        dez = Gtk.Button(label=f"Invocar ×10 · ◈ {CUSTO_DE_DEZ} (verde ou melhor garantido)", sensitive=j["moedas"] >= CUSTO_DE_DEZ and restantes >= 10)
         dez.connect("clicked", lambda *_: concluir(invocar(self.loja, x, tier, j["moedas"], dez=True, destaque=destaque)))
-        ficha = Gtk.Button(label=f"Usar ficha ({fichas})", sensitive=fichas >= 1)
+        ficha = Gtk.Button(label=f"Usar ficha ({fichas})", sensitive=fichas >= 1 and restantes >= 1)
         ficha.connect("clicked", lambda *_: concluir([r] if (r := girar_sorte(self.loja, x, tier, destaque=destaque)) else None))
         for b_ in (um, dez, ficha):
             botoes.pack_start(b_, False, False, 0)
         pagina.pack_start(botoes, False, False, 8)
+        pagina.pack_start(rotulo(f"Invocações de hoje: {INVOCACOES_POR_DIA - restantes} de {INVOCACOES_POR_DIA}. "
+                                 + ("A Gacha descansa até amanhã." if restantes < 1 else "O limite reinicia à meia-noite."),
+                                 "apagado"), False, False, 0)
         sem = self.loja.get("sorte", {}).get("sem_azul", 0)
         pagina.pack_start(rotulo(f"Garantia: azul ou melhor em até {max(1, GARANTIA_DE_AZUL - sem)} invocação(ões). "
                                  f"Invocações até agora: {self.loja.get('sorte', {}).get('giros', 0)}.", "apagado"),
@@ -8089,12 +8115,25 @@ def _com_extras(loja, x, tier_maximo, sorte, destaque, minimo=0):
     return saida
 
 
-def invocar_ficha(loja, x, tier_maximo, sorte=None, destaque=()):
+INVOCACOES_POR_DIA = 30  # o dia tem um fim: depois disso a Gacha descansa até amanhã
+
+
+def invocacoes_de_hoje(loja, dia):
+    return loja.get("invocacoes", {}).get(dia.isoformat(), 0)
+
+
+def _contar_invocacoes(loja, dia, n):
+    loja.setdefault("invocacoes", {})[dia.isoformat()] = invocacoes_de_hoje(loja, dia) + n
+
+
+def invocar_ficha(loja, x, tier_maximo, sorte=None, destaque=(), dia=None):
     """Gasta 1 ficha numa invocação (com a chance de extras). None se não houver ficha."""
     extras = extras_da(loja)
-    if extras["fichas"] < 1:
+    dia = dia or date.today()
+    if extras["fichas"] < 1 or invocacoes_de_hoje(loja, dia) >= INVOCACOES_POR_DIA:
         return None
     extras["fichas"] -= 1
+    _contar_invocacoes(loja, dia, 1)
     return _com_extras(loja, x, tier_maximo, sorte or random.SystemRandom(), destaque)
 
 
@@ -8107,12 +8146,14 @@ def girar_sorte(loja, x, tier_maximo, sorte=None, destaque=()):
     return _premiar(loja, x, tier_maximo, sorte or random.SystemRandom(), destaque=destaque)
 
 
-def invocar(loja, x, tier_maximo, moedas, dez=False, sorte=None, destaque=()):
+def invocar(loja, x, tier_maximo, moedas, dez=False, sorte=None, destaque=(), dia=None):
     """Paga em moedas (o saldo é `moedas`) e devolve a lista de peças: 1 invocação, ou 10 com a última no mínimo verde.
     None se o saldo não chega."""
     custo = CUSTO_DE_DEZ if dez else CUSTO_DA_INVOCACAO
-    if moedas < custo:
+    dia = dia or date.today()
+    if moedas < custo or invocacoes_de_hoje(loja, dia) + (10 if dez else 1) > INVOCACOES_POR_DIA:
         return None
+    _contar_invocacoes(loja, dia, 10 if dez else 1)
     sorte = sorte or random.SystemRandom()
     extras = extras_da(loja)
     extras["moedas"] -= custo
@@ -8262,6 +8303,43 @@ def fala_do_pet(tipo, sorte=None):
 
 
 CONTORNO = (0.20, 0.13, 0.12)
+
+CAMINHO_DO_SOM = os.path.expanduser("~/.cache/agenda")
+
+
+def gerar_som(critico=False):
+    """Um som curto e sempre igual (o sinal que se associa à recompensa); o crítico sobe uma oitava com um arpejo a mais."""
+    import wave
+    import struct
+    os.makedirs(CAMINHO_DO_SOM, exist_ok=True)
+    caminho = os.path.join(CAMINHO_DO_SOM, "critico.wav" if critico else "feito.wav")
+    notas = [(659.3, 0.07), (783.99, 0.07), (1046.5, 0.16)] if not critico else [
+        (783.99, 0.06), (987.77, 0.06), (1174.7, 0.06), (1568.0, 0.22)]
+    taxa, amostras = 22050, []
+    for freq, duracao in notas:
+        total = int(taxa * duracao)
+        for k in range(total):
+            envelope = min(1, k / 80) * (1 - k / total) ** 1.5
+            amostras.append(int(9000 * envelope * math.sin(2 * math.pi * freq * k / taxa)))
+    with wave.open(caminho, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(taxa)
+        w.writeframes(b"".join(struct.pack("<h", a) for a in amostras))
+    return caminho
+
+
+def tocar_som(critico=False):
+    """Toca na hora da conclusão. Sem player instalado, fica em silêncio."""
+    try:
+        caminho = gerar_som(critico)
+        for player in ("pw-play", "paplay"):
+            if shutil.which(player):
+                subprocess.Popen([player, caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return True
+    except OSError:
+        pass
+    return False
 
 
 def _sigilo(cr, elemento, r, cor, t):
@@ -8846,6 +8924,16 @@ class JanelaAvulsa(Ficha):
         dir_ = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         saldo = rotulo(f"Fichas: {extras['fichas']}  ·  cristais: {j['cristais']}  ·  moedas: {j['moedas']}", "hora")
         dir_.pack_start(saldo, False, False, 0)
+        escolhida_ = bencao_do_dia(loja, hoje)
+        bencao = self.coluna("Bênção do dia (escolha uma, vale até a meia-noite)")
+        for ident_, texto_ in BENCAOES.items():
+            botao_ = Gtk.Button(label=texto_ + ("  (ativa)" if escolhida_ == ident_ else ""), sensitive=not escolhida_)
+            botao_.connect("clicked", lambda _, i=ident_: (escolher_bencao(loja, hoje, i), guardar_e_redesenhar()))
+            bencao.pack_start(botao_, False, False, 0)
+        som = Gtk.CheckButton(label="Tocar um som curto ao concluir uma quest", active=loja.get("som", True))
+        som.connect("toggled", lambda b: (loja.__setitem__("som", b.get_active()), salvar_loja(loja)))
+        bencao.pack_start(som, False, False, 4)
+        dir_.pack_start(bencao, False, False, 0)
         skill = skill_da_semana(hoje)
         dir_.pack_start(rotulo(f"Skill da semana: {SUBEIXOS[skill]} (+{round((BONUS_DA_SEMANA - 1) * 100)}% de XP)", "apagado"),
                         False, False, 0)
@@ -8866,6 +8954,9 @@ class JanelaAvulsa(Ficha):
                 linha_.pack_end(botao, False, False, 0)
             missoes.pack_start(linha_, False, False, 0)
         dir_.pack_start(missoes, False, False, 0)
+        if len(loja.get("missoes", {}).get(hoje.isoformat(), [])) >= MISSOES_POR_DIA:
+            dir_.pack_start(rotulo("Dia completo. Pode parar: o que sobrou fica para amanhã e a Gacha espera.", "hora",
+                                   wrap=True, max_width_chars=48), False, False, 0)
 
         gacha = self.coluna("Fichas")
         gacha.pack_start(rotulo("Fichas vêm do passe, das missões e da primeira quest do dia. Gaste na Gacha (Loja).",
