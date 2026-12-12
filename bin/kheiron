@@ -5975,7 +5975,7 @@ class Janela(Gtk.ApplicationWindow):
         self.foco_fim = self.foco_tique = None
         self.rival = Fila("", "hora", wrap=True, max_width_chars=30)
         self.barra_vida = Gtk.ProgressBar(valign=Gtk.Align.CENTER)  # a vida da expedição, só a barra, curta
-        self.barra_vida.set_size_request(150, -1)
+        self.barra_vida.set_size_request(90, -1)
         self.barra_vida.get_style_context().add_class("vida")
         self.vida = Gtk.Box(spacing=6)
         self.vida.pack_start(imagem_do_icone("coracao", 16, "vermelho"), False, False, 0)
@@ -5992,20 +5992,20 @@ class Janela(Gtk.ApplicationWindow):
             if aba == "passe":
                 self.botao_passe = botao
             janelas.pack_start(botao, True, True, 0)
-        linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição fica ao lado do nível
+        linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição e a vida (coração e barra) ficam ao lado do nível
         linha_nivel.pack_start(self.nivel, True, True, 0)
         linha_nivel.pack_end(self.andar, False, False, 0)
+        linha_nivel.pack_end(self.vida, False, False, 0)  # à esquerda do "andar 0/5"
         linha_ganhos = Gtk.Box(spacing=8)
         linha_ganhos.pack_start(self.sequencia, False, False, 0)
         linha_ganhos.pack_start(self.ganho, True, True, 0)
         linha_ganhos.pack_end(self.streak, False, False, 0)
-        linha_vida = Gtk.Box(spacing=12)  # vida da expedição e o chefe da vez, na mesma linha
-        linha_vida.pack_start(self.vida, False, False, 0)
+        linha_vida = self.linha_vida = Gtk.Box(spacing=12)  # o chefe da vez (some quando não há nada a dizer)
         linha_vida.pack_start(self.rival, True, True, 0)
         self.nivel.get_style_context().add_class("hora")
         self.pet = PetDeMesa(self.abrir_pets)
         self.pet.set_tooltip_text("Seu companheiro. Clique para trocar.")
-        for peca in (linha_nivel, linha_vida, self.barra_xp, linha_ganhos, self.pet, janelas):
+        for peca in (linha_nivel, linha_vida, self.barra_xp, linha_ganhos, janelas):
             placar.pack_start(peca, False, False, 5)
 
         legenda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)  # glossário + instruções, acima do campo de entrada
@@ -6104,8 +6104,9 @@ class Janela(Gtk.ApplicationWindow):
         rola = self.rolagem(self.futuros)
         rola.set_size_request(-1, 130)
         abaixo.pack_start(rola, True, True, 6)
+        abaixo.pack_end(self.pet, False, False, 0)  # o companheiro mora no canto de baixo da coluna do calendário
         # os painéis trocam de lado: os próximos dias descem para a coluna do calendário e a ficha do personagem
-        # (nível, moedas, expedição e os botões das janelas) vai para o canto de baixo da coluna da direita
+        # (nível, vida, moedas, expedição e os botões das janelas) vai para o canto de baixo da coluna da direita
         direita.remove(abaixo)
         esquerda.pack_start(abaixo, True, True, 0)
         esquerda.reorder_child(abaixo, 1)  # logo abaixo do calendário
@@ -6315,7 +6316,9 @@ class Janela(Gtk.ApplicationWindow):
         self.barra_vida.set_fraction(max(0.0, min(1.0, x["hp"] / vida_maxima(x))))
         self.vida.set_tooltip_text(f"Vida da expedição: {x['hp']}/{vida_maxima(x)}")
         self.andar.set_text(f"andar {x['andar']}/{(x['andar'] // ANDARES_POR_CHEFE + 1) * ANDARES_POR_CHEFE}")
-        self.rival.set_text(f"{chefe}{bau}".strip(" ·"))
+        texto_do_rival = f"{chefe}{bau}".strip(" ·")
+        self.rival.set_text(texto_do_rival)
+        self.linha_vida.set_visible(bool(texto_do_rival))
         nome, efeito = SALAS[porta_do_dia(date.today())]
         quem = f"\n{r['nome']}, fraco contra {SUBEIXOS[r['skill']]}" if r else ""
         self.rival.set_tooltip_text(f"Porta de hoje: {nome}. {efeito}{quem}\nCtrl+E expedição e chefe")
