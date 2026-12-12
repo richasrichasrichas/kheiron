@@ -873,6 +873,7 @@ SUPRIMENTOS = {
     "chave": ("item-chave", "Chave mestra", "Abre um baú agora.", 90),
     "antidoto": ("item-antidoto", "Antídoto", "Tira uma maldição.", 45),
     "pedra": ("item-pedra", "Pedra de amolar", "Golpes no chefe em dobro hoje.", 55)}
+PROXIMOS_DIAS = 7  # quantos dias o painel "Próximos" olha à frente
 REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
@@ -4783,7 +4784,14 @@ class Janela(Gtk.ApplicationWindow):
         self.futuros.connect("row-activated", lambda _, r: self.ir(r.dia))
         rola = self.rolagem(self.futuros)
         rola.set_size_request(-1, 130)
-        abaixo.pack_start(rola, False, False, 6)
+        abaixo.pack_start(rola, True, True, 6)
+        # os painéis trocam de lado: os próximos dias descem para a coluna do calendário e a ficha do personagem
+        # (nível, moedas, expedição e os botões das janelas) vai para o canto de baixo da coluna da direita
+        direita.remove(abaixo)
+        esquerda.pack_start(abaixo, True, True, 0)
+        esquerda.reorder_child(abaixo, 1)  # logo abaixo do calendário, antes da legenda
+        esquerda.remove(placar)
+        direita.pack_start(placar, False, False, 0)
 
         self.connect("key-press-event", self.tecla)
         self.ir(date.today())
@@ -4961,13 +4969,13 @@ class Janela(Gtk.ApplicationWindow):
         atrasadas = pendentes(self.eventos, date.today())
         for d, e in atrasadas:
             self.futuros.add(linha(e, d, curta(d)))
-        for n in range(1, 15):
+        for n in range(1, PROXIMOS_DIAS + 1):
             d = date.today() + timedelta(days=n)
             for e in do_dia(self.todos(), d):
                 if not estado(e, d) and not e_rotina(e):  # a rotina já aparece no dia; aqui só o que foge dela
                     self.futuros.add(linha(e, d, curta(d)))
-        self.nome_abaixo.set_text(f"{len(atrasadas)} pendente(s) e próximos 14 dias" if atrasadas
-                                  else "Próximos 14 dias")
+        self.nome_abaixo.set_text(f"{len(atrasadas)} pendente(s) e próximos {PROXIMOS_DIAS} dias" if atrasadas
+                                  else f"Próximos {PROXIMOS_DIAS} dias")
         self.trazer.set_visible(bool(atrasadas))
         j = jogo(self.eventos, date.today(), carregar_loja())
         self.nivel.set_text(f"Nível {j['nivel']} · {com_titulo(j)}")
