@@ -1,10 +1,10 @@
 # Kheiron
 
-*Quíron, o centauro que treinava heróis.*
+Agenda de tarefas com jogo para Linux (GTK 3), que também acompanha sono, treino, dieta e medidas do corpo. Tem 32 skills, 100
+conquistas e 880 exercícios na base. Os dados ficam no seu computador, em arquivos locais.
 
-Kheiron é a minha agenda. Começou como uma lista de tarefas e foi virando o lugar onde eu cuido do que importa:
-estudar, dormir, treinar, comer, ver as pessoas de quem gosto. Tudo roda numa janela só, no mesmo tom sépia do resto do meu
-desktop, e nada sai do meu computador.
+O nome vem de Quíron (Kheiron, em grego), o centauro que treinava heróis. Começou como lista de tarefas e virou o lugar onde eu
+cuido do que importa: estudar, dormir, treinar, comer e ver as pessoas de quem gosto, tudo numa janela só, em sépia.
 
 Lista de tarefas pura nunca funcionou comigo. O que funciona é ver a coisa andar. Por isso cada tarefa
 concluída rende XP, sobe uma skill, enche uma barra, às vezes dá um golpe crítico. É um jogo, mas o jogo só premia o que eu
@@ -74,7 +74,7 @@ python3 testes/agenda_test.py
 `icones/gerar.py` desenha todos os ícones em SVG, e `dados/` guarda a tabela TACO e a base de exercícios (Free Exercise DB,
 domínio público).
 
-## Uma nota honesta sobre o vício
+## Vício e travas de segurança
 
 Eu quis que o jogo fosse tão envolvente quanto um jogo de verdade. Também li os estudos sobre isso: pessoas com TDAH têm mais
 risco de uso problemático de jogos. Então as travas existem. Não há rankings contra outras pessoas, nem "quase ganhou" fabricado,
