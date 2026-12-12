@@ -886,6 +886,7 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 .titulo { font-size: 20px; font-weight: 700; color: #f5ecd9; }
 .apagado { color: #a8987a; }
 .hora { color: #e6c88a; font-weight: 600; }
+.streak { font-size: 22px; font-weight: 800; color: #f2c46a; }
 .coracoes { color: #e0707e; font-size: 17px; }
 button.nome { background: transparent; border-color: transparent; padding: 0 4px; min-height: 0; }
 button.nome label { font-size: 20px; font-weight: 700; color: #f5ecd9; }
@@ -4693,15 +4694,18 @@ class Janela(Gtk.ApplicationWindow):
         placa.pack_start(fileira, False, False, 6)
 
         placar = self.placa(esquerda)
-        self.nivel = rotulo("", "hora", wrap=True, max_width_chars=28)
+        self.nivel = rotulo("", "hora", wrap=True, max_width_chars=44)
+        self.andar = rotulo("", "apagado")
         self.barra_xp = Gtk.ProgressBar()
-        self.sequencia = Fila("", "apagado")
+        self.sequencia = Fila("", "apagado")  # moedas e cristais
+        self.streak = Fila("", "streak", tamanho=24)  # dias seguidos, em destaque
         self.rival = Fila("", "hora", wrap=True, max_width_chars=30)
-        self.barra_vida = Gtk.ProgressBar(valign=Gtk.Align.CENTER, hexpand=True)  # a vida da expedição, só a barra
+        self.barra_vida = Gtk.ProgressBar(valign=Gtk.Align.CENTER)  # a vida da expedição, só a barra, curta
+        self.barra_vida.set_size_request(150, -1)
         self.barra_vida.get_style_context().add_class("vida")
         self.vida = Gtk.Box(spacing=6)
         self.vida.pack_start(imagem_do_icone("coracao", 16, "vermelho"), False, False, 0)
-        self.vida.pack_start(self.barra_vida, True, True, 0)
+        self.vida.pack_start(self.barra_vida, False, False, 0)
         janelas = Gtk.Box(spacing=4)
         janelas.get_style_context().add_class("assuntos")
         for nome, aba, dica in (("Ficha", "personagem", "Ficha, skills e equipamento (Ctrl+F)"),
@@ -4711,7 +4715,13 @@ class Janela(Gtk.ApplicationWindow):
             botao = botao_de_icone({"personagem": "ficha"}.get(aba, aba), dica, nome)
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             janelas.pack_start(botao, True, True, 0)
-        for peca in (self.nivel, self.barra_xp, self.sequencia, self.vida, self.rival, janelas):
+        linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição fica ao lado do nível
+        linha_nivel.pack_start(self.nivel, True, True, 0)
+        linha_nivel.pack_end(self.andar, False, False, 0)
+        linha_ganhos = Gtk.Box(spacing=8)
+        linha_ganhos.pack_start(self.sequencia, True, True, 0)
+        linha_ganhos.pack_end(self.streak, False, False, 0)
+        for peca in (linha_nivel, self.vida, self.barra_xp, linha_ganhos, self.rival, janelas):
             placar.pack_start(peca, False, False, 3)
 
         legenda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)  # glossário + instruções, acima do campo de entrada
@@ -4988,8 +4998,10 @@ class Janela(Gtk.ApplicationWindow):
         self.nivel.set_text(f"Nível {j['nivel']} · {com_titulo(j)}")
         self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
-        self.sequencia.set_text(f"{{moeda}} {j['moedas']} · {{cristal}} {j['cristais']} · total {j['total']} · sequência {j['sequencia']}")
-        self.sequencia.set_tooltip_text("moedas (jogo) · cristais (recompensas) · soma dos níveis · dias seguidos")
+        self.sequencia.set_text(f"{{moeda}} {j['moedas']} · {{cristal}} {j['cristais']}")
+        self.sequencia.set_tooltip_text("moedas (jogo) · cristais (recompensas)")
+        self.streak.set_text(f"{{chama}} {j['sequencia']}")
+        self.streak.set_tooltip_text(f"Dias seguidos com quest: {j['sequencia']} (recorde {j['recorde']})")
         x, r = carregar_expedicao(date.today()), j["chefe"]
         if not r:
             chefe = f"chefe no {(x['andar'] // ANDARES_POR_CHEFE + 1) * ANDARES_POR_CHEFE}"
@@ -4998,10 +5010,12 @@ class Janela(Gtk.ApplicationWindow):
         bau = " · baú!" if ofertas(x) else ""
         self.barra_vida.set_fraction(max(0.0, min(1.0, x["hp"] / vida_maxima(x))))
         self.vida.set_tooltip_text(f"Vida da expedição: {x['hp']}/{vida_maxima(x)}")
-        self.rival.set_text(f"andar {x['andar']} · {chefe}{bau}")
+        self.andar.set_text(f"andar {x['andar']}")
+        self.rival.set_text(f"{chefe}{bau}")
         nome, efeito = SALAS[porta_do_dia(date.today())]
         quem = f"\n{r['nome']}, fraco contra {SUBEIXOS[r['skill']]}" if r else ""
         self.rival.set_tooltip_text(f"Porta de hoje: {nome}. {efeito}{quem}\nCtrl+E expedição e chefe")
+        self.andar.set_tooltip_text(self.rival.get_tooltip_text())
         self.lista.show_all()
         self.futuros.show_all()
         self.marcar()
