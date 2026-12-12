@@ -6699,7 +6699,10 @@ class Janela(Gtk.ApplicationWindow):
 
     def abrir_pets(self, pet):
         j = getattr(self, "ultimo_j", None) or jogo(self.eventos, date.today(), carregar_loja())
-        pop = Gtk.Popover(relative_to=pet)
+        pop = Gtk.Popover(relative_to=pet, position=Gtk.PositionType.TOP)
+        corpo = Gdk.Rectangle()  # a seta aponta para o desenho do bichinho, onde ele está agora, e não para o meio da faixa
+        corpo.x, corpo.y, corpo.width, corpo.height = max(int(pet.x) - 26, 0), pet.ALTURA - 62, 52, 56
+        pop.set_pointing_to(corpo)
         caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=10)
         caixa.pack_start(rotulo("Companheiros", "hora"), False, False, 2)
         liberados = pets_liberados(j)
