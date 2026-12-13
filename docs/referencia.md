@@ -349,6 +349,8 @@ O botão de engrenagem (Ctrl+,) agora tem três abas.
   sem reiniciar. Os temas trocam o matiz das cores da família sépia e mantêm o brilho de cada uma, então o contraste se preserva;
   raridades, vida e erro não mudam de cor. Os desenhos feitos à mão (radar, mapa, companheiro) continuam sépia.
 - **Ajuda:** as regras do jogo e os atalhos, como antes.
+- **Registro:** caderno de impressões sobre o app e melhorias que você quer fazer nele. Escolha o tipo, escreva e marque como feito
+  depois; as abertas ficam em cima. Fica em `~/.local/share/kheiron/registro.json`.
 
 Fica em `~/.local/share/kheiron/config.json`. O tema Sépia com tudo no padrão gera exatamente o CSS original.
 
