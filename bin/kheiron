@@ -79,6 +79,7 @@ import math
 import os
 import random
 import re
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -1036,6 +1037,7 @@ button.casa.vazio { border-color: rgba(245,236,217,0.09); background-color: rgba
 # matiz (o brilho de cada cor se mantém, então o contraste também); as cores com significado (raridades, vida, erro) não mudam.
 # ------------------------------------------------------------------------------------------------------------------
 CONFIG = os.path.expanduser("~/.local/share/kheiron/config.json")
+PROGRAMAS = os.path.expanduser("~/.local/share/kheiron/programas.json")  # [{nome, comando}] atalhos para abrir outros programas
 REGISTRO = os.path.expanduser("~/.local/share/kheiron/registro.json")  # [{id, tipo, texto, dia, feito}] impressões e melhorias do app
 CONFIG_PADRAO = {"tema": "sepia", "acento": "tema", "transparencia": 90, "texto": 100, "fonte": "Inter", "densidade": "confortavel",
                  "pet": True, "meta_agua": 8, "debug": False,
@@ -5908,6 +5910,65 @@ def ciclo_de_estudo(historico, estudo, estado_do_ciclo, hoje):
             "proxima": proxima}
 
 
+SUGESTOES_DE_PROGRAMA = (("Anki", "anki"), ("Obsidian", "obsidian"), ("Zotero", "zotero"), ("Okular", "okular"),
+                         ("LibreOffice", "libreoffice"), ("Calibre", "calibre"), ("Firefox", "firefox"), ("VS Code", "code"),
+                         ("Terminal", "kitty"), ("Spotify", "spotify"))
+
+
+def chave_de_nome(nome):
+    return sem_acento(" ".join(str(nome).split())).lower()
+
+
+def normalizar_programas(programas):
+    """Os atalhos como o arquivo guarda: nome e comando sem espaços sobrando, nome sem repetir (ignora caixa e acento)."""
+    saida, vistos = [], set()
+    for p in programas if isinstance(programas, list) else []:
+        if not isinstance(p, dict):
+            continue
+        nome, comando = " ".join(str(p.get("nome", "")).split()), str(p.get("comando", "")).strip()
+        if not nome or not comando or chave_de_nome(nome) in vistos:
+            continue
+        vistos.add(chave_de_nome(nome))
+        saida.append({"nome": nome, "comando": comando})
+    return saida
+
+
+def carregar_programas():
+    return normalizar_programas(ler_json(PROGRAMAS, []))
+
+
+def gravar_programas(programas):
+    programas = normalizar_programas(programas)
+    gravar_json(PROGRAMAS, programas)
+    return programas
+
+
+def programa_da_frente(frente, programas):
+    """O atalho ligado a uma frente do ciclo (guardado pelo nome); None se não há ou foi apagado."""
+    alvo = chave_de_nome(frente.get("programa", ""))
+    return next((p for p in programas if alvo and chave_de_nome(p["nome"]) == alvo), None)
+
+
+def abrir_programa(programa, iniciar=None):
+    """Abre o programa sem prender o Kheiron: processo separado, sem terminal e sem herdar a saída.
+    Endereço (http, https, file) vai para o xdg-open. Devolve None se deu certo ou a mensagem do erro."""
+    iniciar = iniciar or subprocess.Popen
+    comando = programa["comando"].strip()
+    try:
+        partes = ["xdg-open", comando] if re.match(r"^(https?|file)://", comando) else shlex.split(comando)
+    except ValueError as erro:
+        return f"Comando inválido: {erro}"
+    if not partes:
+        return "Comando vazio."
+    if iniciar is subprocess.Popen and not shutil.which(partes[0]):
+        return f"Não encontrei “{partes[0]}” no PATH."
+    try:
+        iniciar(partes, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as erro:
+        return f"Não consegui abrir: {erro}"
+    return None
+
+
 def normalizar_frentes(frentes):
     """As frentes do ciclo como o arquivo guarda: nome sem espaços sobrando e sem repetir (ignora caixa e acento),
     blocos de 1 a 99 e `ativa` booleano. Frente sem nome some."""
@@ -5924,7 +5985,11 @@ def normalizar_frentes(frentes):
             blocos = int(max(1, min(99, round(float(f.get("blocos", 1))))))
         except (TypeError, ValueError):
             blocos = 1
-        saida.append({"nome": nome, "blocos": blocos, "ativa": bool(f.get("ativa", True))})
+        item = {"nome": nome, "blocos": blocos, "ativa": bool(f.get("ativa", True))}
+        programa = " ".join(str(f.get("programa", "")).split())
+        if programa:
+            item["programa"] = programa  # nome de um atalho de Programas, para abrir direto do ciclo
+        saida.append(item)
     return saida
 
 
@@ -6500,6 +6565,10 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         ciclo.connect("clicked", lambda *_: self.abrir_ciclo())
         cabeca.pack_end(ciclo, False, False, 0)
         self.balao_ciclo = Gtk.Popover(relative_to=ciclo, position=Gtk.PositionType.BOTTOM)
+        programas = botao_de_icone("programas", "Programas: abrir o Anki e outros atalhos seus", "Programas")
+        programas.connect("clicked", lambda *_: self.abrir_programas())
+        cabeca.pack_end(programas, False, False, 0)
+        self.balao_programas = Gtk.Popover(relative_to=programas, position=Gtk.PositionType.BOTTOM)
         do_dia_placa.pack_start(cabeca, False, False, 0)
         self.lista = Gtk.ListBox(activate_on_single_click=False)
         self.lista.connect("row-activated", lambda _, r: self.mudar(r.evento, "feito"))
@@ -7038,16 +7107,46 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         caixa.show_all()
         self.balao.popup()
 
+    def abrir_programa_com_recado(self, programa):
+        erro = abrir_programa(programa)
+        self.recado(erro or f"Abrindo {programa['nome']}…")
+
+    def abrir_programas(self):
+        for filho in self.balao_programas.get_children():
+            self.balao_programas.remove(filho)
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=10, width_request=240)
+        lista = carregar_programas()
+        if not lista:
+            caixa.pack_start(rotulo("Nenhum programa ligado ainda.", "apagado"), False, False, 0)
+        for p in lista:
+            botao = Gtk.Button(label=p["nome"], relief=Gtk.ReliefStyle.NONE, halign=Gtk.Align.FILL, tooltip_text=p["comando"])
+            botao.get_child().set_xalign(0)
+            botao.connect("clicked", lambda _, p=p: (self.balao_programas.popdown(), self.abrir_programa_com_recado(p)))
+            caixa.pack_start(botao, False, False, 0)
+        ajustar = Gtk.Button(label="Ligar ou editar programas…", relief=Gtk.ReliefStyle.NONE)
+        ajustar.get_child().set_xalign(0)
+        ajustar.connect("clicked", lambda *_: (self.balao_programas.popdown(), self.abrir_ficha("configuracoes")))
+        caixa.pack_start(ajustar, False, False, 4)
+        self.balao_programas.add(caixa)
+        caixa.show_all()
+        self.balao_programas.popup()
+
     def abrir_ciclo(self):
         for filho in self.balao_ciclo.get_children():
             self.balao_ciclo.remove(filho)
         c = ciclo_de_estudo(carregar_historico(), carregar_estudo(), ler_json(CICLO, {}), date.today())
         caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=320)
+        frentes_ = {f["nome"]: f for f in normalizar_frentes(carregar_estudo()["ciclo"])}
         caixa.pack_start(rotulo(f"Ciclo {c['numero']} · desde {c['inicio'][8:10]}/{c['inicio'][5:7]}", "apagado"), False, False, 0)
         for f in c["frentes"]:
             linha_ = Gtk.Box(spacing=8)
             linha_.pack_start(rotulo(f["nome"] + (" ◀" if f["nome"] == c["proxima"] else ""), "hora"), True, True, 0)
             linha_.pack_end(rotulo(f"{min(f['feitos'], f['meta'])}/{f['meta']}", "apagado"), False, False, 0)
+            programa_ = programa_da_frente(frentes_[f["nome"]], carregar_programas())
+            if programa_:
+                abrir = Gtk.Button(label=f"Abrir {programa_['nome']}", relief=Gtk.ReliefStyle.NONE)
+                abrir.connect("clicked", lambda _, p=programa_: self.abrir_programa_com_recado(p))
+                linha_.pack_end(abrir, False, False, 0)
             caixa.pack_start(linha_, False, False, 0)
             caixa.pack_start(Gtk.ProgressBar(fraction=min(1, f["feitos"] / f["meta"])), False, False, 0)
         caixa.pack_start(rotulo("Completo: o próximo ciclo começa amanhã." if c["completo"] else
@@ -11478,6 +11577,92 @@ class JanelaAvulsa(Ficha):
             recado_.set_text(f"{nome}: {type(erro).__name__}: {erro}")
             traceback.print_exc()
 
+    def pagina_programas(self):
+        """Programas: atalhos para abrir o Anki e outros aplicativos (ou endereços) direto do Kheiron. Salva a cada mudança."""
+        programas = carregar_programas()
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
+        caixa.pack_start(rotulo("Cada atalho é um nome e um comando (ex.: anki, ou firefox https://exemplo.com). Um endereço "
+                                "http, https ou file abre no programa padrão. Os atalhos aparecem no botão Programas da tela "
+                                "inicial e podem ser ligados a uma frente na aba Estudo.", "apagado", wrap=True, max_width_chars=70),
+                        False, False, 0)
+        lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        caixa.pack_start(lista, False, False, 0)
+        sugeridos = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5, column_spacing=6, row_spacing=6)
+        recado_ = rotulo("", "apagado", wrap=True, max_width_chars=70)
+
+        def guardar():
+            programas[:] = gravar_programas(programas)
+
+        def desenhar():
+            for filho in lista.get_children():
+                lista.remove(filho)
+            if not programas:
+                lista.pack_start(self.dona.vazio("Nenhum atalho ainda."), False, False, 0)
+            for n, p in enumerate(programas):
+                linha_ = Gtk.Box(spacing=6)
+                nome = Gtk.Entry(text=p["nome"], width_chars=14)
+                comando = Gtk.Entry(text=p["comando"], hexpand=True)
+
+                def mudar(_w, n=n, nome=nome, comando=comando):
+                    programas[n] = {"nome": nome.get_text(), "comando": comando.get_text()}
+                    guardar()
+
+                for campo in (nome, comando):
+                    campo.connect("activate", lambda *_: desenhar())
+                    campo.connect("focus-out-event", lambda w, _e, m=mudar: (m(w), False)[1])
+                testar = Gtk.Button(label="Abrir")
+                testar.connect("clicked", lambda _b, p=p: recado_.set_text(abrir_programa(p) or f"{p['nome']}: aberto."))
+                tirar = Gtk.Button(label="×", relief=Gtk.ReliefStyle.NONE, tooltip_text="Apagar o atalho")
+                tirar.connect("clicked", lambda _b, n=n: (programas.pop(n), guardar(), desenhar(), sugerir()))
+                linha_.pack_start(nome, False, False, 0)
+                linha_.pack_start(comando, True, True, 0)
+                linha_.pack_start(testar, False, False, 0)
+                linha_.pack_start(tirar, False, False, 0)
+                lista.pack_start(linha_, False, False, 0)
+            lista.show_all()
+
+        def juntar(nome, comando):
+            antes = len(programas)
+            programas.append({"nome": nome, "comando": comando})
+            guardar()
+            recado_.set_text("" if len(programas) > antes else "Nome ou comando vazio, ou nome já usado.")
+            desenhar()
+            sugerir()
+
+        def sugerir():
+            for filho in sugeridos.get_children():
+                sugeridos.remove(filho)
+            usados = {chave_de_nome(p["nome"]) for p in programas}
+            for nome, comando in SUGESTOES_DE_PROGRAMA:
+                if shutil.which(comando) and chave_de_nome(nome) not in usados:
+                    b = Gtk.Button(label=f"+ {nome}", tooltip_text=f"Instalado: {comando}")
+                    b.connect("clicked", lambda _b, n=nome, c=comando: juntar(n, c))
+                    sugeridos.add(b)
+            sugeridos.show_all()
+
+        novo = Gtk.Box(spacing=6)
+        campo_nome = Gtk.Entry(placeholder_text="Nome (ex.: Anki)", width_chars=14)
+        campo_comando = Gtk.Entry(placeholder_text="Comando ou endereço (ex.: anki)", hexpand=True)
+        mais = Gtk.Button(label="Adicionar")
+
+        def adicionar(*_):
+            juntar(campo_nome.get_text(), campo_comando.get_text())
+            if recado_.get_text() == "":
+                campo_nome.set_text("")
+                campo_comando.set_text("")
+
+        campo_comando.connect("activate", adicionar)
+        mais.connect("clicked", adicionar)
+        for w, expandir in ((campo_nome, False), (campo_comando, True), (mais, False)):
+            novo.pack_start(w, expandir, expandir, 0)
+        caixa.pack_start(novo, False, False, 0)
+        caixa.pack_start(rotulo("Programas encontrados neste computador", "hora"), False, False, 0)
+        caixa.pack_start(sugeridos, False, False, 0)
+        caixa.pack_start(recado_, False, False, 0)
+        desenhar()
+        sugerir()
+        return self.dona.rolagem(caixa)
+
     def pagina_estudo(self):
         """Estudo: as frentes do ciclo (nome, blocos, pausa, ordem) e o recomeço da contagem. Salva a cada mudança."""
         frentes = normalizar_frentes(carregar_estudo()["ciclo"])
@@ -11508,13 +11693,20 @@ class JanelaAvulsa(Ficha):
                 blocos = Gtk.SpinButton.new_with_range(1, 99, 1)
                 blocos.set_value(f["blocos"])
                 blocos.set_tooltip_text("Blocos por ciclo")
+                programa = Gtk.ComboBoxText(tooltip_text="Programa para abrir direto do ciclo (cadastre na aba Programas)")
+                programa.append("", "sem programa")
+                for pr in carregar_programas():
+                    programa.append(pr["nome"], pr["nome"])
+                programa.set_active_id(f.get("programa", "") if programa_da_frente(f, carregar_programas()) else "")
 
-                def mudar(_w, n=n, ativa=ativa, nome=nome, blocos=blocos):
-                    frentes[n] = {"nome": nome.get_text(), "blocos": blocos.get_value_as_int(), "ativa": ativa.get_active()}
+                def mudar(_w, n=n, ativa=ativa, nome=nome, blocos=blocos, programa=programa):
+                    frentes[n] = {"nome": nome.get_text(), "blocos": blocos.get_value_as_int(), "ativa": ativa.get_active(),
+                                  "programa": programa.get_active_id() or ""}
                     guardar()
 
                 ativa.connect("toggled", mudar)
                 blocos.connect("value-changed", mudar)
+                programa.connect("changed", mudar)
                 nome.connect("activate", lambda *_: desenhar())
                 nome.connect("focus-out-event", lambda w, _e, m=mudar: (m(w), False)[1])
                 acima = Gtk.Button(label="▲", relief=Gtk.ReliefStyle.NONE, sensitive=n > 0)
@@ -11529,7 +11721,7 @@ class JanelaAvulsa(Ficha):
                 acima.connect("clicked", lambda b, n=n: mover(b, n, -1))
                 abaixo.connect("clicked", lambda b, n=n: mover(b, n, 1))
                 tirar.connect("clicked", lambda _b, n=n: (frentes.pop(n), guardar(), desenhar()))
-                for w in (ativa, nome, rotulo("blocos", "apagado"), blocos, acima, abaixo, tirar):
+                for w in (ativa, nome, rotulo("blocos", "apagado"), blocos, programa, acima, abaixo, tirar):
                     linha_.pack_start(w, w is nome, w is nome, 0)
                 lista.pack_start(linha_, False, False, 0)
             lista.show_all()
@@ -11639,6 +11831,7 @@ class JanelaAvulsa(Ficha):
         self.abas_de_config.add_titled(self.pagina_ajustes(), "ajustes", "Ajustes rápidos")
         self.abas_de_config.add_titled(self.pagina_aparencia(), "aparencia", "Aparência")
         self.abas_de_config.add_titled(self.pagina_ajuda(), "ajuda", "Ajuda")
+        self.abas_de_config.add_titled(self.pagina_programas(), "programas", "Programas")
         self.abas_de_config.add_titled(self.pagina_estudo(), "estudo", "Estudo")
         self.abas_de_config.add_titled(self.pagina_registro(), "registro", "Registro")
         if carregar_config()["debug"]:

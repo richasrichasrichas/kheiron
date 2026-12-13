@@ -866,6 +866,33 @@ class RegistroDeMelhorias(Base):
         self.assertEqual(a.adicionar_registro(guardado, "impressão", "novo", HOJE)["id"], 2)
 
 
+class ProgramasLigados(Base):
+    def test_normaliza_e_guarda(self):
+        lista = a.normalizar_programas([{"nome": " Anki ", "comando": " anki "}, {"nome": "ANKI", "comando": "x"},
+                                        {"nome": "Sem comando", "comando": ""}, {"comando": "y"}, 3])
+        self.assertEqual(lista, [{"nome": "Anki", "comando": "anki"}])
+        a.gravar_programas(lista + [{"nome": "Site", "comando": "https://x.org"}])
+        self.assertEqual([p["nome"] for p in a.carregar_programas()], ["Anki", "Site"])
+
+    def test_abre_separado_e_explica_o_erro(self):
+        chamadas = []
+        guardar = lambda partes, **kw: chamadas.append((partes, kw))
+        self.assertIsNone(a.abrir_programa({"nome": "Site", "comando": "https://x.org/a b"}, guardar))
+        self.assertIsNone(a.abrir_programa({"nome": "Anki", "comando": "anki --profile 'Meu perfil'"}, guardar))
+        self.assertEqual(chamadas[0][0], ["xdg-open", "https://x.org/a b"])
+        self.assertEqual(chamadas[1][0], ["anki", "--profile", "Meu perfil"])
+        self.assertTrue(chamadas[1][1]["start_new_session"])
+        self.assertIn("inválido", a.abrir_programa({"nome": "x", "comando": "anki 'aberto"}, guardar))
+        self.assertIn("Não encontrei", a.abrir_programa({"nome": "x", "comando": "programa-que-nao-existe-123"}))
+
+    def test_frente_liga_ao_programa_pelo_nome(self):
+        progs = [{"nome": "Anki", "comando": "anki"}]
+        frentes = a.normalizar_frentes([{"nome": "Cálculo", "blocos": 2, "programa": " anki "}, {"nome": "TCC"}])
+        self.assertEqual(a.programa_da_frente(frentes[0], progs), progs[0])
+        self.assertIsNone(a.programa_da_frente(frentes[1], progs))
+        self.assertIsNone(a.programa_da_frente({"programa": "Apagado"}, progs))
+
+
 class ModoDebug(Base):
     def test_desligado_por_padrao_e_so_aceita_booleano(self):
         self.assertFalse(a.carregar_config()["debug"])
