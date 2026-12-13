@@ -1,1 +1,128 @@
-/* Kheiron web: área loja (estilos só desta área; use os tokens de app.css). */
+/* Kheiron web: área loja (estilos só desta área; use os tokens de app.css).
+   As cores das raridades são as do app (protegidas lá: têm significado e não mudam com o tema). */
+.loja {
+  --loja-branco: #d6cfc0; --loja-rosa: #d98ca6; --loja-verde: #7fae6a; --loja-azul: #6f93b8; --loja-roxo: #a97fd0;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--gap); align-items: start;
+}
+.loja-topo, .loja-aviso { grid-column: 1 / -1; }
+.loja-coluna { display: grid; gap: var(--gap); min-width: 0; }
+.loja-texto { margin-bottom: var(--s-4); max-width: 65ch; }
+.loja-meta { margin-top: var(--s-3); margin-bottom: 0; }
+.loja-meta--perto { margin-top: var(--s-2); margin-bottom: var(--s-4); }
+.loja-h3 { font-size: 1.0625rem; font-weight: 600; margin: var(--s-5) 0 var(--s-2); }
+.loja-aviso { color: var(--muda); font-size: var(--t-pequeno); border-top: 1px solid var(--linha); padding-top: var(--s-4); }
+.loja-alerta { color: var(--erro); margin-top: var(--s-3); }
+
+/* saldo */
+.loja-saldo { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); margin: 0; }
+.loja-saldo dt { font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); }
+.loja-saldo dd { margin: 0; font-size: 1.375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* joias e estrelas desenhadas */
+.loja-joia { width: 32px; height: 32px; flex: none; }
+.loja-joia__corpo { fill: var(--loja-cor, var(--loja-branco)); stroke: var(--bg); stroke-width: 1.2; stroke-linejoin: round; }
+.loja-joia__faceta { fill: none; stroke: var(--bg); stroke-width: 1; opacity: .55; }
+.loja-joia__brilho { fill: var(--tinta); }
+.loja-joia--branco { --loja-cor: var(--loja-branco); }
+.loja-joia--rosa { --loja-cor: var(--loja-rosa); }
+.loja-joia--verde { --loja-cor: var(--loja-verde); }
+.loja-joia--azul { --loja-cor: var(--loja-azul); }
+.loja-joia--roxo { --loja-cor: var(--loja-roxo); }
+.loja-joia--apagada .loja-joia__corpo { fill: none; stroke: var(--linha-forte); stroke-width: 1.5; }
+
+.loja-selo { display: inline-block; font-size: var(--t-rotulo); font-weight: 500; line-height: 1.4; padding: 1px var(--s-2);
+  border: 1px solid var(--linha-forte); border-radius: 999px; color: var(--muda); }
+.loja-selo--forte { color: var(--tinta); }
+.loja-selo--branco { border-color: var(--loja-branco); color: var(--loja-branco); }
+.loja-selo--rosa { border-color: var(--loja-rosa); color: var(--loja-rosa); }
+.loja-selo--verde { border-color: var(--loja-verde); color: var(--loja-verde); }
+.loja-selo--azul { border-color: var(--loja-azul); color: var(--loja-azul); }
+.loja-selo--roxo { border-color: var(--loja-roxo); color: var(--loja-roxo); }
+
+/* listas de itens à venda */
+.loja-lista { list-style: none; margin: 0; padding: 0; display: grid; }
+.loja-item { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--linha); min-width: 0; }
+.loja-lista > .loja-item:first-child { border-top: 0; }
+.loja-item__texto { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.loja-item__nome { font-weight: 500; overflow-wrap: anywhere; }
+.loja-item__detalhe { color: var(--muda); font-size: var(--t-pequeno); overflow-wrap: anywhere; }
+.loja-item__texto .barra { margin-top: var(--s-2); max-width: 240px; }
+.loja-item__acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); justify-content: flex-end; align-items: center; }
+.loja-item > .btn, .loja-item > .loja-selo, .loja-item > .loja-item__detalhe { flex: none; }
+.loja-item .btn { white-space: nowrap; }
+.loja-item--seu .loja-item__nome { color: var(--muda); }
+.loja-item--selo { flex-wrap: wrap; }
+.loja-selo-escolha { display: flex; gap: var(--s-2); align-items: flex-end; flex: 1 1 100%; flex-wrap: wrap; }
+.loja-selo-escolha .grupo { flex: 1 1 200px; margin: 0; }
+.loja-item__acoes .confirmar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.loja-item__acoes .confirmar__pergunta { font-size: var(--t-pequeno); }
+.loja a.btn { text-decoration: none; }
+.loja-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.loja-tags li { border: 1px solid var(--linha-forte); border-radius: 999px; padding: 2px var(--s-3); font-size: var(--t-pequeno); }
+
+/* gacha: chances, coleção e resultados */
+.loja-chances { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+.loja-chances li { display: flex; align-items: center; gap: var(--s-3); }
+.loja-chances__nome { flex: 1; }
+.loja-chances__valor { font-variant-numeric: tabular-nums; color: var(--muda); }
+.loja-colecao { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--s-2); }
+.loja-colecao__item { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2); border: 1px solid var(--linha); border-radius: var(--r-sm); font-size: var(--t-pequeno); }
+.loja-colecao__item .loja-joia { width: 24px; height: 24px; }
+.loja-colecao__item--falta { color: var(--muda); }
+.loja-colecao__estrelas { margin-left: auto; color: var(--muda); font-size: var(--t-rotulo); }
+
+.loja-cartas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--s-2); }
+.loja-cartas:focus-visible { outline: 2px solid var(--acento); outline-offset: 4px; border-radius: var(--r-sm); }
+.loja-carta { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3); border: 1px solid var(--linha); border-left: 4px solid var(--loja-cor, var(--loja-branco));
+  border-radius: var(--r-md); background: var(--bg); animation: loja-revelar var(--m-slide) var(--ease) both; animation-delay: calc(min(var(--n, 0), 10) * 90ms); }
+.loja-carta--branco { --loja-cor: var(--loja-branco); }
+.loja-carta--rosa { --loja-cor: var(--loja-rosa); }
+.loja-carta--verde { --loja-cor: var(--loja-verde); }
+.loja-carta--azul { --loja-cor: var(--loja-azul); }
+.loja-carta--roxo { --loja-cor: var(--loja-roxo); }
+.loja-carta--repetida { background: transparent; }
+.loja-carta__texto { display: grid; gap: var(--s-1); min-width: 0; }
+.loja-carta__nome { font-weight: 600; overflow-wrap: anywhere; }
+.loja-carta__selos { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.loja-carta__detalhe { color: var(--muda); font-size: var(--t-pequeno); overflow-wrap: anywhere; }
+.loja-carta__quase { color: var(--aviso); font-size: var(--t-pequeno); }
+@keyframes loja-revelar { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* passe */
+.loja-degraus { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-2); }
+.loja-degrau { width: 100%; min-height: 64px; display: grid; place-content: center; gap: 2px; padding: var(--s-2) var(--s-1); text-align: center;
+  border: 1px solid var(--linha); border-radius: var(--r-sm); background: var(--bg); color: var(--muda); font: inherit; cursor: default; }
+.loja-degrau__n { font-weight: 600; font-size: var(--t-pequeno); color: var(--tinta); }
+.loja-degrau__premio { font-size: var(--t-rotulo); line-height: 1.25; overflow-wrap: anywhere; }
+.loja-degrau--pronto { border-color: var(--acento); color: var(--tinta); cursor: pointer; transition: transform var(--m-out) var(--ease); }
+.loja-degrau--pronto:active { transform: scale(.97); }
+.loja-degrau--bloqueado { border-style: dashed; }
+.loja-degrau--bloqueado .loja-degrau__n { color: var(--muda); }
+.loja-degrau--pronto { background: var(--bg-alto); }
+.loja-degrau--resgatado { opacity: .6; }
+.loja-degrau--resgatado .loja-degrau__n { color: var(--muda); }
+.loja-degrau--fichas .loja-degrau__premio, .loja-degrau--cristais .loja-degrau__premio { color: var(--acento); }
+.loja-degrau--resgatado .loja-degrau__premio { color: var(--muda); }
+.loja-degrau:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.loja-bencaos { display: grid; gap: var(--s-2); }
+.loja-bencaos .btn { justify-content: flex-start; text-align: left; line-height: 1.3; padding-block: var(--s-2); }
+.loja-ativa:disabled { opacity: 1; border-color: var(--acento); }
+
+/* formulário de nova recompensa */
+.loja-form__par { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--s-4); }
+
+@media (hover: hover) and (pointer: fine) {
+  .loja-degrau--pronto:hover { background: var(--bg-alto); }
+}
+@media (max-width: 639px) {
+  .loja-degraus { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .loja-saldo dd { font-size: 1.125rem; }
+  .loja .linha-acoes > .btn { flex: 1 1 100%; }
+  .loja-item--acoes { flex-wrap: wrap; }
+  .loja-item--acoes .loja-item__texto { flex-basis: 100%; }
+  .loja-item--acoes .loja-item__acoes { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loja-carta { animation: none; }
+  .loja-degrau--pronto { transition: none; }
+}
