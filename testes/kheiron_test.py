@@ -965,7 +965,8 @@ class PaginaWeb(Base):
         self.assertEqual((codigo, r["ganho"]["xp"] >= 25), (200, True))
         painel = self.json_de(f"/api/dia?d={hoje}")[1]
         self.assertEqual(painel["resumo"]["feitas"], 1)
-        self.assertGreater(painel["jogador"]["xp_hoje"], 0)
+        self.assertGreaterEqual(painel["jogador"]["xp_hoje"], 25)  # é XP, não a contagem de quests
+        self.assertEqual(painel["jogador"]["feitas_hoje"], 1)
         self.assertEqual(self.json_de("/api/apagar", {"id": t["id"], "dia": hoje})[0], 200)
         self.assertFalse(any(x["id"] == t["id"] for x in self.json_de(f"/api/dia?d={hoje}")[1]["tarefas"]))
 

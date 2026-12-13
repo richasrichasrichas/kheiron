@@ -12233,7 +12233,8 @@ def tarefa_para_web(e, dia):
 def jogador_da_web(eventos, hoje):
     j = jogo(eventos, hoje)
     return {"nivel": j["nivel"], "no_nivel": j["no_nivel"], "do_nivel": j["do_nivel"], "sequencia": j["sequencia"],
-            "moedas": j["moedas"], "cristais": j["cristais"], "xp_hoje": j["hoje"]}
+            "moedas": j["moedas"], "cristais": j["cristais"], "xp_hoje": sum(r["xp"] for r in carregar_historico() if r["dia"] == hoje.isoformat()),
+            "feitas_hoje": j["hoje"]}
 
 
 def painel_da_web(eventos, externos, dia, hoje):
