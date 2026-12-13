@@ -83,6 +83,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import traceback
 import unicodedata
 import uuid
 from datetime import date, datetime, timedelta
@@ -1037,7 +1038,7 @@ button.casa.vazio { border-color: rgba(245,236,217,0.09); background-color: rgba
 CONFIG = os.path.expanduser("~/.local/share/kheiron/config.json")
 REGISTRO = os.path.expanduser("~/.local/share/kheiron/registro.json")  # [{id, tipo, texto, dia, feito}] impressões e melhorias do app
 CONFIG_PADRAO = {"tema": "sepia", "acento": "tema", "transparencia": 90, "texto": 100, "fonte": "Inter", "densidade": "confortavel",
-                 "pet": True, "meta_agua": 8,
+                 "pet": True, "meta_agua": 8, "debug": False,
                  # modo sem travas: desligado por padrão; o interruptor geral e cada recurso são independentes
                  "sem_travas": False, "sem_travas_desde": None, "sem_teto": True, "quase_vitoria": True, "aversao_a_perda": True}
 # tema: nome, matiz dos neutros (graus), fator de saturação dos neutros, matiz do destaque (None = o do tema sépia), textos opcionais
@@ -1101,7 +1102,7 @@ def normalizar_config(bruta):
         except (TypeError, ValueError):
             c[chave] = CONFIG_PADRAO[chave]
     c["texto"] = c["texto"] if c["texto"] in ESCALAS_DE_TEXTO else 100
-    for chave in ("pet", "sem_travas", "sem_teto", "quase_vitoria", "aversao_a_perda"):
+    for chave in ("pet", "debug", "sem_travas", "sem_teto", "quase_vitoria", "aversao_a_perda"):
         c[chave] = bool(c[chave])
     c["sem_travas_desde"] = c["sem_travas_desde"] if isinstance(c["sem_travas_desde"], str) and c["sem_travas"] else None
     return c
@@ -7381,13 +7382,13 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.abrir_planejamento()
         return True
 
-    def abrir_balanco(self):
+    def abrir_balanco(self, previa=False):
         if not any(isinstance(w, Balanco) for w in Gtk.Window.list_toplevels()):
-            Balanco(self)
+            Balanco(self, previa)
 
-    def abrir_planejamento(self):
+    def abrir_planejamento(self, previa=False):
         if not any(isinstance(w, Balanco) for w in Gtk.Window.list_toplevels()):
-            Planejamento(self)
+            Planejamento(self, previa)
 
     def abrir_ficha(self, aba="personagem"):
         janela = JanelaAvulsa if aba in JanelaAvulsa.TITULOS else Ficha
@@ -11094,6 +11095,16 @@ class JanelaAvulsa(Ficha):
         cobranca.connect("toggled", mudar_cobranca)
         grupo("Jogo e avisos", som, pet, cobranca)
 
+        depurar = Gtk.CheckButton(label="Modo debug: aba para abrir todas as janelas e testar recursos",
+                                  active=config["debug"])
+
+        def mudar_debug(b):
+            guardar(debug=b.get_active())
+            self.montar()
+
+        depurar.connect("toggled", mudar_debug)
+        grupo("Desenvolvimento", depurar)
+
         agua = Gtk.SpinButton.new_with_range(1, 20, 1)
         agua.set_value(config["meta_agua"])
 
@@ -11319,6 +11330,61 @@ class JanelaAvulsa(Ficha):
                                 max_width_chars=70), False, False, 0)
         return self.dona.rolagem(caixa)
 
+    def pagina_debug(self):
+        """Debug: abre cada janela do app e dispara os recursos de aviso, som e efeito. Os botões só mostram:
+        o planejamento e o balanço abrem em prévia (não gravam) e os avisos são só de teste."""
+        dona = self.dona
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=14)
+        caixa.pack_start(rotulo("Modo debug ligado. Abrir uma janela não grava nada, e o planejamento e o balanço abrem em prévia. O que você clicar dentro das outras janelas vale de verdade.", "apagado",
+                                wrap=True, max_width_chars=70), False, False, 0)
+        recado_ = rotulo("", "hora", wrap=True, max_width_chars=70)
+
+        def grade(titulo, botoes):
+            bloco = self.coluna(titulo)
+            g = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, column_spacing=6, row_spacing=6)
+            for nome, acao in botoes:
+                b = Gtk.Button(label=nome)
+                b.connect("clicked", lambda _, f=acao, n=nome: self.rodar_debug(f, n, recado_))
+                g.add(b)
+            bloco.pack_start(g, False, False, 3)
+            caixa.pack_start(bloco, False, False, 0)
+
+        grade("Janelas", [
+            ("Ficha", lambda: dona.abrir_ficha("personagem")), ("Expedição", lambda: dona.abrir_ficha("expedicao")),
+            ("Hábitos", lambda: dona.abrir_ficha("habitos")), ("Pessoas", lambda: dona.abrir_ficha("pessoas")),
+            ("Loja", lambda: dona.abrir_ficha("loja")), ("Passe", lambda: dona.abrir_ficha("passe")),
+            ("Estatísticas", lambda: dona.abrir_ficha("estatisticas")), ("Treino", dona.abrir_treino),
+            ("Corpo", dona.abrir_corpo), ("Novo evento", dona.abrir_novo_evento),
+            ("Planejamento (prévia)", lambda: dona.abrir_planejamento(previa=True)),
+            ("Balanço (prévia)", lambda: dona.abrir_balanco(previa=True))])
+        grade("Balões da tela principal", [
+            ("Gerador de tarefas", dona.abrir_gerador), ("Ciclo de estudo", dona.abrir_ciclo),
+            ("Sono", dona.abrir_sono), ("Dieta", dona.abrir_dieta), ("Atividade do dia", dona.abrir_atividade)])
+        grade("Recursos", [
+            ("Notificação de teste", lambda: subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar",
+                                                                "Teste do Kheiron", "Se você leu isto, as notificações funcionam."])),
+            ("Som de conclusão", lambda: tocar_som(False)), ("Som de crítico", lambda: tocar_som(True)),
+            ("Ganho normal", lambda: dona.mostrar_ganho({"xp": 50, "moedas": 25, "combo": 1, "critico": False})),
+            ("Ganho crítico", lambda: dona.mostrar_ganho({"xp": 100, "moedas": 50, "combo": 2, "critico": True})),
+            ("Recado na barra", lambda: dona.recado("Recado de teste do modo debug."))])
+        info = self.coluna("Onde ficam os dados")
+        for rot, caminho in (("Dados", os.path.dirname(ARQUIVO)), ("Backups", BACKUPS), ("Config", CONFIG), ("Registro", REGISTRO)):
+            linha_ = rotulo(f"{rot}: {caminho}", "apagado", wrap=True, max_width_chars=70)
+            linha_.set_selectable(True)
+            info.pack_start(linha_, False, False, 2)
+        caixa.pack_start(info, False, False, 0)
+        caixa.pack_start(recado_, False, False, 0)
+        return self.dona.rolagem(caixa)
+
+    def rodar_debug(self, acao, nome, recado_):
+        """Roda um botão do debug; se estourar, mostra o erro na tela em vez de matar o app."""
+        try:
+            acao()
+            recado_.set_text(f"{nome}: ok")
+        except Exception as erro:  # é o ponto do debug: ver o que quebra
+            recado_.set_text(f"{nome}: {type(erro).__name__}: {erro}")
+            traceback.print_exc()
+
     def pagina_registro(self):
         """Registro: impressões sobre o app e melhorias que você quer fazer nele, com marca de feito."""
         itens = carregar_registro()
@@ -11383,6 +11449,8 @@ class JanelaAvulsa(Ficha):
         self.abas_de_config.add_titled(self.pagina_aparencia(), "aparencia", "Aparência")
         self.abas_de_config.add_titled(self.pagina_ajuda(), "ajuda", "Ajuda")
         self.abas_de_config.add_titled(self.pagina_registro(), "registro", "Registro")
+        if carregar_config()["debug"]:
+            self.abas_de_config.add_titled(self.pagina_debug(), "debug", "Debug")
         pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         pagina.pack_start(Gtk.StackSwitcher(stack=self.abas_de_config, halign=Gtk.Align.CENTER), False, False, 0)
         pagina.pack_start(self.abas_de_config, True, True, 0)
@@ -11428,8 +11496,9 @@ class Balanco(ComBotaoFechar, Gtk.Window):
               f"No máximo {LIMITE_RETROATIVO} quests lançadas por balanço.")
     BOTAO = "Salvar o dia"
 
-    def __init__(self, dona):
+    def __init__(self, dona, previa=False):
         super().__init__(title=self.TITULO, transient_for=dona, modal=True)
+        self.previa = previa  # modo debug: a janela abre inteira, mas nada é gravado
         self.dona, self.dia, self.itens, self.humor = dona, date.today(), [], 3
         self.set_default_size(560, -1)
         self.connect("key-press-event", lambda _, ev: ev.keyval == Gdk.KEY_Escape and (self.adiar() or True))
@@ -11517,6 +11586,8 @@ class Balanco(ComBotaoFechar, Gtk.Window):
         self.lista.show_all()
 
     def salvar(self):
+        if self.previa:
+            return self.destroy()
         if self.campo.get_text().strip():
             self.adicionar()
         buffer = self.nota.get_buffer()
@@ -11538,12 +11609,16 @@ class Balanco(ComBotaoFechar, Gtk.Window):
         self.destroy()
 
     def adiar(self):
+        if self.previa:
+            return self.destroy()
         diario = carregar_diario()
         diario["_adiado"] = (datetime.now() + timedelta(minutes=30)).isoformat()
         gravar_json(DIARIO, diario)
         self.destroy()
 
     def dispensar(self):
+        if self.previa:
+            return self.destroy()
         diario = carregar_diario()
         diario["_dispensado"] = date.today().isoformat()
         gravar_json(DIARIO, diario)
@@ -11563,7 +11638,8 @@ class Planejamento(Balanco):
     def sugestoes(self, raiz):
         dona = self.dona
         try:
-            fechar_ciclo(carregar_historico(), carregar_estudo(), self.dia)
+            if not self.previa:
+                fechar_ciclo(carregar_historico(), carregar_estudo(), self.dia)
         except (OSError, ValueError, KeyError, sqlite3.Error) as erro:
             print(f"kheiron: ciclo falhou: {erro}", file=sys.stderr)
         self.itens.extend(propostas_do_planejamento(dona.eventos, self.dia, carregar_historico(), carregar_estudo(),
@@ -11605,6 +11681,8 @@ class Planejamento(Balanco):
         self.gerar_ideias()
 
     def salvar(self):
+        if self.previa:
+            return self.destroy()
         if self.campo.get_text().strip():
             self.adicionar()
         buffer = self.nota.get_buffer()
@@ -11620,12 +11698,16 @@ class Planejamento(Balanco):
         self.destroy()
 
     def adiar(self):
+        if self.previa:
+            return self.destroy()
         diario = carregar_diario()
         diario["_adiado_manha"] = (datetime.now() + timedelta(minutes=30)).isoformat()
         gravar_json(DIARIO, diario)
         self.destroy()
 
     def dispensar(self):
+        if self.previa:
+            return self.destroy()
         diario = carregar_diario()
         diario["_dispensado_manha"] = date.today().isoformat()
         gravar_json(DIARIO, diario)

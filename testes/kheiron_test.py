@@ -866,6 +866,15 @@ class RegistroDeMelhorias(Base):
         self.assertEqual(a.adicionar_registro(guardado, "impressão", "novo", HOJE)["id"], 2)
 
 
+class ModoDebug(Base):
+    def test_desligado_por_padrao_e_so_aceita_booleano(self):
+        self.assertFalse(a.carregar_config()["debug"])
+        a.gravar_json(a.CONFIG, {"debug": "sim"})
+        self.assertIs(a.carregar_config()["debug"], True)
+        a.gravar_json(a.CONFIG, {"debug": 0})
+        self.assertIs(a.carregar_config()["debug"], False)
+
+
 class Pessoas(unittest.TestCase):
     def setUp(self):
         banco = a.abrir_banco()
