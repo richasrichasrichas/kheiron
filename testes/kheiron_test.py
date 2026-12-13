@@ -1354,6 +1354,18 @@ class PlanejamentoDoDia(Base):
         self.assertEqual(a.propostas_do_planejamento(ja, dia, feitos, estudo, {"inicio": "2026-03-01"}), [])
         self.assertEqual([a.categoria_da_ideia(d) for d in ("dificil", "media", "facil")], ["importante", "relevante", "rotina"])
 
+    def test_calendario_marca_o_dia_que_seguiu_o_plano(self):
+        dia = date(2026, 3, 10)
+        eventos = []
+        a.planejar_o_dia(eventos, dia, [("Estudar topografia", "importante"), ("Lavar a louça", "rotina")])
+        diario = a.registrar_planejamento({}, dia, 3, "", [("x", "rotina")])
+        self.assertEqual(a.seguiu_o_planejamento(eventos, diario, dia), "")  # nada feito ainda
+        a.marcar_estado(eventos[0], dia, "feito")
+        self.assertEqual(a.seguiu_o_planejamento(eventos, diario, dia), "parcial")
+        a.marcar_estado(eventos[1], dia, "feito")
+        self.assertEqual(a.seguiu_o_planejamento(eventos, diario, dia), "seguiu")
+        self.assertEqual(a.seguiu_o_planejamento(eventos, {}, dia), "")  # não planejou de manhã
+
     def test_limites_do_plano(self):
         dia, eventos = date(2026, 3, 10), [{"id": "x", "data": "2026-03-10", "titulo": "Ler", "tipo": "tarefa"}]
         itens = [("Ler", "relevante"), ("A", "importante"), ("B", "importante"), ("C", "importante")] + \

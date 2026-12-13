@@ -5829,6 +5829,18 @@ def categoria_da_ideia(dificuldade):
     return {"dificil": "importante", "media": "relevante"}.get(dificuldade, "rotina")
 
 
+def seguiu_o_planejamento(eventos, diario, dia):
+    """Como foi o dia planejado de manhã: "seguiu" (tudo o que entrou no plano foi feito), "parcial" (parte foi feita) ou
+    "" (não planejou, não ficou nada no plano ou nada foi feito)."""
+    if dia.isoformat() not in diario.get("manha", {}):
+        return ""
+    plano = [e for e in eventos if e.get("planejado") == dia.isoformat()]
+    feitos = sum(estado(e, dia) == "feito" for e in plano)
+    if not plano or not feitos:
+        return ""
+    return "seguiu" if feitos == len(plano) else "parcial"
+
+
 def registrar_planejamento(diario, dia, humor, intencao, itens):
     diario.setdefault("manha", {})[dia.isoformat()] = {"humor": humor, "intencao": intencao.strip(),
                                                          "itens": [list(i) for i in itens]}
@@ -6354,6 +6366,9 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.calendario.set_size_request(300, 240)
         self.calendario.connect("day-selected", lambda *_: (self.cancelar_edicao(), self.atualizar()))
         self.calendario.connect("month-changed", lambda *_: self.marcar())
+        self.seguidos = {}  # (ano, mês, dia) -> "seguiu" ou "parcial": o selo que aparece embaixo do número no calendário
+        self.calendario.set_detail_height_rows(1)
+        self.calendario.set_detail_func(self.selo_do_dia)
         hoje = botao_de_icone("hoje", "Voltar para hoje (Ctrl+H)", "Hoje", tamanho=24)
         hoje.connect("clicked", lambda *_: self.ir(date.today()))
         marcar = botao_de_icone("novo-evento", "Marcar um evento rápido (Ctrl+N)", "Novo evento", tamanho=24)
@@ -6702,12 +6717,24 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.externos = novos
             self.atualizar()
 
+    SELOS = {"seguiu": '<span foreground="#7fae6a" size="small">●</span>',
+             "parcial": '<span foreground="#d08a5c" size="small">◐</span>'}
+
+    def selo_do_dia(self, _cal, ano, mes, dia):
+        return self.SELOS.get(self.seguidos.get((ano, mes + 1, dia), ""))
+
     def marcar(self):
         ano, mes, _ = self.calendario.get_date()
         self.calendario.clear_marks()
+        diario, self.seguidos = carregar_diario(), {}
         for d in range(1, calendar.monthrange(ano, mes + 1)[1] + 1):
-            if do_dia(self.todos(), date(ano, mes + 1, d)):
+            quando = date(ano, mes + 1, d)
+            if do_dia(self.todos(), quando):
                 self.calendario.mark_day(d)
+            selo = seguiu_o_planejamento(self.eventos, diario, quando)
+            if selo:
+                self.seguidos[(ano, mes + 1, d)] = selo
+        self.calendario.queue_draw()
 
     def atualizar(self):
         dia = self.dia()
