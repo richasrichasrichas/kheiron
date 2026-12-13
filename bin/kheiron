@@ -74,20 +74,26 @@ gravação e lembra também o que foi apagado. Itens do Google não entram.
 import bisect
 import cairo
 import calendar
+import hmac
 import json
 import math
 import os
 import random
 import re
+import secrets
 import shlex
 import shutil
 import sqlite3
 import subprocess
 import sys
+import threading
 import traceback
 import unicodedata
 import uuid
 from datetime import date, datetime, timedelta
+from http import cookies as http_cookies
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 import gi
 gi.require_version("Gtk", "3.0")
@@ -1312,7 +1318,18 @@ def salvar_ajuste_de_sono(deitar, acordar, alvo):
 
 
 
+_VISTO = {}  # última gravação de eventos.json que este processo conhece (a janela recarrega se outro processo gravar)
+
+
+def _anotar_gravacao():
+    try:
+        _VISTO["eventos"] = os.stat(ARQUIVO).st_mtime_ns
+    except OSError:
+        _VISTO.pop("eventos", None)
+
+
 def carregar():
+    _anotar_gravacao()
     try:
         with open(ARQUIVO, encoding="utf-8") as f:
             return json.load(f)
@@ -1587,6 +1604,7 @@ def salvar(eventos):
     with open(ARQUIVO + ".tmp", "w", encoding="utf-8") as f:
         json.dump(eventos, f, ensure_ascii=False, indent=1)
     os.replace(ARQUIVO + ".tmp", ARQUIVO)
+    _anotar_gravacao()
     try:
         registrar(eventos)
     except sqlite3.Error as erro:  # a contagem nunca pode impedir a gravação
@@ -6420,6 +6438,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.vigia.connect("changed", lambda *_: self.recarregar_google())
         GLib.timeout_add_seconds(5, self.checar_noite)  # e a cada minuto, enquanto a agenda estiver aberta
         GLib.timeout_add_seconds(60, self.checar_noite)
+        GLib.timeout_add_seconds(3, self.sincronizar_com_o_disco)  # a página web grava no mesmo arquivo
 
         raiz = Gtk.Box(spacing=16, margin=16)
         self.add(raiz)
@@ -6778,6 +6797,17 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         caixa.show_all()
         self.balao_evento.popup()
         titulo.grab_focus()
+
+    def sincronizar_com_o_disco(self):
+        """Se outro processo (a página web) gravou as tarefas, recarrega e redesenha."""
+        try:
+            gravado = os.stat(ARQUIVO).st_mtime_ns
+        except OSError:
+            return True
+        if gravado != _VISTO.get("eventos"):
+            self.eventos = carregar()
+            self.atualizar()
+        return True
 
     def recarregar_google(self):
         novos = carregar_google()
@@ -12099,6 +12129,238 @@ class Planejamento(Balanco):
         self.destroy()
 
 
+# ------------------------------------------------------------------------------------------------------------------
+# Página web: as tarefas do dia, o jogo e o ciclo de estudo no navegador (celular incluso), servidos pelo próprio PC.
+# Só lê e grava os mesmos arquivos do app. Todo acesso exige o token de ~/.local/share/kheiron/web_token.
+# ------------------------------------------------------------------------------------------------------------------
+WEB_PASTA = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "web")
+WEB_TOKEN = os.path.expanduser("~/.local/share/kheiron/web_token")
+WEB_ARQUIVOS = {"/": ("index.html", "text/html; charset=utf-8"), "/app.css": ("app.css", "text/css; charset=utf-8"),
+                "/app.js": ("app.js", "text/javascript; charset=utf-8")}
+WEB_ESTADOS = ("feito", "cancelado", "migrado", "prioridade")
+_TRAVA_WEB = threading.Lock()
+
+
+def token_da_web():
+    """O segredo da página: criado na primeira vez, só o dono do arquivo lê."""
+    try:
+        with open(WEB_TOKEN, encoding="utf-8") as f:
+            token = f.read().strip()
+        if len(token) >= 20:
+            return token
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(WEB_TOKEN), mode=0o700, exist_ok=True)
+    token = secrets.token_urlsafe(24)
+    descritor = os.open(WEB_TOKEN, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descritor, "w", encoding="utf-8") as f:
+        f.write(token + "\n")
+    return token
+
+
+def tarefa_para_web(e, dia):
+    xp, moedas = premio(e) if tipo_de(e) == "tarefa" else (0, 0)
+    return {"id": e["id"], "titulo": e["titulo"], "tipo": tipo_de(e), "hora": e.get("hora", ""), "estado": estado(e, dia),
+            "dificuldade": e.get("dificuldade", "") if tipo_de(e) == "tarefa" else "", "rotina": e_rotina(e),
+            "prioridade": bool(e.get("prioridade")), "repete": e.get("repete", ""), "externo": bool(e.get("externo")),
+            "xp": xp, "skill": SUBEIXOS.get(e.get("subeixo"), "")}
+
+
+def painel_da_web(eventos, externos, dia, hoje):
+    """Tudo o que a página mostra para `dia`: lista, jogador, ciclo e o mês com os selos do planejamento."""
+    todos = eventos + externos
+    j = jogo(eventos, hoje)
+    diario, mes = carregar_diario(), {}
+    for d in range(1, calendar.monthrange(dia.year, dia.month)[1] + 1):
+        quando = date(dia.year, dia.month, d)
+        mes[quando.isoformat()] = {"tem": bool(do_dia(todos, quando)), "selo": seguiu_o_planejamento(eventos, diario, quando)}
+    c = ciclo_de_estudo(carregar_historico(), carregar_estudo(), ler_json(CICLO, {}), hoje)
+    abertas = [t for t in (tarefa_para_web(e, dia) for e in do_dia(todos, dia)) if t["tipo"] == "tarefa" and not t["rotina"]]
+    return {"dia": dia.isoformat(), "hoje": hoje.isoformat(), "titulo": nome_do_dia(dia),
+            "tarefas": [tarefa_para_web(e, dia) for e in do_dia(todos, dia)],
+            "resumo": {"feitas": sum(t["estado"] == "feito" for t in abertas), "total": len(abertas)},
+            "jogador": {"nivel": j["nivel"], "no_nivel": j["no_nivel"], "do_nivel": j["do_nivel"], "sequencia": j["sequencia"],
+                        "moedas": j["moedas"], "cristais": j["cristais"], "xp_hoje": j["hoje"]},
+            "ciclo": {"numero": c["numero"], "completo": c["completo"], "proxima": c["proxima"], "frentes": c["frentes"]},
+            "mes": mes}
+
+
+def alterar_estado_da_web(eventos, ident, dia, novo, hoje):
+    """Conclui, cancela, prioriza ou migra uma tarefa, como o app faz. Devolve (resposta, código HTTP)."""
+    evento = next((e for e in eventos if e["id"] == ident), None)
+    if novo not in WEB_ESTADOS:
+        return {"erro": "Ação desconhecida."}, 400
+    if not evento or evento.get("externo") or not acontece(evento, dia):
+        return {"erro": "Tarefa não encontrada nesse dia."}, 404
+    motivo = recusa(evento, dia, novo, hoje)
+    if motivo:
+        return {"erro": motivo}, 409
+    antes, ganho = jogo(eventos, hoje), None
+    if novo == "prioridade":
+        evento["prioridade"] = not evento.get("prioridade")
+    elif novo == "migrado":
+        if not migrar(eventos, evento, dia, hoje if dia < hoje else dia + timedelta(days=1)):
+            return {"erro": "Não deu para migrar essa tarefa."}, 409
+    else:
+        marcar_estado(evento, dia, novo)
+        ganho = atualizar_historico(evento, dia, datetime.now()) if novo == "feito" else atualizar_historico(evento, dia)
+    avisos = concluir_etapa(evento, dia) if novo == "feito" and estado(evento, dia) == "feito" else []
+    salvar(eventos)
+    extras = []
+    if ganho:
+        loja = carregar_loja()
+        ativo = pet_escolhido(loja, jogo(eventos, hoje, loja))
+        niveis = somar_vinculo(loja, ativo, ganho["xp"])
+        if ficha_do_dia(loja, hoje):
+            extras.append("Ficha do dia ganha para a Gacha.")
+        salvar_loja(loja)
+        if niveis:
+            n, tipo, qtd = niveis[-1]
+            extras.append(f"Vínculo nível {n}: {texto_da_recompensa(tipo, qtd)}.")
+    return {"ok": True, "ganho": ganho, "avisos": [f"{t}: {c}" for t, c in avisos + subidas(antes, jogo(eventos, hoje))] + extras}, 200
+
+
+def adicionar_pela_web(eventos, dia, texto):
+    texto = " ".join(str(texto).split())[:200]
+    if not texto:
+        return {"erro": "Escreva a tarefa."}, 400
+    novo = montar_entrada(texto, "auto", carregar_historico_como_tarefas() + eventos)
+    if not novo["titulo"]:
+        return {"erro": "Escreva a tarefa."}, 400
+    eventos.append({"id": uuid.uuid4().hex, "data": dia.isoformat(), **novo, "repete": ""})
+    salvar(eventos)
+    return {"ok": True}, 200
+
+
+def apagar_pela_web(eventos, ident):
+    alvo = next((e for e in eventos if e["id"] == ident), None)
+    if not alvo:
+        return {"erro": "Tarefa não encontrada."}, 404
+    eventos[:] = [e for e in eventos if e["id"] != ident]
+    salvar(eventos)
+    return {"ok": True}, 200
+
+
+class PedidoWeb(BaseHTTPRequestHandler):
+    server_version = "Kheiron"
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def responder(self, codigo, corpo, tipo="application/json; charset=utf-8", extra=()):
+        dados = corpo if isinstance(corpo, bytes) else json.dumps(corpo, ensure_ascii=False).encode("utf-8")
+        self.send_response(codigo)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(dados)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        for chave, valor in extra:
+            self.send_header(chave, valor)
+        self.end_headers()
+        self.wfile.write(dados)
+
+    def autorizado(self):
+        dado = self.headers.get("X-Token", "")
+        if not dado:
+            jar = http_cookies.SimpleCookie(self.headers.get("Cookie", ""))
+            dado = jar["kheiron"].value if "kheiron" in jar else ""
+        return hmac.compare_digest(dado.encode(), self.server.token.encode())
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        if url.path == "/" and "t" in parse_qs(url.query):  # o link com o token vira cookie e some da barra de endereço
+            if not hmac.compare_digest(parse_qs(url.query)["t"][0].encode(), self.server.token.encode()):
+                return self.responder(401, "Token inválido.".encode(), "text/plain; charset=utf-8")
+            cookie = f"kheiron={self.server.token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000"
+            return self.responder(303, b"", "text/plain", [("Location", "/"), ("Set-Cookie", cookie)])
+        if url.path == "/api/dia":
+            if not self.autorizado():
+                return self.responder(401, {"erro": "Sem acesso."})
+            try:
+                dia = date.fromisoformat(parse_qs(url.query).get("d", [date.today().isoformat()])[0])
+            except ValueError:
+                return self.responder(400, {"erro": "Data inválida."})
+            with _TRAVA_WEB:
+                return self.responder(200, painel_da_web(carregar(), carregar_google(), dia, date.today()))
+        if url.path in WEB_ARQUIVOS:
+            if url.path == "/" and not self.autorizado():
+                texto = "Acesso protegido. Abra o link completo que o comando `kheiron --web` imprime (ele traz o token).\n"
+                return self.responder(401, texto.encode(), "text/plain; charset=utf-8")
+            nome, tipo = WEB_ARQUIVOS[url.path]
+            try:
+                with open(os.path.join(WEB_PASTA, nome), "rb") as f:
+                    return self.responder(200, f.read(), tipo)
+            except OSError:
+                return self.responder(404, b"Arquivo da pagina nao encontrado.", "text/plain; charset=utf-8")
+        self.responder(404, {"erro": "Não existe."})
+
+    def do_POST(self):
+        if not self.autorizado():
+            return self.responder(401, {"erro": "Sem acesso."})
+        if not self.headers.get("Content-Type", "").startswith("application/json"):
+            return self.responder(415, {"erro": "Use JSON."})
+        try:
+            tamanho = int(self.headers.get("Content-Length", "0"))
+            corpo = json.loads(self.rfile.read(tamanho)) if 0 < tamanho <= 4096 else None
+            dia = date.fromisoformat(corpo.get("dia", date.today().isoformat())) if isinstance(corpo, dict) else None
+        except (ValueError, TypeError):
+            corpo = dia = None
+        if not isinstance(corpo, dict) or dia is None:
+            return self.responder(400, {"erro": "Pedido inválido."})
+        with _TRAVA_WEB:
+            eventos, caminho = carregar(), urlparse(self.path).path
+            if caminho == "/api/estado":
+                resposta, codigo = alterar_estado_da_web(eventos, str(corpo.get("id", "")), dia, str(corpo.get("estado", "")), date.today())
+            elif caminho == "/api/tarefas":
+                resposta, codigo = adicionar_pela_web(eventos, dia, corpo.get("texto", ""))
+            elif caminho == "/api/apagar":
+                resposta, codigo = apagar_pela_web(eventos, str(corpo.get("id", "")))
+            else:
+                resposta, codigo = {"erro": "Não existe."}, 404
+        self.responder(codigo, resposta)
+
+
+class ServidorWeb(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, endereco, token):
+        super().__init__(endereco, PedidoWeb)
+        self.token = token
+
+
+def endereco_da_web(host):
+    """'tailscale' vira o IP do Tailscale deste PC; qualquer outra coisa é usada como veio."""
+    if host != "tailscale":
+        return host
+    try:
+        saida = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=5).stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        saida = []
+    if not saida:
+        raise SystemExit("kheiron: não achei o IP do Tailscale (o tailscale está instalado e conectado?).")
+    return saida[0]
+
+
+def servir_web(host="127.0.0.1", porta=8765):
+    token = token_da_web()
+    host = endereco_da_web(host)
+    try:
+        servidor = ServidorWeb((host, porta), token)
+    except OSError as erro:
+        raise SystemExit(f"kheiron: não consegui abrir {host}:{porta}: {erro}")
+    print(f"Kheiron na web: http://{host}:{porta}/?t={token}", flush=True)
+    if host in ("0.0.0.0", "::"):
+        print("Atenção: aberto para toda a rede. O token protege, mas o tráfego não é cifrado; prefira o Tailscale.", file=sys.stderr)
+    try:
+        servidor.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 class Agenda(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="br.local.kheiron", flags=Gio.ApplicationFlags.FLAGS_NONE)
@@ -12123,6 +12385,10 @@ class Agenda(Gtk.Application):
 
 
 if __name__ == "__main__":
+    if "--web" in sys.argv:
+        def opcao(nome, padrao):
+            return sys.argv[sys.argv.index(nome) + 1] if nome in sys.argv and sys.argv.index(nome) + 1 < len(sys.argv) else padrao
+        sys.exit(servir_web(opcao("--host", "127.0.0.1"), int(opcao("--porta", "8765"))))
     if "--cobrar" in sys.argv:
         sys.exit(cobrar())
     if "--avisar" in sys.argv:

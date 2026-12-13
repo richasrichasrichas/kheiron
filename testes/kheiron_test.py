@@ -893,6 +893,106 @@ class ProgramasLigados(Base):
         self.assertIsNone(a.programa_da_frente({"programa": "Apagado"}, progs))
 
 
+class PaginaWeb(Base):
+    @classmethod
+    def setUpClass(cls):
+        import threading as _t
+        cls.token = "t" * 24
+        cls.servidor = a.ServidorWeb(("127.0.0.1", 0), cls.token)
+        cls.porta = cls.servidor.server_address[1]
+        _t.Thread(target=cls.servidor.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.servidor.shutdown()
+        cls.servidor.server_close()
+
+    def pedir(self, caminho, corpo=None, token=True, tipo="application/json"):
+        import urllib.error
+        import urllib.request
+        cabecalhos = {"Content-Type": tipo} if corpo is not None else {}
+        if token:
+            cabecalhos["X-Token"] = self.token
+        pedido = urllib.request.Request(f"http://127.0.0.1:{self.porta}{caminho}", method="POST" if corpo is not None else "GET",
+                                        data=None if corpo is None else (corpo if isinstance(corpo, bytes) else json.dumps(corpo).encode()),
+                                        headers=cabecalhos)
+        try:
+            with urllib.request.urlopen(pedido) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as erro:
+            return erro.code, erro.read()
+
+    def json_de(self, caminho, corpo=None):
+        codigo, dados = self.pedir(caminho, corpo)
+        return codigo, json.loads(dados)
+
+    def test_sem_token_nada_abre(self):
+        self.assertEqual(self.pedir("/api/dia", token=False)[0], 401)
+        self.assertEqual(self.pedir("/", token=False)[0], 401)
+        self.assertEqual(self.pedir("/api/tarefas", {"texto": "x"}, token=False)[0], 401)
+        self.assertEqual(self.pedir("/?t=errado", token=False)[0], 401)
+        self.assertEqual(self.pedir("/api/dia", token=False)[0], 401)
+
+    def test_link_com_token_vira_cookie(self):
+        import http.client
+        con = http.client.HTTPConnection("127.0.0.1", self.porta)
+        con.request("GET", f"/?t={self.token}")
+        r = con.getresponse()
+        r.read()
+        self.assertEqual((r.status, r.getheader("Location")), (303, "/"))
+        cookie = r.getheader("Set-Cookie")
+        self.assertIn("HttpOnly", cookie)
+        self.assertIn("SameSite=Strict", cookie)
+        con.request("GET", "/api/dia", headers={"Cookie": cookie.split(";")[0]})
+        r = con.getresponse()
+        r.read()
+        self.assertEqual(r.status, 200)
+
+    def test_token_e_arquivo_privado(self):
+        t = a.token_da_web()
+        self.assertGreaterEqual(len(t), 20)
+        self.assertEqual(a.token_da_web(), t)
+        self.assertEqual(os.stat(a.WEB_TOKEN).st_mode & 0o777, 0o600)
+
+    def test_painel_adicionar_concluir_e_apagar(self):
+        hoje = date.today().isoformat()
+        self.assertEqual(self.json_de("/api/tarefas", {"dia": hoje, "texto": "ler capítulo 3 !media"})[0], 200)
+        codigo, painel = self.json_de(f"/api/dia?d={hoje}")
+        self.assertEqual(codigo, 200)
+        t = next(t for t in painel["tarefas"] if "capítulo" in t["titulo"])
+        self.assertEqual((t["estado"], t["dificuldade"], t["xp"]), ("", "media", 25))
+        codigo, r = self.json_de("/api/estado", {"id": t["id"], "dia": hoje, "estado": "feito"})
+        self.assertEqual((codigo, r["ganho"]["xp"] >= 25), (200, True))
+        painel = self.json_de(f"/api/dia?d={hoje}")[1]
+        self.assertEqual(painel["resumo"]["feitas"], 1)
+        self.assertGreater(painel["jogador"]["xp_hoje"], 0)
+        self.assertEqual(self.json_de("/api/apagar", {"id": t["id"], "dia": hoje})[0], 200)
+        self.assertFalse(any(x["id"] == t["id"] for x in self.json_de(f"/api/dia?d={hoje}")[1]["tarefas"]))
+
+    def test_recusas_e_entradas_ruins(self):
+        amanha = (date.today() + timedelta(days=1)).isoformat()
+        self.json_de("/api/tarefas", {"dia": amanha, "texto": "tarefa de amanhã"})
+        t = next(t for t in self.json_de(f"/api/dia?d={amanha}")[1]["tarefas"] if "amanhã" in t["titulo"])
+        codigo, r = self.json_de("/api/estado", {"id": t["id"], "dia": amanha, "estado": "feito"})
+        self.assertEqual(codigo, 409)
+        self.assertIn("ainda não chegou", r["erro"])
+        self.assertEqual(self.json_de("/api/estado", {"id": t["id"], "dia": amanha, "estado": "voar"})[0], 400)
+        self.assertEqual(self.json_de("/api/estado", {"id": "nao-existe", "dia": amanha, "estado": "feito"})[0], 404)
+        self.assertEqual(self.json_de("/api/tarefas", {"dia": amanha, "texto": "   "})[0], 400)
+        self.assertEqual(self.pedir("/api/tarefas", b"{nao json", tipo="application/json")[0], 400)
+        self.assertEqual(self.pedir("/api/tarefas", b"texto=x", tipo="application/x-www-form-urlencoded")[0], 415)
+        self.assertEqual(self.pedir("/api/dia?d=ontem")[0], 400)
+        self.assertEqual(self.pedir("/nada")[0], 404)
+
+    def test_titulo_vai_como_dado_e_painel_traz_ciclo_e_mes(self):
+        hoje = date.today()
+        self.json_de("/api/tarefas", {"dia": hoje.isoformat(), "texto": "<img src=x onerror=alert(1)>"})
+        painel = self.json_de(f"/api/dia?d={hoje.isoformat()}")[1]
+        self.assertTrue(any("<img" in t["titulo"] for t in painel["tarefas"]))  # texto cru: a página usa textContent
+        self.assertIn("frentes", painel["ciclo"])
+        self.assertEqual(len(painel["mes"]), a.calendar.monthrange(hoje.year, hoje.month)[1])
+
+
 class ModoDebug(Base):
     def test_desligado_por_padrao_e_so_aceita_booleano(self):
         self.assertFalse(a.carregar_config()["debug"])
