@@ -850,6 +850,22 @@ class Gerador(unittest.TestCase):
             self.assertNotIn("culinaria", [x["subeixo"] for x in s])
 
 
+class RegistroDeMelhorias(Base):
+    def test_anota_marca_e_apaga(self):
+        itens = a.carregar_registro()
+        self.assertEqual(itens, [])
+        self.assertIsNone(a.adicionar_registro(itens, "melhoria", "   ", HOJE))
+        um = a.adicionar_registro(itens, "melhoria", "  botão   maior ", HOJE)
+        dois = a.adicionar_registro(itens, "qualquer", "achei lento", HOJE)
+        self.assertEqual((um["texto"], um["id"], dois["id"], dois["tipo"]), ("botão maior", 1, 2, "impressão"))
+        self.assertTrue(a.alternar_registro(itens, 1))
+        a.apagar_registro(itens, 2)
+        a.gravar_registro(itens)
+        guardado = a.carregar_registro()
+        self.assertEqual([(i["id"], i["feito"]) for i in guardado], [(1, True)])
+        self.assertEqual(a.adicionar_registro(guardado, "impressão", "novo", HOJE)["id"], 2)
+
+
 class Pessoas(unittest.TestCase):
     def setUp(self):
         banco = a.abrir_banco()

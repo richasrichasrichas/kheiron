@@ -1035,6 +1035,7 @@ button.casa.vazio { border-color: rgba(245,236,217,0.09); background-color: rgba
 # matiz (o brilho de cada cor se mantém, então o contraste também); as cores com significado (raridades, vida, erro) não mudam.
 # ------------------------------------------------------------------------------------------------------------------
 CONFIG = os.path.expanduser("~/.local/share/kheiron/config.json")
+REGISTRO = os.path.expanduser("~/.local/share/kheiron/registro.json")  # [{id, tipo, texto, dia, feito}] impressões e melhorias do app
 CONFIG_PADRAO = {"tema": "sepia", "acento": "tema", "transparencia": 90, "texto": 100, "fonte": "Inter", "densidade": "confortavel",
                  "pet": True, "meta_agua": 8,
                  # modo sem travas: desligado por padrão; o interruptor geral e cada recurso são independentes
@@ -4965,6 +4966,42 @@ def gravar_json(caminho, dados):
     with open(caminho + ".tmp", "w", encoding="utf-8") as f:
         json.dump(dados, f, ensure_ascii=False, indent=1)
     os.replace(caminho + ".tmp", caminho)
+
+
+TIPOS_DE_REGISTRO = ("impressão", "melhoria")
+
+
+def carregar_registro():
+    itens = ler_json(REGISTRO, [])
+    return [i for i in itens if isinstance(i, dict) and i.get("texto")] if isinstance(itens, list) else []
+
+
+def adicionar_registro(itens, tipo, texto, dia):
+    """Anota uma impressão ou melhoria no fim da lista. Texto vazio não entra; devolve o item ou None."""
+    texto = " ".join(texto.split())
+    if not texto:
+        return None
+    item = {"id": max([i.get("id", 0) for i in itens], default=0) + 1,
+            "tipo": tipo if tipo in TIPOS_DE_REGISTRO else TIPOS_DE_REGISTRO[0],
+            "texto": texto, "dia": dia.isoformat(), "feito": False}
+    itens.append(item)
+    return item
+
+
+def alternar_registro(itens, ident):
+    for i in itens:
+        if i.get("id") == ident:
+            i["feito"] = not i.get("feito", False)
+            return i["feito"]
+    return None
+
+
+def apagar_registro(itens, ident):
+    itens[:] = [i for i in itens if i.get("id") != ident]
+
+
+def gravar_registro(itens):
+    gravar_json(REGISTRO, itens)
 
 
 def carregar_estudo():
@@ -11262,14 +11299,67 @@ class JanelaAvulsa(Ficha):
                                 max_width_chars=70), False, False, 0)
         return self.dona.rolagem(caixa)
 
+    def pagina_registro(self):
+        """Registro: impressões sobre o app e melhorias que você quer fazer nele, com marca de feito."""
+        itens = carregar_registro()
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
+        caixa.pack_start(rotulo("Anote o que você sentiu usando o Kheiron e o que quer mudar. Fica só no seu computador.", "apagado",
+                                wrap=True, max_width_chars=70), False, False, 0)
+        entrada = Gtk.Box(spacing=6)
+        tipo = Gtk.ComboBoxText()
+        for t in TIPOS_DE_REGISTRO:
+            tipo.append_text(t.capitalize())
+        tipo.set_active(1)
+        texto = Gtk.Entry(placeholder_text="O que você notou ou quer melhorar?", hexpand=True)
+        botao = Gtk.Button(label="Anotar")
+        entrada.pack_start(tipo, False, False, 0)
+        entrada.pack_start(texto, True, True, 0)
+        entrada.pack_start(botao, False, False, 0)
+        caixa.pack_start(entrada, False, False, 0)
+        lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+
+        def desenhar():
+            for filho in lista.get_children():
+                lista.remove(filho)
+            if not itens:
+                lista.pack_start(self.vazio("Nada anotado ainda."), False, False, 0)
+            # abertas primeiro, e dentro de cada grupo as mais novas em cima
+            for i in sorted(itens, key=lambda x: (x.get("feito", False), -x.get("id", 0))):
+                linha = Gtk.Box(spacing=8)
+                marca = Gtk.CheckButton(active=i.get("feito", False), tooltip_text="Marcar como feito")
+                marca.connect("toggled", lambda _, n=i["id"]: (alternar_registro(itens, n), gravar_registro(itens), desenhar()))
+                nome = rotulo(f"{i.get('tipo', '').capitalize()} · {i.get('dia', '')}", "hora")
+                corpo = rotulo(i["texto"], "apagado" if i.get("feito") else None, wrap=True, max_width_chars=60, hexpand=True)
+                apagar = Gtk.Button(label="×", relief=Gtk.ReliefStyle.NONE, tooltip_text="Apagar")
+                apagar.connect("clicked", lambda _, n=i["id"]: (apagar_registro(itens, n), gravar_registro(itens), desenhar()))
+                linha.pack_start(marca, False, False, 0)
+                linha.pack_start(nome, False, False, 0)
+                linha.pack_start(corpo, True, True, 0)
+                linha.pack_end(apagar, False, False, 0)
+                lista.pack_start(linha, False, False, 0)
+            lista.show_all()
+
+        def anotar(*_):
+            if adicionar_registro(itens, TIPOS_DE_REGISTRO[tipo.get_active()], texto.get_text(), date.today()):
+                gravar_registro(itens)
+                texto.set_text("")
+                desenhar()
+
+        botao.connect("clicked", anotar)
+        texto.connect("activate", anotar)
+        desenhar()
+        caixa.pack_start(lista, False, False, 0)
+        return self.dona.rolagem(caixa)
+
     def pagina_configuracoes(self):
-        """Configurações: ajustes rápidos, aparência (tema e personalização) e a Ajuda (as regras do jogo e os atalhos)."""
+        """Configurações: ajustes rápidos, aparência (tema e personalização), a Ajuda (as regras do jogo e os atalhos) e o Registro de impressões e melhorias."""
         if getattr(self, "abas_de_config", None):
             self.assunto = self.assuntos.get_visible_child_name() or self.assunto
         self.abas_de_config = Gtk.Stack()
         self.abas_de_config.add_titled(self.pagina_ajustes(), "ajustes", "Ajustes rápidos")
         self.abas_de_config.add_titled(self.pagina_aparencia(), "aparencia", "Aparência")
         self.abas_de_config.add_titled(self.pagina_ajuda(), "ajuda", "Ajuda")
+        self.abas_de_config.add_titled(self.pagina_registro(), "registro", "Registro")
         pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         pagina.pack_start(Gtk.StackSwitcher(stack=self.abas_de_config, halign=Gtk.Align.CENTER), False, False, 0)
         pagina.pack_start(self.abas_de_config, True, True, 0)
