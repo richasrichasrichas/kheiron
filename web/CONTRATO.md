@@ -12,6 +12,9 @@ Cada **área** é independente: tem **um** arquivo de rotas, **um** de interface
 | Pessoas      | `web/rotas/pessoas.py`  | `web/views/pessoas.js`| `web/css/pessoas.css`|
 | Ajustes      | `web/rotas/sistema.py`  | `web/views/sistema.js`| `web/css/sistema.css`|
 
+Uma área pode ter arquivos extras (`jogo-2`, `corpo-2`, `numeros`) feitos por outras pessoas: `Kheiron.area({ id: 'jogo', abas: [...] })` em qualquer arquivo **junta** as abas à área (use `ordem` na aba para posicionar).
+O arquivo de rotas do `corpo-2` é `web/rotas/corpo_2.py`, e assim por diante.
+
 Não edite `web/app.js` (casco), `web/index.html`, `web/app.css` nem `bin/kheiron`. Se precisar de algo deles, **relate** no seu resumo final.
 Se uma função do app que você precisa só existe dentro de uma classe GTK, não importe GTK: copie a regra para uma função pura no seu
 arquivo de rotas (e anote que é cópia), ou chame as funções puras que ela usa. Nunca altere os dados reais: testes e verificações usam `HOME` temporário.

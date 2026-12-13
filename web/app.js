@@ -235,8 +235,16 @@
   Object.assign(K, { el, svg, api, pedir, avisar, faixa, mostrarGanho, novoId });
 
   /* ---------- áreas e rota ---------- */
-  // Kheiron.area({ id, titulo, ordem, abas: [{ id, titulo, montar(raiz, ctx) -> função de limpeza opcional }] })
-  K.area = (def) => { K.areas = K.areas.filter((a) => a.id !== def.id).concat(def).sort((a, b) => (a.ordem || 99) - (b.ordem || 99)); };
+  // Kheiron.area({ id, titulo, ordem, abas: [{ id, titulo, ordem, montar(raiz, ctx) -> função de limpeza opcional }] })
+  // Vários arquivos podem contribuir para a mesma área: as abas se juntam (mesmo id de aba = a mais nova vence) e a
+  // área fica com o título e a ordem de quem os trouxe primeiro. A ordem das abas é `ordem` (padrão 50), depois a de chegada.
+  K.area = (def) => {
+    const antes = K.areas.find((a) => a.id === def.id);
+    const abas = [...(antes ? antes.abas.filter((a) => !(def.abas || []).some((n) => n.id === a.id)) : []), ...(def.abas || [])];
+    const juntada = { ...(antes || {}), ...def, abas: abas.map((a, n) => ({ ...a, _n: n })).sort((x, y) => ((x.ordem ?? 50) - (y.ordem ?? 50)) || (x._n - y._n)) };
+    if (antes) { juntada.titulo = antes.titulo || def.titulo; juntada.ordem = antes.ordem ?? def.ordem; }
+    K.areas = K.areas.filter((a) => a.id !== def.id).concat(juntada).sort((a, b) => (a.ordem || 99) - (b.ordem || 99));
+  };
 
   let limpezaAtual = null;
   const rotaDe = () => {
