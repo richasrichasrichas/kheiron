@@ -106,7 +106,10 @@ def main():
     home = args.home or tempfile.mkdtemp(prefix="kheiron-web-teste-")
     os.makedirs(home, exist_ok=True)
     ambiente = {**os.environ, "HOME": home}
-    porta_k = 18700 + os.getpid() % 200
+    import socket
+    with socket.socket() as livre:  # o sistema escolhe uma porta livre: capturas em paralelo não colidem
+        livre.bind(("127.0.0.1", 0))
+        porta_k = livre.getsockname()[1]
     servidor = subprocess.Popen([sys.executable, os.path.join(RAIZ, "bin", "kheiron"), "--web", "--porta", str(porta_k)],
                                 env=ambiente, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:

@@ -234,5 +234,6 @@ textarea.campo { min-height: 96px; padding: var(--s-3) var(--s-4); resize: verti
 .pares dd { font-size: 1.25rem; font-weight: 600; margin: 0; }
 .confirmar { display: inline-flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
 .confirmar__pergunta { font-size: var(--t-pequeno); }
-.painel-aba { display: grid; gap: var(--s-6); min-width: 0; }
+.painel-aba { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); min-width: 0; }
+.painel-aba > * { min-width: 0; }
 .formulario { display: grid; gap: var(--s-4); max-width: 640px; }
