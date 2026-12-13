@@ -1,1 +1,64 @@
 /* Kheiron web: área pessoas (estilos só desta área; use os tokens de app.css). */
+.pessoas-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.pessoas-lista, .pessoas-painel { display: grid; gap: var(--s-5); min-width: 0; }
+@media (max-width: 899px) {
+  .pessoas-layout { grid-template-columns: minmax(0, 1fr); }
+  .pessoas-layout--aberto .pessoas-lista { display: none; }
+}
+
+.pessoas-itens, .habitos-itens { display: grid; gap: var(--s-3); }
+.pessoas-cartao { background: var(--bg-alt); border: 1px solid var(--linha); border-radius: var(--r-md); padding: var(--s-4); display: grid; gap: var(--s-2); min-width: 0; }
+.pessoas-cartao--aberta { border-color: var(--acento); }
+.pessoas-cartao--fria { border-left: 3px solid var(--aviso); }
+.pessoas-cartao__topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); }
+.pessoas-nome { min-height: 44px; padding: 0; background: none; border: 0; color: var(--tinta); font-size: 1.125rem; font-weight: 600; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+@media (hover: hover) and (pointer: fine) { .pessoas-nome:hover { color: var(--acento); } }
+.pessoas-sub, .habitos-sub { color: var(--muda); font-size: var(--t-pequeno); }
+.pessoas-detalhes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); font-size: var(--t-pequeno); color: var(--muda); }
+.pessoas-detalhes .destaque { color: var(--acento); font-weight: 500; }
+.pessoas-selo { font-size: var(--t-rotulo); font-weight: 500; color: var(--aviso); border: 1px solid var(--aviso); border-radius: 999px; padding: 0 var(--s-3); line-height: 1.6; }
+.pessoas-trecho { font-size: var(--t-pequeno); overflow-wrap: anywhere; }
+.pessoas-acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+.pessoas-feito { color: var(--ok); border-color: var(--ok); opacity: 1 !important; }
+.pessoas-avisos { display: grid; gap: var(--s-2); font-size: var(--t-pequeno); }
+
+.pessoas-coracoes { display: inline-flex; gap: 2px; flex: none; }
+.pessoas-coracao { width: 16px; height: 16px; fill: none; stroke: var(--linha-forte); stroke-width: 1.600; stroke-linejoin: round; }
+.pessoas-coracao--cheio { fill: var(--erro); stroke: var(--erro); }
+
+.pessoas-perfil__topo { display: grid; gap: var(--s-3); justify-items: start; }
+.pessoas-perfil__nome { margin-bottom: var(--s-1); overflow-wrap: anywhere; }
+.pessoas-form { max-width: none; }
+.pessoas-pref { border: 1px solid var(--linha); border-radius: var(--r-sm); padding: 0 var(--s-4); }
+.pessoas-pref summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 500; }
+.pessoas-pref[open] { padding-bottom: var(--s-4); }
+.pessoas-pref__campos { display: grid; gap: var(--s-3); }
+.pessoas-presentes { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); }
+.pessoas-presentes li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.pessoas-presentes__ideia { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.pessoas-presentes a.btn { text-decoration: none; }
+.pessoas-papeis { display: grid; gap: var(--s-4); margin-top: var(--s-4); }
+.pessoas-papel { display: grid; gap: var(--s-2); padding-bottom: var(--s-3); border-bottom: 1px solid var(--linha); }
+.pessoas-papel__nome { font-weight: 600; overflow-wrap: anywhere; }
+.pessoas-remover { display: flex; justify-content: flex-end; }
+.pessoas-lista > .grupo { max-width: 320px; }
+
+.habitos-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+@media (max-width: 899px) { .habitos-layout { grid-template-columns: minmax(0, 1fr); } }
+.habitos-item { display: grid; gap: var(--s-3); padding-bottom: var(--s-4); border-bottom: 1px solid var(--linha); }
+.habitos-itens li:last-child { border-bottom: 0; padding-bottom: 0; }
+.habitos-item__topo { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s-3); }
+.habitos-item__titulo { flex: 1 1 200px; min-width: 0; }
+.habitos-nome { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
+.habitos-feito { color: var(--ok); border-color: var(--ok); }
+.habitos-tira { display: block; width: 100%; max-width: 270px; height: auto; }
+.habitos-dia { fill: none; stroke: var(--linha-forte); stroke-width: 1; }
+.habitos-dia--feito { fill: var(--acento); stroke: var(--acento); }
+.habitos-dia--perdido { stroke: var(--erro); }
+.habitos-dia--descanso { fill: var(--linha); stroke: var(--linha); }
+.habitos-dia--antes { stroke: var(--linha); opacity: .5; }
+.habitos-dia--hoje { stroke: var(--acento); stroke-width: 2; }
+.habitos-edicao { max-width: none; }
+
+.pessoas-painel .cartao { display: grid; gap: var(--s-4); align-content: start; }
+.pessoas-painel .cartao > .h2 { margin-bottom: 0; }
