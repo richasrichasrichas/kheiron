@@ -18,15 +18,18 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 import urllib.request
 from datetime import date
+
+ERROS_DE_JS = []
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INJETADO = """
 <style>#__erros{position:fixed;top:0;left:0;right:0;z-index:99999;background:#7a1f1f;color:#fff;font:12px/1.4 monospace;padding:6px;white-space:pre-wrap;display:none}</style>
 <div id="__erros"></div>
 <script>
-function __erro(t){var e=document.getElementById('__erros');e.style.display='block';e.textContent+=t+'\\n';}
+function __erro(t){var e=document.getElementById('__erros');e.style.display='block';e.textContent+=t+'\\n';try{fetch('/__erro?m='+encodeURIComponent(t));}catch(x){}}
 window.addEventListener('error',function(ev){__erro('ERRO: '+ev.message+' ('+(ev.filename||'').split('/').pop()+':'+ev.lineno+')');});
 window.addEventListener('unhandledrejection',function(ev){__erro('PROMESSA: '+(ev.reason&&ev.reason.message||ev.reason));});
 var __c=console.error;console.error=function(){__erro('console.error: '+[].slice.call(arguments).join(' '));__c.apply(console,arguments);};
@@ -42,6 +45,11 @@ def servidor_proxy(porta_destino, token, js, atraso, espera):
             pass
 
         def _passar(self, metodo):
+            if self.path.startswith("/__erro"):
+                ERROS_DE_JS.append(urllib.parse.unquote(self.path.split("m=", 1)[-1]))
+                self.send_response(204)
+                self.end_headers()
+                return
             if self.path.startswith("/__lento"):
                 time.sleep(float(self.path.split("s=")[1]))
                 self.send_response(200)
@@ -128,6 +136,7 @@ def main():
         subprocess.run(["firefox", "--headless", "--no-remote", "--profile", perfil, "--screenshot", saida,
                         f"--window-size={args.largura},{args.altura}", url], capture_output=True, timeout=120, env=ambiente)
         print(saida if os.path.exists(saida) else "captura não gerada")
+        print("ERROS DE JS:", "; ".join(ERROS_DE_JS) if ERROS_DE_JS else "nenhum")
         print("HOME de teste:", home)
     finally:
         servidor.terminate()

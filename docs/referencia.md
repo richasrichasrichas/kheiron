@@ -388,12 +388,27 @@ aparece na tela de desligar.
 
 ## Página web (`kheiron --web`)
 
-Servidor embutido (só biblioteca padrão do Python) que mostra no navegador o dia aberto, o calendário com os selos do
-planejamento, o ciclo de estudo e o nível. Dá para concluir, priorizar, migrar, cancelar, apagar e adicionar tarefas (a mesma
-sintaxe do campo do app: `14:30 dentista`, `!media`, `#skill`, `- nota`). Concluir rende o mesmo XP, moedas e vínculo do app.
+Servidor embutido (só biblioteca padrão do Python) com uma página de uma tela só, feita para o PC e para o celular. Quase tudo que o
+app faz está lá, em seis áreas (a barra de cima; no celular, o botão Menu):
 
+- **Hoje:** o dia (concluir, editar, prioridade, dificuldade, migrar, cancelar, apagar, foco de 5 min, pendências, próximos 14 dias,
+  atividade do dia, sugestões de tarefas, evento rápido), Planejar (planejamento da manhã), Balanço (20h) e Semana. Calendário com selos.
+- **Jogo:** Ficha (radar, bênção, chefe), Skills (as 32, com árvore de talentos), Equipamento, Expedição (mapa, baús, habilidades),
+  Conquistas, Companheiros e Números (estatísticas e gráficos).
+- **Loja:** Gacha, Mercador, Recompensas e Passe/missões. Só moeda do jogo.
+- **Corpo:** Treino (aeróbico e força, modelos), Sono, Dieta (TACO) e Medidas.
+- **Pessoas:** pessoas (corações, contatos, presentes, aniversários) e Hábitos.
+- **Ajustes:** Geral, Aparência (os seis temas), Estudo (ciclo), Programas (só abre os que já existem), Registro, Ajuda e Sistema.
+
+Fica de fora, de propósito: o **Modo sem travas** e o Debug (só no app), e criar ou editar atalhos de Programas (seria rodar comando
+no PC por link). Cadastro de pessoa nova a partir de um evento e a mochila da Ficha também ficaram só no app.
+
+- **Instalar no celular:** abra o link no navegador e use "Adicionar à tela inicial" (há manifesto e ícone).
 - **Opções:** `--host` (padrão `127.0.0.1`; `tailscale` usa o IP do Tailscale; `0.0.0.0` abre para a rede toda e avisa) e `--porta` (8765).
 - **Acesso:** todo pedido exige o token de `~/.local/share/kheiron/web_token`, pelo cookie `kheiron` (SameSite=Strict, HttpOnly) ou pelo
   cabeçalho `X-Token`. O tráfego é HTTP puro; a cifra vem do Tailscale. Para trocar o token, apague o arquivo e reinicie.
-- **Escrita:** o servidor lê e grava `eventos.json` a cada pedido, sob uma trava. O app aberto percebe a gravação em até 3 s e recarrega.
-- **Rotas:** `GET /api/dia?d=AAAA-MM-DD`, `POST /api/estado`, `/api/tarefas`, `/api/apagar` (JSON).
+- **Escrita:** o servidor lê e grava os mesmos arquivos do app a cada pedido, uma rota por vez. O app aberto percebe a gravação das
+  tarefas em até 3 s e recarrega.
+- **Código:** cada área tem `web/rotas/<area>.py`, `web/views/<area>.js` e `web/css/<area>.css`; o casco é `web/app.js`. O contrato
+  para mexer está em `web/CONTRATO.md`. Para ver uma tela sem tocar nos seus dados:
+  `python3 testes/web_visual.py --rota '#/corpo/treino' --semear --saida /tmp/x.png`. Testes: `python3 -m unittest discover -s testes -p '*_test.py'`.

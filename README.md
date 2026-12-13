@@ -40,7 +40,7 @@ Ctrl+M o corpo. Cada tela tem uma explicação curta na aba Ajuda.
 
 ## Fora do PC
 
-Sou eu quem hospeda: o próprio PC serve uma página leve (`web/`) com as tarefas do dia, o jogo e o ciclo de estudo, e o celular
+Sou eu quem hospeda: o próprio PC serve uma página (`web/`) com quase tudo que o app faz (tarefas, jogo, loja, corpo, pessoas e ajustes), e o celular
 acessa por uma rede privada (Tailscale), sem nuvem de terceiros e sem abrir porta no roteador.
 
 ```sh
@@ -65,7 +65,8 @@ eu não recomendo ligar. Detalhes na [referência](docs/referencia.md#modo-sem-t
 O código é um arquivo só, `bin/kheiron`; a página web fica em `web/` (HTML, CSS e JS puros, sem dependências). Os testes não tocam nos seus dados:
 
 ```sh
-python3 testes/kheiron_test.py
+python3 -m unittest discover -s testes -p '*_test.py'   # tudo, incluindo a página web
+python3 testes/kheiron_test.py                        # só as regras do app
 ```
 
 `icones/gerar.py` desenha os ícones em SVG; `dados/` guarda a TACO e a base de exercícios (Free Exercise DB, domínio público).
