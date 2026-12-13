@@ -1222,6 +1222,22 @@ class SonoECiclo(unittest.TestCase):
         antes = a.ciclo_de_estudo(self.feitos(TCC=2), estudo, {"inicio": "2026-12-11"}, HOJE)  # feitos antes do início não contam
         self.assertEqual(antes["frentes"][0]["feitos"], 0)
 
+    def test_frentes_personalizadas(self):
+        frentes = a.normalizar_frentes([{"nome": "  Cálculo   II ", "blocos": 500}, {"nome": "calculo ii", "blocos": 2},
+                                        {"nome": ""}, {"nome": "TCC", "blocos": "x", "ativa": 0}, 7])
+        self.assertEqual(frentes, [{"nome": "Cálculo II", "blocos": 99, "ativa": True}, {"nome": "TCC", "blocos": 1, "ativa": False}])
+        estudo = {"ciclo": frentes + [{"nome": "Topografia", "blocos": 2}]}
+        feitos = [{"dia": HOJE.isoformat(), "titulo": "calculo ii: lista 3"}, {"dia": HOJE.isoformat(), "titulo": "TCC: x"}]
+        c = a.ciclo_de_estudo(feitos, estudo, {"inicio": HOJE.isoformat()}, HOJE)
+        self.assertEqual([(f["nome"], f["feitos"]) for f in c["frentes"]], [("Cálculo II", 1), ("Topografia", 0)])  # TCC pausada
+        self.assertEqual(c["proxima"], "Topografia")
+
+    def test_reiniciar_ciclo_mantem_ou_soma_o_numero(self):
+        a.gravar_json(a.CICLO, {"inicio": "2026-01-01", "numero": 3})
+        self.assertEqual(a.reiniciar_ciclo(HOJE), 3)
+        self.assertEqual(a.reiniciar_ciclo(HOJE, novo=True), 4)
+        self.assertEqual(a.ler_json(a.CICLO, {}), {"inicio": HOJE.isoformat(), "numero": 4})
+
     def test_fechar_ciclo_abre_o_proximo_amanha(self):
         estudo = {"ciclo": [{"nome": "TCC", "blocos": 1}]}
         caminho = os.path.join(CASA, "ciclo-teste.json")

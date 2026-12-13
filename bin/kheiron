@@ -5884,13 +5884,51 @@ def ciclo_de_estudo(historico, estudo, estado_do_ciclo, hoje):
     inicio = estado_do_ciclo.get("inicio") or hoje.isoformat()
     frentes = []
     for f in estudo["ciclo"]:
-        feitos = sum(1 for r in historico if r["dia"] >= inicio and r["titulo"].startswith(f["nome"]))
+        if not f.get("ativa", True):  # frente pausada: fica na lista, mas não conta nem é proposta
+            continue
+        nome = sem_acento(f["nome"]).lower()
+        feitos = sum(1 for r in historico if r["dia"] >= inicio and sem_acento(r["titulo"]).lower().startswith(nome))
         frentes.append({"nome": f["nome"], "feitos": feitos, "meta": f["blocos"]})
     completo = bool(frentes) and all(f["feitos"] >= f["meta"] for f in frentes)
     pendentes_ = [f for f in frentes if f["feitos"] < f["meta"]]
     proxima = min(pendentes_, key=lambda f: f["feitos"] / f["meta"])["nome"] if pendentes_ else None
     return {"numero": estado_do_ciclo.get("numero", 1), "inicio": inicio, "frentes": frentes, "completo": completo,
             "proxima": proxima}
+
+
+def normalizar_frentes(frentes):
+    """As frentes do ciclo como o arquivo guarda: nome sem espaços sobrando e sem repetir (ignora caixa e acento),
+    blocos de 1 a 99 e `ativa` booleano. Frente sem nome some."""
+    saida, vistos = [], set()
+    for f in frentes if isinstance(frentes, list) else []:
+        if not isinstance(f, dict):
+            continue
+        nome = " ".join(str(f.get("nome", "")).split())
+        chave = sem_acento(nome).lower()
+        if not nome or chave in vistos:
+            continue
+        vistos.add(chave)
+        try:
+            blocos = int(max(1, min(99, round(float(f.get("blocos", 1))))))
+        except (TypeError, ValueError):
+            blocos = 1
+        saida.append({"nome": nome, "blocos": blocos, "ativa": bool(f.get("ativa", True))})
+    return saida
+
+
+def gravar_frentes(frentes):
+    dados = ler_json(ESTUDO, {})
+    dados["ciclo"] = normalizar_frentes(frentes)
+    gravar_json(ESTUDO, dados)
+    return dados["ciclo"]
+
+
+def reiniciar_ciclo(hoje, novo=False):
+    """Recomeça a contagem hoje. `novo` também passa para o número seguinte."""
+    estado = ler_json(CICLO, {})
+    numero = estado.get("numero", 1) + (1 if novo else 0)
+    gravar_json(CICLO, {"inicio": hoje.isoformat(), "numero": numero})
+    return numero
 
 
 def fechar_ciclo(historico, estudo, hoje):
@@ -6976,6 +7014,9 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         caixa.pack_start(rotulo("Completo: o próximo ciclo começa amanhã." if c["completo"] else
                                 "◀ é a frente mais atrasada; cada bloco concluído conta.", "apagado", wrap=True,
                                 max_width_chars=40), False, False, 0)
+        ajustar = Gtk.Button(label="Personalizar as frentes", relief=Gtk.ReliefStyle.NONE, halign=Gtk.Align.START)
+        ajustar.connect("clicked", lambda *_: (self.balao_ciclo.popdown(), self.abrir_ficha("configuracoes")))
+        caixa.pack_start(ajustar, False, False, 0)
         self.balao_ciclo.add(caixa)
         caixa.show_all()
         self.balao_ciclo.popup()
@@ -11385,6 +11426,104 @@ class JanelaAvulsa(Ficha):
             recado_.set_text(f"{nome}: {type(erro).__name__}: {erro}")
             traceback.print_exc()
 
+    def pagina_estudo(self):
+        """Estudo: as frentes do ciclo (nome, blocos, pausa, ordem) e o recomeço da contagem. Salva a cada mudança."""
+        frentes = normalizar_frentes(carregar_estudo()["ciclo"])
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
+        caixa.pack_start(rotulo("Cada tarefa concluída cujo título começa com o nome da frente conta como um bloco. O ciclo fecha "
+                                "quando todas as frentes ativas batem a meta, e o planejamento da manhã propõe a mais atrasada.",
+                                "apagado", wrap=True, max_width_chars=70), False, False, 0)
+        resumo = rotulo("", "hora", wrap=True, max_width_chars=70)
+        caixa.pack_start(resumo, False, False, 0)
+        lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        caixa.pack_start(lista, False, False, 0)
+        recado_ = rotulo("", "apagado", wrap=True, max_width_chars=70)
+
+        def guardar():
+            frentes[:] = gravar_frentes(frentes)
+            resumo.set_text(resumo_do_ciclo(date.today())[0])
+            self.dona.atualizar()
+
+        def desenhar():
+            for filho in lista.get_children():
+                lista.remove(filho)
+            if not frentes:
+                lista.pack_start(self.dona.vazio("Nenhuma frente. Adicione uma abaixo."), False, False, 0)
+            for n, f in enumerate(frentes):
+                linha_ = Gtk.Box(spacing=6)
+                ativa = Gtk.CheckButton(active=f["ativa"], tooltip_text="Ativa (desmarque para pausar a frente)")
+                nome = Gtk.Entry(text=f["nome"], hexpand=True)
+                blocos = Gtk.SpinButton.new_with_range(1, 99, 1)
+                blocos.set_value(f["blocos"])
+                blocos.set_tooltip_text("Blocos por ciclo")
+
+                def mudar(_w, n=n, ativa=ativa, nome=nome, blocos=blocos):
+                    frentes[n] = {"nome": nome.get_text(), "blocos": blocos.get_value_as_int(), "ativa": ativa.get_active()}
+                    guardar()
+
+                ativa.connect("toggled", mudar)
+                blocos.connect("value-changed", mudar)
+                nome.connect("activate", lambda *_: desenhar())
+                nome.connect("focus-out-event", lambda w, _e, m=mudar: (m(w), False)[1])
+                acima = Gtk.Button(label="▲", relief=Gtk.ReliefStyle.NONE, sensitive=n > 0)
+                abaixo = Gtk.Button(label="▼", relief=Gtk.ReliefStyle.NONE, sensitive=n < len(frentes) - 1)
+                tirar = Gtk.Button(label="×", relief=Gtk.ReliefStyle.NONE, tooltip_text="Apagar a frente")
+
+                def mover(_b, n=n, d=0):
+                    frentes[n], frentes[n + d] = frentes[n + d], frentes[n]
+                    guardar()
+                    desenhar()
+
+                acima.connect("clicked", lambda b, n=n: mover(b, n, -1))
+                abaixo.connect("clicked", lambda b, n=n: mover(b, n, 1))
+                tirar.connect("clicked", lambda _b, n=n: (frentes.pop(n), guardar(), desenhar()))
+                for w in (ativa, nome, rotulo("blocos", "apagado"), blocos, acima, abaixo, tirar):
+                    linha_.pack_start(w, w is nome, w is nome, 0)
+                lista.pack_start(linha_, False, False, 0)
+            lista.show_all()
+
+        novo = Gtk.Box(spacing=6)
+        campo = Gtk.Entry(placeholder_text="Nova frente (ex.: Cálculo II)", hexpand=True)
+        meta = Gtk.SpinButton.new_with_range(1, 99, 1)
+        meta.set_value(4)
+        meta.set_tooltip_text("Blocos por ciclo")
+        mais = Gtk.Button(label="Adicionar")
+
+        def adicionar(*_):
+            antes = len(frentes)
+            frentes.append({"nome": campo.get_text(), "blocos": meta.get_value_as_int(), "ativa": True})
+            guardar()
+            if len(frentes) == antes:
+                recado_.set_text("Nome vazio ou já existente.")
+            else:
+                recado_.set_text("")
+                campo.set_text("")
+            desenhar()
+
+        campo.connect("activate", adicionar)
+        mais.connect("clicked", adicionar)
+        for w, expandir in ((campo, True), (rotulo("blocos", "apagado"), False), (meta, False), (mais, False)):
+            novo.pack_start(w, expandir, expandir, 0)
+        caixa.pack_start(novo, False, False, 0)
+
+        def recomecar(_b, novo_ciclo):
+            numero = reiniciar_ciclo(date.today(), novo_ciclo)
+            recado_.set_text(f"Ciclo {numero} recomeçado hoje.")
+            guardar()
+
+        botoes = Gtk.Box(spacing=6)
+        de_novo = Gtk.Button(label="Recomeçar a contagem hoje", tooltip_text="Zera os blocos do ciclo atual, mantendo o número")
+        de_novo.connect("clicked", recomecar, False)
+        proximo = Gtk.Button(label="Começar o próximo ciclo hoje", tooltip_text="Zera os blocos e soma 1 ao número do ciclo")
+        proximo.connect("clicked", recomecar, True)
+        botoes.pack_start(de_novo, False, False, 0)
+        botoes.pack_start(proximo, False, False, 0)
+        caixa.pack_start(botoes, False, False, 0)
+        caixa.pack_start(recado_, False, False, 0)
+        resumo.set_text(resumo_do_ciclo(date.today())[0])
+        desenhar()
+        return self.dona.rolagem(caixa)
+
     def pagina_registro(self):
         """Registro: impressões sobre o app e melhorias que você quer fazer nele, com marca de feito."""
         itens = carregar_registro()
@@ -11448,6 +11587,7 @@ class JanelaAvulsa(Ficha):
         self.abas_de_config.add_titled(self.pagina_ajustes(), "ajustes", "Ajustes rápidos")
         self.abas_de_config.add_titled(self.pagina_aparencia(), "aparencia", "Aparência")
         self.abas_de_config.add_titled(self.pagina_ajuda(), "ajuda", "Ajuda")
+        self.abas_de_config.add_titled(self.pagina_estudo(), "estudo", "Estudo")
         self.abas_de_config.add_titled(self.pagina_registro(), "registro", "Registro")
         if carregar_config()["debug"]:
             self.abas_de_config.add_titled(self.pagina_debug(), "debug", "Debug")
