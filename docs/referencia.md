@@ -349,6 +349,8 @@ O botão de engrenagem (Ctrl+,) agora tem três abas.
   sem reiniciar. Os temas trocam o matiz das cores da família sépia e mantêm o brilho de cada uma, então o contraste se preserva;
   raridades, vida e erro não mudam de cor. Os desenhos feitos à mão (radar, mapa, companheiro) continuam sépia.
 - **Ajuda:** as regras do jogo e os atalhos, como antes.
+- **Debug:** aparece só com o *Modo debug* ligado (Ajustes rápidos, grupo Desenvolvimento). Tem um botão para cada janela e balão
+  do app, e para testar notificação, sons, o efeito de ganho e o recado. Planejamento e Balanço abrem em prévia: não gravam nada.
 - **Registro:** caderno de impressões sobre o app e melhorias que você quer fazer nele. Escolha o tipo, escreva e marque como feito
   depois; as abertas ficam em cima. Fica em `~/.local/share/kheiron/registro.json`.
 
