@@ -993,6 +993,45 @@ class PaginaWeb(Base):
         self.assertEqual(len(painel["mes"]), a.calendar.monthrange(hoje.year, hoje.month)[1])
 
 
+class RotasPlugaveisDaWeb(Base):
+    def test_modulo_registra_rotas_e_erro_nao_derruba_o_resto(self):
+        import types as _tipos
+        antes = a.WEB_ROTAS
+        pasta = os.path.join(CASA, "rotas-teste")
+        os.makedirs(pasta)
+        open(os.path.join(pasta, "bom.py"), "w").write(
+            "def registrar(k, rota):\n    @rota('GET', '/api/bom')\n    def f(p):\n        return {'hoje': p.hoje.isoformat(), 'q': p.consulta}, 200\n"
+            "    @rota('POST', '/api/bom')\n    def g(p):\n        raise ValueError('torto')\n")
+        open(os.path.join(pasta, "quebrado.py"), "w").write("def registrar(k, rota):\n    raise RuntimeError('boom')\n")
+        a.WEB_ROTAS = pasta
+        try:
+            areas = a.carregar_rotas_da_web()
+            self.assertEqual([(x["modulo"], x["ok"]) for x in areas], [("bom", True), ("quebrado", False)])
+            self.assertIn("boom", areas[1]["erro"])
+            self.assertEqual(sorted(a.ROTAS_WEB), [("GET", "/api/bom"), ("POST", "/api/bom")])
+        finally:
+            a.WEB_ROTAS = antes
+            a.carregar_rotas_da_web()
+
+    def test_nucleo_enxerga_o_app(self):
+        k = a._Nucleo()
+        self.assertIs(k.jogo, a.jogo)
+        with self.assertRaises(AttributeError):
+            k.nao_existe
+
+    def test_arquivos_estaticos_so_dentro_de_web(self):
+        class Falso(a.PedidoWeb):
+            def __init__(self):
+                pass
+        f = Falso()
+        self.assertTrue(f.arquivo_estatico("/app.js").endswith("web/app.js") if f.arquivo_estatico("/app.js") else False)
+        self.assertTrue(f.arquivo_estatico("/views/hoje.js"))
+        self.assertIsNone(f.arquivo_estatico("/rotas/hoje.py"))
+        self.assertIsNone(f.arquivo_estatico("/../bin/kheiron"))
+        self.assertIsNone(f.arquivo_estatico("/views/../../bin/kheiron.js"))
+        self.assertIsNone(f.arquivo_estatico("/nao-existe.js"))
+
+
 class ModoDebug(Base):
     def test_desligado_por_padrao_e_so_aceita_booleano(self):
         self.assertFalse(a.carregar_config()["debug"])

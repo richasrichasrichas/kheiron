@@ -1,26 +1,25 @@
-/* Kheiron web: a vista única (hoje, calendário, ciclo de estudo e jogo).
-   Todo texto que vem do servidor entra por textContent: os títulos das tarefas são do usuário. */
+/* Kheiron web: o casco. Cuida de rota (#/area/aba), nav, avisos, rede e dos blocos de interface que as áreas
+   dividem. Cada área mora em views/<area>.js e se registra com Kheiron.area({...}); veja web/CONTRATO.md.
+   Todo texto que vem do servidor entra por textContent: títulos e notas são do usuário. */
 (() => {
   'use strict';
 
-  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-  const DIFICULDADES = { facil: 'fácil', media: 'média', dificil: 'difícil', epica: 'épica' };
+  const K = window.Kheiron = { areas: [], jogador: null, rota: { area: null, aba: null } };
   const SVG = 'http://www.w3.org/2000/svg';
-
-  const estado = { dia: null, dados: null, vista: null, meses: {}, menu: null, confirmando: null, pedido: 0, enviando: false };
-
   const $ = (seletor) => document.querySelector(seletor);
 
+  /* ---------- DOM ---------- */
   function el(tag, props, ...filhos) {
     const no = document.createElement(tag);
     for (const [chave, valor] of Object.entries(props || {})) {
       if (valor === false || valor == null) continue;
       if (chave === 'class') no.className = valor;
       else if (chave === 'texto') no.textContent = valor;
+      else if (chave === 'valor') no.value = valor;
       else if (chave.startsWith('on')) no.addEventListener(chave.slice(2), valor);
       else no.setAttribute(chave, valor === true ? '' : valor);
     }
-    for (const filho of filhos.flat()) {
+    for (const filho of filhos.flat(Infinity)) {
       if (filho == null || filho === false) continue;
       no.append(filho);
     }
@@ -40,108 +39,73 @@
     return raiz;
   }
 
-  const iconeEsquerda = () => svg([['path', { d: 'M15 5l-7 7 7 7' }]]);
-  const iconeDireita = () => svg([['path', { d: 'M9 5l7 7-7 7' }]]);
-  const iconeCheck = () => svg([['path', { d: 'M5 12.500l4.500 4.500L19 7.500' }]]);
-  const iconeMais = () => svg([['circle', { cx: 5, cy: 12, r: 1.600, fill: 'currentColor', stroke: 'none' }], ['circle', { cx: 12, cy: 12, r: 1.600, fill: 'currentColor', stroke: 'none' }], ['circle', { cx: 19, cy: 12, r: 1.600, fill: 'currentColor', stroke: 'none' }]]);
-
-  function seloSvg(tipo) {
-    const raiz = document.createElementNS(SVG, 'svg');
-    raiz.setAttribute('viewBox', '0 0 12 12');
-    raiz.setAttribute('aria-hidden', 'true');
-    raiz.setAttribute('class', 'selo selo--' + tipo);
-    const circulo = document.createElementNS(SVG, 'circle');
-    circulo.setAttribute('cx', 6); circulo.setAttribute('cy', 6); circulo.setAttribute('r', 4.5);
-    if (tipo === 'parcial') {
-      circulo.setAttribute('class', 'selo__aro');
-      const metade = document.createElementNS(SVG, 'path');
-      metade.setAttribute('d', 'M6 1.5a4.5 4.5 0 0 1 0 9z');
-      raiz.append(circulo, metade);
-    } else {
-      raiz.append(circulo);
-    }
-    return raiz;
-  }
-
-  /* datas: sempre ISO local, sem passar por fuso */
+  /* ---------- datas: sempre ISO local, sem passar por fuso ---------- */
   const doisDigitos = (n) => String(n).padStart(2, '0');
   const paraIso = (d) => `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`;
   const deIso = (iso) => { const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d); };
-  const somarDias = (iso, n) => { const d = deIso(iso); d.setDate(d.getDate() + n); return paraIso(d); };
-  const mesDe = (iso) => iso.slice(0, 7);
-  const somarMeses = (ym, n) => { const [a, m] = ym.split('-').map(Number); const d = new Date(a, m - 1 + n, 1); return paraIso(d).slice(0, 7); };
+  K.datas = {
+    MESES: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
+    DIAS: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'],
+    doisDigitos, paraIso, deIso,
+    hoje: () => paraIso(new Date()),
+    somarDias: (iso, n) => { const d = deIso(iso); d.setDate(d.getDate() + n); return paraIso(d); },
+    mesDe: (iso) => iso.slice(0, 7),
+    somarMeses: (ym, n) => { const [a, m] = ym.split('-').map(Number); return paraIso(new Date(a, m - 1 + n, 1)).slice(0, 7); },
+    // '2026-12-13' -> '13/12/2026'
+    br: (iso) => { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; },
+  };
 
-  /* rede */
+  /* ---------- rede ---------- */
+  const faixa = {
+    mostrar(texto) { const f = $('#faixa-erro'); f.textContent = texto; f.hidden = false; },
+    esconder() { $('#faixa-erro').hidden = true; },
+  };
+
+  // { ok, status, dados }; só lança se não houver rede ou acesso
   async function api(caminho, corpo) {
     let resposta;
     try {
       resposta = await fetch(caminho, {
-        method: corpo ? 'POST' : 'GET',
+        method: corpo === undefined ? 'GET' : 'POST',
         credentials: 'same-origin',
-        headers: corpo ? { 'Content-Type': 'application/json' } : undefined,
-        body: corpo ? JSON.stringify(corpo) : undefined,
+        headers: corpo === undefined ? undefined : { 'Content-Type': 'application/json' },
+        body: corpo === undefined ? undefined : JSON.stringify(corpo),
       });
     } catch (e) {
-      mostrarFaixa('Não consegui falar com o Kheiron. O computador está ligado e o servidor aberto?');
+      faixa.mostrar('Não consegui falar com o Kheiron. O computador está ligado e o servidor aberto?');
       throw e;
     }
     if (resposta.status === 401) {
-      mostrarFaixa('Sem acesso. Abra de novo o link completo que o comando "kheiron --web" imprime: ele traz o token.');
+      faixa.mostrar('Sem acesso. Abra de novo o link completo que o comando "kheiron --web" imprime: ele traz o token.');
       throw new Error('sem acesso');
     }
     let dados = {};
     try { dados = await resposta.json(); } catch (e) { /* corpo vazio */ }
+    if (resposta.ok) faixa.esconder();
     return { ok: resposta.ok, status: resposta.status, dados };
   }
 
-  function mostrarFaixa(texto) {
-    const faixa = $('#faixa-erro');
-    faixa.textContent = texto;
-    faixa.hidden = false;
-  }
-  const esconderFaixa = () => { $('#faixa-erro').hidden = true; };
-
-  /* avisos que somem sozinhos (região aria-live) */
-  function avisar(texto, tipo) {
-    const regiao = $('#avisos');
-    const no = el('p', { class: 'aviso' + (tipo ? ' aviso--' + tipo : ''), texto, role: tipo === 'erro' ? 'alert' : null });
-    regiao.append(no);
-    requestAnimationFrame(() => requestAnimationFrame(() => no.classList.add('aviso--visivel')));
-    setTimeout(() => {
-      no.classList.remove('aviso--visivel');
-      setTimeout(() => no.remove(), 300);
-    }, tipo === 'erro' ? 8000 : 5000);
-  }
-
-  /* carregar */
-  async function carregar(dia, opcoes) {
-    const numero = ++estado.pedido;
-    const { ok, dados } = await api(dia ? '/api/dia?d=' + encodeURIComponent(dia) : '/api/dia');
-    if (numero !== estado.pedido) return;
-    if (!ok) { avisar(dados.erro || 'Não consegui carregar o dia.', 'erro'); return; }
-    esconderFaixa();
-    const mudouDeDia = estado.dia !== dados.dia;
-    estado.dia = dados.dia;
-    estado.dados = dados;
-    estado.meses[mesDe(dados.dia)] = dados.mes;
-    if (!estado.vista || (opcoes && opcoes.seguirMes) || mudouDeDia && mesDe(dados.dia) !== estado.vista && !(opcoes && opcoes.manterVista)) {
-      estado.vista = mesDe(dados.dia);
+  // Atalho para a maioria dos casos: devolve os dados, ou null depois de mostrar o erro num aviso.
+  async function pedir(caminho, corpo, mensagemDeErro) {
+    try {
+      const { ok, dados } = await api(caminho, corpo);
+      if (!ok) { avisar((dados && dados.erro) || mensagemDeErro || 'Não deu certo.', 'erro'); return null; }
+      return dados;
+    } catch (e) {
+      return null;
     }
-    if (mudouDeDia) { estado.menu = null; estado.confirmando = null; }
-    desenhar();
-    if (!estado.meses[estado.vista]) carregarMes(estado.vista);
   }
 
-  async function carregarMes(ym) {
-    const { ok, dados } = await api('/api/dia?d=' + ym + '-01');
-    if (!ok) return;
-    estado.meses[ym] = dados.mes;
-    if (estado.vista === ym) desenharCalendario();
+  /* ---------- avisos (região aria-live) ---------- */
+  function avisar(texto, tipo) {
+    const no = el('p', { class: 'aviso' + (tipo ? ' aviso--' + tipo : ''), texto, role: tipo === 'erro' ? 'alert' : null });
+    $('#avisos').append(no);
+    requestAnimationFrame(() => requestAnimationFrame(() => no.classList.add('aviso--visivel')));
+    setTimeout(() => { no.classList.remove('aviso--visivel'); setTimeout(() => no.remove(), 300); }, tipo === 'erro' ? 8000 : 5000);
   }
 
-  async function agir(id, novo) {
-    const { ok, dados } = await api('/api/estado', { id, dia: estado.dia, estado: novo });
-    if (!ok) { avisar(dados.erro || 'Não deu para fazer isso.', 'erro'); return; }
+  // Resposta de uma ação que rendeu XP: { ganho, avisos } como o servidor devolve.
+  function mostrarGanho(dados) {
     if (dados.ganho) {
       const g = dados.ganho;
       const partes = [`+${g.xp} XP`, `+${g.moedas} moedas`];
@@ -149,53 +113,19 @@
       avisar((g.critico ? 'CRÍTICO! ' : '') + partes.join(' · '), 'ganho');
     }
     for (const texto of dados.avisos || []) avisar(texto);
-    estado.menu = null;
-    await carregar(estado.dia, { manterVista: true });
+    K.recarregarJogador();
   }
 
-  async function apagar(id) {
-    const { ok, dados } = await api('/api/apagar', { id, dia: estado.dia });
-    if (!ok) { avisar(dados.erro || 'Não deu para apagar.', 'erro'); return; }
-    avisar('Tarefa apagada.');
-    estado.menu = estado.confirmando = null;
-    await carregar(estado.dia, { manterVista: true });
-  }
-
-  async function adicionar(evento) {
-    evento.preventDefault();
-    const campo = $('#nova-texto');
-    const texto = campo.value.trim();
-    if (!texto || estado.enviando) { campo.focus(); return; }
-    estado.enviando = true;
-    try {
-      const { ok, dados } = await api('/api/tarefas', { dia: estado.dia, texto });
-      if (!ok) { avisar(dados.erro || 'Não deu para adicionar.', 'erro'); return; }
-      campo.value = '';
-      avisar('Tarefa adicionada.');
-      await carregar(estado.dia, { manterVista: true });
-    } finally {
-      estado.enviando = false;
-      campo.focus();
-    }
-  }
-
-  /* desenho */
-  function desenhar() {
-    desenharNav();
-    desenharHoje();
-    desenharCalendario();
-    desenharCiclo();
-    desenharJogo();
-  }
-
+  /* ---------- jogador na barra de cima ---------- */
   function definirBarra(barra, valor, maximo) {
     const fracao = maximo > 0 ? Math.max(0, Math.min(1, valor / maximo)) : 0;
     barra.style.setProperty('--p', String(fracao));
     barra.setAttribute('aria-valuenow', String(Math.round(fracao * 100)));
   }
 
-  function desenharNav() {
-    const j = estado.dados.jogador;
+  K.atualizarJogador = (j) => {
+    if (!j) return;
+    K.jogador = j;
     $('#nav-nivel-texto').textContent = `Nível ${j.nivel}`;
     definirBarra($('#nav-barra'), j.no_nivel, j.do_nivel);
     $('#nav-barra').setAttribute('aria-valuetext', `${j.no_nivel} de ${j.do_nivel} XP`);
@@ -203,180 +133,168 @@
     const seq = $('#nav-sequencia');
     seq.setAttribute('aria-label', `Sequência: ${dias}`);
     seq.replaceChildren(el('span', { class: 'nav__prefixo', texto: 'Sequência: ', 'aria-hidden': 'true' }), el('span', { 'aria-hidden': 'true', texto: dias }));
-  }
+  };
+  K.recarregarJogador = async () => {
+    try { const { ok, dados } = await api('/api/jogador'); if (ok) K.atualizarJogador(dados); } catch (e) { /* a faixa de erro já avisou */ }
+  };
 
-  function textoDaTarefa(t) {
-    const detalhes = [];
-    if (t.hora) detalhes.push(el('span', { texto: t.hora }));
-    if (t.tipo === 'evento') detalhes.push(el('span', { texto: 'evento' }));
-    if (t.tipo === 'nota') detalhes.push(el('span', { texto: 'nota' }));
-    if (t.tipo === 'tarefa') {
-      if (t.rotina) detalhes.push(el('span', { texto: 'rotina' }));
-      else if (t.dificuldade) detalhes.push(el('span', { texto: DIFICULDADES[t.dificuldade] || t.dificuldade }));
-      if (t.xp > 0) detalhes.push(el('span', { texto: `${t.xp} XP` }));
-      if (t.skill) detalhes.push(el('span', { texto: t.skill }));
-    }
-    if (t.prioridade) detalhes.push(el('span', { class: 'destaque', texto: 'prioridade' }));
-    if (t.repete) detalhes.push(el('span', { texto: 'repete' }));
-    if (t.externo) detalhes.push(el('span', { texto: 'do Google Agenda' }));
-    if (t.estado === 'cancelado') detalhes.push(el('span', { texto: 'cancelada' }));
-    if (t.estado === 'migrado') detalhes.push(el('span', { texto: 'migrada' }));
-    return detalhes;
-  }
-
-  function linhaDaTarefa(t) {
-    const feita = t.estado === 'feito';
-    const encerrada = t.estado === 'cancelado' || t.estado === 'migrado';
-    const ehTarefa = t.tipo === 'tarefa' && !t.externo;
-
-    let marca;
-    if (ehTarefa) {
-      marca = el('button', {
-        type: 'button', class: 'tarefa__marca', role: 'checkbox', 'aria-checked': String(feita),
-        'aria-label': `Concluir: ${t.titulo}`, onclick: () => agir(t.id, 'feito'),
-      }, el('span', { class: 'caixa' }, iconeCheck()));
-    } else {
-      marca = el('span', { class: 'tarefa__marca tarefa__marca--' + t.tipo, disabled: true },
-        el('span', { class: 'tarefa__ponto' }));
-    }
-
-    const aberto = estado.menu === t.id;
-    const botaoMais = t.externo ? null : el('button', {
-      type: 'button', class: 'btn btn--secondary btn--icone tarefa__mais', 'aria-expanded': String(aberto),
-      'aria-controls': 'acoes-' + t.id, 'aria-label': `Ações: ${t.titulo}`,
-      onclick: () => { estado.menu = aberto ? null : t.id; estado.confirmando = null; desenharHoje(); foco(`[data-mais="${t.id}"]`); },
-      'data-mais': t.id,
-    }, iconeMais());
-
-    const li = el('li', { class: 'tarefa' + (feita ? ' tarefa--feita' : '') + (encerrada ? ' tarefa--encerrada' : ''), 'data-id': t.id },
-      marca,
-      el('div', { class: 'tarefa__corpo' },
-        el('p', { class: 'tarefa__titulo', texto: t.titulo }),
-        el('p', { class: 'tarefa__detalhes' }, textoDaTarefa(t))),
-      botaoMais);
-
-    if (aberto && !t.externo) {
-      if (estado.confirmando === t.id) {
-        li.append(el('div', { class: 'confirma', id: 'acoes-' + t.id },
-          el('p', { texto: t.repete ? `Apagar “${t.titulo}” e todas as repetições?` : `Apagar “${t.titulo}”?` }),
-          el('button', { type: 'button', class: 'btn btn--secondary btn--pequeno', onclick: () => apagar(t.id), 'data-confirmar': t.id, texto: 'Sim, apagar' }),
-          el('button', { type: 'button', class: 'btn btn--secondary btn--pequeno', onclick: () => { estado.confirmando = null; desenharHoje(); foco(`[data-mais="${t.id}"]`); }, texto: 'Não apagar' })));
-      } else {
-        const botao = (texto, acao) => el('button', { type: 'button', class: 'btn btn--secondary btn--pequeno', onclick: acao, texto });
-        const podeEstado = t.tipo === 'tarefa';
-        li.append(el('div', { class: 'acoes', id: 'acoes-' + t.id },
-          botao(t.prioridade ? 'Tirar prioridade' : 'Prioridade', () => agir(t.id, 'prioridade')),
-          podeEstado && botao('Migrar', () => agir(t.id, 'migrado')),
-          podeEstado && botao(t.estado === 'cancelado' ? 'Reabrir' : 'Cancelar', () => agir(t.id, 'cancelado')),
-          botao('Apagar', () => { estado.confirmando = t.id; desenharHoje(); foco(`[data-confirmar="${t.id}"]`); })));
+  /* ---------- blocos de interface que todas as áreas usam ---------- */
+  let contador = 0;
+  const novoId = (prefixo) => `${prefixo || 'k'}-${++contador}`;
+  const ui = {
+    definirBarra,
+    // botao('Salvar', { primario, pequeno, onclick, tipo:'submit', aria, desabilitado })
+    botao(texto, o = {}) {
+      return el('button', {
+        type: o.tipo || 'button', texto, onclick: o.onclick, disabled: o.desabilitado, 'aria-label': o.aria,
+        class: ['btn', o.primario ? 'btn--primary' : 'btn--secondary', o.pequeno && 'btn--pequeno', o.classe].filter(Boolean).join(' '),
+      });
+    },
+    // cartao('Título', ...filhos) -> <section class="cartao"><h2>…
+    cartao(titulo, ...filhos) {
+      const id = novoId('cartao');
+      return el('section', { class: 'cartao', 'aria-labelledby': id }, titulo ? el('h2', { class: 'h2', id, texto: titulo }) : null, ...filhos);
+    },
+    // campo({ rotulo, tipo, valor, dica, nome, placeholder, min, max, step, maxlength, obrigatorio }) -> { raiz, input }
+    campo(o = {}) {
+      const id = novoId('campo');
+      const input = el('input', {
+        id, class: 'campo', type: o.tipo || 'text', name: o.nome, placeholder: o.placeholder, min: o.min, max: o.max, step: o.step,
+        maxlength: o.maxlength, required: o.obrigatorio, autocomplete: 'off', 'aria-describedby': o.dica ? id + '-d' : null,
+      });
+      if (o.valor != null) input.value = o.valor;
+      const raiz = el('div', { class: 'grupo' }, o.rotulo ? el('label', { class: 'rotulo', for: id, texto: o.rotulo }) : null, input,
+        o.dica ? el('p', { class: 'dica', id: id + '-d', texto: o.dica }) : null);
+      return { raiz, input };
+    },
+    // seletor({ rotulo, opcoes: [[valor, texto], ...], valor }) -> { raiz, select }
+    seletor(o = {}) {
+      const id = novoId('sel');
+      const select = el('select', { id, class: 'campo', name: o.nome }, (o.opcoes || []).map(([v, t]) => el('option', { value: v, texto: t })));
+      if (o.valor != null) select.value = o.valor;
+      return { raiz: el('div', { class: 'grupo' }, o.rotulo ? el('label', { class: 'rotulo', for: id, texto: o.rotulo }) : null, select), select };
+    },
+    // caixa({ rotulo, marcada, onchange }) -> { raiz, input }
+    caixa(o = {}) {
+      const id = novoId('chk');
+      const input = el('input', { id, type: 'checkbox', class: 'caixa-marca', checked: o.marcada, onchange: o.onchange });
+      return { raiz: el('div', { class: 'grupo grupo--linha' }, input, el('label', { for: id, texto: o.rotulo })), input };
+    },
+    barra(valor, maximo, rotulo, valortexto) {
+      const b = el('div', { class: 'barra barra--cheia', role: 'progressbar', 'aria-label': rotulo || 'Progresso', 'aria-valuemin': '0', 'aria-valuemax': '100' }, el('span', { class: 'barra__preenchida' }));
+      definirBarra(b, valor, maximo);
+      if (valortexto) b.setAttribute('aria-valuetext', valortexto);
+      return b;
+    },
+    vazio: (texto) => el('p', { class: 'vazio', texto }),
+    // pares([['Nível', '3'], ...]) -> <dl class="pares">
+    pares(lista) { return el('dl', { class: 'pares' }, lista.map(([n, v]) => el('div', null, el('dt', { texto: n }), el('dd', { texto: String(v) })))); },
+    // grade(...filhos): colunas que se ajustam à largura (cartões lado a lado no PC, empilhados no celular)
+    grade: (...filhos) => el('div', { class: 'grade-cartoes' }, ...filhos),
+    // linha de ações lado a lado
+    linha: (...filhos) => el('div', { class: 'linha-acoes' }, ...filhos),
+    // Botão que pede um segundo toque antes de agir (sem confirm()): confirmar('Apagar', 'Apagar mesmo?', () => ...)
+    confirmar(texto, pergunta, aoConfirmar, o = {}) {
+      const raiz = el('span', { class: 'confirmar' });
+      const inicial = () => {
+        raiz.replaceChildren(ui.botao(texto, { pequeno: true, classe: o.classe, onclick: () => {
+          const sim = ui.botao('Sim', { pequeno: true, onclick: () => { inicial(); aoConfirmar(); } });
+          raiz.replaceChildren(el('span', { class: 'confirmar__pergunta', texto: pergunta }), sim,
+            ui.botao('Não', { pequeno: true, onclick: () => { inicial(); botaoInicial().focus(); } }));
+          sim.focus();
+        } }));
+      };
+      const botaoInicial = () => raiz.querySelector('button');
+      inicial();
+      return raiz;
+    },
+    // abas internas de uma aba (ex.: dentro de Corpo): abas([{ id, titulo, montar(raiz) }]) -> elemento
+    abas(lista, inicial) {
+      const raiz = el('div', { class: 'subabas' });
+      const barra = el('div', { class: 'abas abas--interna', role: 'tablist' });
+      const painel = el('div', { class: 'subabas__painel', role: 'tabpanel' });
+      let limpar = null;
+      const botoes = lista.map((a) => {
+        const b = el('button', { type: 'button', role: 'tab', class: 'abas__aba', texto: a.titulo, 'aria-selected': 'false', onclick: () => abrir(a.id) });
+        barra.append(b);
+        return b;
+      });
+      function abrir(id) {
+        if (limpar) { try { limpar(); } catch (e) { /* já saiu */ } limpar = null; }
+        lista.forEach((a, n) => botoes[n].setAttribute('aria-selected', String(a.id === id)));
+        painel.replaceChildren();
+        const alvo = lista.find((a) => a.id === id) || lista[0];
+        limpar = alvo.montar(painel) || null;
       }
+      raiz.append(barra, painel);
+      abrir(inicial || lista[0].id);
+      return raiz;
+    },
+  };
+  K.ui = ui;
+  Object.assign(K, { el, svg, api, pedir, avisar, faixa, mostrarGanho, novoId });
+
+  /* ---------- áreas e rota ---------- */
+  // Kheiron.area({ id, titulo, ordem, abas: [{ id, titulo, montar(raiz, ctx) -> função de limpeza opcional }] })
+  K.area = (def) => { K.areas = K.areas.filter((a) => a.id !== def.id).concat(def).sort((a, b) => (a.ordem || 99) - (b.ordem || 99)); };
+
+  let limpezaAtual = null;
+  const rotaDe = () => {
+    const [area, aba] = (location.hash.replace(/^#\/?/, '') || 'hoje').split('/');
+    return { area, aba };
+  };
+
+  function desenharNav() {
+    const links = (classe) => K.areas.map((a) => el('a', { class: classe, href: `#/${a.id}`, texto: a.titulo, 'data-area': a.id,
+      'aria-current': K.rota.area === a.id ? 'page' : null, onclick: fecharFolha }));
+    $('#nav-areas').replaceChildren(...links('nav__link'));
+    $('#folha-links').replaceChildren(...links('folha__link'));
+  }
+
+  function fecharFolha() {
+    $('#folha').hidden = true;
+    $('#nav-menu').setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('folha-aberta');
+  }
+
+  async function mostrarRota() {
+    if (limpezaAtual) { try { limpezaAtual(); } catch (e) { /* a área já saiu */ } limpezaAtual = null; }
+    const { area: idArea, aba: idAba } = rotaDe();
+    const area = K.areas.find((a) => a.id === idArea) || K.areas[0];
+    if (!area) return;
+    const aba = area.abas.find((a) => a.id === idAba) || area.abas[0];
+    K.rota = { area: area.id, aba: aba.id };
+    desenharNav();
+    document.title = `${area.titulo}${area.abas.length > 1 ? ' · ' + aba.titulo : ''} · Kheiron`;
+
+    const painel = el('div', { class: 'painel-aba', id: 'painel-aba', role: area.abas.length > 1 ? 'tabpanel' : null });
+    const topo = area.abas.length > 1 ? el('div', { class: 'abas', role: 'tablist', 'aria-label': `Seções de ${area.titulo}` },
+      area.abas.map((a) => el('a', { class: 'abas__aba', role: 'tab', href: `#/${area.id}/${a.id}`, texto: a.titulo, 'aria-selected': String(a.id === aba.id) }))) : null;
+    $('#area').replaceChildren(...[topo, painel].filter(Boolean));
+    $('#area').dataset.area = area.id;
+    try {
+      limpezaAtual = (await aba.montar(painel, { area, aba })) || null;
+    } catch (erro) {
+      console.error(erro);
+      painel.replaceChildren(ui.cartao('Algo falhou nesta tela', el('p', { class: 'meta', texto: `${erro && erro.message || erro}` })));
     }
-    return li;
   }
 
-  function foco(seletor) {
-    requestAnimationFrame(() => { const alvo = document.querySelector(seletor); if (alvo) alvo.focus(); });
-  }
+  K.irPara = (area, aba) => { location.hash = `#/${area}${aba ? '/' + aba : ''}`; };
 
-  function desenharHoje() {
-    const d = estado.dados;
-    $('#titulo-dia').textContent = d.titulo;
-    document.title = `${d.titulo} · Kheiron`;
-    const { feitas, total } = d.resumo;
-    $('#resumo').textContent = total === 0 ? 'Nenhuma tarefa com XP neste dia.' : `${feitas} de ${total} ${total === 1 ? 'feita' : 'feitas'}`;
-    $('#dia-hoje').disabled = d.dia === d.hoje;
-    const lista = $('#tarefas');
-    lista.replaceChildren(...d.tarefas.map(linhaDaTarefa));
-    $('#vazio').hidden = d.tarefas.length > 0;
-    lista.hidden = d.tarefas.length === 0;
-  }
-
-  function desenharCalendario() {
-    const ym = estado.vista;
-    const [ano, mes] = ym.split('-').map(Number);
-    $('#cal-mes').textContent = `${MESES[mes - 1]} de ${ano}`;
-    const dadosDoMes = estado.meses[ym] || {};
-    const primeiro = new Date(ano, mes - 1, 1);
-    const dias = new Date(ano, mes, 0).getDate();
-    const celulas = [];
-    for (let i = 0; i < primeiro.getDay(); i++) celulas.push(el('span', { class: 'cal__dia cal__dia--vazio', 'aria-hidden': 'true' }));
-    for (let n = 1; n <= dias; n++) {
-      const iso = `${ym}-${doisDigitos(n)}`;
-      const info = dadosDoMes[iso] || {};
-      const hoje = iso === estado.dados.hoje;
-      const aberto = iso === estado.dia;
-      const rotulo = [`${n} de ${MESES[mes - 1]}`];
-      if (hoje) rotulo.push('hoje');
-      if (info.tem) rotulo.push('com compromissos');
-      if (info.selo === 'seguiu') rotulo.push('plano seguido');
-      if (info.selo === 'parcial') rotulo.push('plano seguido em parte');
-      celulas.push(el('button', {
-        type: 'button', class: 'cal__dia' + (info.tem ? ' cal__dia--tem' : '') + (hoje ? ' cal__dia--hoje' : '') + (aberto ? ' cal__dia--aberto' : ''),
-        'aria-label': rotulo.join(', '), 'aria-pressed': String(aberto), onclick: () => carregar(iso, { seguirMes: false }),
-      }, el('span', { class: 'cal__num', texto: String(n), 'aria-hidden': 'true' }),
-        el('span', { class: 'cal__selo', 'aria-hidden': 'true' }, info.selo ? seloSvg(info.selo) : null)));
-    }
-    $('#cal-grade').replaceChildren(...celulas);
-  }
-
-  function desenharCiclo() {
-    const c = estado.dados.ciclo;
-    $('#ciclo-meta').textContent = c.completo ? `Ciclo ${c.numero} completo. O próximo começa amanhã.`
-      : (c.frentes.length ? `Ciclo ${c.numero}` : 'Nenhuma frente ativa. Cadastre no app, em Configurações, aba Estudo.');
-    $('#ciclo-lista').replaceChildren(...c.frentes.map((f) => {
-      const barra = el('div', { class: 'barra barra--cheia', role: 'progressbar', 'aria-label': `Progresso de ${f.nome}`, 'aria-valuemin': '0', 'aria-valuemax': '100' },
-        el('span', { class: 'barra__preenchida' }));
-      definirBarra(barra, Math.min(f.feitos, f.meta), f.meta);
-      barra.setAttribute('aria-valuetext', `${Math.min(f.feitos, f.meta)} de ${f.meta} blocos`);
-      return el('li', { class: 'frente' },
-        el('div', { class: 'frente__topo' },
-          el('p', { class: 'frente__nome' }, f.nome, f.nome === c.proxima ? el('span', { class: 'frente__proxima', texto: 'próxima frente' }) : null),
-          el('p', { class: 'frente__conta', texto: `${Math.min(f.feitos, f.meta)}/${f.meta}` })),
-        barra);
-    }));
-  }
-
-  function desenharJogo() {
-    const j = estado.dados.jogador;
-    const par = (nome, valor, unidade, largo) => el('div', { class: largo ? 'jogo__largo' : null },
-      el('dt', { texto: nome }), el('dd', null, valor, unidade ? el('span', { class: 'jogo__unidade', texto: ' ' + unidade }) : null));
-    const barra = el('div', { class: 'barra', role: 'progressbar', 'aria-label': 'XP neste nível', 'aria-valuemin': '0', 'aria-valuemax': '100' }, el('span', { class: 'barra__preenchida' }));
-    definirBarra(barra, j.no_nivel, j.do_nivel);
-    const nivel = par('Nível', String(j.nivel), `${j.no_nivel} de ${j.do_nivel} XP`, true);
-    nivel.append(barra);
-    $('#jogo').replaceChildren(
-      nivel,
-      par('XP hoje', String(j.xp_hoje)),
-      par('Sequência', String(j.sequencia), j.sequencia === 1 ? 'dia' : 'dias'),
-      par('Moedas', String(j.moedas)),
-      par('Cristais', String(j.cristais)));
-  }
-
-  /* ligações fixas */
-  function iniciar() {
-    $('#dia-anterior').append(iconeEsquerda());
-    $('#dia-proximo').append(iconeDireita());
-    $('#mes-anterior').append(iconeEsquerda());
-    $('#mes-proximo').append(iconeDireita());
-    $('#dia-anterior').addEventListener('click', () => carregar(somarDias(estado.dia, -1)));
-    $('#dia-proximo').addEventListener('click', () => carregar(somarDias(estado.dia, 1)));
-    $('#dia-hoje').addEventListener('click', () => carregar(estado.dados.hoje));
-    $('#mes-anterior').addEventListener('click', () => { estado.vista = somarMeses(estado.vista, -1); desenharCalendario(); if (!estado.meses[estado.vista]) carregarMes(estado.vista); });
-    $('#mes-proximo').addEventListener('click', () => { estado.vista = somarMeses(estado.vista, 1); desenharCalendario(); if (!estado.meses[estado.vista]) carregarMes(estado.vista); });
-    $('#form-nova').addEventListener('submit', adicionar);
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && estado.menu) {
-        const id = estado.menu;
-        estado.menu = estado.confirmando = null;
-        desenharHoje();
-        foco(`[data-mais="${id}"]`);
-      }
+  K.iniciar = () => {
+    $('#nav-menu').addEventListener('click', () => {
+      const abrir = $('#folha').hidden;
+      $('#folha').hidden = !abrir;
+      $('#nav-menu').setAttribute('aria-expanded', String(abrir));
+      document.body.classList.toggle('folha-aberta', abrir);
+      if (abrir) $('#folha-fechar').focus();
     });
-    const recarregar = () => { if (estado.dia && !document.hidden) carregar(estado.dia, { manterVista: true }).catch(() => {}); };
-    document.addEventListener('visibilitychange', recarregar);
-    setInterval(recarregar, 30000);
-    carregar(null).catch(() => {});  // sem data: o servidor diz qual é hoje
-  }
-
-  iniciar();
+    $('#folha-fechar').addEventListener('click', () => { fecharFolha(); $('#nav-menu').focus(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#folha').hidden) { fecharFolha(); $('#nav-menu').focus(); } });
+    window.addEventListener('hashchange', () => { mostrarRota(); $('#conteudo').focus({ preventScroll: true }); window.scrollTo(0, 0); });
+    K.recarregarJogador();
+    setInterval(() => { if (!document.hidden) K.recarregarJogador(); }, 60000);
+    mostrarRota();
+  };
 })();

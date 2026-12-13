@@ -75,6 +75,7 @@ import bisect
 import cairo
 import calendar
 import hmac
+import importlib.util
 import json
 import math
 import os
@@ -88,6 +89,7 @@ import subprocess
 import sys
 import threading
 import traceback
+import types
 import unicodedata
 import uuid
 from datetime import date, datetime, timedelta
@@ -12139,6 +12141,68 @@ WEB_ARQUIVOS = {"/": ("index.html", "text/html; charset=utf-8"), "/app.css": ("a
                 "/app.js": ("app.js", "text/javascript; charset=utf-8")}
 WEB_ESTADOS = ("feito", "cancelado", "migrado", "prioridade")
 _TRAVA_WEB = threading.Lock()
+WEB_ROTAS = os.path.join(WEB_PASTA, "rotas")
+WEB_ARQUIVOS_ESTATICOS = (".js", ".css", ".svg", ".png", ".ico", ".woff2")
+WEB_TIPOS = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
+             ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2"}
+ROTAS_WEB = {}      # (método, caminho) -> função(pedido) -> (dict, código HTTP); cada área registra as suas em web/rotas/
+AREAS_DA_WEB = []   # [{"modulo", "ok", "erro", "rotas"}] para /api/meta
+
+
+class PedidoDaWeb:
+    """O que uma rota recebe: a query (dict de str), o corpo JSON (dict ou None) e a data de hoje."""
+
+    def __init__(self, consulta, corpo, hoje):
+        self.consulta, self.corpo, self.hoje = consulta, corpo or {}, hoje
+
+    def dia(self, nome="d", padrao=None):
+        """Data de ?d= (ou do corpo); ValueError se vier torta. Sem ela, `padrao` ou hoje."""
+        bruto = self.consulta.get(nome) or self.corpo.get(nome)
+        return date.fromisoformat(bruto) if bruto else (padrao or self.hoje)
+
+
+class _Nucleo:
+    """O app inteiro como objeto para os módulos de web/rotas/: k.jogo(...), k.carregar(), k.ler_json(...).
+    Lê os nomes direto do módulo no momento do uso, então enxerga o que os testes trocam."""
+
+    def __getattr__(self, nome):
+        try:
+            return globals()[nome]
+        except KeyError:
+            raise AttributeError(nome) from None
+
+
+def rota_da_web(metodo, caminho):
+    """Decorador: @rota("GET", "/api/treino") def treino(pedido): ... return {"..."}, 200"""
+    def registrar(funcao):
+        ROTAS_WEB[(metodo.upper(), caminho)] = funcao
+        return funcao
+    return registrar
+
+
+def carregar_rotas_da_web():
+    """Importa cada web/rotas/*.py e chama registrar(k, rota). Módulo com erro não derruba o servidor: fica em /api/meta."""
+    ROTAS_WEB.clear()
+    AREAS_DA_WEB.clear()
+    try:
+        nomes = sorted(n for n in os.listdir(WEB_ROTAS) if n.endswith(".py") and not n.startswith("_"))
+    except OSError:
+        nomes = []
+    for nome in nomes:
+        antes, entrada = set(ROTAS_WEB), {"modulo": nome[:-3], "ok": True, "erro": "", "rotas": []}
+        try:
+            spec = importlib.util.spec_from_file_location(f"kheiron_web_{nome[:-3]}", os.path.join(WEB_ROTAS, nome))
+            modulo = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(modulo)
+            modulo.registrar(_Nucleo(), rota_da_web)
+        except Exception as erro:  # um módulo quebrado não pode derrubar o resto da página
+            entrada.update(ok=False, erro=f"{type(erro).__name__}: {erro}")
+            for chave in set(ROTAS_WEB) - antes:
+                del ROTAS_WEB[chave]
+            traceback.print_exc()
+        entrada["rotas"] = sorted(f"{m} {c}" for m, c in set(ROTAS_WEB) - antes)
+        AREAS_DA_WEB.append(entrada)
+    return AREAS_DA_WEB
 
 
 def token_da_web():
@@ -12166,6 +12230,12 @@ def tarefa_para_web(e, dia):
             "xp": xp, "skill": SUBEIXOS.get(e.get("subeixo"), "")}
 
 
+def jogador_da_web(eventos, hoje):
+    j = jogo(eventos, hoje)
+    return {"nivel": j["nivel"], "no_nivel": j["no_nivel"], "do_nivel": j["do_nivel"], "sequencia": j["sequencia"],
+            "moedas": j["moedas"], "cristais": j["cristais"], "xp_hoje": j["hoje"]}
+
+
 def painel_da_web(eventos, externos, dia, hoje):
     """Tudo o que a página mostra para `dia`: lista, jogador, ciclo e o mês com os selos do planejamento."""
     todos = eventos + externos
@@ -12179,8 +12249,7 @@ def painel_da_web(eventos, externos, dia, hoje):
     return {"dia": dia.isoformat(), "hoje": hoje.isoformat(), "titulo": nome_do_dia(dia),
             "tarefas": [tarefa_para_web(e, dia) for e in do_dia(todos, dia)],
             "resumo": {"feitas": sum(t["estado"] == "feito" for t in abertas), "total": len(abertas)},
-            "jogador": {"nivel": j["nivel"], "no_nivel": j["no_nivel"], "do_nivel": j["do_nivel"], "sequencia": j["sequencia"],
-                        "moedas": j["moedas"], "cristais": j["cristais"], "xp_hoje": j["hoje"]},
+            "jogador": jogador_da_web(eventos, hoje),
             "ciclo": {"numero": c["numero"], "completo": c["completo"], "proxima": c["proxima"], "frentes": c["frentes"]},
             "mes": mes}
 
@@ -12285,6 +12354,27 @@ class PedidoWeb(BaseHTTPRequestHandler):
                 return self.responder(400, {"erro": "Data inválida."})
             with _TRAVA_WEB:
                 return self.responder(200, painel_da_web(carregar(), carregar_google(), dia, date.today()))
+        if url.path == "/api/jogador":
+            if not self.autorizado():
+                return self.responder(401, {"erro": "Sem acesso."})
+            with _TRAVA_WEB:
+                return self.responder(200, jogador_da_web(carregar(), date.today()))
+        if url.path == "/api/meta":
+            if not self.autorizado():
+                return self.responder(401, {"erro": "Sem acesso."})
+            return self.responder(200, {"areas": AREAS_DA_WEB})
+        if url.path.startswith("/api/") and ("GET", url.path) in ROTAS_WEB:
+            if not self.autorizado():
+                return self.responder(401, {"erro": "Sem acesso."})
+            consulta = {k: v[0] for k, v in parse_qs(url.query).items()}
+            return self.despachar("GET", url.path, consulta, None)
+        arquivo = self.arquivo_estatico(url.path)
+        if arquivo:
+            try:
+                with open(arquivo, "rb") as f:
+                    return self.responder(200, f.read(), WEB_TIPOS[os.path.splitext(arquivo)[1]])
+            except OSError:
+                pass
         if url.path in WEB_ARQUIVOS:
             if url.path == "/" and not self.autorizado():
                 texto = "Acesso protegido. Abra o link completo que o comando `kheiron --web` imprime (ele traz o token).\n"
@@ -12297,6 +12387,28 @@ class PedidoWeb(BaseHTTPRequestHandler):
                 return self.responder(404, b"Arquivo da pagina nao encontrado.", "text/plain; charset=utf-8")
         self.responder(404, {"erro": "Não existe."})
 
+    def arquivo_estatico(self, caminho):
+        """Arquivo de web/ (js, css, svg...) pedido por /views/x.js, /css/x.css etc. Nada fora de web/, nada de rotas/ (Python)."""
+        if not caminho.endswith(WEB_ARQUIVOS_ESTATICOS) or ".." in caminho or caminho.startswith("/rotas/"):
+            return None
+        achado = os.path.realpath(os.path.join(WEB_PASTA, caminho.lstrip("/")))
+        pasta = os.path.realpath(WEB_PASTA)
+        return achado if achado.startswith(pasta + os.sep) and os.path.isfile(achado) else None
+
+    def despachar(self, metodo, caminho, consulta, corpo):
+        funcao = ROTAS_WEB.get((metodo, caminho))
+        if not funcao:
+            return self.responder(404, {"erro": "Não existe."})
+        with _TRAVA_WEB:
+            try:
+                resposta, codigo = funcao(PedidoDaWeb(consulta, corpo, date.today()))
+            except ValueError as erro:
+                resposta, codigo = {"erro": str(erro) or "Pedido inválido."}, 400
+            except Exception as erro:  # a página mostra o erro em vez de ficar sem resposta
+                traceback.print_exc()
+                resposta, codigo = {"erro": f"Falha interna: {type(erro).__name__}: {erro}"}, 500
+        return self.responder(codigo, resposta)
+
     def do_POST(self):
         if not self.autorizado():
             return self.responder(401, {"erro": "Sem acesso."})
@@ -12304,14 +12416,17 @@ class PedidoWeb(BaseHTTPRequestHandler):
             return self.responder(415, {"erro": "Use JSON."})
         try:
             tamanho = int(self.headers.get("Content-Length", "0"))
-            corpo = json.loads(self.rfile.read(tamanho)) if 0 < tamanho <= 4096 else None
+            corpo = json.loads(self.rfile.read(tamanho)) if 0 < tamanho <= 65536 else None
             dia = date.fromisoformat(corpo.get("dia", date.today().isoformat())) if isinstance(corpo, dict) else None
         except (ValueError, TypeError):
             corpo = dia = None
         if not isinstance(corpo, dict) or dia is None:
             return self.responder(400, {"erro": "Pedido inválido."})
+        caminho = urlparse(self.path).path
+        if ("POST", caminho) in ROTAS_WEB:
+            return self.despachar("POST", caminho, {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}, corpo)
         with _TRAVA_WEB:
-            eventos, caminho = carregar(), urlparse(self.path).path
+            eventos = carregar()
             if caminho == "/api/estado":
                 resposta, codigo = alterar_estado_da_web(eventos, str(corpo.get("id", "")), dia, str(corpo.get("estado", "")), date.today())
             elif caminho == "/api/tarefas":
@@ -12347,6 +12462,9 @@ def endereco_da_web(host):
 def servir_web(host="127.0.0.1", porta=8765):
     token = token_da_web()
     host = endereco_da_web(host)
+    for area in carregar_rotas_da_web():
+        if not area["ok"]:
+            print(f"kheiron: área web '{area['modulo']}' não carregou: {area['erro']}", file=sys.stderr)
     try:
         servidor = ServidorWeb((host, porta), token)
     except OSError as erro:

@@ -9,24 +9,43 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317120d'/%3E%3Cpath d='M9 7v18M9 17l11-10M12.500 14l9.500 11' fill='none' stroke='%23e6c88a' stroke-width='2.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/css/hoje.css">
+<link rel="stylesheet" href="/css/jogo.css">
+<link rel="stylesheet" href="/css/loja.css">
+<link rel="stylesheet" href="/css/corpo.css">
+<link rel="stylesheet" href="/css/pessoas.css">
+<link rel="stylesheet" href="/css/sistema.css">
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
 <header class="nav">
   <div class="nav__dentro">
-    <p class="marca">Kheiron</p>
+    <a class="marca" href="#/hoje">Kheiron</a>
+    <nav class="nav__areas" id="nav-areas" aria-label="Áreas"></nav>
     <div class="nav__nivel" id="nav-nivel">
       <span class="nav__texto" id="nav-nivel-texto">Nível</span>
       <div class="barra barra--fina" id="nav-barra" role="progressbar" aria-label="XP até o próximo nível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="barra__preenchida"></span></div>
     </div>
     <p class="nav__sequencia" id="nav-sequencia"></p>
+    <button type="button" class="btn btn--secondary nav__menu" id="nav-menu" aria-expanded="false" aria-controls="folha">Menu</button>
   </div>
 </header>
 
+<div class="folha" id="folha" hidden>
+  <div class="folha__topo">
+    <p class="marca">Kheiron</p>
+    <button type="button" class="btn btn--secondary" id="folha-fechar">Fechar</button>
+  </div>
+  <nav class="folha__links" id="folha-links" aria-label="Áreas"></nav>
+</div>
+
 <main id="conteudo" class="pagina" tabindex="-1">
   <div class="faixa" id="faixa-erro" role="alert" hidden></div>
+  <div id="area"></div>
+</main>
 
+<template id="tpl-hoje">
   <div class="grade">
     <section class="hoje" aria-labelledby="titulo-dia">
       <div class="hoje__topo">
@@ -83,9 +102,16 @@
       </section>
     </aside>
   </div>
-</main>
+</template>
 
 <div class="avisos" id="avisos" role="status" aria-live="polite" aria-atomic="false"></div>
-<script src="/app.js" defer></script>
+<script src="/app.js"></script>
+<script src="/views/hoje.js"></script>
+<script src="/views/jogo.js"></script>
+<script src="/views/loja.js"></script>
+<script src="/views/corpo.js"></script>
+<script src="/views/pessoas.js"></script>
+<script src="/views/sistema.js"></script>
+<script src="/inicio.js"></script>
 </body>
 </html>
