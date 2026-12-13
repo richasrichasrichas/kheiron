@@ -1316,6 +1316,19 @@ class PlanejamentoDoDia(Base):
         self.assertTrue(all(a.tipo_de(e) == "tarefa" and not a.estado(e, dia) for e in criados))
         self.assertEqual([a.premio(e) for e in criados], [(50, 25), (0, 0), (25, 12)])
 
+    def test_planejamento_propoe_ciclo_e_atividade_do_dia(self):
+        dia = date(2026, 3, 10)
+        estudo = {"ciclo": [{"nome": "TCC", "blocos": 4}, {"nome": "Topografia", "blocos": 4}]}
+        feitos = [{"dia": "2026-03-09", "titulo": "TCC: bloco 1/4"}]
+        p = a.propostas_do_planejamento([], dia, feitos, estudo, {"inicio": "2026-03-01"})
+        self.assertEqual(p[0], ("Topografia: bloco 1/4", "relevante"))  # a frente mais atrasada
+        x = a.atividade_do_dia(dia)
+        self.assertEqual(p[1], (x["titulo"], "relevante" if x["seria"] else "rotina"))
+        ja = [{"id": "1", "data": dia.isoformat(), "titulo": "Topografia: revisar", "tipo": "tarefa"},
+              {"id": "2", "data": dia.isoformat(), "titulo": x["titulo"], "tipo": "tarefa"}]
+        self.assertEqual(a.propostas_do_planejamento(ja, dia, feitos, estudo, {"inicio": "2026-03-01"}), [])
+        self.assertEqual([a.categoria_da_ideia(d) for d in ("dificil", "media", "facil")], ["importante", "relevante", "rotina"])
+
     def test_limites_do_plano(self):
         dia, eventos = date(2026, 3, 10), [{"id": "x", "data": "2026-03-10", "titulo": "Ler", "tipo": "tarefa"}]
         itens = [("Ler", "relevante"), ("A", "importante"), ("B", "importante"), ("C", "importante")] + \

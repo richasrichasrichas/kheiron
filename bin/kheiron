@@ -5808,6 +5808,26 @@ def planejar_o_dia(eventos, dia, itens, anteriores=()):
     return criados, avisos
 
 
+def propostas_do_planejamento(eventos, dia, historico, estudo, estado_do_ciclo):
+    """O que o planejamento da manhã já põe na lista: o próximo bloco do ciclo de estudo (a frente mais atrasada)
+    e a atividade sorteada do dia (séria vira relevante, leve vira rotina). O que já está na agenda do dia não volta.
+    Devolve [(texto, categoria)]."""
+    do_dia_ = [sem_acento(e["titulo"]).lower() for e in eventos if e.get("data") == dia.isoformat()]
+    propostas = []
+    c = ciclo_de_estudo(historico, estudo, estado_do_ciclo, dia)
+    frente = next((f for f in c["frentes"] if f["nome"] == c["proxima"]), None)
+    if frente and not any(t.startswith(sem_acento(frente["nome"]).lower()) for t in do_dia_):
+        propostas.append((f"{frente['nome']}: bloco {frente['feitos'] + 1}/{frente['meta']}", "relevante"))
+    x = atividade_do_dia(dia)
+    if sem_acento(x["titulo"]).lower() not in do_dia_:
+        propostas.append((x["titulo"], "relevante" if x["seria"] else "rotina"))
+    return propostas
+
+
+def categoria_da_ideia(dificuldade):
+    return {"dificil": "importante", "media": "relevante"}.get(dificuldade, "rotina")
+
+
 def registrar_planejamento(diario, dia, humor, intencao, itens):
     diario.setdefault("manha", {})[dia.isoformat()] = {"humor": humor, "intencao": intencao.strip(),
                                                          "itens": [list(i) for i in itens]}
@@ -11454,6 +11474,7 @@ class Balanco(ComBotaoFechar, Gtk.Window):
         raiz.pack_start(entrada, False, False, 0)
         self.lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         raiz.pack_start(self.lista, False, False, 0)
+        self.sugestoes(raiz)
         self.aviso = rotulo("", "apagado", wrap=True, max_width_chars=60)
         raiz.pack_start(self.aviso, False, False, 0)
         botoes = Gtk.Box(spacing=6)
@@ -11469,6 +11490,9 @@ class Balanco(ComBotaoFechar, Gtk.Window):
         raiz.pack_start(botoes, False, False, 6)
         self.show_all()
         self.campo.grab_focus()
+
+    def sugestoes(self, raiz):
+        """Gancho: o planejamento da manhã propõe itens e ideias; o balanço não."""
 
     def adicionar(self):
         texto = self.campo.get_text().strip()
@@ -11535,6 +11559,50 @@ class Planejamento(Balanco):
     REGRAS = ("Importante vira quest difícil (até 2), relevante uma média; rotina entra na agenda como tarefa que só "
               f"marca, sem XP. No máximo {LIMITE_PLANEJADO} quests com XP no plano; o resto entra como rotina.")
     BOTAO = "Planejar o dia"
+
+    def sugestoes(self, raiz):
+        dona = self.dona
+        try:
+            fechar_ciclo(carregar_historico(), carregar_estudo(), self.dia)
+        except (OSError, ValueError, KeyError, sqlite3.Error) as erro:
+            print(f"kheiron: ciclo falhou: {erro}", file=sys.stderr)
+        self.itens.extend(propostas_do_planejamento(dona.eventos, self.dia, carregar_historico(), carregar_estudo(),
+                                                    ler_json(CICLO, {})))
+        self.desenhar()
+        self.rolagem_de_ideias = 0
+        self.ideias = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        gerar = Gtk.Button(label="Gerar ideias de tarefas", halign=Gtk.Align.START,
+                           tooltip_text="Sugere tarefas pelo chefe, pelas skills paradas e pela árvore de talentos")
+        gerar.connect("clicked", lambda *_: self.gerar_ideias())
+        raiz.pack_start(gerar, False, False, 0)
+        raiz.pack_start(self.ideias, False, False, 0)
+
+    def gerar_ideias(self):
+        dona, hoje = self.dona, date.today()
+        for filho in self.ideias.get_children():
+            self.ideias.remove(filho)
+        chefe = jogo(dona.eventos, hoje, carregar_loja())["chefe"]
+        ja = [e["titulo"] for e in do_dia(dona.eventos, self.dia)] + [t for t, _ in self.itens]
+        achadas = sugerir_tarefas(carregar_historico(), ja, chefe["skill"] if chefe and not chefe["derrotado"] else None, hoje,
+                                  self.rolagem_de_ideias, roadmaps=carregar_roadmaps(), progresso=carregar_progresso(),
+                                  niveis=jogo(dona.eventos, hoje)["niveis"],
+                                  carga=carga_do_dia(ler_json(SONO, {}), hoje, carregar_estudo()["alvo_horas"])[0],
+                                  sono=ler_json(SONO, {}))
+        self.ideias.pack_start(rotulo("Clique numa ideia para pôr no plano", "apagado"), False, False, 0)
+        for x in achadas:
+            botao = Gtk.Button(relief=Gtk.ReliefStyle.NONE, halign=Gtk.Align.START)
+            botao.add(rotulo(f"+ {x['titulo']} · {SUBEIXOS[x['subeixo']]} · {x['motivo']}", wrap=True, max_width_chars=64))
+            botao.connect("clicked", lambda _, x=x: self.aceitar_ideia(x))
+            self.ideias.pack_start(botao, False, False, 0)
+        outras = Gtk.Button(label="Outras ideias", halign=Gtk.Align.START)
+        outras.connect("clicked", lambda *_: (setattr(self, "rolagem_de_ideias", self.rolagem_de_ideias + 1), self.gerar_ideias()))
+        self.ideias.pack_start(outras, False, False, 0)
+        self.ideias.show_all()
+
+    def aceitar_ideia(self, x):
+        self.itens.append((x["titulo"], categoria_da_ideia(x["dificuldade"])))
+        self.desenhar()
+        self.gerar_ideias()
 
     def salvar(self):
         if self.campo.get_text().strip():
