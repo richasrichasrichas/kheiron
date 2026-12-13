@@ -965,7 +965,6 @@ button.marca { background: transparent; border-color: transparent; padding: 0; m
                color: #e6c88a; font-size: 18px; font-weight: 700; }
 calendar { background: transparent; color: #f0e4cc; border: none; padding: 4px; font-size: 15px; }
 calendar.header, calendar.button { color: #e6c88a; background: transparent; border: none; }
-calendar:active { color: #7fae6a; font-weight: 700; }
 calendar:selected { background-color: #b8955a; color: #1f1810; border-radius: 8px; }
 calendar:indeterminate { color: #86785f; }
 calendar.highlight { color: #a8987a; }
@@ -6367,6 +6366,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.calendario.set_size_request(300, 240)
         self.calendario.connect("day-selected", lambda *_: (self.cancelar_edicao(), self.atualizar()))
         self.calendario.connect("month-changed", lambda *_: self.marcar())
+        self.seguidos = {}  # dia do mês -> "seguiu" ou "parcial": o selo desenhado embaixo do número
+        self.calendario.connect_after("draw", self.desenhar_selos)
         hoje = botao_de_icone("hoje", "Voltar para hoje (Ctrl+H)", "Hoje", tamanho=24)
         hoje.connect("clicked", lambda *_: self.ir(date.today()))
         marcar = botao_de_icone("novo-evento", "Marcar um evento rápido (Ctrl+N)", "Novo evento", tamanho=24)
@@ -6718,10 +6719,34 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
     def marcar(self):
         ano, mes, _ = self.calendario.get_date()
         self.calendario.clear_marks()
-        diario = carregar_diario()
+        diario, self.seguidos = carregar_diario(), {}
         for d in range(1, calendar.monthrange(ano, mes + 1)[1] + 1):
-            if seguiu_o_planejamento(self.eventos, diario, date(ano, mes + 1, d)) == "seguiu":
-                self.calendario.mark_day(d)  # o GTK desenha o dia marcado em :active; o CSS pinta de verde
+            if do_dia(self.todos(), date(ano, mes + 1, d)):
+                self.calendario.mark_day(d)
+            selo = seguiu_o_planejamento(self.eventos, diario, date(ano, mes + 1, d))
+            if selo:
+                self.seguidos[d] = selo
+        self.calendario.queue_draw()
+
+    CORES_DO_SELO = {"seguiu": (0.50, 0.68, 0.42), "parcial": (0.82, 0.54, 0.36)}
+
+    def desenhar_selos(self, calendario, cr):
+        """Um ponto embaixo do número dos dias em que o plano foi seguido (verde) ou cumprido em parte (laranja).
+        O GtkCalendar não dá a posição das células e uma linha de detalhes o deixaria mais alto, então o ponto é
+        desenhado por cima, com a grade medida no tamanho padrão e proporcional ao que foi alocado."""
+        if not self.seguidos:
+            return False
+        ano, mes, dia_escolhido = calendario.get_date()
+        w, h = calendario.get_allocated_width(), calendario.get_allocated_height()
+        primeira = (date(ano, mes + 1, 1).weekday() + 1) % 7  # a semana começa no domingo
+        for d, selo in self.seguidos.items():
+            linha_, coluna = divmod(primeira + d - 1, 7)
+            x = w * (7.6 + 46.8 * (coluna + 0.5)) / 349
+            y = h * (0.2958 + 0.1142 * linha_) + 10.5 * h / 240
+            cr.set_source_rgb(*((0.12, 0.09, 0.06) if d == dia_escolhido else self.CORES_DO_SELO[selo]))  # sobre o dourado do dia aberto
+            cr.arc(x, y, 2.2, 0, 2 * math.pi)
+            cr.fill()
+        return False
 
     def atualizar(self):
         dia = self.dia()
