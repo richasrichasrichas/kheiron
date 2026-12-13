@@ -1,1 +1,106 @@
 /* Kheiron web: área hoje (estilos só desta área; use os tokens de app.css). */
+
+/* ----- aba Dia: ferramentas, lembretes, painéis ----- */
+.hoje-lembretes { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); }
+.hoje-lembretes[hidden] { display: none; }
+.hoje-lembrete { padding: var(--s-3) var(--s-4); background: var(--bg-alt); border: 1px solid var(--linha); border-left: 3px solid var(--acento); border-radius: var(--r-sm); font-size: var(--t-pequeno); }
+.hoje-lembrete__rotulo { font-weight: 600; color: var(--acento); }
+
+.hoje-ferramentas { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
+.hoje-foco { margin-bottom: var(--s-4); color: var(--muda); font-variant-numeric: tabular-nums; }
+.hoje-foco[hidden] { display: none; }
+.hoje-painel { display: grid; margin-bottom: var(--s-5); }
+.hoje-painel:empty { display: none; }
+.hoje-painel .cartao { background: var(--bg-alt); }
+.hoje-atividade { font-size: 1.125rem; font-weight: 500; margin-bottom: var(--s-4); overflow-wrap: anywhere; }
+
+.hoje-sugestoes { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); }
+.hoje-sugestao { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--s-1); width: 100%; height: auto; padding: var(--s-3) var(--s-4); text-align: left; line-height: 1.4; }
+.hoje-sugestao__titulo { overflow-wrap: anywhere; }
+.hoje-sugestao__meta { font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); }
+
+.hoje-opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+.hoje-opcoes .campo { flex: none; width: 100%; }
+@media (max-width: 479px) { .hoje-opcoes { grid-template-columns: minmax(0, 1fr); } }
+.hoje-opcoes--nova { margin-top: var(--s-3); }
+.hoje-edicao { grid-column: 2 / -1; padding: var(--s-3) 0 var(--s-2); max-width: none; }
+.hoje-edicao .campo, .hoje-evento .campo { flex: none; width: 100%; }
+.hoje-pessoas { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-5); min-width: 0; }
+.hoje-pessoas .rotulo { flex: 1 1 100%; }
+
+/* pendências e próximos dias */
+.hoje-linhas { display: grid; margin-bottom: var(--s-4); border-top: 1px solid var(--linha); }
+.hoje-linhas[hidden] { display: none; }
+.hoje-linha { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-bottom: 1px solid var(--linha); }
+.hoje-linha__texto { min-width: 0; }
+.hoje-linha__titulo { overflow-wrap: anywhere; }
+.hoje-linha__meta { font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); }
+.hoje-proximo { display: flex; align-items: baseline; gap: var(--s-3); width: 100%; min-height: 44px; padding: var(--s-2) 0; background: none; border: 0; border-bottom: 1px solid var(--linha); text-align: left; cursor: pointer; border-radius: 0; }
+.hoje-proximo__quando { flex: none; min-width: 6.5em; font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); font-variant-numeric: tabular-nums; }
+.hoje-proximo__titulo { min-width: 0; overflow-wrap: anywhere; }
+@media (hover: hover) and (pointer: fine) { .hoje-proximo:hover .hoje-proximo__titulo { color: var(--acento); } }
+#hoje-prox-lista { margin-bottom: 0; }
+#hoje-prox-vazio { padding: 0; }
+
+/* ----- abas Planejar e Balanço ----- */
+.hoje-diario { max-width: 760px; display: grid; gap: var(--s-5); }
+.hoje-diario .resumo { margin: calc(var(--s-4) * -1) 0 0; }
+.hoje-form { max-width: none; gap: var(--s-6); }
+.hoje-secao { display: grid; gap: var(--s-3); justify-items: start; }
+.hoje-secao .h2 { margin-bottom: 0; }
+.hoje-secao .dica { margin-top: 0; }
+.hoje-nota { padding: var(--s-3) var(--s-4); background: var(--bg-alt); border: 1px solid var(--linha); border-radius: var(--r-sm); color: var(--muda); font-size: var(--t-pequeno); }
+.hoje-form textarea.campo { width: 100%; flex: none; }
+
+.hoje-humor { border: 0; padding: 0; margin: 0; min-width: 0; }
+.hoje-humor .rotulo { padding: 0; }
+.hoje-humor__opcoes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-2); }
+.hoje-humor__op { position: relative; display: block; }
+.hoje-humor__op span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--s-2); border: 1px solid var(--linha-forte); border-radius: var(--r-btn); font-size: var(--t-pequeno); font-weight: 500; cursor: pointer; text-align: center; transition: background-color var(--m-out) var(--ease), border-color var(--m-out) var(--ease); }
+.hoje-humor__op input:checked + span { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); font-weight: 600; }
+.hoje-humor__op input:focus-visible + span { outline: 2px solid var(--acento); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .hoje-humor__op input:not(:checked) + span:hover { background: color-mix(in srgb, var(--tinta) 14%, transparent); } }
+@media (max-width: 479px) { .hoje-humor__opcoes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.hoje-editor { display: grid; gap: var(--s-3); width: 100%; }
+.hoje-editor__linha { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 190px) auto; gap: var(--s-3); align-items: end; }
+.hoje-editor__linha .campo { flex: none; width: 100%; }
+.hoje-editor__linha .btn { min-height: 48px; }
+@media (max-width: 639px) { .hoje-editor__linha { grid-template-columns: minmax(0, 1fr); } }
+.hoje-itens { border-top: 1px solid var(--linha); }
+.hoje-itens[hidden] { display: none; }
+.hoje-item { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); padding: var(--s-2) 0; border-bottom: 1px solid var(--linha); }
+.hoje-item__cat { font-size: var(--t-rotulo); font-weight: 500; color: var(--acento); }
+.hoje-item__texto { overflow-wrap: anywhere; }
+@media (max-width: 479px) { .hoje-item { grid-template-columns: minmax(0, 1fr) auto; } .hoje-item__cat { grid-column: 1 / -1; } }
+.hoje-limites { font-size: var(--t-pequeno); color: var(--muda); }
+.hoje-limites--passou { color: var(--aviso); }
+.hoje-ideias { display: grid; gap: var(--s-3); width: 100%; justify-items: start; }
+.hoje-ideias:empty { display: none; }
+.hoje-ideias .hoje-sugestoes { width: 100%; margin-bottom: 0; }
+.hoje-aviso { min-height: 1.6em; color: var(--aviso); font-size: var(--t-pequeno); }
+.hoje-aviso:empty { display: none; }
+
+.hoje-selo { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--bg-alt); border: 1px solid var(--linha); border-radius: var(--r-sm); }
+.hoje-selo .selo { width: 16px; height: 16px; flex: none; margin-top: 5px; }
+.hoje-selo p { font-size: var(--t-pequeno); }
+.hoje-selo__nome { font-weight: 600; }
+.hoje-avisos { display: grid; gap: var(--s-2); margin: var(--s-3) 0; font-size: var(--t-pequeno); color: var(--muda); }
+.hoje-avisos li::before { content: "·"; margin-right: var(--s-2); color: var(--acento); }
+.hoje-diario .cartao { display: grid; gap: var(--s-2); }
+.hoje-diario .cartao .h2 { margin-bottom: var(--s-1); }
+.hoje-diario .cartao .btn { justify-self: start; text-decoration: none; }
+
+/* ----- aba Semana ----- */
+.hoje-semana { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: var(--s-3); margin-bottom: var(--s-4); }
+.hoje-semana__dia { display: grid; gap: var(--s-2); align-content: start; width: 100%; height: 100%; padding: var(--s-4); text-align: left; background: var(--bg-alt); border: 1px solid var(--linha); border-radius: var(--r-md); cursor: pointer; transition: border-color var(--m-out) var(--ease), transform var(--m-out) var(--ease); }
+.hoje-semana__dia--hoje { border-color: var(--acento); }
+.hoje-semana__dia:active { transform: translateY(1px); }
+@media (hover: hover) and (pointer: fine) { .hoje-semana__dia:hover { border-color: var(--linha-forte); transform: translateY(-1px); } .hoje-semana__dia--hoje:hover { border-color: var(--acento); } }
+.hoje-semana__nome { font-weight: 600; }
+.hoje-semana__data, .hoje-semana__extra { font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); }
+.hoje-semana__conta { font-size: 1.25rem; font-weight: 600; }
+.hoje-semana__selo { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); min-height: 1.5em; }
+.hoje-semana__selo .selo { width: 12px; height: 12px; flex: none; }
+@media (min-width: 1024px) { .hoje-semana { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.hoje-resumo { margin-bottom: var(--s-4); min-height: 0; }
