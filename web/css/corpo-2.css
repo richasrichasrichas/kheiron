@@ -1,1 +1,88 @@
-/* Kheiron web: estilos de corpo-2 (classes com o prefixo da aba; use os tokens de app.css). */
+/* Kheiron web: estilos de corpo-2 (Dieta e Medidas). Classes com o prefixo .corpo2-; tokens de app.css. */
+.corpo2-pilha { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); margin-bottom: var(--gap); min-width: 0; }
+.corpo2-pilha:empty { display: none; }
+.corpo2-form { display: grid; gap: var(--s-4); max-width: 880px; }
+.corpo2-form .campo { flex: none; width: 100%; }
+.corpo2-form > .btn { justify-self: start; }
+.corpo2-duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--s-4); align-items: start; }
+.corpo2-numeros { align-items: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: var(--s-4); }
+.corpo2-numeros .dica { margin-top: var(--s-1); }
+.corpo2-sub { font-size: 1rem; font-weight: 600; margin-top: var(--s-2); }
+.corpo2-linha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.corpo2-linha-texto { margin-bottom: var(--s-2); overflow-wrap: anywhere; }
+.corpo2-destaque { font-weight: 600; margin: var(--s-2) 0; }
+.corpo2-aviso { margin: var(--s-3) 0; padding: var(--s-3) var(--s-4); border: 1px solid var(--aviso); border-radius: var(--r-md); }
+
+/* navegação do dia */
+.corpo2-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-bottom: var(--s-5); }
+.corpo2-nav__dia { font-weight: 600; flex: 1 1 140px; text-align: center; }
+
+/* barras de nutrientes e água */
+.corpo2-nutrientes { display: grid; gap: var(--s-4); margin-bottom: var(--s-5); }
+.corpo2-nutriente__topo { display: flex; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-2); flex-wrap: wrap; }
+.corpo2-nutriente__nome { font-weight: 500; }
+.corpo2-nutriente__valor { color: var(--muda); font-size: var(--t-pequeno); }
+.corpo2-agua { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.corpo2-agua__conta { font-weight: 600; margin-right: auto; }
+.corpo2-copos { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-4); }
+.corpo2-copo { width: 18px; height: 24px; border: 2px solid var(--linha-forte); border-radius: 3px 3px 6px 6px; }
+.corpo2-copo--cheio { background: var(--acento); border-color: var(--acento); }
+
+/* refeições */
+.corpo2-refeicoes { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linha); }
+.corpo2-refeicao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: 1px solid var(--linha); }
+.corpo2-refeicao__corpo { flex: 1 1 220px; min-width: 0; }
+.corpo2-refeicao__nome { overflow-wrap: anywhere; }
+.corpo2-refeicao__meta { color: var(--muda); font-size: var(--t-pequeno); margin-top: var(--s-1); }
+
+/* busca de alimentos */
+.corpo2-busca { border: 1px solid var(--linha); border-radius: var(--r-md); padding: var(--s-4); display: grid; gap: var(--s-4); min-width: 0; }
+.corpo2-busca legend { padding: 0 var(--s-2); font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); }
+.corpo2-achados { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); max-height: 280px; overflow-y: auto; }
+.corpo2-achados:empty { display: none; }
+.corpo2-achado { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: var(--s-2) var(--s-3); text-align: left; background: none; color: var(--tinta); border: 1px solid var(--linha); border-radius: var(--r-sm); font: inherit; cursor: pointer; }
+.corpo2-achado__nome { overflow-wrap: anywhere; }
+.corpo2-achado__meta { font-size: var(--t-pequeno); color: var(--muda); }
+.corpo2-achado--marcado { border-color: var(--acento); background: var(--bg-alto); }
+@media (hover: hover) and (pointer: fine) { .corpo2-achado:hover { border-color: var(--linha-forte); } }
+.corpo2-porcoes { display: flex; flex-wrap: wrap; gap: var(--s-2); align-self: end; }
+.corpo2-criar summary, .corpo2-tabela summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--acento); font-weight: 500; }
+.corpo2-criar .corpo2-form { margin-top: var(--s-3); }
+
+/* alvo e progresso */
+.corpo2-alvo { margin-top: var(--s-5); display: grid; gap: var(--s-3); justify-items: start; }
+.corpo2-progresso { display: grid; gap: var(--s-4); margin-top: var(--s-4); }
+
+/* gráficos */
+.corpo2-figura { margin: 0; min-width: 0; }
+.corpo2-form, .corpo2-tabela { min-width: 0; }
+.corpo2-svg { display: block; width: 100%; height: auto; background: var(--bg); border: 1px solid var(--linha); border-radius: var(--r-md); }
+.corpo2-svg--macros { height: 44px; }
+.corpo2-grade { stroke: var(--linha); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.corpo2-meta-linha { stroke: var(--aviso); stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+.corpo2-peso-linha { fill: none; stroke: var(--linha-forte); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.corpo2-peso-ponto { fill: var(--muda); }
+.corpo2-tendencia { fill: none; stroke: var(--acento); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.corpo2-barra { fill: var(--ok); }
+.corpo2-barra--acima { fill: var(--aviso); }
+.corpo2-macro--prot { fill: var(--acento); }
+.corpo2-macro--carbo { fill: var(--ok); }
+.corpo2-macro--gord { fill: var(--aviso); }
+.corpo2-eixo { display: flex; justify-content: space-between; gap: var(--s-2); margin-top: var(--s-2); font-size: var(--t-rotulo); color: var(--muda); }
+.corpo2-legenda { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); font-size: var(--t-pequeno); color: var(--muda); }
+.corpo2-legenda li { display: inline-flex; align-items: center; gap: var(--s-2); }
+.corpo2-chave { width: 14px; height: 14px; border-radius: 3px; display: inline-block; flex: none; }
+.corpo2-chave--peso { background: var(--muda); border-radius: 50%; width: 10px; height: 10px; }
+.corpo2-chave--tendencia, .corpo2-chave--prot { background: var(--acento); }
+.corpo2-chave--meta { background: none; border-top: 2px dashed var(--aviso); height: 0; border-radius: 0; }
+.corpo2-chave--barra, .corpo2-chave--carbo { background: var(--ok); }
+.corpo2-chave--acima, .corpo2-chave--gord { background: var(--aviso); }
+
+/* tabelas */
+.corpo2-rolagem { overflow-x: auto; max-width: 100%; }
+.corpo2-tab { border-collapse: collapse; width: 100%; min-width: 420px; font-size: var(--t-pequeno); }
+.corpo2-tab th, .corpo2-tab td { text-align: left; padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--linha); white-space: nowrap; }
+.corpo2-tab thead th { color: var(--muda); font-size: var(--t-rotulo); font-weight: 500; }
+.corpo2-acoes { display: flex; gap: var(--s-2); align-items: center; }
+.corpo2-raiz { min-width: 0; }
+.corpo2-numeros--largo { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
