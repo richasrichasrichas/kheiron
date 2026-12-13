@@ -9991,10 +9991,21 @@ class PetDeMesa(Gtk.DrawingArea):
         self.fala, self.fala_ate = texto, self.t + tempo
         if self.get_mapped():
             self.texto_do_balao.set_text(texto)
-            alvo = Gdk.Rectangle()
-            alvo.x, alvo.y, alvo.width, alvo.height = int(self.x) - 8, 8, 16, 16
-            self.balao.set_pointing_to(alvo)
+            self.apontado = None
+            self.apontar_balao()
             self.balao.popup()
+
+    def apontar_balao(self):
+        """O bico do balão aponta para a cabeça do pet, onde ele estiver agora (anda, pula e flutua)."""
+        flutua = PETS[self.ident][7]
+        pairar = (6 + math.sin(self.t / 7) * 3) if flutua else 0
+        x, y = int(self.x), int(self.ALTURA - 8 - 52 - self.altura_do_pulo - pairar)
+        if (x, y) == getattr(self, "apontado", None):
+            return
+        self.apontado = (x, y)
+        alvo = Gdk.Rectangle()
+        alvo.x, alvo.y, alvo.width, alvo.height = x - 8, y, 16, 16
+        self.balao.set_pointing_to(alvo)
 
     def pular(self, coracao=True):
         if self.altura_do_pulo == 0:
@@ -10032,6 +10043,8 @@ class PetDeMesa(Gtk.DrawingArea):
                 if abs(self.alvo - self.x) < 3:
                     self.alvo, self.parado = None, random.randint(10, 60)
         self.x = min(max(self.x, 30), largura - 30)
+        if self.fala:
+            self.apontar_balao()
         self.queue_draw()
         return True
 
