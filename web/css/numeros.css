@@ -1,1 +1,39 @@
 /* Kheiron web: estilos de numeros (classes com o prefixo da aba; use os tokens de app.css). */
+.numeros { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--s-6); align-items: start; }
+.numeros-lista { display: grid; gap: var(--s-1); position: sticky; top: calc(var(--nav) + var(--s-5)); }
+.numeros-cat { display: flex; align-items: center; min-height: 44px; padding: 0 var(--s-4); border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: var(--muda); font-weight: 500; text-align: left; cursor: pointer; transition: background-color var(--m-out) var(--ease), color var(--m-out) var(--ease); }
+.numeros-cat[aria-current="true"] { background: var(--bg-alto); color: var(--tinta); border-color: var(--linha-forte); }
+@media (hover: hover) and (pointer: fine) { .numeros-cat:hover { color: var(--tinta); background: var(--bg-alt); } }
+.numeros-seletor { display: none; }
+.numeros-painel { min-width: 0; outline: none; display: grid; gap: var(--s-5); background: var(--bg-alt); border: 1px solid var(--linha); border-radius: var(--r-lg); padding: var(--s-5); }
+.numeros-titulo { margin-bottom: 0; }
+.numeros-leitura { max-width: 68ch; line-height: 1.6; }
+.numeros-pares { display: grid; gap: 0; }
+.numeros-par { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--s-4); padding: var(--s-2) 0; border-bottom: 1px solid var(--linha); }
+.numeros-par dt { color: var(--muda); font-size: var(--t-pequeno); font-weight: 500; overflow-wrap: anywhere; }
+.numeros-par dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.numeros-grafico { margin: 0; min-width: 0; }
+.numeros-grafico__titulo { font-size: var(--t-pequeno); font-weight: 600; color: var(--acento); margin-bottom: var(--s-2); }
+.numeros-grafico__area { min-width: 0; width: 100%; overflow: hidden; }
+.numeros-g { display: block; max-width: 100%; }
+.numeros-g__txt { fill: var(--muda); font: 500 13px Inter, system-ui, sans-serif; }
+.numeros-g__val { fill: var(--tinta); font: 600 13px Inter, system-ui, sans-serif; }
+.numeros-g__grade { stroke: var(--linha); stroke-width: 1; }
+.numeros-g__eixo { stroke: var(--linha-forte); stroke-width: 1; }
+.numeros-g__barra { fill: var(--acento); }
+.numeros-g__fundo { fill: var(--bg-alto); }
+.numeros-g__linha { fill: none; stroke: var(--acento); stroke-width: 2; stroke-linejoin: round; }
+.numeros-g__ponto { fill: var(--acento); stroke: var(--bg-alt); stroke-width: 1.5; }
+.numeros-grafico__tabela summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--muda); font-size: var(--t-pequeno); font-weight: 500; cursor: pointer; }
+.numeros-rolagem { max-height: 260px; overflow: auto; border: 1px solid var(--linha); border-radius: var(--r-sm); }
+.numeros-tabela { width: 100%; border-collapse: collapse; font-size: var(--t-pequeno); }
+.numeros-tabela th, .numeros-tabela td { text-align: left; padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--linha); font-weight: 400; }
+.numeros-tabela thead th { color: var(--muda); font-weight: 500; font-size: var(--t-rotulo); }
+.numeros-tabela td { text-align: right; font-variant-numeric: tabular-nums; }
+.numeros-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 799px) {
+  .numeros { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+  .numeros-lista { display: none; }
+  .numeros-seletor { display: block; }
+  .numeros-painel { padding: var(--s-4); border-radius: var(--r-md); }
+}
