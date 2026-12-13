@@ -1,1 +1,69 @@
-/* Kheiron web: área sistema (estilos só desta área; use os tokens de app.css). */
+/* Kheiron web: área sistema (Ajustes). Estilos só desta área; use os tokens de app.css. */
+
+/* aparência do usuário: fonte, densidade (o tema, o destaque e o tamanho do texto entram como variáveis no <html>) */
+body { font-family: var(--k-fonte, Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif); }
+html[data-densidade="compacta"] { --gap: 16px; --s-5: 16px; --s-6: 24px; --s-7: 32px; }
+html[data-densidade="compacta"] .tarefa { padding: var(--s-2) 0; }
+html[data-densidade="compacta"] .cartao { padding: var(--s-4); }
+html[data-tema="contraste"] .campo, html[data-tema="contraste"] .btn--secondary { border-color: var(--linha-forte); border-width: 2px; }
+
+.sis-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--s-4); }
+.sis-campos--col { grid-template-columns: minmax(0, 1fr); }
+.sis-form-largo { max-width: none; }
+.sis-interruptor { margin-bottom: var(--s-3); }
+.sis-interruptor .grupo--linha { align-items: flex-start; padding: var(--s-2) 0; }
+.sis-interruptor .caixa-marca { margin-top: 2px; }
+.sis-dica-caixa { margin: 0 0 0 calc(20px + var(--s-3)); }
+#area[data-area="sistema"] .cartao .linha-acoes { margin-top: var(--s-4); }
+#area[data-area="sistema"] select.campo { font-size: var(--t-corpo); }
+.sis-fora { position: fixed; left: -999px; top: 0; opacity: 0; }
+
+/* temas */
+.sis-temas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); gap: var(--s-3); }
+.sis-tema { display: grid; gap: var(--s-2); justify-items: start; padding: var(--s-2); min-height: 44px; background: transparent; border: 2px solid var(--linha); border-radius: var(--r-md); cursor: pointer; color: var(--tinta); text-align: left; transition: border-color var(--m-out) var(--ease), transform var(--m-out) var(--ease); }
+.sis-tema[aria-checked="true"] { border-color: var(--acento); }
+.sis-tema__amostra { position: relative; display: block; width: 100%; height: 44px; background: var(--a-bg); border: 1px solid var(--a-linha); border-radius: var(--r-sm); }
+.sis-tema__tinta { position: absolute; left: 8px; top: 10px; width: 52%; height: 6px; border-radius: 3px; background: var(--a-tinta); }
+.sis-tema__tinta--curta { top: 24px; width: 32%; }
+.sis-tema__acento { position: absolute; right: 8px; top: 10px; width: 18px; height: 20px; border-radius: 4px; background: var(--a-acento); }
+.sis-tema__nome { font-size: var(--t-pequeno); font-weight: 500; padding: 0 var(--s-1) var(--s-1); }
+.sis-tema[aria-checked="true"] .sis-tema__nome { color: var(--acento); }
+@media (hover: hover) and (pointer: fine) { .sis-tema:hover { border-color: var(--linha-forte); transform: translateY(-1px); } .sis-tema[aria-checked="true"]:hover { border-color: var(--acento); } }
+
+/* estudo */
+.sis-frentes { display: grid; gap: var(--s-4); margin-bottom: var(--s-4); }
+.sis-frente { display: grid; gap: var(--s-3); padding: var(--s-4); background: var(--bg); border: 1px solid var(--linha); border-radius: var(--r-md); }
+.sis-nova { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--s-3); align-items: end; margin-top: var(--s-5); padding-top: var(--s-5); border-top: 1px solid var(--linha); }
+.sis-nova .btn { min-height: 48px; }
+
+/* listas (programas, registro) */
+.sis-lista { display: grid; border-top: 1px solid var(--linha); }
+.sis-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: 1px solid var(--linha); min-width: 0; }
+.sis-item__texto { display: grid; gap: var(--s-1); min-width: 0; flex: 1 1 200px; }
+.sis-item__nome { font-weight: 500; }
+.sis-item__meta { margin: 0; }
+.sis-item__quebra { overflow-wrap: anywhere; font-weight: 400; }
+.sis-item--feito .sis-item__quebra { color: var(--muda); text-decoration: line-through; }
+.sis-item--registro { align-items: flex-start; }
+
+/* ajuda */
+.sis-ajuda { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); max-width: 78ch; }
+.subabas, .subabas__painel { min-width: 0; }
+.sis-ajuda__titulo { font-size: 1.125rem; font-weight: 600; line-height: 1.3; margin: 0 0 var(--s-2); }
+.sis-ajuda__texto { color: var(--tinta); line-height: 1.7; overflow-wrap: anywhere; margin-bottom: var(--s-3); }
+.sis-tabela { overflow-x: auto; border: 1px solid var(--linha); border-radius: var(--r-sm); }
+.sis-tabela table { border-collapse: collapse; width: 100%; min-width: 420px; font-size: var(--t-pequeno); }
+.sis-tabela th, .sis-tabela td { text-align: left; padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--linha); vertical-align: top; }
+.sis-tabela thead th { color: var(--muda); font-size: var(--t-rotulo); font-weight: 500; background: var(--bg-alto); }
+.sis-tabela tbody th { font-weight: 500; }
+.sis-tabela tr:last-child > * { border-bottom: 0; }
+
+/* sistema */
+.sis-dias { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-4); }
+.sis-dias li { padding: var(--s-1) var(--s-3); background: var(--bg-alto); border-radius: 999px; font-size: var(--t-rotulo); font-weight: 500; }
+.sis-arquivos { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-4); }
+.sis-erro { color: var(--erro); margin-top: var(--s-3); }
+#area[data-area="sistema"] .pares dd { overflow-wrap: anywhere; font-size: 1.0625rem; }
+#area[data-area="sistema"] .dica { margin-bottom: var(--s-3); }
+#area[data-area="sistema"] .cartao > .dica:last-child, #area[data-area="sistema"] .grupo > .dica { margin-bottom: 0; }
+#area[data-area="sistema"] [role="status"] { margin-top: var(--s-3); min-height: 1.5em; }
