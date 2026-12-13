@@ -12142,9 +12142,10 @@ WEB_ARQUIVOS = {"/": ("index.html", "text/html; charset=utf-8"), "/app.css": ("a
 WEB_ESTADOS = ("feito", "cancelado", "migrado", "prioridade")
 _TRAVA_WEB = threading.Lock()
 WEB_ROTAS = os.path.join(WEB_PASTA, "rotas")
-WEB_ARQUIVOS_ESTATICOS = (".js", ".css", ".svg", ".png", ".ico", ".woff2")
+WEB_ARQUIVOS_ESTATICOS = (".js", ".css", ".svg", ".png", ".ico", ".woff2", ".webmanifest")
 WEB_TIPOS = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
-             ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2"}
+             ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2",
+             ".webmanifest": "application/manifest+json; charset=utf-8"}
 ROTAS_WEB = {}      # (método, caminho) -> função(pedido) -> (dict, código HTTP); cada área registra as suas em web/rotas/
 AREAS_DA_WEB = []   # [{"modulo", "ok", "erro", "rotas"}] para /api/meta
 

@@ -132,6 +132,8 @@
     const dias = j.sequencia === 1 ? '1 dia' : `${j.sequencia} dias`;
     const seq = $('#nav-sequencia');
     seq.setAttribute('aria-label', `Sequência: ${dias}`);
+    $('#nav-moedas').textContent = `${j.moedas} moedas · ${j.cristais} cristais`;
+    $('#nav-moedas').setAttribute('aria-label', `${j.moedas} moedas e ${j.cristais} cristais`);
     seq.replaceChildren(el('span', { class: 'nav__prefixo', texto: 'Sequência: ', 'aria-hidden': 'true' }), el('span', { 'aria-hidden': 'true', texto: dias }));
   };
   K.recarregarJogador = async () => {
@@ -194,10 +196,11 @@
     // linha de ações lado a lado
     linha: (...filhos) => el('div', { class: 'linha-acoes' }, ...filhos),
     // Botão que pede um segundo toque antes de agir (sem confirm()): confirmar('Apagar', 'Apagar mesmo?', () => ...)
+    // o.aria = rótulo acessível do botão (ex.: 'Apagar a tarefa X'); o.classe = classes extras
     confirmar(texto, pergunta, aoConfirmar, o = {}) {
       const raiz = el('span', { class: 'confirmar' });
       const inicial = () => {
-        raiz.replaceChildren(ui.botao(texto, { pequeno: true, classe: o.classe, onclick: () => {
+        raiz.replaceChildren(ui.botao(texto, { pequeno: true, classe: o.classe, aria: o.aria, onclick: () => {
           const sim = ui.botao('Sim', { pequeno: true, onclick: () => { inicial(); aoConfirmar(); } });
           raiz.replaceChildren(el('span', { class: 'confirmar__pergunta', texto: pergunta }), sim,
             ui.botao('Não', { pequeno: true, onclick: () => { inicial(); botaoInicial().focus(); } }));
@@ -280,12 +283,23 @@
       area.abas.map((a) => el('a', { class: 'abas__aba', role: 'tab', href: `#/${area.id}/${a.id}`, texto: a.titulo, 'aria-selected': String(a.id === aba.id) }))) : null;
     $('#area').replaceChildren(...[topo, painel].filter(Boolean));
     $('#area').dataset.area = area.id;
+    avisarRolagemDasAbas(topo);
     try {
       limpezaAtual = (await aba.montar(painel, { area, aba })) || null;
     } catch (erro) {
       console.error(erro);
       painel.replaceChildren(ui.cartao('Algo falhou nesta tela', el('p', { class: 'meta', texto: `${erro && erro.message || erro}` })));
     }
+  }
+
+  // Barra de abas mais larga que a tela (celular): esmaece a borda direita enquanto houver mais abas para ver
+  function avisarRolagemDasAbas(barra) {
+    if (!barra) return;
+    const atual = barra.querySelector('[aria-selected="true"]');
+    if (atual) atual.scrollIntoView({ inline: 'center', block: 'nearest' });
+    const marcar = () => barra.classList.toggle('abas--mais', barra.scrollWidth - barra.clientWidth - barra.scrollLeft > 8);
+    barra.addEventListener('scroll', marcar, { passive: true });
+    requestAnimationFrame(marcar);
   }
 
   K.irPara = (area, aba) => { location.hash = `#/${area}${aba ? '/' + aba : ''}`; };

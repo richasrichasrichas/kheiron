@@ -237,3 +237,7 @@ textarea.campo { min-height: 96px; padding: var(--s-3) var(--s-4); resize: verti
 .painel-aba { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); min-width: 0; }
 .painel-aba > * { min-width: 0; }
 .formulario { display: grid; gap: var(--s-4); max-width: 640px; }
+
+.nav__moedas { font-size: var(--t-pequeno); font-weight: 500; color: var(--muda); white-space: nowrap; }
+@media (max-width: 1099px) { .nav__moedas { display: none; } }
+.abas--mais { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
