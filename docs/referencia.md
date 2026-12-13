@@ -385,3 +385,15 @@ aparece na tela de desligar.
 
 **O que o modo não faz:** não existe dinheiro real no app, as chances da Gacha continuam as publicadas e o sorteio não é alterado
 (há teste que prova que a mesma semente dá as mesmas peças com o modo ligado ou desligado). Só muda a apresentação e o limite.
+
+## Página web (`kheiron --web`)
+
+Servidor embutido (só biblioteca padrão do Python) que mostra no navegador o dia aberto, o calendário com os selos do
+planejamento, o ciclo de estudo e o nível. Dá para concluir, priorizar, migrar, cancelar, apagar e adicionar tarefas (a mesma
+sintaxe do campo do app: `14:30 dentista`, `!media`, `#skill`, `- nota`). Concluir rende o mesmo XP, moedas e vínculo do app.
+
+- **Opções:** `--host` (padrão `127.0.0.1`; `tailscale` usa o IP do Tailscale; `0.0.0.0` abre para a rede toda e avisa) e `--porta` (8765).
+- **Acesso:** todo pedido exige o token de `~/.local/share/kheiron/web_token`, pelo cookie `kheiron` (SameSite=Strict, HttpOnly) ou pelo
+  cabeçalho `X-Token`. O tráfego é HTTP puro; a cifra vem do Tailscale. Para trocar o token, apague o arquivo e reinicie.
+- **Escrita:** o servidor lê e grava `eventos.json` a cada pedido, sob uma trava. O app aberto percebe a gravação em até 3 s e recarrega.
+- **Rotas:** `GET /api/dia?d=AAAA-MM-DD`, `POST /api/estado`, `/api/tarefas`, `/api/apagar` (JSON).

@@ -40,9 +40,18 @@ Ctrl+M o corpo. Cada tela tem uma explicação curta na aba Ajuda.
 
 ## Fora do PC
 
-Sou eu quem hospeda. A ideia é uma página leve servida pelo próprio PC e acessada pelo celular por uma rede privada
-(Tailscale), sem nuvem de terceiros e sem abrir porta no roteador. Ainda não existe; quando existir, o passo a passo entra aqui.
-Limite já sabido: com o PC desligado, a página não abre.
+Sou eu quem hospeda: o próprio PC serve uma página leve (`web/`) com as tarefas do dia, o jogo e o ciclo de estudo, e o celular
+acessa por uma rede privada (Tailscale), sem nuvem de terceiros e sem abrir porta no roteador.
+
+```sh
+kheiron --web                      # só neste PC: http://127.0.0.1:8765
+kheiron --web --host tailscale     # no IP do Tailscale deste PC
+systemctl --user enable --now kheiron-web.service   # sobe sozinho (usa o Tailscale)
+```
+
+O comando imprime um link com um token (`?t=...`). Abra esse link uma vez em cada aparelho: o token vira cookie e fica guardado
+em `~/.local/share/kheiron/web_token` (só você lê). Sem ele nada abre. A página grava nos mesmos arquivos do app, e o app aberto
+recarrega sozinho. Limite já sabido: com o PC desligado, a página não abre.
 
 ## Sobre vício
 
@@ -53,7 +62,7 @@ eu não recomendo ligar. Detalhes na [referência](docs/referencia.md#modo-sem-t
 
 ## Para mexer no código
 
-Um arquivo só, `bin/kheiron`. Os testes não tocam nos seus dados:
+O código é um arquivo só, `bin/kheiron`; a página web fica em `web/` (HTML, CSS e JS puros, sem dependências). Os testes não tocam nos seus dados:
 
 ```sh
 python3 testes/kheiron_test.py
