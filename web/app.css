@@ -37,7 +37,7 @@ body {
 }
 h1, h2, p, ul, dl, dd { margin: 0; padding: 0; }
 ul { list-style: none; }
-button, input { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 code { font: 500 var(--t-pequeno)/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--tinta); background: var(--bg-alto); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
 
 :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
