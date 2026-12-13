@@ -351,6 +351,9 @@ O botão de engrenagem (Ctrl+,) agora tem três abas.
 - **Ajuda:** as regras do jogo e os atalhos, como antes.
 - **Debug:** aparece só com o *Modo debug* ligado (Ajustes rápidos, grupo Desenvolvimento). Tem um botão para cada janela e balão
   do app, e para testar notificação, sons, o efeito de ganho e o recado. Planejamento e Balanço abrem em prévia: não gravam nada.
+- **Estudo:** as frentes do ciclo de estudo. Cada uma tem nome, blocos por ciclo, pausa (some da conta sem ser apagada) e ordem;
+  dá para adicionar, apagar e recomeçar a contagem hoje (mantendo ou somando o número do ciclo). A contagem ignora caixa e acento
+  ("calculo ii: lista 3" conta para "Cálculo II"). Fica em `estudo.json`; o balão do ciclo na tela inicial tem atalho para cá.
 - **Registro:** caderno de impressões sobre o app e melhorias que você quer fazer nele. Escolha o tipo, escreva e marque como feito
   depois; as abertas ficam em cima. Fica em `~/.local/share/kheiron/registro.json`.
 
