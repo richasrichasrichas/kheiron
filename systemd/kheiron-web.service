@@ -1,0 +1,11 @@
+[Unit]
+Description=Página web do Kheiron (tarefas e jogo pelo navegador)
+After=network-online.target tailscaled.service
+
+[Service]
+ExecStart=%h/.local/bin/kheiron --web --host tailscale
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target
