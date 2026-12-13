@@ -1,1 +1,77 @@
 /* Kheiron web: área corpo (estilos só desta área; use os tokens de app.css). */
+.corpo-pilha { display: grid; gap: var(--gap); min-width: 0; }
+.corpo-form { max-width: 720px; }
+.corpo-linha-campos { display: flex; flex-wrap: wrap; gap: var(--s-4); }
+.corpo-linha-campos > .grupo { flex: 1 1 200px; }
+.corpo-alinhar-base { display: flex; align-items: flex-end; }
+.corpo-modelos { display: grid; gap: var(--s-3); padding-bottom: var(--s-4); border-bottom: 1px solid var(--linha); }
+.corpo-previa { color: var(--muda); min-height: 1.6em; }
+.corpo-previa p + p { margin-top: var(--s-1); }
+.corpo-alerta { color: var(--aviso); margin-top: var(--s-3); }
+.corpo-texto { padding-top: var(--s-3); line-height: 1.5; }
+
+/* resultados da busca de exercícios */
+.corpo-achados { display: grid; gap: var(--s-1); }
+.corpo-achados:empty { display: none; }
+.corpo-achado { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: var(--s-2) var(--s-4); text-align: left; background: var(--bg); border: 1px solid var(--linha); border-radius: var(--r-sm); cursor: pointer; }
+.corpo-achado__nome { font-weight: 500; }
+.corpo-achado__info { font-size: var(--t-pequeno); color: var(--muda); }
+.corpo-achado:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .corpo-achado:hover { border-color: var(--linha-forte); background: var(--bg-alto); } }
+
+/* listas de sessões e noites */
+.corpo-sessoes { display: grid; gap: var(--s-3); }
+.corpo-sessao { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; padding-bottom: var(--s-3); border-bottom: 1px solid var(--linha); }
+.corpo-sessao:last-child { border-bottom: 0; padding-bottom: 0; }
+.corpo-sessao__texto { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.corpo-sessao .meta { margin: 0; }
+.corpo-lista { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); }
+
+/* séries por grupo */
+.corpo-grupos { display: grid; gap: var(--s-3); }
+.corpo-grupos li { display: grid; grid-template-columns: 90px 1fr 28px; align-items: center; gap: var(--s-3); }
+.corpo-grupos__n { text-align: right; color: var(--muda); }
+
+/* gráficos */
+.corpo-grafico { width: 100%; min-height: 200px; }
+.corpo-svg { display: block; max-width: 100%; overflow: visible; }
+.corpo-svg text { fill: var(--muda); font-size: 13px; font-family: inherit; }
+.corpo-svg .corpo-svg__valor { fill: var(--tinta); }
+.corpo-svg__grade { stroke: var(--linha); stroke-width: 1; }
+.corpo-svg__meta { stroke: var(--tinta); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.corpo-cor-aerobico { fill: var(--acento); background: var(--acento); }
+.corpo-cor-forca { fill: var(--ok); background: var(--ok); }
+.corpo-cor-outra { fill: var(--muda); background: var(--muda); }
+.corpo-cor-curta { fill: var(--aviso); background: var(--aviso); }
+.corpo-cor-meta { background: var(--tinta); }
+.corpo-cor-carga { background: var(--acento); }
+.corpo-cor-rm { background: var(--ok); }
+.corpo-linha-carga { stroke: var(--acento); stroke-width: 2.5; stroke-linejoin: round; }
+.corpo-linha-carga-ponto { fill: var(--acento); }
+.corpo-linha-rm { stroke: var(--ok); stroke-width: 2; stroke-dasharray: 6 4; stroke-linejoin: round; }
+.corpo-linha-rm-ponto { fill: var(--ok); }
+.corpo-legenda { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin-top: var(--s-3); font-size: var(--t-pequeno); color: var(--muda); }
+.corpo-legenda li { display: inline-flex; align-items: center; gap: var(--s-2); }
+.corpo-legenda__cor { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+
+/* tabelas equivalentes */
+.corpo-detalhes { margin-top: var(--s-4); }
+.corpo-detalhes summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--muda); font-size: var(--t-pequeno); }
+.corpo-detalhes summary:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.corpo-rolagem { overflow-x: auto; max-width: 100%; }
+.corpo-tabela { border-collapse: collapse; width: 100%; font-size: var(--t-pequeno); }
+.corpo-tabela th, .corpo-tabela td { padding: var(--s-2) var(--s-3); text-align: left; border-bottom: 1px solid var(--linha); white-space: nowrap; }
+.corpo-tabela thead th { color: var(--muda); font-size: var(--t-rotulo); font-weight: 500; }
+.corpo-tabela tbody th { font-weight: 500; }
+.corpo-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* elo do sono */
+.corpo-elo { display: flex; align-items: center; gap: var(--s-4); margin-bottom: var(--s-4); }
+.corpo-elo__nome { font-size: 1.25rem; font-weight: 600; }
+.corpo-brasao { flex: none; }
+.corpo-brasao path { fill: var(--bg-alto); stroke: var(--acento); stroke-width: 2; }
+.corpo-brasao text { fill: var(--acento); font-size: 15px; font-weight: 600; }
+
+@media (max-width: 639px) {
+  .corpo-grupos li { grid-template-columns: 76px 1fr 24px; }
+}
