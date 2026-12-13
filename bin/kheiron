@@ -11322,7 +11322,7 @@ class JanelaAvulsa(Ficha):
             for filho in lista.get_children():
                 lista.remove(filho)
             if not itens:
-                lista.pack_start(self.vazio("Nada anotado ainda."), False, False, 0)
+                lista.pack_start(self.dona.vazio("Nada anotado ainda."), False, False, 0)
             # abertas primeiro, e dentro de cada grupo as mais novas em cima
             for i in sorted(itens, key=lambda x: (x.get("feito", False), -x.get("id", 0))):
                 linha = Gtk.Box(spacing=8)
