@@ -1,1 +1,99 @@
-/* Kheiron web: estilos de jogo-2 (classes com o prefixo da aba; use os tokens de app.css). */
+/* Kheiron web: estilos de jogo-2 (Equipamento, Expedição, Companheiros). Classes com o prefixo .jogo2-; tokens de app.css.
+   A cor de raridade/elemento vem do servidor (as mesmas cores do app) em --jogo2-cor, no estilo do próprio elemento. */
+
+.jogo2-h3 { font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); margin: var(--s-5) 0 var(--s-2); }
+.jogo2-nome { font-weight: 500; overflow-wrap: anywhere; }
+.jogo2-detalhe { font-size: var(--t-pequeno); color: var(--muda); overflow-wrap: anywhere; }
+.jogo2-grande { font-size: 1.25rem; font-weight: 600; line-height: 1.3; margin: var(--s-2) 0; }
+.jogo2-paragrafo { margin: var(--s-3) 0; }
+.jogo2-destaque { color: var(--acento); }
+.jogo2-alerta { color: var(--erro); font-size: var(--t-pequeno); }
+.jogo2-fala { font-style: italic; margin-bottom: var(--s-3); }
+.jogo2-resumo { text-align: center; font-weight: 500; color: var(--acento); margin-top: var(--s-4); }
+.jogo2-tecla { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 var(--s-1); border: 1px solid var(--linha-forte); border-radius: 6px; font-size: var(--t-rotulo); font-weight: 600; color: var(--acento); }
+
+.jogo2-lista { display: grid; gap: var(--s-2); }
+.jogo2-lista > li { min-width: 0; overflow-wrap: anywhere; }
+.jogo2-linha { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-bottom: 1px solid var(--linha); }
+.jogo2-linha:last-child { border-bottom: 0; }
+.jogo2-linha > div { min-width: 0; flex: 1 1 auto; }
+.jogo2-linha > .btn, .jogo2-linha > .linha-acoes, .jogo2-linha > .confirmar { flex: none; }
+.jogo2-linha--solta { border-bottom: 0; flex-wrap: wrap; margin-top: var(--s-3); }
+.jogo2-efeitos { margin: var(--s-4) 0; padding-left: var(--s-4); list-style: disc; }
+.jogo2-diario { gap: var(--s-3); }
+.cartao .barra { margin: var(--s-2) 0; }
+
+/* ---------- desenhos ---------- */
+.jogo2-glifo { width: 40px; height: 40px; flex: none; }
+.jogo2-glifo__moldura { fill: color-mix(in srgb, var(--jogo2-cor, var(--linha-forte)) 14%, transparent); stroke: var(--jogo2-cor, var(--linha-forte)); stroke-width: 1.2; }
+.jogo2-glifo__traco { fill: none; stroke: var(--jogo2-cor, var(--muda)); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.jogo2-glifo--vazio { opacity: .35; }
+.jogo2-glifo--vazio .jogo2-glifo__moldura { fill: none; stroke-dasharray: 2 2; }
+
+.jogo2-pet { width: 72px; height: 72px; flex: none; overflow: visible; }
+.jogo2-pet--grande { width: 160px; height: 160px; }
+.jogo2-pet--bloqueado { filter: grayscale(1); opacity: .45; }
+.jogo2-contorno { stroke: var(--bg); stroke-width: 2; stroke-linejoin: round; }
+.jogo2-contorno-fino { stroke: var(--bg); stroke-width: 1; }
+.jogo2-pet__sombra { fill: var(--bg-alto); }
+.jogo2-pet__olho { fill: var(--bg); }
+.jogo2-pet__olho-tela { fill: var(--ok); }
+.jogo2-pet__tela { fill: var(--bg); }
+.jogo2-pet__brilho { fill: var(--tinta); }
+.jogo2-pet__boca { stroke: var(--bg); stroke-width: 2; stroke-linecap: round; }
+
+/* ---------- Equipamento ---------- */
+.jogo2-equip { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1024px) { .jogo2-equip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
+.jogo2-boneco { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: var(--s-2); }
+.jogo2-mochila { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: var(--s-2); }
+@media (max-width: 639px) { .jogo2-boneco, .jogo2-mochila { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.jogo2-casa { width: 100%; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-1); padding: var(--s-2); background: var(--bg); color: var(--tinta); border: 1px solid var(--jogo2-cor, var(--linha)); border-radius: var(--r-md); font: inherit; text-align: center; cursor: pointer; transition: transform var(--m-out) var(--ease), border-color var(--m-out) var(--ease); }
+button.jogo2-casa:active { transform: scale(.98); transition-duration: var(--m-press); }
+.jogo2-casa--vazia { cursor: default; border-style: dashed; border-color: var(--linha); color: var(--muda); }
+.jogo2-casa--vestida { box-shadow: inset 0 0 0 1px var(--jogo2-cor, var(--acento)); }
+.jogo2-casa[aria-pressed="true"] { outline: 2px solid var(--acento); outline-offset: 1px; }
+.jogo2-casa__nome { font-size: var(--t-rotulo); font-weight: 500; line-height: 1.3; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.jogo2-casa__rodape { font-size: var(--t-rotulo); color: var(--muda); }
+@media (hover: hover) and (pointer: fine) { button.jogo2-casa:hover { transform: translateY(-1px); border-color: var(--acento); } }
+.jogo2-ficha { display: flex; gap: var(--s-4); align-items: center; }
+.jogo2-ficha .jogo2-glifo { width: 64px; height: 64px; }
+.jogo2-ficha__nome { font-size: 1.25rem; font-weight: 600; color: var(--jogo2-cor, var(--tinta)); overflow-wrap: anywhere; }
+.jogo2-coluna-ficha h2:focus { outline: none; }
+
+.jogo2-bolsa { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--s-3); margin-top: var(--s-2); }
+.jogo2-bolsa__espaco { display: grid; gap: var(--s-3); padding: var(--s-3) var(--s-4); border: 1px solid var(--linha-forte); border-radius: var(--r-md); }
+.jogo2-bolsa__espaco--vazio { border-style: dashed; border-color: var(--linha); color: var(--muda); min-height: 64px; align-content: center; }
+
+/* ---------- Expedição ---------- */
+.jogo2-mapa-caixa { overflow-x: auto; }
+.jogo2-mapa { display: block; width: 100%; height: auto; max-height: 200px; }
+.jogo2-mapa__trilha { stroke: var(--linha); stroke-width: 3; }
+.jogo2-mapa__trilha--feita { stroke: var(--acento); }
+.jogo2-mapa__andar { fill: var(--linha-forte); }
+.jogo2-mapa__andar--chefe { fill: var(--aviso); opacity: .7; }
+.jogo2-mapa__andar--feito { fill: var(--acento); opacity: 1; }
+.jogo2-mapa__voce { fill: none; stroke: var(--tinta); stroke-width: 3; }
+.jogo2-mapa__tumba { stroke: var(--tinta); stroke-width: 2; stroke-linecap: round; }
+.jogo2-barra-vida .barra__preenchida { background: var(--ok); }
+.jogo2-resultado { padding: var(--s-4) var(--s-5); border: 1px solid var(--acento); border-radius: var(--r-md); background: var(--bg-alt); }
+.jogo2-resultado:focus { outline: none; }
+.jogo2-resultado:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* ---------- Companheiros ---------- */
+.jogo2-ativo__topo { display: flex; flex-wrap: wrap; gap: var(--s-5); align-items: center; }
+.jogo2-ativo__texto { flex: 1 1 260px; min-width: 0; }
+.jogo2-ativo h2:focus { outline: none; }
+.jogo2-premios { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--s-2); }
+.jogo2-premio { display: grid; padding: var(--s-2) var(--s-3); border: 1px solid var(--linha); border-radius: var(--r-sm); font-size: var(--t-pequeno); color: var(--muda); }
+.jogo2-premio__nivel { font-size: var(--t-rotulo); font-weight: 500; }
+.jogo2-premio--feito { border-color: var(--acento); color: var(--tinta); }
+.jogo2-premio--feito .jogo2-premio__nivel { color: var(--acento); }
+.jogo2-pets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--s-3); }
+.jogo2-pet-cartao { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); border: 1px solid var(--linha); border-radius: var(--r-md); min-width: 0; }
+.jogo2-pet-cartao--ativo { border-color: var(--acento); }
+.jogo2-pet-cartao__texto { flex: 1 1 auto; min-width: 0; }
+.jogo2-pet-cartao .btn, .jogo2-marca-ativo { flex: none; }
+.jogo2-marca-ativo { font-size: var(--t-rotulo); font-weight: 600; color: var(--acento); padding: 0 var(--s-2); }
+
+@media (prefers-reduced-motion: reduce) { .jogo2-casa { transition: none; } }
