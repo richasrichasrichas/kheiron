@@ -1209,6 +1209,48 @@ class Roadmaps(unittest.TestCase):
         os.remove(a.PROGRESSO)
 
 
+class RelacoesEntreSkills(unittest.TestCase):
+    EXEMPLO = {
+        "matematica": {"talentos": {"Cálculo": [], "Programação com Python (opcional)": ["Cálculo"],
+                                    "Teoria dos jogos": [], "Estatística matemática": ["Cálculo"]}},
+        "biologia": {"talentos": {"Redes tróficas": [], "Modelagem Matemática de Redes Metabólicas": [],
+                                  "Química da vida": [], "Paisagem sonora": [], "Artefatos de laboratório": []}},
+        "historia": {"talentos": {"Origem da ESCRITA": [], "Estudos subalternos": [], "Leitura distante": []}},
+        "jogos": {"talentos": {"Jogos de cozinha": []}},
+    }
+
+    def pares(self, roadmaps):
+        return {(x, y) for x, y, _ in a.skills_relacionadas(roadmaps)}
+
+    def test_acha_o_nome_de_outra_skill_como_palavra_inteira(self):
+        trios = a.skills_relacionadas(self.EXEMPLO)
+        self.assertIn(("matematica", "programacao", "Programação com Python (opcional)"), trios)
+        self.assertIn(("matematica", "estatistica", "Estatística matemática"), trios)
+        self.assertIn(("biologia", "matematica", "Modelagem Matemática de Redes Metabólicas"), trios)
+        self.assertIn(("biologia", "quimica", "Química da vida"), trios)
+        self.assertIn(("historia", "escrita", "Origem da ESCRITA"), trios)  # sem caixa nem acento
+        self.assertIn(("jogos", "culinaria", "Jogos de cozinha"), trios)  # pelo apelido
+
+    def test_descarta_os_falsos_conhecidos(self):
+        pares = self.pares(self.EXEMPLO)
+        self.assertNotIn(("biologia", "redes"), pares)  # redes tróficas, redes metabólicas
+        self.assertNotIn(("matematica", "jogos"), pares)  # teoria dos jogos
+        self.assertNotIn(("biologia", "saude"), pares)  # "sonora" não é "sono"
+        self.assertNotIn(("biologia", "criativas"), pares)  # "artefatos" não é "artes"
+        self.assertNotIn(("historia", "estudos"), pares)  # estudos subalternos, leitura distante
+        self.assertFalse(any(x == y for x, y in pares))
+
+    def test_pares_fixos_e_o_arquivo_de_verdade(self):
+        self.assertTrue({("idiomas", "linguistica"), ("escrita", "literatura")} <= self.pares({}))
+        pares = {tuple(sorted(p)) for p in self.pares(a.carregar_roadmaps())}
+        for par in (("matematica", "programacao"), ("financas", "matematica"), ("biologia", "saude"),
+                    ("culinaria", "quimica"), ("escrita", "organizacao")):
+            self.assertIn(par, pares)
+        self.assertNotIn(("jardinagem", "redes"), pares)  # redes micorrízicas
+        self.assertNotIn(("fisica", "organizacao"), pares)  # energia física
+        self.assertTrue(all(x in a.SUBEIXOS and y in a.SUBEIXOS for x, y in pares))
+
+
 class SugerirComArvore(unittest.TestCase):
     ARVORE = {"redes": {"talentos": {"Modelo OSI": [], "TCP/IP": ["Modelo OSI"], "BGP": ["TCP/IP"], "Wireshark (opcional)": []}}}
 

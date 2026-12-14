@@ -3167,6 +3167,39 @@ def remover_talento(progresso, skill, nome):
     dela["feitos"].pop(nome, None)
 
 
+# Relações entre skills: um talento de uma cita o nome de outra (palavra inteira, sem acento nem caixa).
+# Os trechos abaixo usam o nome de uma skill em outro sentido e não contam (sem acento, em minúsculas).
+FALSOS_DE_RELACAO = ("redes troficas", "redes metabolicas", "redes neurais", "redes micorrizicas", "redes urbanas",
+                     "redes metalorganicas", "sinalizacao em redes", "microscopia eletronica", "literatura eletronica",
+                     "energia fisica", "jogos de linguagem", "teoria dos jogos")
+TERMOS_SEM_RELACAO = {"estudos", "leitura"}  # "Estudos subalternos", "Leitura distante": campo acadêmico, não a skill
+PARES_DE_RELACAO = (("idiomas", "linguistica"), ("escrita", "literatura"))  # óbvios, mesmo sem talento que cite
+
+
+def skills_relacionadas(roadmaps):
+    """[(skill_a, skill_b, talento)]: o talento da árvore de `skill_a` cita `skill_b`; os pares fixos vêm com talento ""."""
+    termos = {}
+    for chave, nome in SUBEIXOS.items():
+        for termo in (sem_acento(nome), chave):
+            termos.setdefault(termo, chave)
+    for apelido, chave in APELIDOS.items():
+        termos.setdefault(apelido, chave)
+    busca = [(re.compile(r"\b" + re.escape(t) + r"\b"), k) for t, k in termos.items() if t not in TERMOS_SEM_RELACAO]
+    pares, vistos = [], set()
+    for skill, mapa in roadmaps.items():
+        for talento in mapa.get("talentos", {}):
+            texto = sem_acento(talento)
+            for falso in FALSOS_DE_RELACAO:
+                texto = texto.replace(falso, " ")
+            for padrao, outra in busca:
+                if outra != skill and outra in SUBEIXOS and padrao.search(texto) and (skill, outra, talento) not in vistos:
+                    vistos.add((skill, outra, talento))
+                    pares.append((skill, outra, talento))
+    for x, y in PARES_DE_RELACAO:
+        pares.append((x, y, ""))
+    return pares
+
+
 def porta_do_dia(dia):
     return random.Random(f"porta:{dia.isoformat()}").choice(list(SALAS))
 
