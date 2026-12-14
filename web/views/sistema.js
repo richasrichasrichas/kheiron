@@ -14,7 +14,7 @@
     if (a.fonte_css) raiz.style.setProperty('--k-fonte', a.fonte_css);
     raiz.style.fontSize = `${a.config.texto}%`;
     raiz.dataset.densidade = a.config.densidade;
-    raiz.dataset.tema = a.config.tema;
+    raiz.dataset.tema = a.config.tema || 'caderno';
     try {
       localStorage.setItem(CHAVE, JSON.stringify({ tokens: a.tokens, fonte_css: a.fonte_css, config: { texto: a.config.texto, densidade: a.config.densidade, tema: a.config.tema } }));
     } catch (e) { /* armazenamento bloqueado: o servidor vale */ }

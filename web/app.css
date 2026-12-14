@@ -1,17 +1,18 @@
-/* Kheiron web. Escuro e quente, um só acento (o dourado do app), neutro em quase tudo. */
+/* Kheiron web. Padrão Caderno (claro, papel e tinta, o lacre como único destaque); os temas escuros ficam logo abaixo. */
 :root {
-  --bg: #17120d;
-  --bg-alt: #1f1812;
-  --bg-alto: #281f17;
-  --linha: #3a2f23;
-  --linha-forte: #5b4a37;
-  --tinta: #f0e4cc;
-  --muda: #b3a385;
-  --acento: #e6c88a;
-  --sobre-acento: #1b130c;
-  --ok: #7fae6a;
-  --aviso: #d08a5c;
-  --erro: #eda094;
+  /* Padrão: Caderno (claro, papel e tinta). Os outros temas chegam como variáveis no <html> (tema.js) e data-tema. */
+  --bg: #f3ead6;
+  --bg-alt: #fbf6ea;
+  --bg-alto: #e9dec3;
+  --linha: #d9cbab;
+  --linha-forte: #8a7658;
+  --tinta: #2e2118;
+  --muda: #6f5b46;
+  --acento: #8f2227;
+  --sobre-acento: #fbf6ea;
+  --ok: #3f6b3a;
+  --aviso: #8a5a1c;
+  --erro: #b8321f;
 
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px;
   --r-sm: 8px; --r-md: 12px; --r-lg: 20px; --r-btn: 8px;
@@ -25,11 +26,14 @@
   --ease: cubic-bezier(.2, .8, .2, 1);
 }
 
+/* temas antigos (Sépia, Grafite, Oceano...): escuros; as cores principais vêm do servidor, estas são as de estado */
+html[data-tema]:not([data-tema="caderno"]) { color-scheme: dark; --ok: #7fae6a; --aviso: #d08a5c; --erro: #eda094; }
+
 @media (max-width: 1023px) { :root { --gut: 48px; } }
 @media (max-width: 639px) { :root { --nav: 56px; --gut: 24px; --gap: 12px; } }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { color-scheme: dark; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--nav) + var(--s-5)); }
+html { color-scheme: light; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--nav) + var(--s-5)); }
 body {
   margin: 0; background: var(--bg); color: var(--tinta);
   font: 400 var(--t-corpo)/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
