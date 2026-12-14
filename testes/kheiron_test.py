@@ -3521,6 +3521,30 @@ class TelaPrincipalEnxuta(unittest.TestCase):
         self.assertEqual(self.w.rola_futuros.get_min_content_height(), cinco)  # dali em diante rola
         self.w.eventos[:] = []
 
+    def test_trocar_de_tema_redesenha_os_icones_ja_na_tela(self):
+        a.aplicar_aparencia({"tema": "sepia"})
+        botao = a.botao_de_icone("ficha", "Ficha")
+        antes = botao.get_image().get_pixbuf()
+        try:
+            a.aplicar_aparencia({"tema": "caderno"})
+            no_caderno = botao.get_image().get_pixbuf()
+            self.assertIsNot(no_caderno, antes)
+            self.assertNotEqual(no_caderno.get_pixels(), antes.get_pixels())  # tinta, não o dourado
+            a.aplicar_aparencia({"tema": "sepia"})
+            self.assertEqual(botao.get_image().get_pixbuf().get_pixels(), antes.get_pixels())
+        finally:
+            a.aplicar_aparencia({"tema": "sepia"})
+
+    def test_icone_descartado_nao_fica_preso(self):
+        import gc
+        imagem = a.imagem_do_icone("moeda", 14)
+        ref = imagem.weak_ref()
+        del imagem
+        gc.collect()
+        self.assertIsNone(ref())
+        a.recarregar_icones()
+        self.assertTrue(all(r() is not None for r, *_ in a._IMAGENS_DE_ICONE))
+
     def test_recado_aparece_acima_do_campo_e_some(self):
         self.assertFalse(self.w.aviso_do_campo.get_visible())
         self.w.recado("Editando: Enter salva, Esc desiste.")
