@@ -6515,6 +6515,7 @@ def nome_do_dia(dia):
 
 
 PASTA_DE_ICONES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "icones")
+ICONE_DO_APP = os.path.join(PASTA_DE_ICONES, "app", "kheiron.svg")  # o selo de lacre com o K de arqueiro (o mesmo da web)
 _PIXBUFS = {}
 _CORES_DOS_ICONES = {}  # trocas de cor nos SVG para o tema atual (vazio = as cores do arquivo)
 _FICHA_DE_ICONE = re.compile(r"\{([a-z0-9-]+)(?:\|([a-z]+))?\}")  # {icone} ou {icone|raridade}
@@ -12830,6 +12831,10 @@ class Agenda(Gtk.Application):
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
+        try:  # o selo de lacre em todas as janelas (instalado, o .desktop dá o mesmo ícone pelo nome kheiron)
+            Gtk.Window.set_default_icon_from_file(ICONE_DO_APP)
+        except GLib.Error:
+            Gtk.Window.set_default_icon_name("kheiron")
         global _ESTILO
         _ESTILO = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), _ESTILO,

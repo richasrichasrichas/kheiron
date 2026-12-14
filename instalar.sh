@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Liga o Kheiron ao usuário: links em ~/.local/bin, a fonte Fraunces (se faltar) e unidades do systemd --user.
+# Liga o Kheiron ao usuário: links em ~/.local/bin, ícone e entrada no menu, a fonte Fraunces (se faltar) e unidades do
+# systemd --user.
 # Pode rodar quantas vezes quiser. Arquivo que ele fosse sobrescrever vira *.antes-instalar.
 # Quem usava o nome antigo (agenda) continua funcionando: o comando `agenda` vira atalho de `kheiron` e os timers antigos saem.
 #
@@ -38,6 +39,16 @@ if command -v fc-list >/dev/null && ! fc-list : family | grep -i fraunces >/dev/
         echo "! não consegui baixar a Fraunces; os títulos usam a serifada do sistema (rode de novo com internet)"
     fi
 fi
+
+# Ícone (o selo de lacre) e a entrada no menu de aplicativos. O Exec aponta para o link instalado acima; StartupWMClass casa
+# com o nome do programa (br.local.kheiron), para o painel agrupar a janela com o ícone.
+ligar "$R/icones/app/kheiron.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/kheiron.svg"
+APLICATIVOS="$HOME/.local/share/applications"
+mkdir -p "$APLICATIVOS"
+sed "s|^Exec=.*|Exec=$BIN/kheiron|" "$R/icones/app/br.local.kheiron.desktop" > "$APLICATIVOS/br.local.kheiron.desktop"
+command -v update-desktop-database >/dev/null && update-desktop-database -q "$APLICATIVOS" 2>/dev/null
+command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null
+echo "menu: $APLICATIVOS/br.local.kheiron.desktop (ícone kheiron)"
 
 [ "${1:-}" = "--sem-timers" ] && exit 0
 

@@ -2629,6 +2629,19 @@ class ConfiguracaoETemas(unittest.TestCase):
                 self.assertNotIn("font-family: Fraunces", css)
                 self.assertNotIn("background-size", css)
 
+    def test_icone_do_app_e_entrada_no_menu(self):
+        self.assertTrue(os.path.isfile(a.ICONE_DO_APP))
+        a.Gtk.Window.set_default_icon_from_file(a.ICONE_DO_APP)  # o SVG carrega (levanta GLib.Error se nao)
+        with open(a.ICONE_DO_APP, encoding="utf-8") as f:
+            self.assertIn("#8f2227", f.read())  # o selo de lacre
+        desktop = os.path.join(os.path.dirname(a.ICONE_DO_APP), "br.local.kheiron.desktop")
+        with open(desktop, encoding="utf-8") as f:
+            linhas = dict(l.strip().split("=", 1) for l in f if "=" in l)
+        self.assertEqual((linhas["Name"], linhas["Icon"], linhas["StartupWMClass"]), ("Kheiron", "kheiron", "br.local.kheiron"))
+        self.assertEqual(linhas["Categories"], "Office;Calendar;")
+        with open(a.__file__, encoding="utf-8") as f:
+            self.assertIn('GLib.set_prgname("br.local.kheiron")', f.read())  # o painel casa a janela com o .desktop
+
     def test_normalizar_config(self):
         c = a.normalizar_config({"transparencia": "abc", "meta_agua": 500, "texto": 99, "tema": 3, "pet": 0})
         self.assertEqual((c["transparencia"], c["meta_agua"], c["texto"], c["tema"], c["pet"]), (90, 20, 100, "caderno", False))
