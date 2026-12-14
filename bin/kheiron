@@ -963,6 +963,8 @@ button.primaria:hover { background-color: #f1d9a3; }
 button.primaria:active { background-color: #c9a566; }
 button.primaria:disabled, button.primaria:disabled label { background-color: rgba(230,200,138,0.25); color: #6f6250; }
 .coracoes { color: #e0707e; font-size: 17px; }
+.folha { background-color: rgba(0,0,0,0.25); border-radius: 12px; padding: 10px; }
+.folha stacksidebar, .folha stacksidebar list { background-color: transparent; }
 label.projeto, label.tag { font-size: 11px; font-weight: 700; border-radius: 4px; padding: 0 6px; }
 label.projeto { background-color: #e6c88a; color: #2e2118; }
 label.tag { border: 1px solid rgba(230,200,138,0.45); color: #a8987a; }
@@ -1150,6 +1152,7 @@ calendar.header, calendar.button { color: #2e2118; }
 .titulo { letter-spacing: -0.2px; }
 .secao { font-family: Fraunces, serif; font-size: 15px; color: #2e2118; }
 .hora { color: #6f5b46; }
+.folha { background-color: #ffffff; border: 1px solid rgba(46,33,24,0.24); }
 label.projeto { background-color: #8f2227; color: #fbf6ea; }
 label.tag { border-color: rgba(46,33,24,0.40); color: #6f5b46; }
 .hora.nivel { font-family: Fraunces, serif; font-size: 17px; color: #2e2118; }
@@ -12993,6 +12996,7 @@ class JanelaAvulsa(Ficha):
         pilha.connect("notify::visible-child-name",
                       lambda p, _: setattr(self, "categoria_de_estatistica", p.get_visible_child_name() or "Geral"))
         pagina = Gtk.Box(spacing=10)
+        pagina.get_style_context().add_class("folha")  # fundo liso para os números e gráficos
         pagina.pack_start(Gtk.StackSidebar(stack=pilha, width_request=150), False, False, 0)
         pagina.pack_start(pilha, True, True, 0)
         return pagina
