@@ -20,7 +20,7 @@ comigo: o que funciona é ver a coisa andar. Então o jogo só premia o que eu r
   vêm de tarefas feitas.
 - **O corpo:** sono, treino (880 exercícios e modelos salvos), dieta (tabela TACO) e antropometria com gasto calórico real.
 - **As pessoas:** corações que sobem quando você registra contato e caem quando some. Aniversários e ideias de presente.
-- **Seu jeito:** sete temas (o padrão é o Caderno, de papel claro), cor de destaque, tamanho de texto, tudo em Configurações (Ctrl+,).
+- **Seu jeito:** nove temas (o padrão é o Caderno, de papel claro), cor de destaque, tamanho de texto, tudo em Configurações (Ctrl+,).
   A ideia visual é um caderno de herói: as skills e as árvores de talentos viram constelações, e a aba Céu da janela Skills mostra todas de uma vez ([captura](docs/ceu.png)).
 
 ## Instalar

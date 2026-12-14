@@ -385,7 +385,8 @@ O botão Corpo (Ctrl+M) agora tem três abas: Resultados, Medidas e Perfil.
 O botão de engrenagem (Ctrl+,) agora tem três abas.
 - **Ajustes rápidos:** som ao concluir, companheiro visível, avisos de cobrança (liga e desliga o timer do systemd), meta de água
   (1 a 20 copos) e os horários de deitar, acordar e a meta de horas de sono.
-- **Aparência:** sete temas: **Caderno** (o padrão: papel claro, tinta sépia, lacre, pontos de caderno e títulos em Fraunces) e os
+- **Aparência:** nove temas: **Constelação** (noite azul, luz estelar, Space Grotesk), **Vaso grego** (preto de cerâmica,
+  terracota, Cinzel e a grega no topo), **Caderno** (o padrão: papel claro, tinta sépia, lacre, pontos de caderno e títulos em Fraunces) e os
   seis anteriores (Sépia, Grafite, Oceano, Floresta, Ameixa e Alto contraste), cor de destaque (Dourado, Âmbar, Rosa,
   Verde, Azul, Lilás), transparência da janela (55% a 100%), tamanho do texto (90% a 140%), fonte e densidade. Tudo muda na hora,
   sem reiniciar. No Caderno o app usa o tema GTK claro só para si (a variante clara do tema do sistema, se houver). Os outros temas trocam o matiz das cores da família sépia e mantêm o brilho de cada uma, então o contraste se preserva;
@@ -447,7 +448,7 @@ app faz está lá, em seis áreas (a barra de cima; no celular, o botão Menu):
 - **Loja:** Gacha, Mercador, Recompensas e Passe/missões. Só moeda do jogo.
 - **Corpo:** Treino (aeróbico e força, modelos), Sono, Dieta (TACO) e Medidas.
 - **Pessoas:** pessoas (corações, contatos, presentes, aniversários) e Hábitos.
-- **Ajustes:** Geral, Aparência (os sete temas, Caderno por padrão), Estudo (ciclo), Programas (só abre os que já existem), Registro, Ajuda e Sistema.
+- **Ajustes:** Geral, Aparência (os nove temas, Caderno por padrão), Estudo (ciclo), Programas (só abre os que já existem), Registro, Ajuda e Sistema.
 
 Fica de fora, de propósito: o **Modo sem travas** e o Debug (só no app), e criar ou editar atalhos de Programas (seria rodar comando
 no PC por link). Cadastro de pessoa nova a partir de um evento e a mochila da Ficha também ficaram só no app.

@@ -2793,6 +2793,16 @@ class ConfiguracaoETemas(unittest.TestCase):
         self.assertIn("@define-color ink #ffffff", css)
         self.assertIn("0.97)", css)  # nao deixa ficar transparente a ponto de perder contraste
 
+    def test_constelacao_e_vaso_usam_a_propria_paleta(self):
+        for chave, fundo, tinta, destaque in (("constelacao", "10,18,38", "#e8eefc", "#ffe9a8"),
+                                              ("vaso", "23,17,13", "#ecdcc0", "#d9774a")):
+            css = a.css_do_tema({"tema": chave}).decode().replace(", ", ",")
+            self.assertIn(f"rgba({fundo},0.90)", css)
+            self.assertIn(destaque, css)
+            self.assertNotIn("#e6c88a", css)  # nenhum dourado do sépia sobra
+            paleta = a.TEMAS[chave]["paleta"]
+            self.assertEqual("#%02x%02x%02x" % a._na_paleta((245, 236, 217), paleta), tinta)
+
     def test_caderno_e_um_tema_claro_com_a_paleta_do_papel(self):
         css = a.css_do_tema({"tema": "caderno"}).decode()
         self.assertIn("@define-color ink #2e2118", css)  # tinta sepia
@@ -2849,7 +2859,7 @@ class ConfiguracaoETemas(unittest.TestCase):
             if tema != "caderno":
                 css = a.css_do_tema({"tema": tema}).decode()
                 self.assertNotIn("font-family: Fraunces", css)
-                self.assertNotIn("background-size", css)
+                self.assertNotIn("background-size: 20px 20px", css)  # o dot grid do Caderno
 
     def test_icone_do_app_e_entrada_no_menu(self):
         self.assertTrue(os.path.isfile(a.ICONE_DO_APP))
