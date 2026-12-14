@@ -1,0 +1,15 @@
+/* Constelação e Vaso grego: as cores vêm do servidor; aqui só a fonte dos títulos e o sinal de cada um. */
+@font-face { font-family: "Space Grotesk"; font-weight: 300 700; font-display: swap; src: url("/fontes/SpaceGrotesk-variavel.ttf") format("truetype"); }
+@font-face { font-family: "Cinzel"; font-weight: 400 900; font-display: swap; src: url("/fontes/Cinzel-variavel.ttf") format("truetype"); }
+
+html[data-tema="constelacao"] { --t-titulo: "Space Grotesk", system-ui, sans-serif; }
+html[data-tema="vaso"] { --t-titulo: "Cinzel", Georgia, serif; }
+html:is([data-tema="constelacao"], [data-tema="vaso"]) :is(.titulo, .jogo-h1, .h2, .marca, .cal__mes, .loja-h3) { font-family: var(--t-titulo); }
+
+html[data-tema="constelacao"] body {
+  background-image: radial-gradient(circle at 20px 30px, rgba(232, 238, 252, .55) 1px, transparent 1.6px),
+    radial-gradient(circle at 150px 110px, rgba(232, 238, 252, .35) 1px, transparent 1.6px),
+    radial-gradient(circle at 90px 190px, rgba(255, 233, 168, .45) 1px, transparent 1.8px);
+  background-size: 230px 230px;
+}
+html[data-tema="vaso"] body { background-image: url("/grega.svg"); background-repeat: repeat-x; }

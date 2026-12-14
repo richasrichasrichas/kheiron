@@ -95,6 +95,7 @@ import types
 import unicodedata
 import uuid
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from http import cookies as http_cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -1077,6 +1078,13 @@ TEMAS = {
     "contraste": {"nome": "Alto contraste", "matiz": 35, "sat": 0.0, "destaque": 50, "alfa_minimo": 0.97,
                   "trocas": {"#f0e4cc": "#ffffff", "#f5ecd9": "#ffffff", "#a8987a": "#d4d4d4", "#9a8c74": "#c4c4c4",
                              "#9c8c72": "#c4c4c4", "#8a7c66": "#b0b0b0", "#86785f": "#b0b0b0", "#968870": "#b8b8b8"}},
+    # "paleta": tema escuro com cores próprias; cada cor do CSS sépia tem o seu par nela (_na_paleta)
+    "constelacao": {"nome": "Constelação", "matiz": None, "sat": 1.0, "destaque": None, "fonte_de_titulo": "Space Grotesk",
+                    "paleta": {"fundo": (10, 18, 38), "superficie": (19, 29, 56), "apagado": (141, 155, 187), "tinta": (232, 238, 252),
+                               "destaque": (255, 233, 168), "vida": (255, 122, 138), "sucesso": (111, 214, 164)}},
+    "vaso": {"nome": "Vaso grego", "matiz": None, "sat": 1.0, "destaque": None, "fonte_de_titulo": "Cinzel",
+             "paleta": {"fundo": (23, 17, 13), "superficie": (36, 26, 20), "apagado": (168, 149, 124), "tinta": (236, 220, 192),
+                        "destaque": (217, 119, 74), "vida": (229, 86, 106), "sucesso": (143, 174, 90)}},
 }
 ACENTOS = {"tema": ("Do tema", None), "dourado": ("Dourado", 41), "ambar": ("Âmbar", 24), "rosa": ("Rosa", 340),
            "verde": ("Verde", 120), "azul": ("Azul", 215), "lilas": ("Lilás", 270)}
@@ -1216,6 +1224,53 @@ def _no_caderno(rgb):
         t = max(0.0, min(1.0, (colorsys.rgb_to_hls(*(v / 255 for v in rgb))[1] - 0.07) / 0.80))
         return tuple(round(p + (k - p) * t) for p, k in zip(CADERNO["papel"], CADERNO["tinta"]))
     return rgb
+
+
+def _mistura(a, b, t):
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+
+
+def _na_paleta(rgb, paleta, matiz_do_acento=None):
+    """O par de uma cor sépia num tema escuro de paleta própria: os neutros vão do fundo à tinta pelo brilho, os dourados viram o
+    destaque e as cores de vida e sucesso as do tema. As raridades ficam."""
+    import colorsys
+    for de, para in _NO_PAR_DE_ESTADO:
+        if sum(abs(x - y) for x, y in zip(de, rgb)) <= 4:
+            return paleta[para]
+    tipo = _tipo_de_cor(rgb)
+    if tipo is None:
+        return rgb
+    luz = colorsys.rgb_to_hls(*(v / 255 for v in rgb))[1]
+    if tipo == "destaque":
+        cor = paleta["destaque"]
+        if matiz_do_acento is not None:
+            cor = _recolorir(cor, matiz_do_acento, 1.0)
+        base = 0.72  # o brilho do dourado principal: os mais escuros descem em direção ao fundo, os mais claros sobem à tinta
+        return _mistura(paleta["fundo"], cor, max(0.55, luz / base)) if luz < base - 0.03 else \
+            _mistura(cor, paleta["tinta"], max(0.0, (luz - base - 0.03) / (1 - base)))
+    marcos = ((0.065, "fundo"), (0.12, "superficie"), (0.57, "apagado"), (0.87, "tinta"))
+    if luz <= marcos[0][0]:
+        return paleta["fundo"]
+    for (de, a), (ate, b) in zip(marcos, marcos[1:]):
+        if luz <= ate:
+            return _mistura(paleta[a], paleta[b], (luz - de) / (ate - de))
+    return paleta["tinta"]
+
+
+_NO_PAR_DE_ESTADO = tuple((c, "vida") for c in ((176, 71, 58), (240, 144, 126), (224, 112, 126), (200, 88, 76))) + \
+    (((127, 174, 106), "sucesso"),)
+
+
+def _css_do_sinal(chave):
+    """O que um tema de paleta acrescenta além das cores: a fonte dos títulos e o desenho de fundo."""
+    fonte = TEMAS[chave]["fonte_de_titulo"]
+    css = f"\n.titulo, button.nome label, .streak, .ganho.critico, .secao {{ font-family: '{fonte}', serif; }}\n"
+    if chave == "constelacao":
+        pontos = ((20, 30, "232,238,252,0.55"), (150, 110, "232,238,252,0.35"), (90, 190, "255,233,168,0.45"))
+        imagens = ", ".join(f"radial-gradient(circle at {x}px {y}px, rgba({c}) 1px, rgba({c[:-4]}0) 1.6px)" for x, y, c in pontos)
+        return css + f"window {{ background-image: {imagens}; background-size: 230px 230px; }}\n"
+    grega = Path(RAIZ, "web", "grega.svg").as_uri()
+    return css + f"window {{ background-image: url(\"{grega}\"); background-repeat: repeat-x; }}\n"
 
 
 def _css_no_caderno(texto, alfa, matiz_do_acento):
@@ -1394,9 +1449,14 @@ def css_do_tema(config, base_px=14.0, css=None):
             numeros = [p.strip() for p in token[token.index("(") + 1:-1].split(",")]
             rgb, resto = tuple(int(float(p)) for p in numeros[:3]), numeros[3:]
         tipo = _tipo_de_cor(rgb)
-        if tipo is None or (tipo == "neutro" and tema["matiz"] is None) or (tipo == "destaque" and matiz_do_acento is None):
+        if "paleta" in tema:
+            novo = _na_paleta(rgb, tema["paleta"], matiz_do_acento)
+            if novo == rgb:
+                return token
+        elif tipo is None or (tipo == "neutro" and tema["matiz"] is None) or (tipo == "destaque" and matiz_do_acento is None):
             return token
-        novo = _recolorir(rgb, tema["matiz"], tema["sat"]) if tipo == "neutro" else _recolorir(rgb, matiz_do_acento, 1.0)
+        else:
+            novo = _recolorir(rgb, tema["matiz"], tema["sat"]) if tipo == "neutro" else _recolorir(rgb, matiz_do_acento, 1.0)
         if token.startswith("#"):
             return "#%02x%02x%02x" % novo
         corpo = ",".join([str(v) for v in novo] + resto) if "," in token and ", " not in token else ", ".join([str(v) for v in novo] + resto)
@@ -1404,8 +1464,10 @@ def css_do_tema(config, base_px=14.0, css=None):
 
     for de, para in tema.get("trocas", {}).items():  # primeiro as trocas exatas, sobre as cores originais
         texto = re.sub(re.escape(de), para, texto, flags=re.I)
-    if not tema.get("claro") and (tema["matiz"] is not None or matiz_do_acento is not None):
+    if not tema.get("claro") and ("paleta" in tema or tema["matiz"] is not None or matiz_do_acento is not None):
         texto = _COR.sub(trocar, texto)
+    if "paleta" in tema:  # depois da troca de cores: as do desenho já são as do tema
+        texto += _css_do_sinal(c["tema"])
     fonte, escala = FONTES[c["fonte"]], c["texto"] / 100
     if escala != 1:  # todos os tamanhos escritos no CSS crescem junto; depois entra o tamanho base da janela
         texto = re.sub(r"font-size:\s*(\d+(?:\.\d+)?)px", lambda m: f"font-size: {float(m.group(1)) * escala:.1f}px", texto)
@@ -1426,6 +1488,8 @@ def cor_do_tema(tema, acento, rgb):
         if ACENTOS[acento][1] is not None and inteiro in _LACRES:
             inteiro = _recolorir(inteiro, ACENTOS[acento][1], 1.0)
         return tuple(v / 255 for v in inteiro)
+    if "paleta" in t:
+        return tuple(v / 255 for v in _na_paleta(inteiro, t["paleta"], ACENTOS[acento][1]))
     tipo = _tipo_de_cor(inteiro)
     matiz_do_acento = ACENTOS[acento][1] if ACENTOS[acento][1] is not None else t["destaque"]
     if tipo == "neutro" and t["matiz"] is not None:
@@ -1438,7 +1502,7 @@ def tinta(rgb):
     """Uma cor de desenho à mão (r, g, b em 0..1, com alfa opcional no fim) no tema atual. Os temas escuros desenham com as cores
     escritas; só o Caderno, de papel claro, troca cada uma pelo seu par (senão o traço claro some no papel)."""
     tema, acento = _TEMA_ATUAL
-    if not TEMAS[tema].get("claro"):
+    if not (TEMAS[tema].get("claro") or "paleta" in TEMAS[tema]):
         return tuple(rgb)
     return cor_do_tema(tema, acento, tuple(rgb[:3])) + tuple(rgb[3:])
 
@@ -1518,6 +1582,9 @@ def aplicar_aparencia(config=None):
         if _ESTILO_SOBRE is not None:
             _ESTILO_SOBRE.load_from_data(CSS_CADERNO_SOBRE if claro else b"")
     cores = {"#e6c88a": "#2e2118", "#b8955a": "#8f2227"} if TEMAS[c["tema"]].get("claro") else {}
+    if "paleta" in TEMAS[c["tema"]]:
+        cores = {cor: "#%02x%02x%02x" % tuple(round(v * 255) for v in cor_do_tema(c["tema"], c["acento"], _fracoes(cor)))
+                 for cor in ("#e6c88a", "#b8955a")}
     if cores != _CORES_DOS_ICONES:  # os ícones SVG são traço dourado: no papel saem a tinta, com o preenchimento em lacre
         _CORES_DOS_ICONES.clear()
         _CORES_DOS_ICONES.update(cores)
@@ -7566,6 +7633,10 @@ def cor_do_selo(selo, no_dia_aberto):
     if no_dia_aberto:
         return tuple(v / 255 for v in CADERNO["pergaminho"]) if tema_claro() else (0.12, 0.09, 0.06)
     return tinta(CORES_DO_SELO[selo])
+
+
+def _fracoes(cor):
+    return tuple(int(cor[k:k + 2], 16) / 255 for k in (1, 3, 5))
 
 
 def tema_claro():
@@ -13651,9 +13722,9 @@ WEB_ARQUIVOS = {"/": ("index.html", "text/html; charset=utf-8"), "/app.css": ("a
 WEB_ESTADOS = ("feito", "cancelado", "migrado", "prioridade")
 _TRAVA_WEB = threading.Lock()
 WEB_ROTAS = os.path.join(WEB_PASTA, "rotas")
-WEB_ARQUIVOS_ESTATICOS = (".js", ".css", ".svg", ".png", ".ico", ".woff2", ".webmanifest")
+WEB_ARQUIVOS_ESTATICOS = (".js", ".css", ".svg", ".png", ".ico", ".woff2", ".ttf", ".webmanifest")
 WEB_TIPOS = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
-             ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2",
+             ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".ttf": "font/ttf",
              ".webmanifest": "application/manifest+json; charset=utf-8"}
 ROTAS_WEB = {}      # (método, caminho) -> função(pedido) -> (dict, código HTTP); cada área registra as suas em web/rotas/
 AREAS_DA_WEB = []   # [{"modulo", "ok", "erro", "rotas"}] para /api/meta

@@ -1,3 +1,4 @@
 Fontes locais da página (servidas sem internet). Licença: SIL Open Font License 1.1 (OFL-Fraunces.txt, OFL-Inter.txt).
 Fraunces-variavel.woff2 e Inter-variavel.woff2: subconjunto latino, eixo de peso variável (pacotes @fontsource-variable, que
 reempacotam as fontes oficiais Fraunces e Inter). Origem das fontes: github.com/undercasetype/Fraunces e github.com/rsms/inter.
+Cinzel (tema Vaso grego) e Space Grotesk (tema Constelação): do repositório google/fonts, licença OFL (OFL-*.txt).

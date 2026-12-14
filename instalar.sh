@@ -40,6 +40,11 @@ if command -v fc-list >/dev/null && ! fc-list : family | grep -i fraunces >/dev/
     fi
 fi
 
+# Títulos dos temas Constelação e Vaso grego (licença OFL), já no repositório.
+mkdir -p "$FONTES"
+cp "$R/web/fontes/Cinzel-variavel.ttf" "$R/web/fontes/SpaceGrotesk-variavel.ttf" "$FONTES/"
+command -v fc-cache >/dev/null && fc-cache -f "$FONTES" >/dev/null 2>&1
+
 # Ícone (o selo de lacre) e a entrada no menu de aplicativos. O Exec aponta para o link instalado acima; StartupWMClass casa
 # com o nome do programa (br.local.kheiron), para o painel agrupar a janela com o ícone.
 ligar "$R/icones/app/kheiron.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/kheiron.svg"

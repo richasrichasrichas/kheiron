@@ -47,6 +47,13 @@ def tokens_do_tema(k, tema, acento):
         return {**CADERNO, "--acento": CADERNO_ACENTOS.get(acento, LACRE)}
     t = k.TEMAS[tema]
     matiz_acento = k.ACENTOS[acento][1]
+    if "paleta" in t:  # as mesmas cores do app
+        cores = {nome: _hex(k._na_paleta(_rgb(base), t["paleta"])) for nome, base in BASE_NEUTROS.items()}
+        destaque = t["paleta"]["destaque"]
+        if matiz_acento is not None:
+            destaque = k._recolorir(destaque, matiz_acento, 1.0)
+        return {**cores, "--acento": _hex(destaque), "--sobre-acento": _hex(t["paleta"]["fundo"]),
+                "--ok": _hex(t["paleta"]["sucesso"]), "--erro": _hex(t["paleta"]["vida"])}
     if matiz_acento is None:
         matiz_acento = t["destaque"]
     saida = {}
