@@ -1049,7 +1049,7 @@ CONFIG_PADRAO = {"tema": "caderno", "acento": "tema", "transparencia": 90, "text
 # tema: nome, matiz dos neutros (graus), fator de saturação dos neutros, matiz do destaque (None = o do tema sépia), textos opcionais.
 # "claro": True = tema de papel (o Caderno), que não sai de rotação de matiz: cada cor do CSS sépia tem o seu par no papel (_no_caderno)
 TEMAS = {
-    "caderno": {"nome": "Caderno", "matiz": None, "sat": 1.0, "destaque": None, "alfa_minimo": 0.97, "claro": True},
+    "caderno": {"nome": "Caderno", "matiz": None, "sat": 1.0, "destaque": None, "alfa_minimo": 1.0, "claro": True},
     "sepia": {"nome": "Sépia", "matiz": None, "sat": 1.0, "destaque": None},
     "grafite": {"nome": "Grafite", "matiz": 35, "sat": 0.06, "destaque": None},
     "oceano": {"nome": "Oceano", "matiz": 205, "sat": 0.75, "destaque": 190},

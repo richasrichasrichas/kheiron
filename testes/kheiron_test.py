@@ -2726,14 +2726,14 @@ class ConfiguracaoETemas(unittest.TestCase):
         self.assertIn("@define-color ink #2e2118", css)  # tinta sepia
         self.assertIn("@define-color accent #8f2227", css)  # lacre, o unico destaque
         self.assertIn("@define-color muted #6f5b46", css)  # apagado
-        self.assertIn("rgba(243, 234, 214, 0.97)", css)  # papel quase opaco
+        self.assertIn("rgba(243, 234, 214, 1.00)", css)  # papel opaco: o vidro do compositor acinzentava o papel
         self.assertIn("button.primaria { background-color: #8f2227; border-color: #8f2227; color: #fbf6ea; }", css)
         self.assertIn("calendar:selected { background-color: #8f2227; color: #fbf6ea; }", css)
         self.assertIn("background-size: 20px 20px", css)  # o dot grid do caderno
         self.assertRegex(css, r"\.titulo[^{]*\{ font-family: Fraunces, serif")
         for escura in ("#f0e4cc", "#e6c88a", "#f5ecd9", "230,200,138", "245,236,217", "22, 16, 10", "rgb(30, 22, 15)"):
             self.assertNotIn(escura, css)  # nada da paleta escura sobrou
-        self.assertIn("rgba(243, 234, 214, 0.97)", a.css_do_tema({"tema": "caderno", "transparencia": 55}).decode())
+        self.assertIn("rgba(243, 234, 214, 1.00)", a.css_do_tema({"tema": "caderno", "transparencia": 55}).decode())
         self.assertIn("rgba(243, 234, 214, 1.00)", a.css_do_tema({"tema": "caderno", "transparencia": 100}).decode())
 
     def test_caderno_tem_contraste_de_leitura(self):
