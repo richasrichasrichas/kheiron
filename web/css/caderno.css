@@ -1,0 +1,65 @@
+/* Tema Caderno (padrão): papel claro, tinta sépia, o lacre como único destaque, Fraunces nos títulos e Inter no texto.
+   Só vale com <html data-tema="caderno"> (o padrão do index.html); os outros temas não são tocados. As cores vêm de app.css/servidor. */
+
+html[data-tema="caderno"] {
+  --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-btn: 6px;
+  --t-titulo: "Fraunces", Georgia, "Times New Roman", serif;
+}
+
+/* folha de caderno: dot grid discreto, preso à página (rola junto com o conteúdo) */
+html[data-tema="caderno"] body {
+  background-image: radial-gradient(circle, rgba(46, 33, 24, .17) 1px, transparent 1.4px);
+  background-size: 20px 20px;
+}
+html[data-tema="caderno"] .nav { background-color: var(--bg); background-image: radial-gradient(circle, rgba(46, 33, 24, .17) 1px, transparent 1.4px); background-size: 20px 20px; background-position: 0 -4px; }
+html[data-tema="caderno"] .folha { background-image: radial-gradient(circle, rgba(46, 33, 24, .17) 1px, transparent 1.4px); background-size: 20px 20px; }
+
+/* hierarquia: títulos de página, nomes e números grandes em Fraunces; o resto em Inter */
+html[data-tema="caderno"] :is(.titulo, .jogo-h1, .h2, .marca, .folha__link, .cal__mes, .loja-h3, .jogo dd, .pares dd, .loja-saldo dd) {
+  font-family: var(--t-titulo); font-optical-sizing: auto; letter-spacing: -0.005em;
+}
+html[data-tema="caderno"] :is(.titulo, .jogo-h1) { font-weight: 600; letter-spacing: -0.015em; }
+html[data-tema="caderno"] :is(.h2, .loja-h3, .cal__mes) { font-weight: 600; }
+html[data-tema="caderno"] .marca { font-weight: 600; font-size: 1.375rem; }
+html[data-tema="caderno"] :is(.jogo dd, .pares dd, .loja-saldo dd) { font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
+html[data-tema="caderno"] :is(.jogo dt, .pares dt, .rotulo, .jogo-h3, .jogo2-h3) { letter-spacing: .02em; }
+
+/* páginas e cartões: pergaminho sobre o papel, linha fina de tinta */
+html[data-tema="caderno"] .cartao { background: var(--bg-alt); box-shadow: 0 1px 0 rgba(46, 33, 24, .06), 0 6px 14px -10px rgba(46, 33, 24, .35); }
+html[data-tema="caderno"] .campo { background: var(--bg-alt); }
+html[data-tema="caderno"] code { background: var(--bg-alto); }
+html[data-tema="caderno"] .aviso, html[data-tema="caderno"] .faixa { background: var(--bg-alt); box-shadow: 0 6px 18px -10px rgba(46, 33, 24, .5); }
+html[data-tema="caderno"] .barra { background: var(--bg-alto); box-shadow: inset 0 0 0 1px var(--linha); }
+
+/* calendário: o dia aberto é um lacre; os selos de estado ficam legíveis sobre ele */
+html[data-tema="caderno"] .cal__dia--aberto .selo--seguiu circle { fill: var(--sobre-acento); }
+html[data-tema="caderno"] .cal__dia--aberto .selo--parcial path { fill: var(--sobre-acento); }
+html[data-tema="caderno"] .cal__dia--aberto .selo--parcial .selo__aro { stroke: var(--sobre-acento); }
+
+/* sinais de bullet journal, a tinta: • tarefa aberta, × feita, ○ evento, – nota (sem emoji, só máscara de SVG) */
+html[data-tema="caderno"] {
+  --sinal-ponto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='12' rx='4.8' ry='4.3' transform='rotate(-18 12 12)'/%3E%3C/svg%3E");
+  --sinal-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6.5C9 9.5 14 14.5 18 18M18.2 6C14.5 9.5 9.5 14.5 5.8 18.2' stroke='%23000' stroke-width='2.3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
+  --sinal-o: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12.5 4.8C16.6 4.5 19.7 7.6 19.5 12 19.3 16.2 16 19.5 11.8 19.4 7.8 19.3 4.5 16 4.6 11.8 4.7 8 7.7 4.9 12.2 4.7 13 4.6 13.6 4.7 14 4.9' stroke='%23000' stroke-width='2.1' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
+  --sinal-traco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.4C9 11.6 14 12.7 19 11.8' stroke='%23000' stroke-width='2.3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
+}
+html[data-tema="caderno"] :is(.caixa, .tarefa__ponto) { position: relative; width: 24px; height: 24px; border: 0; border-radius: 0; background: none; }
+html[data-tema="caderno"] :is(.caixa, .tarefa__ponto)::before {
+  content: ""; position: absolute; inset: 0; background: var(--tinta);
+  -webkit-mask: var(--sinal-ponto) center / 100% no-repeat; mask: var(--sinal-ponto) center / 100% no-repeat;
+}
+html[data-tema="caderno"] .caixa svg { display: none; }
+html[data-tema="caderno"] .tarefa__marca[aria-checked="true"] .caixa { background: none; border: 0; }
+html[data-tema="caderno"] .tarefa__marca[aria-checked="true"] .caixa::before { -webkit-mask-image: var(--sinal-x); mask-image: var(--sinal-x); }
+@media (hover: hover) and (pointer: fine) {
+  html[data-tema="caderno"] .tarefa__marca:not([disabled]):hover .caixa { border: 0; }
+  html[data-tema="caderno"] .tarefa__marca:not([disabled]):not([aria-checked="true"]):hover .caixa::before { -webkit-mask-image: var(--sinal-x); mask-image: var(--sinal-x); background: var(--acento); }
+}
+html[data-tema="caderno"] .tarefa__ponto { background: none; }
+html[data-tema="caderno"] .tarefa__ponto::before { background: var(--muda); -webkit-mask-image: var(--sinal-traco); mask-image: var(--sinal-traco); }
+html[data-tema="caderno"] .tarefa__marca--evento .tarefa__ponto { border: 0; }
+html[data-tema="caderno"] .tarefa__marca--evento .tarefa__ponto::before { -webkit-mask-image: var(--sinal-o); mask-image: var(--sinal-o); }
+html[data-tema="caderno"] .tarefa--feita .tarefa__titulo { text-decoration-color: var(--muda); }
+@media (forced-colors: active) {
+  html[data-tema="caderno"] :is(.caixa, .tarefa__ponto)::before { background: CanvasText; }
+}

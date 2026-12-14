@@ -76,7 +76,7 @@ class SistemaWeb(unittest.TestCase):
         codigo, d = self.web.get("/api/sistema/aparencia")
         self.assertEqual(codigo, 200)
         self.assertEqual({t["id"] for t in d["temas"]}, set(a.TEMAS))
-        self.assertEqual(len(d["temas"]), 6)
+        self.assertEqual(len(d["temas"]), len(a.TEMAS))
         for t in d["temas"]:
             tk = t["tokens"]
             with self.subTest(tema=t["id"]):
@@ -84,6 +84,23 @@ class SistemaWeb(unittest.TestCase):
                 self.assertGreaterEqual(self.contraste(tk["--muda"], tk["--bg-alt"]), 4.5)
                 self.assertGreaterEqual(self.contraste(tk["--acento"], tk["--bg"]), 4.5)
                 self.assertGreaterEqual(self.contraste(tk["--sobre-acento"], tk["--acento"]), 4.5)
+
+    def test_tema_caderno_paleta_e_contraste_com_cada_acento(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("kheiron_web_sistema_caderno", os.path.join(a.WEB_ROTAS, "sistema.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        base = mod.tokens_do_tema(a, "caderno", "tema")
+        self.assertEqual((base["--bg"], base["--bg-alt"], base["--tinta"], base["--acento"]), ("#f3ead6", "#fbf6ea", "#2e2118", "#8f2227"))
+        for acento in a.ACENTOS:
+            tk = mod.tokens_do_tema(a, "caderno", acento)
+            with self.subTest(acento=acento):
+                self.assertGreaterEqual(self.contraste(tk["--tinta"], tk["--bg"]), 7)
+                self.assertGreaterEqual(self.contraste(tk["--muda"], tk["--bg-alt"]), 4.5)
+                self.assertGreaterEqual(self.contraste(tk["--acento"], tk["--bg"]), 4.5)
+                self.assertGreaterEqual(self.contraste(tk["--sobre-acento"], tk["--acento"]), 4.5)
+                self.assertGreaterEqual(self.contraste(tk["--linha-forte"], tk["--bg-alt"]), 3)
+                self.assertGreaterEqual(self.contraste(tk["--erro"], tk["--bg-alt"]), 4.5)
 
     @staticmethod
     def contraste(x, y):
