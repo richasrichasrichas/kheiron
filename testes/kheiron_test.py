@@ -2931,6 +2931,34 @@ class ConfiguracaoETemas(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "senha"):
                 a.ler_extrato("a.pdf", b"nada")
 
+    def test_fila_de_leitura_anda_com_a_tarefa(self):
+        with tempfile.TemporaryDirectory() as cofre:
+            os.makedirs(os.path.join(cofre, "notas"))
+            os.makedirs(os.path.join(cofre, "fichas"))
+            nota = os.path.join(cofre, "notas", "obras a referenciar.md")
+            with open(nota, "w", encoding="utf-8") as f:
+                f.write("tags: TCC\n# obras a referenciar\nNecropolítica - Achille Mbembe\n\n"
+                        "https://x.br/a/view/32020 - OS CEMITÉRIOS\nhttps://y.br/Uma_Breve_Historia_dos_Logradouros.pdf\n"
+                        "### references\nfora da lista\n")
+            open(os.path.join(cofre, "fichas", "FICHAMENTO - NECROPOLÍTICA, MBEMBE.md"), "w").close()
+            segunda, quinta = date(2026, 12, 14), date(2026, 12, 17)
+            um = {"id": "um", "titulo": "TCC: ler o texto da fila", "data": segunda.isoformat(), "repete": "semana", "estados": {}}
+            dois = {"id": "dois", "titulo": "TCC: ler o segundo texto da fila", "data": quinta.isoformat(), "repete": "semana"}
+            outro = {"id": "o", "titulo": "Planejar a semana: escolher as leituras", "data": segunda.isoformat(), "repete": ""}
+            with mock.patch.object(a, "NOTAS_DE_LEITURA", (os.path.join(cofre, "*", "obras a referenciar.md"),)), \
+                    mock.patch.object(a, "LEITURAS", os.path.join(cofre, "leituras.json")):
+                self.assertEqual([(i["titulo"], i["lido"]) for i in a.fila_de_leitura()],
+                                 [("Necropolítica - Achille Mbembe", True), ("OS CEMITÉRIOS", False),
+                                  ("Uma Breve Historia dos Logradouros", False)])
+                eventos = [um, dois, outro]
+                hoje_ = a.leituras_do_dia(eventos, segunda)
+                self.assertEqual((list(hoje_), hoje_["um"]["titulo"], hoje_["um"]["restam"]), (["um"], "OS CEMITÉRIOS", 2))
+                um["estados"][segunda.isoformat()] = "feito"
+                self.assertEqual(a.leituras_do_dia(eventos, segunda)["um"]["titulo"], "OS CEMITÉRIOS")
+                self.assertEqual(a.leituras_do_dia(eventos, quinta)["dois"]["titulo"], "Uma Breve Historia dos Logradouros")
+                um["estados"].clear()
+                self.assertEqual(a.leituras_do_dia(eventos, quinta)["dois"]["titulo"], "OS CEMITÉRIOS")
+
     def test_o_selo_na_tela_troca_com_o_tema(self):
         antes = a._TEMA_ATUAL
         self.addCleanup(setattr, a, "_TEMA_ATUAL", antes)

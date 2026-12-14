@@ -165,6 +165,9 @@
         t.grupo ? el('span', { class: 'tarefa__grupo tarefa__grupo--' + t.grupo, texto: t.nome_do_grupo,
           title: (t.grupo === 'projeto' ? 'Projeto: ' : 'Tag: ') + t.nome_do_grupo }) : null,
         el('p', { class: 'tarefa__titulo', texto: t.grupo ? t.texto : t.titulo }),
+        t.leitura ? el('p', { class: 'tarefa__detalhes' }, '→ ', /^https?:/.test(t.leitura.url)
+          ? el('a', { href: t.leitura.url, target: '_blank', rel: 'noopener noreferrer', texto: t.leitura.titulo })
+          : t.leitura.titulo) : null,
         el('p', { class: 'tarefa__detalhes' }, textoDaTarefa(t))),
       botaoMais);
 

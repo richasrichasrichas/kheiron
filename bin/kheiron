@@ -102,7 +102,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from http import cookies as http_cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 # Compilado (compilar.sh), os dados ficam ao lado do módulo; no código-fonte, uma pasta acima de bin/.
 COMPILADO = "__compiled__" in globals()
@@ -6474,6 +6474,117 @@ def importados(preparados):
             for p in preparados]
 
 
+# ---- fila de leitura: vem da nota do Obsidian (que só é lida) e anda quando a tarefa de leitura é concluída ----
+LEITURAS = os.path.expanduser("~/.local/share/kheiron/leituras.json")  # {"tarefas": {"evento|dia": id do texto}}
+NOTAS_DE_LEITURA = ("~/*/obras a referenciar.md", "~/*/*/obras a referenciar.md", "~/Documentos/*/*/obras a referenciar.md")
+
+
+def nota_das_leituras():
+    achadas = [c for padrao in NOTAS_DE_LEITURA for c in glob.glob(os.path.expanduser(padrao))]
+    return max(achadas, key=os.path.getmtime, default=None)
+
+
+def _titulo_do_link(url):
+    partes = urlparse(url)
+    dominio = partes.netloc.removeprefix("www.")
+    if dominio.startswith("books.google"):
+        consulta = parse_qs(partes.query)
+        busca = (consulta.get("q") or consulta.get("dq") or [""])[0].replace('"', "").strip()
+        return f"Google Livros · {busca}" if busca else dominio
+    pedacos = [p for p in unquote(partes.path).split("/") if p]
+    nome = re.sub(r"\.(pdf|html?)$", "", pedacos[-1], flags=re.I) if pedacos else ""
+    nome = " ".join(re.sub(r"[_+\-]+", " ", re.sub(r"^\d+[_-]", "", nome)).split())
+    return nome[:90] if len(re.sub(r"[^A-Za-z]", "", nome)) >= 12 else f"{dominio} · {nome[:40]}".rstrip(" ·")
+
+
+def itens_da_nota(texto):
+    """Cada linha da lista: um link (com ou sem título depois de um traço) ou só o título."""
+    linhas = texto.splitlines()
+    inicio = next((n + 1 for n, l in enumerate(linhas) if re.match(r"(?i)#+\s*obras a referenciar", l)), 0)
+    itens, vistos = [], set()
+    for l in linhas[inicio:]:
+        l = re.sub(r"^\s*([-*+]\s+|\d+\.\s+)?(\[.\]\s*)?", "", l).strip()
+        if l.startswith(("#", "———", "---")):
+            break
+        if not l or re.match(r"(?i)(type|tags|status):|\d{4}-\d\d-\d\d", l):
+            continue
+        link = re.search(r"https?://\S+", l)
+        url = link[0].rstrip(").,]") if link else ""
+        resto = (l[:link.start()] + l[link.end():] if link else l).strip(" -–—:[]()<>|.")
+        titulo = resto or _titulo_do_link(url)
+        ident = hashlib.sha256((url or sem_acento(titulo)).encode()).hexdigest()[:16]
+        if ident not in vistos:
+            vistos.add(ident)
+            itens.append({"id": ident, "titulo": titulo, "url": url})
+    return itens
+
+
+def _palavras(texto):
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", sem_acento(texto)).split())
+
+
+def fila_de_leitura():
+    """Os textos da nota, na ordem dela. Quem já tem nota "FICHAMENTO ..." no mesmo cofre conta como lido."""
+    caminho = nota_das_leituras()
+    if not caminho:
+        return []
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            itens = itens_da_nota(f.read(1024 * 1024))
+    except (OSError, UnicodeDecodeError):
+        return []
+    cofre = os.path.dirname(os.path.dirname(caminho))
+    fichados = [_palavras(os.path.basename(c)) for c in glob.glob(os.path.join(glob.escape(cofre), "**", "FICHAMENTO*.md"), recursive=True)]
+    for i in itens:
+        comeco = _palavras(re.split(r"\s[-–—]\s|:\s", i["titulo"])[0])
+        i["lido"] = len(comeco) >= 10 and any(comeco in nome for nome in fichados)
+    return itens
+
+
+def e_de_leitura(e):
+    titulo = sem_acento(e.get("titulo", ""))
+    return bool(re.search(r"\bfila\b", titulo) and re.search(r"\b(ler|leitura)\b", titulo))
+
+
+def leituras_do_dia(eventos, dia):
+    """{id do evento: texto} para as tarefas "ler ... da fila" do dia. Antes, acerta a fila: concluída consome o
+    próximo texto; desmarcada devolve."""
+    tarefas = [e for e in eventos if e_de_leitura(e)]
+    if not tarefas:
+        return {}
+    fila = fila_de_leitura()
+    if not fila:
+        return {}
+    guardado = ler_json(LEITURAS, {})
+    usados = dict(guardado.get("tarefas", {})) if isinstance(guardado, dict) else {}
+    antes, por_id = dict(usados), {e["id"]: e for e in tarefas}
+    for chave in list(usados):
+        ident, quando = chave.split("|", 1)
+        if ident in por_id and por_id[ident].get("estados", {}).get(quando) != "feito":
+            del usados[chave]
+
+    def disponiveis():
+        return [i for i in fila if not i["lido"] and i["id"] not in usados.values()]
+
+    feitas = sorted((quando, e.get("hora", ""), e["id"]) for e in tarefas
+                    for quando, s in e.get("estados", {}).items() if s == "feito")
+    for quando, _, ident in feitas:
+        if f"{ident}|{quando}" not in usados and disponiveis():
+            usados[f"{ident}|{quando}"] = disponiveis()[0]["id"]
+    if usados != antes:
+        gravar_json(LEITURAS, {"tarefas": usados})
+
+    por_texto, livres, achados = {i["id"]: i for i in fila}, disponiveis(), {}
+    abertas = 0
+    for e in sorted(do_dia(tarefas, dia), key=lambda e: e.get("hora", "")):
+        texto = por_texto.get(usados.get(f"{e['id']}|{dia.isoformat()}"))
+        if not texto and not estado(e, dia) and abertas < len(livres):
+            texto, abertas = livres[abertas], abertas + 1
+        if texto:
+            achados[e["id"]] = {**texto, "restam": len(livres)}
+    return achados
+
+
 TIPOS_DE_REGISTRO = ("impressão", "melhoria")
 
 
@@ -8229,7 +8340,7 @@ def com_nome_embaixo(botao, nome):
     return botao
 
 
-def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, projetos=None):
+def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, projetos=None, leitura=None):
     """`programas` e `ao_abrir`: a tarefa que cita um atalho pelo nome ganha um botão com o ícone dele, que o abre."""
     situacao, estrela = estado(evento, dia), None
     caixa = Gtk.Box(spacing=8)
@@ -8265,12 +8376,18 @@ def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, 
         titulo.set_tooltip_text(evento["titulo"])
     if situacao == "cancelado":
         titulo.set_markup(f"<s>{GLib.markup_escape_text(texto)}</s>")
-    if grupo:  # o projeto ou a tag vai numa etiqueta acima do título, sem estreitar o texto
-        etiqueta = rotulo(nome_do_grupo, grupo, halign=Gtk.Align.START)
-        etiqueta.set_tooltip_text(("Projeto: " if grupo == "projeto" else "Tag: ") + nome_do_grupo)
+    if grupo or leitura:  # o projeto ou a tag vai numa etiqueta acima do título, sem estreitar o texto
         coluna = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        coluna.pack_start(etiqueta, False, False, 0)
+        if grupo:
+            etiqueta = rotulo(nome_do_grupo, grupo, halign=Gtk.Align.START)
+            etiqueta.set_tooltip_text(("Projeto: " if grupo == "projeto" else "Tag: ") + nome_do_grupo)
+            coluna.pack_start(etiqueta, False, False, 0)
         coluna.pack_start(titulo, False, False, 0)
+        if leitura:  # o texto da vez, tirado da fila
+            texto_da_vez = rotulo(f"→ {leitura['titulo']}", "apagado", wrap=True, max_width_chars=44)
+            texto_da_vez.get_style_context().add_class("mini")
+            texto_da_vez.set_tooltip_text(f"{leitura['url'] or leitura['titulo']}\nNa fila: {leitura['restam']} texto(s)")
+            coluna.pack_start(texto_da_vez, False, False, 0)
         caixa.pack_start(coluna, True, True, 0)
     else:
         caixa.pack_start(titulo, True, True, 0)
@@ -8280,6 +8397,11 @@ def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, 
         caixa.pack_start(rotulo(mais, "apagado", ellipsize=Pango.EllipsizeMode.END, max_width_chars=30), False, False, 0)
     if evento.get("repete"):
         caixa.pack_end(rotulo("↻", "apagado"), False, False, 0)
+    if leitura and leitura["url"].startswith(("http://", "https://")):
+        ler_ = Gtk.Button(label="Abrir", can_focus=False, valign=Gtk.Align.CENTER, tooltip_text=leitura["url"])
+        ler_.get_style_context().add_class("discreto")
+        ler_.connect("clicked", lambda *_: Gtk.show_uri_on_window(None, leitura["url"], Gdk.CURRENT_TIME))
+        caixa.pack_end(ler_, False, False, 0)
     programa_ = ao_abrir and tipo_de(evento) == "tarefa" and programa_da_tarefa(evento["titulo"], programas)
     if programa_:
         abrir = Gtk.Button(relief=Gtk.ReliefStyle.NONE, can_focus=False, valign=Gtk.Align.CENTER,
@@ -8802,9 +8924,10 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
                 lista.remove(filho)
         programas = carregar_programas()
         projetos = projetos_de(carregar_historico_como_tarefas() + self.todos())
+        leituras = leituras_do_dia(self.eventos, dia)
         for e in do_dia(self.todos(), dia):
             self.lista.add(linha(e, dia, ao_clicar=lambda ev: self.mudar(ev, "feito"), programas=programas,
-                                 ao_abrir=self.abrir_programa_com_recado, projetos=projetos))
+                                 ao_abrir=self.abrir_programa_com_recado, projetos=projetos, leitura=leituras.get(e["id"])))
         estrelas = [r.estrela for r in self.lista.get_children() if getattr(r, "estrela", None)]
         for n, estrela in enumerate(estrelas):  # a linha vai da primeira à última
             estrela.primeira, estrela.ultima = n == 0, n == len(estrelas) - 1
@@ -14496,8 +14619,10 @@ def painel_da_web(eventos, externos, dia, hoje):
         mes[quando.isoformat()] = {"tem": bool(do_dia(todos, quando)), "selo": seguiu_o_planejamento(eventos, diario, quando)}
     c = ciclo_de_estudo(carregar_historico(), carregar_estudo(), ler_json(CICLO, {}), hoje)
     abertas = [t for t in (tarefa_para_web(e, dia) for e in do_dia(todos, dia)) if t["tipo"] == "tarefa" and not t["rotina"]]
+    leituras = leituras_do_dia(eventos, dia)
     return {"dia": dia.isoformat(), "hoje": hoje.isoformat(), "titulo": nome_do_dia(dia),
-            "tarefas": [tarefa_para_web(e, dia, projetos_de(carregar_historico_como_tarefas() + todos)) for e in do_dia(todos, dia)],
+            "tarefas": [{**tarefa_para_web(e, dia, projetos_de(carregar_historico_como_tarefas() + todos)),
+                         "leitura": leituras.get(e["id"])} for e in do_dia(todos, dia)],
             "resumo": {"feitas": sum(t["estado"] == "feito" for t in abertas), "total": len(abertas)},
             "jogador": jogador_da_web(eventos, hoje),
             "ciclo": {"numero": c["numero"], "completo": c["completo"], "proxima": c["proxima"], "frentes": c["frentes"]},

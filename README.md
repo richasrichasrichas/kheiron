@@ -20,6 +20,8 @@ comigo: o que funciona é ver a coisa andar. Então o jogo só premia o que eu r
   vêm de tarefas feitas.
 - **O corpo:** sono, treino (880 exercícios e modelos salvos), dieta (tabela TACO) e antropometria com gasto calórico real.
 - **As pessoas:** corações que sobem quando você registra contato e caem quando some. Aniversários e ideias de presente.
+- **A leitura:** tarefas como "ler o texto da fila" mostram o próximo texto da nota `obras a referenciar` do Obsidian; concluir
+  avança a fila, e o que já tem fichamento conta como lido.
 - **O dinheiro:** receitas, despesas e contas que repetem todo mês, com saldo e gastos por categoria (Ctrl+O). No app dá para importar
   o extrato do banco em OFX, CSV, Excel (.xlsx) ou PDF, lido do disco, sem rede (PDF pede o `pdftotext`).
 - **Seu jeito:** nove temas (o padrão é o Caderno, de papel claro), cor de destaque, tamanho de texto, tudo em Configurações (Ctrl+,).
