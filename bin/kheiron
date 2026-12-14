@@ -938,7 +938,7 @@ window { background-color: rgba(22, 16, 10, 0.90); color: #f0e4cc; font-family: 
 button.fechar { min-width: 28px; min-height: 28px; padding: 0; border-radius: 8px; background-image: none; box-shadow: none;
                 background-color: rgba(0,0,0,0.08); border-color: transparent; }
 button.fechar:hover { background-color: rgba(176,71,58,0.35); border-color: rgba(176,71,58,0.60); }
-.placa { padding: 16px; border-radius: 12px; border: 1px solid rgba(245,236,217,0.05);
+.placa, .folha { padding: 16px; border-radius: 12px; border: 1px solid rgba(245,236,217,0.05);
          border-top-color: rgba(245,236,217,0.40); border-left-color: rgba(245,236,217,0.20);
          background-image: linear-gradient(160deg, rgba(245,236,217,0.06), rgba(245,236,217,0.01) 55%); }
 .titulo { font-size: 20px; font-weight: 700; color: #f5ecd9; }
@@ -963,7 +963,7 @@ button.primaria:hover { background-color: #f1d9a3; }
 button.primaria:active { background-color: #c9a566; }
 button.primaria:disabled, button.primaria:disabled label { background-color: rgba(230,200,138,0.25); color: #6f6250; }
 .coracoes { color: #e0707e; font-size: 17px; }
-.folha { background-color: rgba(0,0,0,0.25); border-radius: 12px; padding: 10px; }
+.folha .placa { background-color: transparent; background-image: none; }  /* uma cor so: a da folha */
 .folha stacksidebar, .folha stacksidebar list { background-color: transparent; }
 label.projeto, label.tag { font-size: 11px; font-weight: 700; border-radius: 4px; padding: 0 6px; }
 label.projeto { background-color: #e6c88a; color: #2e2118; }
@@ -1146,13 +1146,13 @@ CSS_CADERNO = b"""
 /* Caderno: papel com pontos de caderno (dot grid), placas de pergaminho, linhas a tinta, titulos em Fraunces. */
 window { background-image: radial-gradient(circle, rgba(46,33,24,0.20) 1px, rgba(46,33,24,0) 1.5px);
          background-size: 20px 20px; background-position: 10px 10px; }
-.placa { background-color: rgba(251,246,234,0.94); background-image: none; border: 1px solid rgba(46,33,24,0.24); }
+.placa, .folha { background-color: rgba(251,246,234,0.94); background-image: none; border: 1px solid rgba(46,33,24,0.24); }
 .titulo, button.nome label, .streak, .ganho.critico { font-family: Fraunces, serif; font-weight: 600; }
 calendar.header, calendar.button { color: #2e2118; }
 .titulo { letter-spacing: -0.2px; }
 .secao { font-family: Fraunces, serif; font-size: 15px; color: #2e2118; }
 .hora { color: #6f5b46; }
-.folha { background-color: #ffffff; border: 1px solid rgba(46,33,24,0.24); }
+.folha .placa { background-color: transparent; }
 label.projeto { background-color: #8f2227; color: #fbf6ea; }
 label.tag { border-color: rgba(46,33,24,0.40); color: #6f5b46; }
 .hora.nivel { font-family: Fraunces, serif; font-size: 17px; color: #2e2118; }
@@ -1481,7 +1481,7 @@ def css_do_tema(config, base_px=14.0, css=None):
         tamanho = f" font-size: {base_px * escala:.1f}px;" if escala != 1 else ""
         texto = texto.replace("font-family: Inter;", f"font-family: {fonte};{tamanho}", 1)
     if c["densidade"] == "compacta":
-        texto += "\n.placa { padding: 10px; }\nrow { padding: 0 6px; }\n"
+        texto += "\n.placa, .folha { padding: 10px; }\nrow { padding: 0 6px; }\n"
     return texto.encode("ascii")
 
 
@@ -8003,6 +8003,8 @@ class ComBotaoFechar:
         self._sobreposicao.add_overlay(fechar)
 
     def add(self, widget):  # o conteúdo entra por baixo do botão
+        if not isinstance(self, Janela):  # a tela inicial já é feita de placas; as outras ganham a mesma, inteira
+            widget.get_style_context().add_class("folha")
         self._sobreposicao.add(widget)
 
 
@@ -12996,7 +12998,6 @@ class JanelaAvulsa(Ficha):
         pilha.connect("notify::visible-child-name",
                       lambda p, _: setattr(self, "categoria_de_estatistica", p.get_visible_child_name() or "Geral"))
         pagina = Gtk.Box(spacing=10)
-        pagina.get_style_context().add_class("folha")  # fundo liso para os números e gráficos
         pagina.pack_start(Gtk.StackSidebar(stack=pilha, width_request=150), False, False, 0)
         pagina.pack_start(pilha, True, True, 0)
         return pagina
