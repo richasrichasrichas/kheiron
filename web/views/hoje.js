@@ -99,7 +99,7 @@
       campo.value = '';
       $('#nova-skill').value = 'auto';
       $('#nova-repete').value = 'nao';
-      avisar('Tarefa adicionada.');
+      avisar(dados.data ? `Tarefa adicionada para ${datas.br(dados.data)}.` : 'Tarefa adicionada.');
       await carregar(estado.dia, { manterVista: true });
     } finally {
       estado.enviando = false;

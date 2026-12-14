@@ -1977,8 +1977,31 @@ def etiquetas(texto):
     return achado, " ".join(resto)
 
 
-def interpretar(texto):
-    """'* - ligar' -> prioridade e tipo; com horário e sem prefixo vira evento."""
+_DIA_DA_SEMANA = r"(?P<dia>segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)(?P<feira>(?:-|\s+)feira)?"
+_PRAZO = re.compile(
+    r"(?<![\w-])(?:(?:at[eé]|para|pra)\s+)?(?:(?:a|o|na|no)\s+)?"
+    r"(?:(?P<proxima>pr[oó]xim[ao])|(?P<nesta>n?ess[ae]|n?est[ae]))\s+" + _DIA_DA_SEMANA + r"(?![\w-])"
+    r"|(?<![\w-])(?:at[eé]|para|pra|na|no)\s+" + _DIA_DA_SEMANA.replace("?P<dia>", "?P<dia2>").replace("?P<feira>", "?P<feira2>")
+    + r"(?:(?P<vem>\s+que\s+vem)(?![\w-])|(?![\w-])(?(feira2)|(?=\s*(?:[!#@]\S+\s*)*$)))",
+    re.IGNORECASE)
+
+
+def separar_prazo(texto, hoje):
+    """'relatório próxima terça' -> (data, 'relatório'). 'Próxima' e 'que vem' são a primeira depois de hoje;
+    'nesta', 'na' e 'até' aceitam o próprio dia. Sem qualificador ('segunda via') não é prazo."""
+    m = _PRAZO.search(texto)
+    if not m:
+        return None, texto
+    nome = sem_acento(m["dia"] or m["dia2"])
+    faltam = ([sem_acento(d) for d in DIAS].index(nome) - hoje.weekday()) % 7
+    if not faltam and (m["proxima"] or m["vem"]):
+        faltam = 7
+    return hoje + timedelta(days=faltam), " ".join((texto[:m.start()] + " " + texto[m.end():]).split())
+
+
+def interpretar(texto, hoje=None):
+    """'* - ligar' -> prioridade e tipo; com horário e sem prefixo vira evento.
+    Com `hoje`, um prazo escrito ('nessa quarta feira') sai do título e vira "data"."""
     texto, prioridade, tipo = texto.strip(), False, None
     while True:
         m = re.match(r"^([*.\-–o○•])\s+(.*)$", texto)
@@ -1989,8 +2012,13 @@ def interpretar(texto):
             prioridade = True
         else:
             tipo = {"-": "nota", "–": "nota", "o": "evento", "○": "evento"}.get(sinal, "tarefa")
+    prazo = None
+    if hoje:
+        prazo, texto = separar_prazo(texto, hoje)
     marcas, texto = etiquetas(texto)
     hora, titulo = separar(texto)
+    if prazo:
+        marcas["data"] = prazo.isoformat()
     return {"tipo": tipo or ("evento" if hora else "tarefa"), "prioridade": prioridade,
             "hora": hora, "titulo": titulo, **marcas}
 
@@ -2082,10 +2110,10 @@ def lembrar(anteriores, titulo):
     return {k: escolhida[k] for k in ("dificuldade", "subeixo", "atributo") if escolhida.get(k)}
 
 
-def montar_entrada(texto, escolha, anteriores):
+def montar_entrada(texto, escolha, anteriores, hoje=None):
     """O que foi digitado + o seletor de skill. '#skill' no texto vence o seletor;
     'auto' repete a última tarefa igual ou adivinha pelo título; 'nenhuma' não usa skill."""
-    novo = interpretar(texto)
+    novo = interpretar(texto, hoje)
     if escolha in SUBEIXOS:
         novo.setdefault("subeixo", escolha)
     elif escolha == "auto" and novo["tipo"] == "tarefa":
@@ -8809,9 +8837,12 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         escolha = self.skill.get_active_id()
         anteriores = carregar_historico_como_tarefas() + self.eventos
         if self.editando:
-            novo = montar_entrada(self.campo.get_text(), "nenhuma" if escolha == "auto" else escolha, anteriores)
+            # um título que já tinha "na sexta" não muda de dia só por ser editado
+            antigo = next((e["titulo"] for e in self.eventos if e["id"] == self.editando), "")
+            hoje = None if separar_prazo(antigo, date.today())[0] else date.today()
+            novo = montar_entrada(self.campo.get_text(), "nenhuma" if escolha == "auto" else escolha, anteriores, hoje)
         else:
-            novo = montar_entrada(self.campo.get_text(), escolha, anteriores)
+            novo = montar_entrada(self.campo.get_text(), escolha, anteriores, date.today())
         if not novo["titulo"]:
             return
         repete = self.repete.get_active_id()
@@ -8829,6 +8860,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         salvar(self.eventos)
         self.cancelar_edicao(limpar=True)
         self.atualizar()
+        if "data" in novo:
+            self.ir(date.fromisoformat(novo["data"]))  # mostra onde a tarefa foi parar
         if ident:
             self.selecionar(ident)
 
@@ -13643,7 +13676,7 @@ def adicionar_pela_web(eventos, dia, texto):
     texto = " ".join(str(texto).split())[:200]
     if not texto:
         return {"erro": "Escreva a tarefa."}, 400
-    novo = montar_entrada(texto, "auto", carregar_historico_como_tarefas() + eventos)
+    novo = montar_entrada(texto, "auto", carregar_historico_como_tarefas() + eventos, date.today())
     if not novo["titulo"]:
         return {"erro": "Escreva a tarefa."}, 400
     eventos.append({"id": uuid.uuid4().hex, "data": dia.isoformat(), **novo, "repete": ""})

@@ -21,7 +21,10 @@ As conclusões ficam congeladas num histórico e só valem para hoje ou ontem; h
 em `~/.local/share/kheiron-backups/` (mesmo disco). Testes: `python3 testes/kheiron_test.py`.
 O botão ⋯ ao lado do campo abre um balão com o seletor de skill (a agenda lembra a da última tarefa igual ou adivinha pelo
 título), o de repetição, a sintaxe do campo e a legenda dos sinais; um ponto em lacre no ⋯ avisa quando a skill ou a repetição
-fogem do padrão. F2 edita. A legenda dos sinais também está na Ajuda (Agenda → Sinais da lista).
+fogem do padrão. F2 edita.
+O campo também aceita o dia escrito: "próxima terça", "nessa quarta feira", "quinta que vem", "até sexta", "na terça" (no fim do
+texto). A tarefa vai para esse dia e a expressão sai do título. "Próxima" e "que vem" são a primeira ocorrência depois de hoje;
+"nessa", "na" e "até" aceitam o próprio dia. A legenda dos sinais também está na Ajuda (Agenda → Sinais da lista).
 O botão 🎲 (Ctrl+G) sugere tarefas prontas: a fraqueza do chefe, uma skill parada e uma nunca treinada.
 Aprender um talento custa **pontos de talento**: cada nível de skill alcançado dá 2 para a árvore dela, e o custo vai de 1 a 3 conforme a profundidade (opcionais custam 1; esquecer devolve). Estudar e praticar são livres; sem ponto o talento fica "pronto" (tracejado) até você poder pagar.
 Para cada skill sorteada, o 🎲 também pode propor uma etapa da árvore de talentos: **Estudar** (30 min e resumo, com a leitura do nível quando há),

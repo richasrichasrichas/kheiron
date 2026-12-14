@@ -159,12 +159,12 @@ def registrar(k, rota):
         escolha, repete = _skill(k, c.get("skill")), _repete(k, c.get("repete"))
         dia = pedido.dia()
         eventos = k.carregar()
-        novo = k.montar_entrada(texto, escolha, k.carregar_historico_como_tarefas() + eventos)
+        novo = k.montar_entrada(texto, escolha, k.carregar_historico_como_tarefas() + eventos, date.today())
         if not novo["titulo"]:
             return {"erro": "Escreva a tarefa."}, 400
         eventos.append({"id": k.uuid.uuid4().hex, "data": dia.isoformat(), **novo, "repete": repete})
         k.salvar(eventos)
-        return {"ok": True}, 200
+        return {"ok": True, **({"data": novo["data"]} if "data" in novo else {})}, 200
 
     @rota("GET", "/api/hoje/editar")
     def ler_para_editar(pedido):
@@ -183,7 +183,10 @@ def registrar(k, rota):
         if not alvo or alvo.get("externo"):
             return {"erro": "Tarefa não encontrada."}, 404
         # como o app: editando, 'auto' vira 'nenhuma' (não adivinha a skill de novo)
-        novo = k.montar_entrada(texto, "nenhuma" if escolha == "auto" else escolha, k.carregar_historico_como_tarefas() + eventos)
+        # um título que já tinha "na sexta" não muda de dia só por ser editado
+        hoje = None if k.separar_prazo(alvo["titulo"], date.today())[0] else date.today()
+        novo = k.montar_entrada(texto, "nenhuma" if escolha == "auto" else escolha,
+                                k.carregar_historico_como_tarefas() + eventos, hoje)
         if not novo["titulo"]:
             return {"erro": "Escreva a tarefa."}, 400
         for chave in ("dificuldade", "subeixo", "atributo"):

@@ -102,6 +102,23 @@ class Regras(Base):
         r = a.interpretar("* ler !d #redes @sab")
         self.assertEqual((r["titulo"], r["dificuldade"], r["subeixo"], r["prioridade"]), ("ler", "dificil", "redes", True))
 
+    def test_prazo_escrito(self):
+        seg = date(2026, 12, 14)  # segunda-feira
+        for texto, hoje, dia, titulo in (
+                ("relatório Próxima terça", seg, 15, "relatório"),
+                ("Nessa quarta feira entregar", seg, 16, "entregar"),
+                ("pagar até sexta-feira", seg, 18, "pagar"),
+                ("aula na quinta que vem", seg, 17, "aula"),
+                ("ligar na terça !d", seg, 15, "ligar !d"),
+                ("próxima segunda revisar", seg, 21, "revisar"),
+                ("nesta segunda revisar", seg, 14, "revisar")):
+            self.assertEqual(a.separar_prazo(texto, hoje), (date(2026, 12, dia), titulo), texto)
+        for texto in ("segunda via do boleto", "pegar na segunda via", "quarta série", "lavar roupa de terça"):
+            self.assertEqual(a.separar_prazo(texto, seg), (None, texto))
+        r = a.interpretar(". próxima terça 14h dentista", seg)
+        self.assertEqual((r["data"], r["hora"], r["titulo"]), ("2026-12-15", "14:00", "dentista"))
+        self.assertNotIn("data", a.interpretar("dentista próxima terça"))  # sem `hoje`, fica no título
+
     def test_curva_e_classes(self):
         self.assertEqual([a.TABELA_XP[n - 1] for n in (2, 10, 99)], [83, 1154, 13034431])
 
