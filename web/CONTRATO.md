@@ -10,6 +10,7 @@ Cada **área** é independente: tem **um** arquivo de rotas, **um** de interface
 | Loja         | `web/rotas/loja.py`     | `web/views/loja.js`   | `web/css/loja.css`  |
 | Corpo        | `web/rotas/corpo.py`    | `web/views/corpo.js`  | `web/css/corpo.css` |
 | Pessoas      | `web/rotas/pessoas.py`  | `web/views/pessoas.js`| `web/css/pessoas.css`|
+| Finanças     | `web/rotas/financas.py` | `web/views/financas.js` | `web/css/financas.css` |
 | Ajustes      | `web/rotas/sistema.py`  | `web/views/sistema.js`| `web/css/sistema.css`|
 
 Uma área pode ter arquivos extras (`jogo-2`, `corpo-2`, `numeros`) feitos por outras pessoas: `Kheiron.area({ id: 'jogo', abas: [...] })` em qualquer arquivo **junta** as abas à área (use `ordem` na aba para posicionar).
