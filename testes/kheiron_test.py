@@ -2869,6 +2869,28 @@ class ConfiguracaoETemas(unittest.TestCase):
         with mock.patch.object(a, "LUGARES_DO_ANKI", ("/nao/existe/*",)):
             self.assertIsNone(a.estatisticas_do_anki())
 
+    def test_extrato_ofx(self):
+        def mov(dia, valor, memo, fitid):
+            return f"<STMTTRN>\n<TRNTYPE>OTHER\n<DTPOSTED>{dia}120000[-3:BRT]\n<TRNAMT>{valor}\n<FITID>{fitid}\n<MEMO>{memo}\n</STMTTRN>\n"
+        ofx = ("OFXHEADER:100\nCHARSET:1252\n\n<OFX><BANKMSGSRSV1><STMTRS><BANKACCTFROM><BANKID>1<ACCTID>123-4</BANKACCTFROM>"
+               "<BANKTRANLIST>" + mov("20261205", "2500.00", "Salário", "a") + mov("20261207", "-62,4", "Padaria do Zé 0712", "b")
+               + mov("20261210", "-900.00", "Pix enviado", "c") + mov("20261211", "0", "nada", "d")
+               + "</BANKTRANLIST></STMTRS></BANKMSGSRSV1></OFX>").encode("cp1252")
+        linhas = a.ler_ofx(ofx)
+        self.assertEqual([(x["dia"], x["valor"], x["descricao"]) for x in linhas],
+                         [("2026-12-05", 250000, "Salário"), ("2026-12-07", -6240, "Padaria do Zé 0712"), ("2026-12-10", -90000, "Pix enviado")])
+        aluguel = a.lancamento("despesa", "900", "aluguel", "Moradia", date(2026, 11, 10), True)
+        novas = a.preparar_extrato(linhas, [aluguel])
+        self.assertEqual([(n["tipo"], n["categoria"], n["repetido"]) for n in novas],
+                         [("receita", "Salário", False), ("despesa", "Alimentação", False), ("despesa", "Outros", True)])
+        itens = [aluguel] + a.importados(novas[:2])
+        self.assertEqual(len(a.preparar_extrato(a.ler_ofx(ofx), itens)), 1)
+        self.assertNotIn("123-4", a.json.dumps(itens))
+        self.assertEqual(a.categoria_sugerida("despesa", "Padaria do Zé 1401", [dict(itens[2], categoria="Lazer")]), "Lazer")
+        for ruim in (b"qualquer coisa", b"<OFX>" + b" " * a.EXTRATO_MAXIMO):
+            with self.assertRaises(ValueError):
+                a.ler_ofx(ruim)
+
     def test_o_selo_na_tela_troca_com_o_tema(self):
         antes = a._TEMA_ATUAL
         self.addCleanup(setattr, a, "_TEMA_ATUAL", antes)
