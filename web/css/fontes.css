@@ -1,0 +1,3 @@
+/* Fontes locais (a página roda sem internet). Licença OFL em web/fontes/. Fraunces: títulos e números grandes; Inter: texto. */
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fontes/Fraunces-variavel.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fontes/Inter-variavel.woff2") format("woff2"); }
