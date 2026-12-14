@@ -954,15 +954,6 @@ button.nome:hover { background: rgba(230,200,138,0.18); }
          background-color: rgba(0,0,0,0.25); padding: 4px 8px; }
 textview, textview text { background-color: transparent; color: #f0e4cc; }
 .compacto entry { min-height: 28px; }
-button.talento { padding: 2px 6px; border-width: 2px; }
-button.talento.fechado { background-color: rgba(0,0,0,0.45); border-color: rgba(245,236,217,0.10); }
-button.talento.fechado label { color: #9a8c74; }
-button.talento.aberto { background-color: rgba(0,0,0,0.30); border-color: #b8955a; }
-button.talento.pronto { background-color: rgba(230,200,138,0.25); border-color: #f1d9a3; border-style: dashed; }
-button.talento.estudando { background-color: rgba(143,113,66,0.35); border-color: #d9b573; }
-button.talento.aprendido { background-color: #8f7142; border-color: #e6c88a; }
-button.talento.aprendido label { color: #fff6e2; }
-button.talento.escolhido { border-color: #fff6e2; }
 button.skill { background: transparent; border-color: transparent; padding: 0 4px; min-height: 0; font-weight: normal; }
 button.skill:hover { background: rgba(230,200,138,0.16); }
 .assuntos button { min-width: 0; padding-left: 8px; padding-right: 8px; }
@@ -1164,13 +1155,6 @@ popover entry, popover combobox button { color: #2e2118; background-color: #fbf6
 popover calendar:selected { background-color: #8f2227; color: #fbf6ea; }
 stacksidebar row:selected { background-color: rgba(143,34,39,0.10); }
 stacksidebar row:selected label { color: #8f2227; }
-button.talento.fechado { background-color: rgba(46,33,24,0.05); border-color: rgba(46,33,24,0.20); }
-button.talento.aberto { background-color: #fbf6ea; border-color: #2e2118; }
-button.talento.pronto { background-color: #fbf6ea; border-color: #8f2227; }
-button.talento.estudando { background-color: rgba(143,34,39,0.10); border-color: #a8353b; }
-button.talento.aprendido { background-color: #8f2227; border-color: #6f1a1e; }
-button.talento.aprendido label { color: #fbf6ea; }
-button.talento.escolhido { border-color: #2e2118; }
 button.casa, box.vitrine { background-color: #fbf6ea; }
 button.casa.vazio { border-color: rgba(46,33,24,0.25); background-color: rgba(251,246,234,0.6); }
 button.casa.vestido { background-color: rgba(143,34,39,0.12); }
