@@ -2844,6 +2844,31 @@ class ConfiguracaoETemas(unittest.TestCase):
         with self.assertRaises(ValueError):
             a.lancamento("despesa", "x", "a", "Outros", date(2026, 1, 1))
 
+    def test_estatisticas_do_anki(self):
+        agora = datetime(2026, 12, 14, 12, 0)
+        def ms(dias):
+            return int((agora - timedelta(days=dias)).timestamp() * 1000)
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = os.path.join(pasta, "collection.anki2")
+            banco = a.sqlite3.connect(caminho)
+            banco.executescript("create table col(crt int); create table config(key text, val blob);"
+                                "create table revlog(id int, ease int, time int, type int);"
+                                "create table cards(queue int, due int, ivl int, did int); create table decks(id int, name text);")
+            banco.execute("insert into col values (?)", (int((agora - timedelta(days=10)).timestamp()),))
+            banco.executemany("insert into revlog values (?,?,?,?)", [(ms(0), 3, 6000, 1), (ms(1), 1, 12000, 1)])
+            banco.executemany("insert into cards values (?,?,?,?)", [(2, 10, 30, 2), (2, 12, 3, 2), (0, 1, 0, 2), (-1, 0, 0, 2)])
+            banco.execute("insert into decks values (2, ?)", ("TUDO\x1fVim",))
+            banco.commit()
+            banco.close()
+            resumo = a.resumo_do_anki(a.ler_anki(caminho), agora)
+        numeros = dict(resumo["numeros"])
+        self.assertEqual((numeros["respostas hoje"], numeros["para revisar"], numeros["dias seguidos"]), (1, 1, 2))
+        self.assertEqual((numeros["acerto nas revisões (30 dias)"], numeros["segundos por resposta"]), ("50%", 9.0))
+        self.assertEqual((numeros["novos"], numeros["jovens"], numeros["maduros"], numeros["suspensos"]), (1, 1, 1, 1))
+        self.assertEqual(resumo["graficos"][-1][2], [("Vim", 3)])
+        with mock.patch.object(a, "LUGARES_DO_ANKI", ("/nao/existe/*",)):
+            self.assertIsNone(a.estatisticas_do_anki())
+
     def test_o_selo_na_tela_troca_com_o_tema(self):
         antes = a._TEMA_ATUAL
         self.addCleanup(setattr, a, "_TEMA_ATUAL", antes)
