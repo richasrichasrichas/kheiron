@@ -1359,6 +1359,29 @@ class CeuDaFicha(unittest.TestCase):
         self.assertNotIn(("programacao", "redes"), pontes)  # mesmo grupo: já está na figura
 
 
+class JanelasDaFichaEDasSkills(unittest.TestCase):
+    def test_a_ficha_fica_so_com_ficha_equipamento_e_conquistas(self):
+        self.assertEqual(a.Ficha.ABAS, ("ficha", "equipamento", "conquistas"))
+        self.assertEqual(a.JanelaDeSkills.ABAS[0], "ceu")  # o céu abre primeiro
+        self.assertEqual(set(a.JanelaDeSkills.ABAS), {"ceu", "skills", "estudos"})
+
+    def test_cada_aba_abre_na_sua_janela(self):
+        for aba in ("ceu", "skills", "estudos"):
+            self.assertIs(a.janela_da_aba(aba), a.JanelaDeSkills, aba)
+        for aba in ("personagem", "ficha", "equipamento", "conquistas"):
+            self.assertIs(a.janela_da_aba(aba), a.Ficha, aba)
+        for aba in a.JanelaAvulsa.TITULOS:
+            self.assertIs(a.janela_da_aba(aba), a.JanelaAvulsa, aba)
+
+    def test_botao_e_atalho_das_skills(self):
+        icone = os.path.join(a.PASTA_DE_ICONES, "skills.svg")
+        self.assertTrue(os.path.isfile(icone))
+        with open(a.__file__, encoding="utf-8") as f:
+            fonte = f.read()
+        self.assertIn("Gdk.KEY_s:\n            self.abrir_skills()", fonte)
+        self.assertIn('("Skills", "ceu", "Skills, estudos e o céu das constelações (Ctrl+S)")', fonte)
+
+
 class SugerirComArvore(unittest.TestCase):
     ARVORE = {"redes": {"talentos": {"Modelo OSI": [], "TCP/IP": ["Modelo OSI"], "BGP": ["TCP/IP"], "Wireshark (opcional)": []}}}
 

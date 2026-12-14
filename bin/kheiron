@@ -31,6 +31,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   d                  no item selecionado, troca a dificuldade
   F2                 edita o item selecionado (Enter salva, Esc desiste)
   Ctrl+G             sugere tarefas prontas (também no botão Sugerir)
+  Ctrl+S             skills: o céu das constelações, as skills e os estudos (janela Skills)
   Ctrl+R             relacionamentos (janela Pessoas)
   Ctrl+L             loja
   Ctrl+N             marcar evento rápido (confraternização, compromisso…)
@@ -51,12 +52,13 @@ Os preços mágicos sobem 10% do base por nível da skill (a escolhida no selo; 
 Cada conclusão fica congelada no histórico (apagar ou editar não tira XP) e só vale hoje ou ontem.
 Backup diário em ~/.local/share/kheiron-backups/.
 Nível do personagem sobe com 100 × nível de XP; atributo, a cada 100 XP. Diária = repetir "todo dia".
-Ctrl+F abre a ficha; Loja, Expedição, Hábitos e Pessoas têm janelas próprias. Moedas (◈) compram coisas do jogo: equipamento, suprimentos, itens mágicos e
-troféus. Cristais, que só vêm de quests, compram as recompensas de verdade.
-Em Personagem → Equipamento você veste 13 peças e vê a mochila. Compra-se em Loja → Mercador, que troca
+Ctrl+F abre a ficha (atributos, equipamento, conquistas) e Ctrl+S as skills (Céu, Skills, Estudos);
+Loja, Expedição, Hábitos e Pessoas têm janelas próprias. Moedas (◈) compram coisas do jogo: equipamento,
+suprimentos, itens mágicos e troféus. Cristais, que só vêm de quests, compram as recompensas de verdade.
+Em Ficha → Equipamento você veste 13 peças e vê a mochila. Compra-se em Loja → Mercador, que troca
 as peças todo dia. A cor é a raridade (branco, rosa, verde, azul, roxo); as roxas caem de chefes e os amaldiçoados só saem com a morte. Cada família de arma tem uma propriedade (passe o mouse no item).
 A bolsa leva 2 suprimentos, um uso de cada por expedição.
-Em Personagem → Conquistas (100, em seis categorias), cada uma dá moedas e um título que você pode equipar.
+Em Ficha → Conquistas (100, em seis categorias), cada uma dá moedas e um título que você pode equipar.
 Ali também ficam o bestiário e a enciclopédia de eventos, objetos, salas e masmorras.
 A aba Ajuda explica cada tela.
 Ctrl+B abre os hábitos (quests "todo dia"), com sequência e os últimos 30 dias.
@@ -3549,7 +3551,7 @@ def relacoes_do_arquivo(roadmaps):
     return _RELACOES[chave]
 
 
-# O céu da Ficha: cada grupo de EIXOS e ESTUDOS é uma constelação; "estudos" fica solta, no canto da Natureza.
+# O céu das skills: cada grupo de EIXOS e ESTUDOS é uma constelação; "estudos" fica solta, no canto da Natureza.
 # Coordenadas do desenho de cada grupo (a caixa é esticada para caber na tela) e as linhas que formam a figura.
 CEU_DAS_SKILLS = {
     "Ofício": {"programacao": (70, 72), "redes": (172, 52), "eletronica": (216, 132), "financas": (140, 150),
@@ -7515,12 +7517,13 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.vida.pack_start(self.barra_vida, False, False, 0)
         janelas = Gtk.Box(spacing=4)
         janelas.get_style_context().add_class("assuntos")
-        for nome, aba, dica in (("Ficha", "personagem", "Ficha, skills e equipamento (Ctrl+F)"),
+        for nome, aba, dica in (("Ficha", "personagem", "Ficha, equipamento e conquistas (Ctrl+F)"),
+                                ("Skills", "ceu", "Skills, estudos e o céu das constelações (Ctrl+S)"),
                                 ("Expedição", "expedicao", "Expedição (Ctrl+E)"),
                                 ("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
                                 ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)"),
                                 ("Passe", "passe", "Passe de temporada e missões (Ctrl+P)")):
-            botao = com_nome_embaixo(botao_de_icone({"personagem": "ficha"}.get(aba, aba), dica, nome), nome)
+            botao = com_nome_embaixo(botao_de_icone({"personagem": "ficha", "ceu": "skills"}.get(aba, aba), dica, nome), nome)
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             if aba == "passe":
                 self.botao_passe = botao
@@ -8602,8 +8605,11 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             Planejamento(self, previa)
 
     def abrir_ficha(self, aba="personagem"):
-        janela = JanelaAvulsa if aba in JanelaAvulsa.TITULOS else Ficha
+        janela = janela_da_aba(aba)
         janela(self, aba).show_all()
+
+    def abrir_skills(self, aba="ceu"):
+        self.abrir_ficha(aba)
 
     def tecla(self, _, ev):
         ctrl = ev.state & Gdk.ModifierType.CONTROL_MASK
@@ -8635,6 +8641,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.ir(self.dia() + timedelta(days=-1 if ev.keyval == Gdk.KEY_Left else 1))
         elif ctrl and ev.keyval == Gdk.KEY_f:
             self.abrir_ficha()
+        elif ctrl and ev.keyval == Gdk.KEY_s:
+            self.abrir_skills()
         elif ctrl and ev.keyval == Gdk.KEY_e:
             self.abrir_ficha("expedicao")
         elif ctrl and ev.keyval == Gdk.KEY_i:
@@ -8668,6 +8676,13 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         else:
             return False
         return True
+
+
+def janela_da_aba(aba):
+    """Qual janela abre a aba: as skills têm a sua, as avulsas a delas e o resto é a Ficha."""
+    if aba in JanelaDeSkills.ABAS:
+        return JanelaDeSkills
+    return JanelaAvulsa if aba in JanelaAvulsa.TITULOS else Ficha
 
 
 def raio_relativo(valor):
@@ -8714,7 +8729,8 @@ def textos_de_ajuda():
                 ("Tecla", "Faz"),
                 [("Espaço", "conclui (×) ou desfaz"), (">", "migra para outro dia"), ("x", "cancela"),
                  ("*", "liga ou desliga a prioridade"), ("d", "troca a dificuldade"), ("F2", "edita"), ("Ctrl+G", "sugere tarefas"),
-                 ("Ctrl+F · Ctrl+L · Ctrl+B · Ctrl+E · Ctrl+R · Ctrl+,", "ficha · loja · hábitos · expedição · pessoas · configurações")])),
+                 ("Ctrl+F · Ctrl+S · Ctrl+L · Ctrl+B · Ctrl+E · Ctrl+R · Ctrl+,",
+                  "ficha · skills · loja · hábitos · expedição · pessoas · configurações")])),
             ("Gerador de tarefas (botão Sugerir)", "Sugere três tarefas prontas; clique para anotar no dia aberto (em dia "
              "passado, vai para hoje).", (
                 ("Sugestão", "De onde vem"),
@@ -9115,20 +9131,22 @@ class JanelaDeProgramas(ComBotaoFechar, Gtk.Window):
 
 
 class Ficha(ComBotaoFechar, Gtk.Window):
-    """Atributos, eixos de vida, conquistas, loja e mochila."""
+    """Atributos, equipamento, conquistas e mochila. As skills têm janela própria (JanelaDeSkills)."""
+
+    ABAS = ("ficha", "equipamento", "conquistas")
 
     def __init__(self, dona, aba="personagem"):
         super().__init__(title="Ficha", transient_for=dona, modal=True)
         self.set_default_size(1000, 660)
         self.dona = dona
         self.loja = carregar_loja()
-        self.raiz = None
+        self.raiz = self.livros = None
         self.aba = aba
         self.categoria = "todos"
         self.selada = None
         self.grupo = "Quests"
         self.livro = "conquistas"
-        self.secao = "ficha"
+        self.secao = aba if aba in self.ABAS else self.ABAS[0]
         self.balcao = "gacha"
         self.assunto = "anotar"
         self.categoria_de_estatistica = "Geral"
@@ -10321,27 +10339,29 @@ class Ficha(ComBotaoFechar, Gtk.Window):
     def montar(self):
         if self.raiz:  # guarda onde você está antes de redesenhar
             self.secao = self.secoes.get_visible_child_name()
-            self.grupo = self.grupos.get_visible_child_name()
-            self.livro = self.livros.get_visible_child_name()
+            if self.livros:
+                self.grupo = self.grupos.get_visible_child_name()
+                self.livro = self.livros.get_visible_child_name()
             self.raiz.destroy()
         j = jogo(self.dona.eventos, date.today(), self.loja)
         self.raiz = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
         self.add(self.raiz)
         self.secoes = Gtk.Stack()
-        self.secoes.add_titled(self.personagem(j), "ficha", "Ficha")
-        self.secoes.add_titled(self.pagina_de_skills(j, EIXOS), "skills", "Skills")
-        self.secoes.add_titled(self.pagina_de_skills(j, ESTUDOS, ("estudos",)), "estudos", "Estudos")
-        self.secoes.add_titled(self.pagina_do_ceu(j), "ceu", "Céu")
-        self.secoes.add_titled(self.pagina_equipamento(j), "equipamento", "Equipamento")
-        self.secoes.add_titled(self.pagina_enciclopedia(j), "conquistas", "Conquistas")
+        for chave, titulo, pagina in self.paginas(j):
+            self.secoes.add_titled(pagina, chave, titulo)
         personagem = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         personagem.pack_start(Gtk.StackSwitcher(stack=self.secoes, halign=Gtk.Align.CENTER), False, False, 0)
         personagem.pack_start(self.secoes, True, True, 0)
         self.raiz.pack_start(personagem, True, True, 0)
         self.raiz.show_all()
         self.secoes.set_visible_child_name(self.secao)
-        self.grupos.set_visible_child_name(self.grupo)
-        self.livros.set_visible_child_name(self.livro)
+        if self.livros:
+            self.grupos.set_visible_child_name(self.grupo)
+            self.livros.set_visible_child_name(self.livro)
+
+    def paginas(self, j):
+        return (("ficha", "Ficha", self.personagem(j)), ("equipamento", "Equipamento", self.pagina_equipamento(j)),
+                ("conquistas", "Conquistas", self.pagina_enciclopedia(j)))
 
     def gravar(self):
         salvar_loja(self.loja)
@@ -10369,6 +10389,21 @@ class Ficha(ComBotaoFechar, Gtk.Window):
         self.loja["premios"].append({"id": uuid.uuid4().hex, "titulo": titulo, "custo": self.custo.get_value_as_int(),
                                      "tipo": tipo, "atributo": atributo if com_bonus else "", "bonus": int(com_bonus)})
         self.gravar()
+
+
+class JanelaDeSkills(Ficha):
+    """Céu, Skills e Estudos, fora da ficha: o céu das constelações abre primeiro."""
+
+    ABAS = ("ceu", "skills", "estudos")
+
+    def __init__(self, dona, aba="ceu"):
+        super().__init__(dona, aba)
+        self.set_title("Skills")
+
+    def paginas(self, j):
+        skills = self.pagina_de_skills(j, EIXOS)  # carrega as árvores que o céu usa para as pontes
+        estudos = self.pagina_de_skills(j, ESTUDOS, ("estudos",))
+        return (("ceu", "Céu", self.pagina_do_ceu(j)), ("skills", "Skills", skills), ("estudos", "Estudos", estudos))
 
 
 class JanelaDaSkill(ComBotaoFechar, Gtk.Window):
@@ -12601,7 +12636,7 @@ class JanelaAvulsa(Ficha):
             caixa.pack_start(bloco, False, False, 0)
 
         grade("Janelas", [
-            ("Ficha", lambda: dona.abrir_ficha("personagem")), ("Expedição", lambda: dona.abrir_ficha("expedicao")),
+            ("Ficha", lambda: dona.abrir_ficha("personagem")), ("Skills", dona.abrir_skills), ("Expedição", lambda: dona.abrir_ficha("expedicao")),
             ("Hábitos", lambda: dona.abrir_ficha("habitos")), ("Pessoas", lambda: dona.abrir_ficha("pessoas")),
             ("Loja", lambda: dona.abrir_ficha("loja")), ("Passe", lambda: dona.abrir_ficha("passe")),
             ("Estatísticas", lambda: dona.abrir_ficha("estatisticas")), ("Treino", dona.abrir_treino),
