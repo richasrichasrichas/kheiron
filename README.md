@@ -56,6 +56,13 @@ O comando imprime um link com um token (`?t=...`). Abra esse link uma vez em cad
 em `~/.local/share/kheiron/web_token` (só você lê). Sem ele nada abre. A página grava nos mesmos arquivos do app, e o app aberto
 recarrega sozinho. Limite já sabido: com o PC desligado, a página não abre.
 
+## Binário
+
+`./compilar.sh` usa o [Nuitka](https://nuitka.net) para compilar o app em um só executável, `dist/kheiron` (ELF da arquitetura
+desta máquina). Precisa de Python com PyGObject e pycairo, `gcc` e internet na primeira vez (baixa o Nuitka em `.venv-compilar/`).
+O GTK continua sendo o do sistema onde o binário roda, e a biblioteca C de lá não pode ser mais antiga que a de onde compilou.
+A instalação normal (`instalar.sh`) segue usando o script.
+
 ## Sobre vício
 
 O jogo é feito para envolver, e quem tem TDAH corre mais risco de uso problemático de jogos. Por isso não há ranking contra outras

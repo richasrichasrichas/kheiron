@@ -99,6 +99,13 @@ from http import cookies as http_cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+# Compilado (compilar.sh), os dados ficam ao lado do módulo; no código-fonte, uma pasta acima de bin/.
+COMPILADO = "__compiled__" in globals()
+_AQUI = os.path.dirname(os.path.realpath(__file__))
+RAIZ = _AQUI if COMPILADO else os.path.dirname(_AQUI)
+# o que se chama para abrir o Kheiron de novo
+EXECUTAVEL = os.path.realpath(shutil.which(sys.argv[0]) or sys.argv[0]) if COMPILADO else os.path.realpath(__file__)
+
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
@@ -5552,7 +5559,7 @@ def definir_metas(dieta, **valores):
     return metas_da_dieta(dieta)
 
 
-TACO = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "dados", "taco.json")
+TACO = os.path.join(RAIZ, "dados", "taco.json")
 ALIMENTOS = os.path.expanduser("~/.local/share/kheiron/alimentos.json")  # os seus, por 100 g (o que não está na TACO)
 _TACO = []
 
@@ -5773,7 +5780,7 @@ def recordes_aerobicos(treinos):
 
 
 # ---- base de exercícios: Free Exercise DB (domínio público), 880 exercícios com músculo, equipamento e nível ----
-BASE_DE_EXERCICIOS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "dados", "exercicios.json")
+BASE_DE_EXERCICIOS = os.path.join(RAIZ, "dados", "exercicios.json")
 _EXERCICIOS = []
 GRUPO_DO_MUSCULO = {"chest": "Peito", "lats": "Costas", "middle back": "Costas", "lower back": "Costas", "traps": "Costas",
                     "quadriceps": "Pernas", "hamstrings": "Pernas", "glutes": "Pernas", "calves": "Pernas", "adductors": "Pernas",
@@ -7325,7 +7332,7 @@ def cobrar():
     os.makedirs(os.path.dirname(MEMORIA), mode=0o700, exist_ok=True)
     with open(MEMORIA, "w", encoding="utf-8") as f:
         json.dump(memoria, f)
-    eu = os.path.realpath(__file__)
+    eu = EXECUTAVEL
     if aviso:
         solto(eu, "--avisar", *(["--manha"] if manha else []))
     if abrir:
@@ -7342,7 +7349,7 @@ def avisar(manha=False):
          "-h", "string:x-canonical-private-synchronous:agenda", "-A", "abrir=Abrir agenda",
          aviso[0], GLib.markup_escape_text(aviso[1])], capture_output=True, text=True)
     if escolha.stdout.strip() == "abrir":
-        solto(os.path.realpath(__file__))
+        solto(EXECUTAVEL)
 
 
 def nome_do_dia(dia):
@@ -7352,7 +7359,7 @@ def nome_do_dia(dia):
     return f"{perto} · {escrito}" if perto else escrito.capitalize()
 
 
-PASTA_DE_ICONES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "icones")
+PASTA_DE_ICONES = os.path.join(RAIZ, "icones")
 ICONE_DO_APP = os.path.join(PASTA_DE_ICONES, "app", "kheiron.svg")  # o selo de lacre com o K de arqueiro (o mesmo da web)
 _PIXBUFS = {}
 _CORES_DOS_ICONES = {}  # trocas de cor nos SVG para o tema atual (vazio = as cores do arquivo)
@@ -13637,7 +13644,7 @@ class Planejamento(Balanco):
 # Página web: as tarefas do dia, o jogo e o ciclo de estudo no navegador (celular incluso), servidos pelo próprio PC.
 # Só lê e grava os mesmos arquivos do app. Todo acesso exige o token de ~/.local/share/kheiron/web_token.
 # ------------------------------------------------------------------------------------------------------------------
-WEB_PASTA = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "web")
+WEB_PASTA = os.path.join(RAIZ, "web")
 WEB_TOKEN = os.path.expanduser("~/.local/share/kheiron/web_token")
 WEB_ARQUIVOS = {"/": ("index.html", "text/html; charset=utf-8"), "/app.css": ("app.css", "text/css; charset=utf-8"),
                 "/app.js": ("app.js", "text/javascript; charset=utf-8")}
