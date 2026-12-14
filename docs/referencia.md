@@ -22,9 +22,16 @@ em `~/.local/share/kheiron-backups/` (mesmo disco). Testes: `python3 testes/khei
 O botão ⋯ ao lado do campo abre um balão com o seletor de skill (a agenda lembra a da última tarefa igual ou adivinha pelo
 título), o de repetição, a sintaxe do campo e a legenda dos sinais; um ponto em lacre no ⋯ avisa quando a skill ou a repetição
 fogem do padrão. F2 edita.
-O campo também aceita o dia escrito: "próxima terça", "nessa quarta feira", "quinta que vem", "até sexta", "na terça" (no fim do
-texto). A tarefa vai para esse dia e a expressão sai do título. "Próxima" e "que vem" são a primeira ocorrência depois de hoje;
-"nessa", "na" e "até" aceitam o próprio dia. A legenda dos sinais também está na Ajuda (Agenda → Sinais da lista).
+O campo também aceita o prazo escrito. A tarefa vai para esse dia e a expressão sai do título:
+
+- dia da semana: "próxima terça", "nessa quarta feira", "quinta que vem", "até sexta", "quarta-feira", "domingo";
+- relativo: "hoje", "amanhã", "depois de amanhã", "daqui a 3 dias", "em duas semanas", "semana que vem" (a segunda-feira),
+  "mês que vem", "no próximo fim de semana" (o sábado), "até o fim do mês";
+- data: "dia 20", "20/12", "05/01/2027", "3 de março". Sem o ano, é a próxima vez que a data chega.
+
+"Próxima" e "que vem" são a primeira ocorrência depois de hoje; os demais aceitam o próprio dia. Expressões que também são
+palavras comuns (hoje, amanhã, datas, dia solto) só valem no começo ou no fim do texto, ou depois de "até", "para" e "pra";
+depois de "de", ficam no título ("a comida de amanhã"). A legenda dos sinais também está na Ajuda (Agenda → Sinais da lista).
 O botão 🎲 (Ctrl+G) sugere tarefas prontas: a fraqueza do chefe, uma skill parada e uma nunca treinada.
 Aprender um talento custa **pontos de talento**: cada nível de skill alcançado dá 2 para a árvore dela, e o custo vai de 1 a 3 conforme a profundidade (opcionais custam 1; esquecer devolve). Estudar e praticar são livres; sem ponto o talento fica "pronto" (tracejado) até você poder pagar.
 Para cada skill sorteada, o 🎲 também pode propor uma etapa da árvore de talentos: **Estudar** (30 min e resumo, com a leitura do nível quando há),

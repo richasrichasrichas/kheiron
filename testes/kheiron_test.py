@@ -113,6 +113,30 @@ class Regras(Base):
                 ("próxima segunda revisar", seg, 21, "revisar"),
                 ("nesta segunda revisar", seg, 14, "revisar")):
             self.assertEqual(a.separar_prazo(texto, hoje), (date(2026, 12, dia), titulo), texto)
+        for texto, dia, titulo in (
+                ("Apresentação do estudo Quarta-feira", date(2026, 12, 16), "Apresentação do estudo"),
+                ("Entrega do projeto próxima segunda", date(2026, 12, 21), "Entrega do projeto"),
+                ("sexta-feira entregar", date(2026, 12, 18), "entregar"),
+                ("correr domingo", date(2026, 12, 20), "correr"),
+                ("relatório hoje", seg, "relatório"),
+                ("amanhã dentista", date(2026, 12, 15), "dentista"),
+                ("14h amanhã dentista", date(2026, 12, 15), "14h dentista"),
+                ("pagar depois de amanhã", date(2026, 12, 16), "pagar"),
+                ("revisar daqui a 3 dias", date(2026, 12, 17), "revisar"),
+                ("revisar daqui duas semanas", date(2026, 12, 28), "revisar"),
+                ("renovar em 2 meses", date(2027, 2, 14), "renovar"),
+                ("reunião semana que vem", date(2026, 12, 21), "reunião"),
+                ("viajar no próximo fim de semana", date(2026, 12, 19), "viajar"),
+                ("fechar contas até o fim do mês", date(2026, 12, 31), "fechar contas"),
+                ("pagar aluguel dia 10", date(2027, 1, 10), "pagar aluguel"),
+                ("entregar até 20/12 o artigo", date(2026, 12, 20), "entregar o artigo"),
+                ("matrícula 05/01", date(2027, 1, 5), "matrícula"),
+                ("prova 3 de março", date(2027, 3, 3), "prova"),
+                ("prazo: 22/12/2026 relatório", date(2026, 12, 22), "relatório")):
+            self.assertEqual(a.separar_prazo(texto, seg), (dia, titulo), texto)
+        for texto in ("Preparar a comida de amanhã com antecedência", "revisar a aula de hoje", "ler capítulo 1/2",
+                      "conta 31/02", "planejar o fim de semana", "estudar o dia 8 de março na história"):
+            self.assertEqual(a.separar_prazo(texto, seg), (None, texto))
         for texto in ("segunda via do boleto", "pegar na segunda via", "quarta série", "lavar roupa de terça"):
             self.assertEqual(a.separar_prazo(texto, seg), (None, texto))
         r = a.interpretar(". próxima terça 14h dentista", seg)

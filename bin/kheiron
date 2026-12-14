@@ -1978,25 +1978,109 @@ def etiquetas(texto):
 
 
 _DIA_DA_SEMANA = r"(?P<dia>segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)(?P<feira>(?:-|\s+)feira)?"
-_PRAZO = re.compile(
-    r"(?<![\w-])(?:(?:at[eé]|para|pra)\s+)?(?:(?:a|o|na|no)\s+)?"
-    r"(?:(?P<proxima>pr[oó]xim[ao])|(?P<nesta>n?ess[ae]|n?est[ae]))\s+" + _DIA_DA_SEMANA + r"(?![\w-])"
-    r"|(?<![\w-])(?:at[eé]|para|pra|na|no)\s+" + _DIA_DA_SEMANA.replace("?P<dia>", "?P<dia2>").replace("?P<feira>", "?P<feira2>")
-    + r"(?:(?P<vem>\s+que\s+vem)(?![\w-])|(?![\w-])(?(feira2)|(?=\s*(?:[!#@]\S+\s*)*$)))",
-    re.IGNORECASE)
+_MESES_DO_PRAZO = ("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro",
+                   "outubro", "novembro", "dezembro")
+_NUMEROS = {n: i for i, n in enumerate("um dois tres quatro cinco seis sete oito nove dez".split(), 1)} | {"uma": 1, "duas": 2}
+_QUANTOS = r"(?P<n>\d{1,3}|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez)\s+(?P<unidade>dias?|semanas?|m[eê]s(?:es)?)"
+
+
+def _padrao(corpo):
+    """Uma expressão de prazo, com o 'até/para/pra' opcional na frente, sempre em palavras inteiras."""
+    return re.compile(r"(?<![\w/-])(?P<ate>(?:prazo:?\s+)?(?:at[eé]|para|pra)\s+(?:(?:a|o)\s+)?|prazo:?\s+)?(?:"
+                      + corpo + r")(?![\w/-])", re.IGNORECASE)
+
+
+# (tipo, padrão, solto). Os soltos valem em qualquer lugar; os outros também são palavras comuns de título
+# ("a comida de amanhã"), então só valem na ponta do texto ou depois de "até/para/pra".
+_PRAZOS = (
+    ("semana", _padrao(r"(?:(?:na|no)\s+)?(?:(?P<proxima>pr[oó]xim[ao])|n?ess[ae]|n?est[ae])\s+" + _DIA_DA_SEMANA), True),
+    ("semana", _padrao(r"(?:(?:na|no)\s+)?" + _DIA_DA_SEMANA + r"(?P<proxima>\s+que\s+vem)"), True),
+    ("depois", _padrao(r"depois\s+de\s+amanh[aã]"), True),
+    ("daqui", _padrao(r"daqui\s+(?:a\s+)?" + _QUANTOS), True),
+    ("proxima_semana", _padrao(r"(?:(?:na|a)\s+)?(?:semana\s+que\s+vem|pr[oó]xima\s+semana)"), True),
+    ("proximo_mes", _padrao(r"(?:(?:no|o)\s+)?(?:m[eê]s\s+que\s+vem|pr[oó]ximo\s+m[eê]s)"), True),
+    ("fds", _padrao(r"(?:(?:n?est[ae]|n?ess[ae]|no\s+pr[oó]ximo|pr[oó]ximo|no)\s+)(?:fim|final)\s+de\s+semana"), False),
+    ("fim_do_mes", _padrao(r"(?:(?:no|o)\s+)?(?:fim|final)\s+do\s+m[eê]s"), False),
+    ("daqui", _padrao(r"em\s+" + _QUANTOS), False),
+    ("hoje", _padrao(r"hoje"), False),
+    ("amanha", _padrao(r"amanh[aã]"), False),
+    ("data", _padrao(r"(?:(?:no\s+)?dia\s+|em\s+)?(?P<d>\d{1,2})/(?P<m>\d{2})(?:/(?P<a>\d{4}|\d{2}))?"), False),
+    ("data", _padrao(r"(?:(?:no\s+)?dia\s+|em\s+)?(?P<d>\d{1,2})\s+de\s+(?P<mes>janeiro|fevereiro|mar[cç]o|abril|maio|junho|"
+                     r"julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(?P<a>\d{4}))?"), False),
+    ("dia", _padrao(r"(?:no\s+)?dia\s+(?P<d>\d{1,2})"), False),
+    ("semana", _padrao(r"(?:(?:na|no)\s+)" + _DIA_DA_SEMANA), False),
+    ("semana", _padrao(_DIA_DA_SEMANA), False),
+)
+_NA_PONTA_ANTES = re.compile(r"^\s*(?:(?:[01]?\d|2[0-3])(?:[:h][0-5]\d|h)\s+)?$")  # nada, ou só o horário
+_NA_PONTA_DEPOIS = re.compile(r"^\s*(?:(?:(?:às|as)\s+)?(?:[01]?\d|2[0-3])(?:[:h][0-5]\d|h)\s*)?(?:[!#@]\S+\s*)*[.!]?\s*$")
+
+
+def _somar_meses(dia, n):
+    ano, mes = divmod(dia.year * 12 + dia.month - 1 + n, 12)
+    return date(ano, mes + 1, min(dia.day, calendar.monthrange(ano, mes + 1)[1]))
+
+
+def _data_do_prazo(tipo, m, hoje):
+    """A data que a expressão quer dizer, ou None se não existe (31/02)."""
+    g = m.groupdict()
+    if tipo == "hoje":
+        return hoje
+    if tipo in ("amanha", "depois"):
+        return hoje + timedelta(days=1 if tipo == "amanha" else 2)
+    if tipo == "daqui":
+        n = int(g["n"]) if g["n"].isdigit() else _NUMEROS[sem_acento(g["n"])]
+        unidade = sem_acento(g["unidade"])[0]
+        return _somar_meses(hoje, n) if unidade == "m" else hoje + timedelta(days=n * (7 if unidade == "s" else 1))
+    if tipo == "proxima_semana":
+        return hoje + timedelta(days=7 - hoje.weekday())  # a segunda que vem
+    if tipo == "proximo_mes":
+        return _somar_meses(hoje, 1)
+    if tipo == "fds":
+        return hoje + timedelta(days=max(0, 5 - hoje.weekday()))  # sábado; no domingo, hoje mesmo
+    if tipo == "fim_do_mes":
+        return hoje.replace(day=calendar.monthrange(hoje.year, hoje.month)[1])
+    if tipo == "semana":
+        faltam = ([sem_acento(d) for d in DIAS].index(sem_acento(g["dia"])) - hoje.weekday()) % 7
+        return hoje + timedelta(days=faltam or (7 if g.get("proxima") else 0))
+    if tipo == "dia":  # o primeiro mês, a partir deste, em que esse dia ainda não passou
+        for n in range(13):
+            base = _somar_meses(hoje.replace(day=1), n)
+            try:
+                alvo = base.replace(day=int(g["d"]))
+            except ValueError:
+                continue
+            if alvo >= hoje:
+                return alvo
+        return None
+    mes = int(g["m"]) if g.get("m") else _MESES_DO_PRAZO.index(sem_acento(g["mes"])) + 1
+    ano = int(g["a"]) if g.get("a") else hoje.year
+    ano += 2000 if ano < 100 else 0
+    try:
+        alvo = date(ano, mes, int(g["d"]))
+        return alvo if g.get("a") or alvo >= hoje else alvo.replace(year=ano + 1)
+    except ValueError:
+        return None
 
 
 def separar_prazo(texto, hoje):
     """'relatório próxima terça' -> (data, 'relatório'). 'Próxima' e 'que vem' são a primeira depois de hoje;
-    'nesta', 'na' e 'até' aceitam o próprio dia. Sem qualificador ('segunda via') não é prazo."""
-    m = _PRAZO.search(texto)
-    if not m:
-        return None, texto
-    nome = sem_acento(m["dia"] or m["dia2"])
-    faltam = ([sem_acento(d) for d in DIAS].index(nome) - hoje.weekday()) % 7
-    if not faltam and (m["proxima"] or m["vem"]):
-        faltam = 7
-    return hoje + timedelta(days=faltam), " ".join((texto[:m.start()] + " " + texto[m.end():]).split())
+    os demais aceitam o próprio dia. Segunda a sexta sem qualificador só com '-feira' ('segunda via' não é prazo)."""
+    for tipo, padrao, solto in _PRAZOS:
+        for m in padrao.finditer(texto):
+            antes, depois = texto[:m.start()], texto[m.end():]
+            if not solto:
+                na_ponta = _NA_PONTA_ANTES.match(antes) or _NA_PONTA_DEPOIS.match(depois)
+                if not (m["ate"] or na_ponta) or re.search(r"\b(?:de|da|do)\s+$", antes, re.IGNORECASE):
+                    continue
+                # "na segunda via" e "quarta série": sem "-feira", o dia útil só fecha a frase com "na/no/até"
+                if tipo == "semana" and not m["feira"] and sem_acento(m["dia"]) not in ("sabado", "domingo"):
+                    qualificado = m["ate"] or re.match(r"(?:na|no)\s", m[0], re.IGNORECASE)
+                    if not (qualificado and _NA_PONTA_DEPOIS.match(depois)):
+                        continue
+            dia = _data_do_prazo(tipo, m, hoje)
+            if dia:
+                return dia, " ".join((antes + " " + depois).split())
+    return None, texto
 
 
 def interpretar(texto, hoje=None):
