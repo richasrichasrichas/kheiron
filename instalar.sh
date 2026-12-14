@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Liga o Kheiron ao usuário: links em ~/.local/bin e unidades do systemd --user.
+# Liga o Kheiron ao usuário: links em ~/.local/bin, a fonte Fraunces (se faltar) e unidades do systemd --user.
 # Pode rodar quantas vezes quiser. Arquivo que ele fosse sobrescrever vira *.antes-instalar.
 # Quem usava o nome antigo (agenda) continua funcionando: o comando `agenda` vira atalho de `kheiron` e os timers antigos saem.
 #
@@ -22,6 +22,22 @@ ligar "$R/bin/kheiron-google" "$BIN/kheiron-google"
 ligar "$R/bin/kheiron" "$BIN/agenda"                # nome antigo
 ligar "$R/bin/kheiron-google" "$BIN/agenda-google"  # nome antigo
 echo "links: $BIN/kheiron, $BIN/kheiron-google (e os nomes antigos agenda e agenda-google)"
+
+# Fraunces (títulos do tema Caderno), licença OFL, do repositório oficial das Google Fonts. Sem ela os títulos caem na serifada do sistema.
+FONTES="$HOME/.local/share/fonts"
+FRAUNCES="https://raw.githubusercontent.com/google/fonts/main/ofl/fraunces"
+if command -v fc-list >/dev/null && ! fc-list : family | grep -i fraunces >/dev/null; then  # sem -q: com pipefail o -q quebraria o cano
+    mkdir -p "$FONTES"
+    if curl -fsSL --max-time 60 -o "$FONTES/Fraunces[SOFT,WONK,opsz,wght].ttf.parcial" "$FRAUNCES/Fraunces%5BSOFT,WONK,opsz,wght%5D.ttf" \
+        && mv "$FONTES/Fraunces[SOFT,WONK,opsz,wght].ttf.parcial" "$FONTES/Fraunces[SOFT,WONK,opsz,wght].ttf"; then
+        curl -fsSL --max-time 30 -o "$FONTES/Fraunces-OFL.txt" "$FRAUNCES/OFL.txt" || true
+        fc-cache -f "$FONTES" >/dev/null 2>&1
+        echo "fonte: Fraunces instalada em $FONTES"
+    else
+        rm -f "$FONTES/Fraunces[SOFT,WONK,opsz,wght].ttf.parcial"
+        echo "! não consegui baixar a Fraunces; os títulos usam a serifada do sistema (rode de novo com internet)"
+    fi
+fi
 
 [ "${1:-}" = "--sem-timers" ] && exit 0
 
