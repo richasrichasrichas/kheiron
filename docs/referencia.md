@@ -376,6 +376,11 @@ O botão de engrenagem (Ctrl+,) agora tem três abas.
   Verde, Azul, Lilás), transparência da janela (55% a 100%), tamanho do texto (90% a 140%), fonte e densidade. Tudo muda na hora,
   sem reiniciar. No Caderno o app usa o tema GTK claro só para si (a variante clara do tema do sistema, se houver). Os outros temas trocam o matiz das cores da família sépia e mantêm o brilho de cada uma, então o contraste se preserva;
   raridades, vida e erro não mudam de cor. Os desenhos feitos à mão (radar, mapa, companheiro) continuam sépia.
+  No Caderno, a tela principal fala a língua do papel: as barras de vida e de XP são desenhadas a caneta (vida em hachura
+  vermelha com divisões em quartos; XP a tinta sépia com marcas de régua a cada 10% e a do meio maior; contorno a tinta,
+  levemente irregular), os ícones saem a tinta com o miolo em tinta clarinha e o lacre fica só nos de destaque (prioridade,
+  coração, chefe, relíquias e os itens do equipamento). Moeda, cristal e chama têm desenho próprio de carimbo em
+  `icones/caderno/` (gerado por `icones/gerar.py`, como os outros). Trocar de tema redesenha na hora os ícones já na tela.
 - **Ajuda:** as regras do jogo e os atalhos, como antes.
 - **Debug:** aparece só com o *Modo debug* ligado (Ajustes rápidos, grupo Desenvolvimento). Tem um botão para cada janela e balão
   do app, e para testar notificação, sons, o efeito de ganho e o recado. Planejamento e Balanço abrem em prévia: não gravam nada.
