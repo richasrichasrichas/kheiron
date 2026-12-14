@@ -77,7 +77,9 @@ import bisect
 import cairo
 import calendar
 import glob
+import hashlib
 import hmac
+import html
 import importlib.util
 import json
 import math
@@ -6359,6 +6361,100 @@ def estatisticas_do_anki(agora=None):
         return {"numeros": [], "leituras": [f"Não deu para ler a coleção do Anki ({erro})."], "graficos": []}
 
 
+# ---- extrato em OFX: lido do disco, sem rede; do banco só ficam data, valor, descrição e um resumo para não repetir ----
+EXTRATO_MAXIMO = 5 * 1024 * 1024
+PALAVRAS_DA_CATEGORIA = {
+    "Moradia": ("aluguel", "condominio", "energia", "eletric", "saneamento", "internet", "gas "),
+    "Alimentação": ("mercado", "ifood", "restaurante", "lanche", "padaria", "acougue", "pizza", "burger", "hortifruti"),
+    "Transporte": ("uber", "99app", "posto", "combustivel", "onibus", "passagem", "estacionamento", "pedagio"),
+    "Saúde": ("farmacia", "drogaria", "clinica", "hospital", "laborator", "dentista"),
+    "Estudos": ("livraria", "curso", "faculdade", "universidade", "udemy", "alura"),
+    "Lazer": ("cinema", "steam", "ingresso", "teatro", "show "),
+    "Assinaturas": ("netflix", "spotify", "prime", "youtube", "disney", "assinatura", "mensalidade"),
+    "Salário": ("salario", "proventos", "pagamento de salario"),
+    "Bolsa": ("bolsa", "cnpq", "capes", "fapeam"),
+}
+
+
+def ler_ofx(conteudo):
+    """Bytes de um .ofx (1.x, SGML, ou 2.x, XML) -> [{dia, valor (centavos, negativo é saída), descricao, marca}]."""
+    if len(conteudo) > EXTRATO_MAXIMO:
+        raise ValueError("Arquivo grande demais para ser um extrato.")
+    try:
+        texto = conteudo.decode("utf-8")
+    except UnicodeDecodeError:
+        texto = conteudo.decode("cp1252", errors="replace")
+    if "<OFX>" not in texto.upper():
+        raise ValueError("Isso não parece um arquivo OFX.")
+
+    def campo(bloco, nome):
+        m = re.search(rf"<{nome}>([^<\r\n]*)", bloco, re.I)
+        return html.unescape(m[1]).strip() if m else ""
+
+    achados, vistos = [], {}
+    for extrato in re.split(r"(?i)(?=<(?:STMTRS|CCSTMTRS)>)", texto):
+        conta = campo(extrato, "BANKID") + "/" + campo(extrato, "ACCTID")
+        for bloco in re.findall(r"(?is)<STMTTRN>(.*?)</STMTTRN>", extrato):
+            quando, quanto = campo(bloco, "DTPOSTED")[:8], campo(bloco, "TRNAMT")
+            m = re.fullmatch(r"([+-]?)(\d{1,10})(?:[.,](\d{0,2})0*)?", quanto)
+            try:
+                dia = datetime.strptime(quando, "%Y%m%d").date()
+            except ValueError:
+                continue
+            if not m:
+                continue
+            valor = (int(m[2]) * 100 + int((m[3] or "").ljust(2, "0"))) * (-1 if m[1] == "-" else 1)
+            if not valor or abs(valor) > VALOR_MAXIMO:
+                continue
+            descricao = " ".join((campo(bloco, "MEMO") or campo(bloco, "NAME") or "sem descrição").split())[:120]
+            chave = f"{conta}|{campo(bloco, 'FITID') or descricao}|{dia}|{valor}"
+            vistos[chave] = vistos.get(chave, 0) + 1  # duas compras iguais no mesmo arquivo são duas
+            marca = hashlib.sha256(f"{chave}|{vistos[chave]}".encode()).hexdigest()[:24]
+            achados.append({"dia": dia.isoformat(), "valor": valor, "descricao": descricao, "marca": marca})
+    return sorted(achados, key=lambda a: a["dia"])
+
+
+def _so_o_nome(descricao):
+    """A descrição sem datas, números e pontuação: o que se repete de um mês para outro."""
+    return " ".join(re.sub(r"[^a-z ]+", " ", sem_acento(descricao.lower())).split())
+
+
+def categoria_sugerida(tipo, descricao, itens):
+    """A mesma do último lançamento parecido; senão, pelas palavras; senão, Outros."""
+    nome = _so_o_nome(descricao)
+    for i in reversed(itens):
+        if i["tipo"] == tipo and nome and _so_o_nome(i.get("descricao", "")) == nome:
+            return i.get("categoria", "Outros")
+    texto = sem_acento(descricao.lower()) + " "
+    for categoria in CATEGORIAS_DE_DINHEIRO[tipo]:
+        if any(p in texto for p in PALAVRAS_DA_CATEGORIA.get(categoria, ())):
+            return categoria
+    return "Outros"
+
+
+def preparar_extrato(linhas, itens):
+    """O que mostrar antes de importar: tira o que já entrou e marca o que parece já anotado à mão (ou fixo)."""
+    ja = {i.get("marca") for i in itens}
+    preparados = []
+    for linha_ in linhas:
+        if linha_["marca"] in ja:
+            continue
+        tipo, valor, dia = "receita" if linha_["valor"] > 0 else "despesa", abs(linha_["valor"]), date.fromisoformat(linha_["dia"])
+        repetido = any(not i.get("marca") and i["tipo"] == tipo and i["valor"] == valor
+                       and (i.get("fixo") or abs((date.fromisoformat(i["quando"]) - dia).days) <= 3)
+                       for i in lancamentos_do_mes(itens, dia.year, dia.month))
+        preparados.append({"tipo": tipo, "valor": valor, "dia": linha_["dia"], "descricao": linha_["descricao"],
+                           "marca": linha_["marca"], "repetido": repetido,
+                           "categoria": categoria_sugerida(tipo, linha_["descricao"], itens)})
+    return preparados
+
+
+def importados(preparados):
+    """Os lançamentos prontos para salvar, a partir das linhas escolhidas."""
+    return [{"id": uuid.uuid4().hex, "fixo": False, **{k: p[k] for k in ("tipo", "valor", "dia", "descricao", "categoria", "marca")}}
+            for p in preparados]
+
+
 TIPOS_DE_REGISTRO = ("impressão", "melhoria")
 
 
@@ -12562,6 +12658,9 @@ class JanelaAvulsa(Ficha):
             botao.connect("clicked", lambda _, p=passo: redesenhar(((ano * 12 + mes - 1 + p) // 12, (mes - 1 + p) % 12 + 1)))
             topo.pack_start(botao, False, False, 0)
         topo.pack_start(rotulo(f"{MESES[mes - 1].capitalize()} de {ano}", "titulo"), False, False, 4)
+        extrato = Gtk.Button(label="Importar extrato (OFX)", tooltip_text="Lê o arquivo do seu computador; nada sai dele")
+        extrato.connect("clicked", lambda *_: self.importar_extrato(redesenhar))
+        topo.pack_end(extrato, False, False, 0)
         miolo.pack_start(topo, False, False, 0)
         totais = Gtk.Box(spacing=24)
         for nome, valor in (("Receitas", resumo["receitas"]), ("Despesas", resumo["despesas"]), ("Saldo", resumo["saldo"])):
@@ -12652,6 +12751,78 @@ class JanelaAvulsa(Ficha):
         if not resumo["itens"]:
             miolo.pack_start(rotulo("Nada lançado neste mês.", "apagado"), False, False, 0)
         return self.dona.rolagem(miolo)
+
+    def importar_extrato(self, redesenhar):
+        escolha = Gtk.FileChooserDialog(title="Extrato em OFX", transient_for=self, modal=True,
+                                        action=Gtk.FileChooserAction.OPEN)
+        escolha.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Abrir", Gtk.ResponseType.OK)
+        filtro = Gtk.FileFilter()
+        filtro.set_name("Extrato OFX")
+        for padrao in ("*.ofx", "*.OFX"):
+            filtro.add_pattern(padrao)
+        escolha.add_filter(filtro)
+        caminho = escolha.get_filename() if escolha.run() == Gtk.ResponseType.OK else None
+        escolha.destroy()
+        if not caminho:
+            return
+
+        def avisar_(texto):
+            aviso_ = Gtk.MessageDialog(transient_for=self, modal=True, buttons=Gtk.ButtonsType.OK, text=texto)
+            aviso_.run()
+            aviso_.destroy()
+
+        try:
+            with open(caminho, "rb") as f:
+                linhas = ler_ofx(f.read(EXTRATO_MAXIMO + 1))
+        except (OSError, ValueError) as erro:
+            avisar_(str(erro))
+            return
+        novas = preparar_extrato(linhas, carregar_financas())
+        if not novas:
+            avisar_("Nada novo nesse extrato." if linhas else "Não achei lançamentos nesse arquivo.")
+            return
+        conferir, escolhidas = self.conferir_extrato(novas)
+        sim = conferir.run() == Gtk.ResponseType.OK
+        marcadas = escolhidas()
+        conferir.destroy()
+        if sim and marcadas:
+            salvar_financas(carregar_financas() + importados(marcadas))
+            ano, mes = map(int, max(p["dia"] for p in marcadas)[:7].split("-"))
+            redesenhar((ano, mes))
+
+    def conferir_extrato(self, novas):
+        """A janela de conferência: desmarcar o que não entra e acertar a categoria. Devolve (diálogo, escolhidas())."""
+        dialogo = Gtk.Dialog(title="Conferir o extrato", transient_for=self, modal=True)
+        dialogo.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Importar marcados", Gtk.ResponseType.OK)
+        dialogo.set_default_size(760, 520)
+        lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=12)
+        lista.pack_start(rotulo("Desmarque o pagamento da fatura do cartão e as transferências entre contas suas, "
+                                "para não contar em dobro.", "apagado", wrap=True, max_width_chars=70), False, False, 0)
+        campos = []
+        for p in novas:
+            linha_ = Gtk.Box(spacing=8)
+            marca = Gtk.CheckButton(active=not p["repetido"])
+            categoria = Gtk.ComboBoxText()
+            for nome in CATEGORIAS_DE_DINHEIRO[p["tipo"]]:
+                categoria.append(nome, nome)
+            categoria.set_active_id(p["categoria"])
+            linha_.pack_start(marca, False, False, 0)
+            linha_.pack_start(rotulo(f"{date.fromisoformat(p['dia']):%d/%m}", "hora"), False, False, 0)
+            texto_ = p["descricao"] + ("  (parece já anotado)" if p["repetido"] else "")
+            linha_.pack_start(rotulo(texto_, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1, tooltip_text=texto_),
+                              True, True, 0)
+            linha_.pack_end(categoria, False, False, 0)
+            sinal = 1 if p["tipo"] == "receita" else -1
+            linha_.pack_end(rotulo(formatar_reais(sinal * p["valor"]), "erro" if sinal < 0 else None), False, False, 8)
+            lista.pack_start(linha_, False, False, 0)
+            campos.append((p, marca, categoria))
+        rola = Gtk.ScrolledWindow()
+        rola.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        rola.add(lista)
+        rola.get_style_context().add_class("folha")  # o mesmo fundo liso das outras janelas
+        dialogo.get_content_area().pack_start(rola, True, True, 0)
+        dialogo.get_content_area().show_all()
+        return dialogo, lambda: [{**p, "categoria": c.get_active_id() or "Outros"} for p, m, c in campos if m.get_active()]
 
     def pagina_passe(self):
         """Temporada do mês (degraus de recompensa), missões e o saldo de fichas."""
