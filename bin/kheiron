@@ -4492,6 +4492,17 @@ class FileiraDeEstrelas(Gtk.DrawingArea):
         return False
 
 
+def curva_entre(cr, a, b, folga_a, folga_b):
+    """Ligação longa como curva suave, saindo e chegando na horizontal (cruza menos o que está no meio)."""
+    (x1, y1), (x2, y2) = a, b
+    meio = (x2 - x1) / 2
+    c1, c2 = (x1 + meio, y1), (x2 - meio, y2)
+    lado = 1 if x2 >= x1 else -1
+    cr.move_to(x1 + lado * folga_a, y1)
+    cr.curve_to(*c1, *c2, x2 - lado * folga_b, y2)
+    return True
+
+
 class Constelacao(Gtk.DrawingArea):
     """A árvore de talentos de uma skill como constelação: cada talento uma estrela, os pré-requisitos linhas finas."""
     RAIO = 10
@@ -4550,8 +4561,9 @@ class Constelacao(Gtk.DrawingArea):
                 espinha = nome in j.espinha and pai in j.espinha
                 opc = opcional(nome) or opcional(pai)
                 perto = j.escolhido in (nome, pai)
-                if j.situacoes[nome] == "fechado":
-                    cor, largura_, traco = cores["apagado"], 1.8 if espinha else 1.2, [0.1, 5]
+                if j.situacoes[nome] == "fechado":  # entre dois fechados, mais leve ainda: é o céu ainda por ver
+                    leve = j.situacoes[pai] == "fechado" and not espinha
+                    cor, largura_, traco = (*cores["apagado"][:3], 0.2 if leve else 0.5), 1.8 if espinha else 1.1, [0.1, 5]
                 elif j.situacoes[nome] == "aprendido" and j.situacoes[pai] == "aprendido":
                     cor, largura_, traco = cores["azul" if opc else "destaque"], 2.6 if espinha else 1.4, []
                 else:
@@ -4561,7 +4573,8 @@ class Constelacao(Gtk.DrawingArea):
                 cr.set_source_rgba(*cor)
                 cr.set_line_width(largura_)
                 cr.set_dash(traco)
-                if linha_entre(cr, a, b, self.raio(pai) + 4, self.raio(nome) + 4):
+                if (curva_entre if abs(b[1] - a[1]) > 2.5 * LINHA_DA_CONSTELACAO and abs(b[0] - a[0]) > 40 else linha_entre)(
+                        cr, a, b, self.raio(pai) + 4, self.raio(nome) + 4):
                     cr.stroke()
         cr.set_dash([])
 
@@ -4595,14 +4608,8 @@ class Constelacao(Gtk.DrawingArea):
                     cr.arc(x, y, r + 22, 0, 2 * math.pi)
                     cr.stroke()
 
-            texto = self.create_pango_layout("")
-            peso = "bold" if nome == j.escolhido else "500" if situacao in ("aprendido", "pronto", "estudando") else "normal"
+            texto = self.nome_de(nome, situacao)
             cor_do_texto = cores["azul"] if opc else cores["apagado"] if situacao == "fechado" else cores["tinta"]
-            texto.set_markup(f"<span weight='{peso}'>{GLib.markup_escape_text(nome.replace(' (opcional)', ''))}</span>", -1)
-            texto.set_width((COLUNA_DA_CONSTELACAO - 44) * Pango.SCALE)
-            texto.set_wrap(Pango.WrapMode.WORD_CHAR)
-            texto.set_height(-2)
-            texto.set_ellipsize(Pango.EllipsizeMode.END)
             lw, lh = texto.get_pixel_size()
             lx, ly = x + r + 7, y - lh - 2  # acima da linha que sai para a direita, para nenhuma riscar o nome
             cr.set_source_rgba(*cor_do_texto)
@@ -4610,6 +4617,33 @@ class Constelacao(Gtk.DrawingArea):
             PangoCairo.show_layout(cr, texto)
             self.rotulos[nome] = (lx, ly, lw, lh)
         return False
+
+    def nome_de(self, nome, situacao):
+        """O nome ao lado da estrela: até 2 linhas, sem chegar à coluna vizinha."""
+        texto = self.create_pango_layout("")
+        peso = "bold" if nome == self.janela.escolhido else "500" if situacao in ("aprendido", "pronto", "estudando") else "normal"
+        texto.set_markup(f"<span weight='{peso}'>{GLib.markup_escape_text(nome.replace(' (opcional)', ''))}</span>", -1)
+        texto.set_width((COLUNA_DA_CONSTELACAO - 52) * Pango.SCALE)
+        texto.set_wrap(Pango.WrapMode.WORD_CHAR)
+        texto.set_height(-2)
+        texto.set_ellipsize(Pango.EllipsizeMode.END)
+        return texto
+
+    def medir(self):
+        """Tamanho da área: todas as estrelas e os nomes inteiros (medidos com Pango, em negrito por folga)."""
+        j = self.janela
+        largura, altura = tamanho_da_constelacao(j.estrelas)
+        if j.estrelas:
+            largura = max(x + self.raio(n) + 7 + self.nome_de(n, "aprendido").get_pixel_size()[0] + 24
+                          for n, (x, _) in j.estrelas.items())
+        self.set_size_request(int(largura), int(altura))
+
+    def pegar_o_teclado(self):
+        """Foco do teclado sem a rolagem pular para o canto (o GTK rola até mostrar o começo do widget focado)."""
+        ajustes = [(aj, aj.get_value()) for aj in (self.janela.rola.get_hadjustment(), self.janela.rola.get_vadjustment())]
+        self.grab_focus()
+        for aj, valor in ajustes:
+            aj.set_value(valor)
 
     def no_ponto(self, x, y):
         nome = talento_em(self.janela.estrelas, x, y)
@@ -4628,7 +4662,7 @@ class Constelacao(Gtk.DrawingArea):
         if self.apertou and math.hypot(ev.x - self.apertou[0], ev.y - self.apertou[1]) < 5:
             nome = self.no_ponto(ev.x, ev.y)
             if nome:
-                self.grab_focus()
+                self.pegar_o_teclado()
                 self.janela.escolher(nome)
         self.apertou = None
         return False
@@ -10166,7 +10200,7 @@ class JanelaDaSkill(ComBotaoFechar, Gtk.Window):
         self.estrelas = lugares_da_constelacao(self.lugar, self.espinha)
         self.situacoes = {nome: estado_visual(self.nos, self.progresso, skill, nome) for nome in self.nos}
         self.tela = Constelacao(self)
-        self.tela.set_size_request(*tamanho_da_constelacao(self.estrelas))
+        self.tela.medir()
         rola = Gtk.ScrolledWindow()
         rola.add(self.tela)
         rola.get_style_context().add_class("placa")
@@ -10182,6 +10216,7 @@ class JanelaDaSkill(ComBotaoFechar, Gtk.Window):
         self.raiz.pack_start(corpo, True, True, 0)
         self.pintar()
         self.raiz.show_all()
+        self.tentativas = 0
         GLib.idle_add(self.focar)
 
     def arrastar(self, _, dx, dy):
@@ -10192,9 +10227,15 @@ class JanelaDaSkill(ComBotaoFechar, Gtk.Window):
         """Rola até o talento escolhido, deixando à vista a base dele."""
         if self.escolhido in self.estrelas:
             x, y = self.estrelas[self.escolhido]
-            for ajuste, onde in ((self.rola.get_hadjustment(), x), (self.rola.get_vadjustment(), y)):
-                ajuste.set_value(onde - ajuste.get_page_size() / 3)
-        self.tela.grab_focus()
+            if self.rola.get_vadjustment().get_upper() < self.tela.get_size_request()[1] and self.tentativas < 100:
+                self.tentativas += 1  # a área ainda não foi medida: tenta de novo no próximo respiro
+                return True
+            bases = [self.estrelas[p][0] for p in self.nos[self.escolhido]]
+            horizontal = self.rola.get_hadjustment()  # as bases à vista inteiras, sem linha chegando de fora da tela
+            horizontal.set_value(max(0, min([x - horizontal.get_page_size() / 3, *(b - 40 for b in bases)])))
+            vertical = self.rola.get_vadjustment()
+            vertical.set_value(y - vertical.get_page_size() / 3)
+        self.tela.pegar_o_teclado()
         return False
 
     def mostrar(self, nome):
