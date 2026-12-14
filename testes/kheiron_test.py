@@ -3505,6 +3505,22 @@ class TelaPrincipalEnxuta(unittest.TestCase):
         self.w.atualizar()
         self.assertIn("andar", self.w.nivel.get_tooltip_text())
 
+    def test_proximos_encolhem_ao_que_ha(self):
+        hoje = date.today()
+        self.w.eventos[:] = []
+        self.w.ir(hoje)
+        self.assertFalse(self.w.rola_futuros.get_visible())  # vazio: só o título, numa linha
+        self.assertIn("Nada à vista", self.w.nome_abaixo.get_text())
+        self.w.eventos[:] = [{"id": f"p{n}", "data": (hoje + timedelta(days=n)).isoformat(), "titulo": f"coisa {n}",
+                              "tipo": "evento", "hora": "10:00", "repete": ""} for n in range(1, 9)]
+        self.w.atualizar()
+        self.assertTrue(self.w.rola_futuros.get_visible())
+        linhas = self.w.futuros.get_children()
+        self.assertEqual(len(linhas), 8)
+        cinco = sum(l.get_preferred_height()[1] for l in linhas[:a.LINHAS_DOS_PROXIMOS])
+        self.assertEqual(self.w.rola_futuros.get_min_content_height(), cinco)  # dali em diante rola
+        self.w.eventos[:] = []
+
     def test_recado_aparece_acima_do_campo_e_some(self):
         self.assertFalse(self.w.aviso_do_campo.get_visible())
         self.w.recado("Editando: Enter salva, Esc desiste.")

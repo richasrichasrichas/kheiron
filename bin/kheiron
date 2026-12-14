@@ -904,6 +904,7 @@ SUPRIMENTOS = {
     "antidoto": ("item-antidoto", "Antídoto", "Tira uma maldição.", 45),
     "pedra": ("item-pedra", "Pedra de amolar", "Golpes no chefe em dobro hoje.", 55)}
 PROXIMOS_DIAS = 14  # quantos dias o painel "Próximos" olha à frente
+LINHAS_DOS_PROXIMOS = 5  # o painel cresce até aqui; com mais, rola
 # a legenda da lista do dia: no balão "⋯" ao lado do campo e na Ajuda (markup Pango ou {ícone})
 SINAIS_DA_LISTA = (("•", "tarefa"), ("×", "feita (Espaço)"), (">", "migrada (>)"), ("<s> • </s>", "cancelada (x)"),
                    ("{estrela}", "prioridade (*)"), ("○", "evento"), ("–", "nota"), ("{coracao}", "aniversário"),
@@ -7374,6 +7375,12 @@ def botao_com_selo(filho, dica):
     return botao, selo
 
 
+def altura_dos_proximos(lista):
+    """O painel dos Próximos mede o que mostra: até LINHAS_DOS_PROXIMOS linhas; dali em diante rola."""
+    linhas = lista.get_children()
+    return sum(linha_.get_preferred_height()[1] for linha_ in linhas[:LINHAS_DOS_PROXIMOS])
+
+
 def tem_tarefa_aberta(eventos, dia):
     """A linha do Começar só aparece quando o dia mostrado tem tarefa por fazer."""
     return any(not estado(e, dia) and tipo_de(e) == "tarefa" for e in do_dia(eventos, dia))
@@ -7638,7 +7645,9 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.lista = Gtk.ListBox(activate_on_single_click=False)
         self.lista.connect("row-activated", lambda _, r: self.mudar(r.evento, "feito"))
         self.lista.set_placeholder(self.vazio("Nada marcado para este dia. Digite uma tarefa abaixo."))
-        do_dia_placa.pack_start(self.rolagem(self.lista), True, True, 6)
+        rola_do_dia = self.rolagem(self.lista)
+        rola_do_dia.set_min_content_height(200)  # a lista do dia fica com a altura que a legenda e os botões liberaram
+        do_dia_placa.pack_start(rola_do_dia, True, True, 6)
         novo = Gtk.Box(spacing=6)
         self.campo = Gtk.Entry(placeholder_text="tarefa · 14:30 evento · - nota")
         self.campo.connect("activate", lambda *_: self.adicionar())
@@ -7714,12 +7723,14 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         topo.pack_end(self.trazer, False, False, 0)
         abaixo.pack_start(topo, False, False, 0)
         self.futuros = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
-        self.futuros.set_placeholder(self.vazio("Nenhum compromisso à vista."))
         self.futuros.connect("row-activated", lambda _, r: self.ir(r.dia))
-        rola = self.rolagem(self.futuros)
-        rola.set_size_request(-1, 130)
-        abaixo.pack_start(rola, True, True, 6)
+        # a altura do que há, até LINHAS_DOS_PROXIMOS (dali em diante rola); vazio, o painel fica só no título
+        self.rola_futuros = self.rolagem(self.futuros)
+        self.rola_futuros.set_no_show_all(True)
+        self.futuros.show()
+        abaixo.pack_start(self.rola_futuros, False, False, 6)
         abaixo.pack_end(self.pet, False, False, 0)  # o companheiro mora no canto de baixo da coluna do calendário
+        self.pet.set_margin_top(8)
         # os painéis trocam de lado: os próximos dias descem para a coluna do calendário e a ficha do personagem
         # (nível, vida, moedas, expedição e os botões das janelas) vai para o canto de baixo da coluna da direita
         direita.remove(abaixo)
@@ -7948,8 +7959,11 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             for e in do_dia(self.todos(), d):
                 if not estado(e, d) and not e_rotina(e):  # a rotina já aparece no dia; aqui só o que foge dela
                     self.futuros.add(linha(e, d, curta(d)))
+        tem_futuros = bool(self.futuros.get_children())
         self.nome_abaixo.set_text(f"{len(atrasadas)} pendente(s) e próximos {PROXIMOS_DIAS} dias" if atrasadas
-                                  else f"Próximos {PROXIMOS_DIAS} dias")
+                                  else f"Próximos {PROXIMOS_DIAS} dias" if tem_futuros
+                                  else f"Nada à vista nos próximos {PROXIMOS_DIAS} dias")
+        self.rola_futuros.set_visible(tem_futuros)
         self.trazer.set_visible(bool(atrasadas))
         j = jogo(self.eventos, date.today(), carregar_loja())
         self.atualizar_passe()
@@ -7986,6 +8000,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
                                     + self.rival.get_tooltip_text())
         self.lista.show_all()
         self.futuros.show_all()
+        self.rola_futuros.set_min_content_height(altura_dos_proximos(self.futuros))
         if not self.foco_fim and not arrancada_viva(datetime.now()):
             self.dizer_no_foco("")
         self.mostrar_linha_do_foco()
