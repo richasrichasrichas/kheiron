@@ -19,7 +19,9 @@ da armadura, 36 combinações) e o nível da skill ligada a ele dá o grau.
 Skill parada há 7 dias perde 2% por dia (piso: metade do máximo).
 As conclusões ficam congeladas num histórico e só valem para hoje ou ontem; há backup diário
 em `~/.local/share/kheiron-backups/` (mesmo disco). Testes: `python3 testes/kheiron_test.py`.
-Há um seletor de skill ao lado do campo (a agenda lembra a da última tarefa igual ou adivinha pelo título) e F2 edita.
+O botão ⋯ ao lado do campo abre um balão com o seletor de skill (a agenda lembra a da última tarefa igual ou adivinha pelo
+título), o de repetição, a sintaxe do campo e a legenda dos sinais; um ponto em lacre no ⋯ avisa quando a skill ou a repetição
+fogem do padrão. F2 edita. A legenda dos sinais também está na Ajuda (Agenda → Sinais da lista).
 O botão 🎲 (Ctrl+G) sugere tarefas prontas: a fraqueza do chefe, uma skill parada e uma nunca treinada.
 Aprender um talento custa **pontos de talento**: cada nível de skill alcançado dá 2 para a árvore dela, e o custo vai de 1 a 3 conforme a profundidade (opcionais custam 1; esquecer devolve). Estudar e praticar são livres; sem ponto o talento fica "pronto" (tracejado) até você poder pagar.
 Para cada skill sorteada, o 🎲 também pode propor uma etapa da árvore de talentos: **Estudar** (30 min e resumo, com a leitura do nível quando há),
@@ -171,7 +173,9 @@ quanto falta em vez de concluir algo sem base.
 
 ## Logs de sono, treino e dieta
 
-Acima do calendário ficam os botões Hoje e Novo evento (lado a lado, com nome); abaixo dele, em uma linha só e ocupando a largura toda, Do dia, Sono, Treino e Dieta (os logs):
+O calendário não tem botões em cima: voltar para hoje é um ícone pequeno entre o mês e o ano, que só aparece quando o dia
+mostrado não é hoje (Ctrl+H vale sempre); o evento rápido abre com Ctrl+N, num balão junto do campo, e "14:30 evento" no campo
+também marca. Abaixo do calendário, em uma linha só e ocupando a largura toda, Do dia, Sono, Treino, Dieta e Corpo (os logs):
 
 - **Sono** (como antes): anota a noite e mostra a carga do dia.
 - **Treino** (Ctrl+T): tipo (musculação, corrida, caminhada, esporte, alongamento ou yoga, outro), minutos, intensidade de 1 a 5 e uma
@@ -194,9 +198,16 @@ O "Sugerir" (Ctrl+G) voltou para o canto superior direito do painel de hoje.
 
 O painel "Próximos 14 dias" (fica na coluna do calendário, abaixo dele; a ficha do personagem foi para o canto de baixo da coluna da direita) não mostra rotina: o que o planejamento marcou como rotina e o que se repete todo dia, semana ou mês (como o Anki
 e a revisão da semana). Eles seguem aparecendo no próprio dia. Repetição anual (aniversários, datas fixas) não conta como rotina e continua nos próximos.
+O painel tem a altura do que mostra, até cinco linhas (dali em diante rola); vazio, fica só o título "Nada à vista nos próximos
+14 dias", e o espaço que sobra fica para o bichinho no canto.
 
-O glossário do bullet journal (os símbolos de tarefa, feita, migrada...) fica junto com as instruções de digitação, logo acima do campo de entrada
-do painel de hoje.
+Os sete botões das janelas (Ficha, Skills, Expedição, Hábitos, Pessoas, Loja e Passe), embaixo da barra de XP, são só ícone:
+o nome e o atalho estão na dica. O Passe leva no canto, em lacre, o número de recompensas e missões prontas para resgatar, e o
+andar da expedição está na dica do nível, junto da porta de hoje e do chefe.
+
+O glossário do bullet journal (os símbolos de tarefa, feita, migrada...) fica no balão ⋯ ao lado do campo de entrada, junto com
+as instruções de digitação, e na Ajuda. Avisos curtos (como "Editando: Enter salva, Esc desiste.") aparecem logo acima do campo e
+somem em 5 segundos.
 
 ## Revisão da lógica do jogo
 
@@ -220,7 +231,8 @@ testes `InvariantesDoJogo` travam o que está certo. O que ficou **em aberto** (
   refazer não rola de novo). Rotina e contatos de Pessoas não ganham bônus.
 - **Combo:** cada conclusão a menos de 20 min da anterior soma +10% (teto ×1,5). Só vale para quest do próprio dia.
 - **Começar · 5 min:** cinco minutos na tarefa selecionada; ao fim, a próxima conclusão em 30 min já entra com 2 elos de
-  combo (uma vez). Não rende XP por si só, para não virar quest.
+  combo (uma vez). Não rende XP por si só, para não virar quest. A linha do botão só aparece quando o dia mostrado tem tarefa
+  aberta, e a frase ao lado dele só fala durante o foco (a contagem) e logo depois ("Arrancou!").
 - **Escudo de sequência:** um único dia perdido a cada 7 dias não quebra a sequência.
 - **Teto em Pessoas:** só os 3 primeiros contatos do dia viram quest; os outros ainda somam afeto.
 - Botões em `bin/kheiron`: `CRITICO_CHANCE`, `CRITICOS_POR_DIA`, `COMBO_*`, `ARRANCADA_*`, `ESCUDO_INTERVALO`,
