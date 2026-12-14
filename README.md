@@ -1,3 +1,5 @@
+<img src="web/icone.svg" alt="Selo do Kheiron" width="72" align="right">
+
 # Kheiron
 
 Agenda de tarefas com jogo para Linux (GTK 3). Cada tarefa feita rende XP e sobe uma de 32 skills; o app também acompanha sono,
@@ -6,7 +8,7 @@ treino, dieta e medidas do corpo. Seus dados ficam em arquivos no seu computador
 O nome vem de Quíron (Kheiron, em grego), o centauro que treinava heróis. Comecei porque lista de tarefas pura nunca funcionou
 comigo: o que funciona é ver a coisa andar. Então o jogo só premia o que eu realmente fiz.
 
-![A janela principal do Kheiron: calendário, tarefas do dia, placar com XP e atalhos](docs/tela.png)
+![A janela principal do Kheiron no tema Caderno: calendário, tarefas do dia, placar com XP e atalhos](docs/tela.png)
 
 [O que tem](#o-que-tem) · [Instalar](#instalar) · [Começando](#começando) · [Fora do PC](#fora-do-pc) · [Sobre vício](#sobre-vício) · [Manual](docs/referencia.md)
 
@@ -18,7 +20,8 @@ comigo: o que funciona é ver a coisa andar. Então o jogo só premia o que eu r
   vêm de tarefas feitas.
 - **O corpo:** sono, treino (880 exercícios e modelos salvos), dieta (tabela TACO) e antropometria com gasto calórico real.
 - **As pessoas:** corações que sobem quando você registra contato e caem quando some. Aniversários e ideias de presente.
-- **Seu jeito:** seis temas, cor de destaque, tamanho de texto, tudo em Configurações (Ctrl+,).
+- **Seu jeito:** sete temas (o padrão é o Caderno, de papel claro), cor de destaque, tamanho de texto, tudo em Configurações (Ctrl+,).
+  A ideia visual é um caderno de herói: as skills e as árvores de talentos viram constelações, e a aba Céu da ficha mostra todas de uma vez ([captura](docs/ceu.png)).
 
 ## Instalar
 
