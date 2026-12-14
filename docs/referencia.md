@@ -28,11 +28,19 @@ A janela Pessoas (Ctrl+R) é um dating sim de gente real: namorada, família e a
 que você registra e caem sem contato; os dados ficam em `~/.local/share/kheiron/pessoas.json`, fora do repositório.
 Clicar no nome abre o perfil: nome completo, aniversário, contatos, gostos e desgostos por categoria, observações e ideias de
 presente com link.
-Clicar numa skill abre a árvore de talentos dela (`bin/kheiron-roadmaps.json`, editável), em que cada
-conceito é base de outros. A de matemática segue as setas de github.com/talalalrawajfeh/mathematics-roadmap.
+Clicar numa skill abre a árvore de talentos dela (`bin/kheiron-roadmaps.json`, editável), desenhada como um **mapa de estrelas**:
+cada conceito é uma estrela e as linhas ligam um talento às suas bases. O estado aparece no desenho: **aprendido**, **estudando**,
+**pronto** (aro que pulsa), **aberto**, **fechado**, **opcional** e **escolhido**. As setas do teclado trocam o talento escolhido.
+A barra de XP da skill é uma fileira de estrelas que se acendem. Cada conceito é base de outros. A de matemática segue as setas de github.com/talalalrawajfeh/mathematics-roadmap.
 29 skills seguem o documento "Roadmaps de Conhecimento": uma espinha de 10 níveis (0 à fronteira), com os
 tópicos como ramos, cada um desdobrado nos conceitos específicos (esses não vêm do documento), e o marco
 de domínio e a leitura no painel. Os botões de 0 a 9 pulam entre os níveis. Idiomas tem a árvore geral e a de mandarim.
+Matemática tem 7 marcos na espinha, de Pré-cálculo a Análise matemática.
+
+**Céu** (aba da Ficha): as 32 skills como estrelas em seis constelações, **Ofício**, **Corpo e mente**, **Expressão**, **Exatas**,
+**Natureza** e **Humanas**. O brilho segue o nível: contorno de 1 a 4, meia estrela de 5 a 9, estrela cheia com raios a partir do 10.
+A linha contínua liga skills do mesmo grupo; a tracejada liga skills relacionadas (um talento de uma cita a outra) e acende
+quando as duas têm nível 10 ou mais. Clicar numa estrela abre a árvore da skill. Captura em `docs/ceu.png`.
 **Ciclo de estudo** (botão 🔁, `kheiron --ciclo`): conta os blocos concluídos de cada frente (tarefas que começam com o nome dela) e aponta a mais
 atrasada; quando todas batem a meta, o ciclo seguinte começa no dia seguinte. Frentes e metas: `~/.local/share/kheiron/estudo.json` (`ciclo`).
 
@@ -76,7 +84,12 @@ Desconectar: `kheiron-google --sair`. Token e eventos ficam em `~/.local/state/k
 
 ## Ícones
 
-A agenda não usa emoji: os botões e as marcas (coração, estrela, moeda, cristal, energia…) são imagens em `icones/*.svg`, no sépia do tema,
+**Ícone do app:** um selo de lacre com o "K de arqueiro", em referência a Quíron (o centauro, Sagitário). Fica em
+`icones/app/kheiron.svg`. O `instalar.sh` instala o ícone no tema do usuário e cria o atalho do menu de aplicativos
+(`br.local.kheiron.desktop`), e baixa a fonte **Fraunces** (OFL, Google Fonts) para `~/.local/share/fonts` se ela faltar. Sem
+internet, os títulos do Caderno usam a serifada do sistema. A página web usa o mesmo selo (`web/icone.svg`).
+
+**Ícones das marcas e itens:** o app não usa emoji: os botões e as marcas (coração, estrela, moeda, cristal, energia…) são imagens em `icones/*.svg`, no sépia do tema,
 e cada arma, peça, escudo e suprimento tem o seu (`arma-<tipo>`, `escudo-<modelo>`, `slot-<espaço>`, `item-<suprimento>`).
 Nos textos, `{coracao}` vira a imagem (`rotulo`/`Fila`); botões só de imagem usam `botao_de_icone` e mantêm a dica ao passar o mouse.
 Para mudar ou acrescentar um ícone, edite `icones/gerar.py` e rode `python3 icones/gerar.py`.
@@ -344,9 +357,10 @@ O botão Corpo (Ctrl+M) agora tem três abas: Resultados, Medidas e Perfil.
 O botão de engrenagem (Ctrl+,) agora tem três abas.
 - **Ajustes rápidos:** som ao concluir, companheiro visível, avisos de cobrança (liga e desliga o timer do systemd), meta de água
   (1 a 20 copos) e os horários de deitar, acordar e a meta de horas de sono.
-- **Aparência:** seis temas (Sépia, Grafite, Oceano, Floresta, Ameixa e Alto contraste), cor de destaque (Dourado, Âmbar, Rosa,
+- **Aparência:** sete temas: **Caderno** (o padrão: papel claro, tinta sépia, lacre, pontos de caderno e títulos em Fraunces) e os
+  seis anteriores (Sépia, Grafite, Oceano, Floresta, Ameixa e Alto contraste), cor de destaque (Dourado, Âmbar, Rosa,
   Verde, Azul, Lilás), transparência da janela (55% a 100%), tamanho do texto (90% a 140%), fonte e densidade. Tudo muda na hora,
-  sem reiniciar. Os temas trocam o matiz das cores da família sépia e mantêm o brilho de cada uma, então o contraste se preserva;
+  sem reiniciar. No Caderno o app usa o tema GTK claro só para si (a variante clara do tema do sistema, se houver). Os outros temas trocam o matiz das cores da família sépia e mantêm o brilho de cada uma, então o contraste se preserva;
   raridades, vida e erro não mudam de cor. Os desenhos feitos à mão (radar, mapa, companheiro) continuam sépia.
 - **Ajuda:** as regras do jogo e os atalhos, como antes.
 - **Debug:** aparece só com o *Modo debug* ligado (Ajustes rápidos, grupo Desenvolvimento). Tem um botão para cada janela e balão
@@ -363,7 +377,7 @@ O botão de engrenagem (Ctrl+,) agora tem três abas.
 - **Registro:** caderno de impressões sobre o app e melhorias que você quer fazer nele. Escolha o tipo, escreva e marque como feito
   depois; as abertas ficam em cima. Fica em `~/.local/share/kheiron/registro.json`.
 
-Fica em `~/.local/share/kheiron/config.json`. O tema Sépia com tudo no padrão gera exatamente o CSS original.
+Fica em `~/.local/share/kheiron/config.json`. O tema Sépia com tudo no padrão gera exatamente o CSS original; o Caderno é derivado dele cor a cor.
 
 ## Modo sem travas (desligado por padrão)
 
@@ -400,11 +414,12 @@ app faz está lá, em seis áreas (a barra de cima; no celular, o botão Menu):
 - **Loja:** Gacha, Mercador, Recompensas e Passe/missões. Só moeda do jogo.
 - **Corpo:** Treino (aeróbico e força, modelos), Sono, Dieta (TACO) e Medidas.
 - **Pessoas:** pessoas (corações, contatos, presentes, aniversários) e Hábitos.
-- **Ajustes:** Geral, Aparência (os seis temas), Estudo (ciclo), Programas (só abre os que já existem), Registro, Ajuda e Sistema.
+- **Ajustes:** Geral, Aparência (os sete temas, Caderno por padrão), Estudo (ciclo), Programas (só abre os que já existem), Registro, Ajuda e Sistema.
 
 Fica de fora, de propósito: o **Modo sem travas** e o Debug (só no app), e criar ou editar atalhos de Programas (seria rodar comando
 no PC por link). Cadastro de pessoa nova a partir de um evento e a mochila da Ficha também ficaram só no app.
 
+- **Visual:** a página abre no tema Caderno quando nada foi escolhido; as fontes Fraunces e Inter vêm de `web/fontes/` (OFL), sem depender da internet.
 - **Instalar no celular:** abra o link no navegador e use "Adicionar à tela inicial" (há manifesto e ícone).
 - **Opções:** `--host` (padrão `127.0.0.1`; `tailscale` usa o IP do Tailscale; `0.0.0.0` abre para a rede toda e avisa) e `--porta` (8765).
 - **Acesso:** todo pedido exige o token de `~/.local/share/kheiron/web_token`, pelo cookie `kheiron` (SameSite=Strict, HttpOnly) ou pelo
