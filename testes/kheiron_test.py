@@ -1310,6 +1310,49 @@ class BarraDeEstrelas(unittest.TestCase):
         self.assertTrue(all(len(a.estrelas_acesas(f / 37, 10)) == 10 for f in range(38)))
 
 
+class CeuDaFicha(unittest.TestCase):
+    def test_toda_skill_tem_lugar_no_seu_grupo(self):
+        todas = {s for desenho in a.CEU_DAS_SKILLS.values() for s in desenho}
+        self.assertEqual(todas, set(a.SUBEIXOS))
+        self.assertEqual(set(a.CEU_DAS_SKILLS), {*a.EIXOS, *a.ESTUDOS})
+        for grupo, desenho in a.CEU_DAS_SKILLS.items():
+            for s in desenho:
+                self.assertEqual(a.grupo_da_skill(s), None if s == "estudos" else grupo, s)
+        for grupo, figura in a.FIGURAS_DO_CEU.items():  # a figura só liga estrelas do mesmo grupo
+            self.assertTrue(all(x in a.CEU_DAS_SKILLS[grupo] and y in a.CEU_DAS_SKILLS[grupo] for x, y in figura), grupo)
+
+    def test_posicoes_cabem_na_tela_e_nao_se_sobrepoem(self):
+        for largura, altura, colunas in ((1000, 560, 3), (412, 850, 2), (600, 600, 2)):
+            pontos, caixas = a.posicoes_do_ceu(largura, altura)
+            self.assertEqual(set(pontos), set(a.SUBEIXOS))
+            self.assertEqual(len({x for x, _, _, _ in caixas.values()}), colunas)
+            for grupo, desenho in a.CEU_DAS_SKILLS.items():
+                cx, cy, w, h = caixas[grupo]
+                for s in desenho:
+                    x, y = pontos[s]
+                    self.assertTrue(cx < x < cx + w and cy < y < cy + h, (largura, s))
+            lista = list(pontos.values())
+            for i, (x, y) in enumerate(lista):
+                self.assertTrue(all(math.hypot(x - x2, y - y2) > 30 for x2, y2 in lista[i + 1:]), (largura, altura))
+
+    def test_brilho_raio_e_ligacao_pelo_nivel(self):
+        self.assertEqual([a.brilho_por_nivel(n) for n in (1, 4, 5, 9, 10, 99)],
+                         ["contorno", "contorno", "meia", "meia", "cheia", "cheia"])
+        self.assertLess(a.raio_no_ceu(1), a.raio_no_ceu(10))
+        self.assertEqual(a.raio_no_ceu(22), a.raio_no_ceu(99))
+        self.assertTrue(a.ligacao_acesa(10, 14))
+        self.assertFalse(a.ligacao_acesa(9, 40))
+
+    def test_pontes_so_entre_grupos(self):
+        relacoes = [("matematica", "programacao", "Python"), ("programacao", "matematica", "Cálculo"),
+                    ("matematica", "fisica", "Física"), ("historia", "estudos", ""), ("idiomas", "linguistica", "")]
+        self.assertEqual(a.pontes_do_ceu(relacoes),
+                         [("estudos", "historia"), ("idiomas", "linguistica"), ("matematica", "programacao")])
+        pontes = a.pontes_do_ceu(a.relacoes_do_arquivo(a.carregar_roadmaps()))
+        self.assertIn(("escrita", "literatura"), pontes)
+        self.assertNotIn(("programacao", "redes"), pontes)  # mesmo grupo: já está na figura
+
+
 class SugerirComArvore(unittest.TestCase):
     ARVORE = {"redes": {"talentos": {"Modelo OSI": [], "TCP/IP": ["Modelo OSI"], "BGP": ["TCP/IP"], "Wireshark (opcional)": []}}}
 

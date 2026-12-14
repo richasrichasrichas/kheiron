@@ -3259,6 +3259,95 @@ def skills_relacionadas(roadmaps):
     return pares
 
 
+_RELACOES = {}
+
+
+def relacoes_do_arquivo(roadmaps):
+    """skills_relacionadas do arquivo de roadmaps, lembrada enquanto o arquivo não muda (leva ~0,1 s)."""
+    try:
+        chave = os.path.getmtime(ROADMAPS), len(roadmaps)
+    except OSError:
+        chave = None, len(roadmaps)
+    if chave not in _RELACOES:
+        _RELACOES.clear()
+        _RELACOES[chave] = skills_relacionadas(roadmaps)
+    return _RELACOES[chave]
+
+
+# O céu da Ficha: cada grupo de EIXOS e ESTUDOS é uma constelação; "estudos" fica solta, no canto da Natureza.
+# Coordenadas do desenho de cada grupo (a caixa é esticada para caber na tela) e as linhas que formam a figura.
+CEU_DAS_SKILLS = {
+    "Ofício": {"programacao": (70, 72), "redes": (172, 52), "eletronica": (216, 132), "financas": (140, 150),
+               "organizacao": (46, 188), "vendas": (108, 236), "marcenaria": (196, 222)},
+    "Exatas": {"matematica": (80, 120), "fisica": (126, 196), "estatistica": (40, 206)},
+    "Natureza": {"quimica": (44, 62), "biologia": (116, 128), "estudos": (60, 210)},
+    "Corpo e mente": {"esportes": (70, 56), "saude": (178, 50), "meditacao": (204, 132), "culinaria": (46, 144),
+                      "jardinagem": (130, 184), "animais": (214, 214), "pesca": (44, 228)},
+    "Expressão": {"idiomas": (66, 72), "escrita": (168, 56), "musica": (38, 152), "danca": (120, 140),
+                  "criativas": (206, 128), "costura": (96, 224), "jogos": (206, 214)},
+    "Humanas": {"historia": (50, 72), "filosofia": (124, 94), "linguistica": (40, 162), "literatura": (120, 188),
+                "geografia": (66, 232)},
+}
+FIGURAS_DO_CEU = {
+    "Ofício": (("programacao", "redes"), ("redes", "eletronica"), ("eletronica", "marcenaria"), ("marcenaria", "vendas"),
+               ("vendas", "organizacao"), ("organizacao", "programacao"), ("programacao", "financas"),
+               ("financas", "marcenaria")),
+    "Exatas": (("matematica", "fisica"), ("fisica", "estatistica"), ("estatistica", "matematica")),
+    "Natureza": (("quimica", "biologia"),),
+    "Corpo e mente": (("esportes", "saude"), ("saude", "meditacao"), ("meditacao", "animais"), ("animais", "jardinagem"),
+                      ("jardinagem", "culinaria"), ("culinaria", "esportes"), ("culinaria", "pesca")),
+    "Expressão": (("idiomas", "escrita"), ("escrita", "criativas"), ("criativas", "jogos"), ("jogos", "costura"),
+                  ("costura", "danca"), ("danca", "musica"), ("musica", "idiomas"), ("danca", "criativas")),
+    "Humanas": (("historia", "filosofia"), ("filosofia", "literatura"), ("literatura", "linguistica"),
+                ("linguistica", "historia"), ("linguistica", "geografia")),
+}
+
+
+def grupo_da_skill(skill):
+    """O grupo (de EIXOS ou ESTUDOS) da skill; None para a que fica solta."""
+    return next((g for grupos in (EIXOS, ESTUDOS) for g, partes in grupos.items() if skill in partes), None)
+
+
+def posicoes_do_ceu(largura, altura):
+    """({skill: (x, y)}, {grupo: (x, y, largura, altura)}): os grupos em 3 colunas na tela larga, 2 na estreita."""
+    colunas = 3 if largura >= altura * 1.1 else 2
+    linhas = math.ceil(len(CEU_DAS_SKILLS) / colunas)
+    lw, lh = largura / colunas, altura / linhas
+    pontos, caixas = {}, {}
+    for i, (grupo, desenho) in enumerate(CEU_DAS_SKILLS.items()):
+        cx, cy = (i % colunas) * lw, (i // colunas) * lh
+        caixas[grupo] = (cx, cy, lw, lh)
+        xs, ys = [x for x, _ in desenho.values()], [y for _, y in desenho.values()]
+        mx, topo, baixo = min(56, lw / 4), 46, 38  # folga para os nomes ao lado, o título em cima e o nome embaixo
+        for skill, (x, y) in desenho.items():
+            fx = (x - min(xs)) / ((max(xs) - min(xs)) or 1)
+            fy = (y - min(ys)) / ((max(ys) - min(ys)) or 1)
+            pontos[skill] = (cx + mx + fx * (lw - 2 * mx), cy + topo + fy * max(0, lh - topo - baixo))
+    return pontos, caixas
+
+
+def brilho_por_nivel(nivel):
+    """Como a estrela da skill brilha no céu: contorno até o 4, meia do 5 ao 9, cheia (com raios) do 10 em diante."""
+    return "contorno" if nivel <= 4 else "meia" if nivel <= 9 else "cheia"
+
+
+def raio_no_ceu(nivel):
+    return round(6 + min(nivel, 22) / 22 * 7, 1)
+
+
+def ligacao_acesa(nivel_a, nivel_b):
+    return nivel_a >= 10 and nivel_b >= 10
+
+
+def pontes_do_ceu(relacoes):
+    """Os pares de skills de grupos diferentes ligados por alguma relação, sem repetir, em ordem."""
+    pares = set()
+    for x, y, _ in relacoes:
+        if x != y and grupo_da_skill(x) != grupo_da_skill(y):
+            pares.add(tuple(sorted((x, y))))
+    return sorted(pares)
+
+
 def porta_do_dia(dia):
     return random.Random(f"porta:{dia.isoformat()}").choice(list(SALAS))
 
@@ -4512,6 +4601,141 @@ class Constelacao(Gtk.DrawingArea):
         situacao = {"aprendido": "aprendido", "pronto": "pronto: falta pagar o ponto",
                     "estudando": "estudando: falta praticar", "aberto": "aberto", "fechado": "fechado: falta a base"}
         tip.set_text(f"{nome}\n{situacao[self.janela.situacoes[nome]]}")
+        return True
+
+
+class CeuDasSkills(Gtk.DrawingArea):
+    """As skills como mapa do céu: uma constelação por grupo, brilho pelo nível, ligações entre skills relacionadas.
+    Clicar numa estrela (ou Enter nela) abre a árvore de talentos da skill."""
+
+    def __init__(self, ficha, niveis, relacoes):
+        super().__init__(can_focus=True, has_tooltip=True, hexpand=True, vexpand=True)
+        self.ficha, self.niveis, self.pontes = ficha, niveis, pontes_do_ceu(relacoes)
+        self.pontos, self.escolhida, self.apertou = {}, None, None
+        self.set_size_request(560, 420)
+        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.KEY_PRESS_MASK)
+        self.connect("draw", self.desenhar)
+        self.connect("button-press-event", lambda _, ev: setattr(self, "apertou", (ev.x, ev.y)) or False)
+        self.connect("button-release-event", self.soltar)
+        self.connect("key-press-event", self.teclar)
+        self.connect("query-tooltip", self.dica)
+        acesas = sum(n >= 10 for n in niveis.values())
+        self.get_accessible().set_name("Céu das skills")
+        self.get_accessible().set_description(f"{len(niveis)} skills em {len(CEU_DAS_SKILLS)} constelações; {acesas} brilham "
+                                              "(nível 10 ou mais). Setas escolhem, Enter abre a árvore.")
+
+    def desenhar(self, _, cr):
+        cores = cores_do_widget(self)
+        largura, altura = self.get_allocated_width(), self.get_allocated_height()
+        self.pontos, caixas = posicoes_do_ceu(largura, altura)
+        nivel = lambda s: self.niveis.get(s, 1)  # noqa: E731
+        cr.set_line_cap(cairo.LineCap.ROUND)
+        cr.set_source_rgba(*cores["tinta"][:3], 0.08)  # as divisas entre as constelações, quase apagadas
+        cr.set_line_width(1)
+        for x, y, w, h in caixas.values():
+            if x > 0:
+                cr.move_to(round(x) + 0.5, y + 8)
+                cr.line_to(round(x) + 0.5, y + h - 8)
+            if y > 0:
+                cr.move_to(x + 8, round(y) + 0.5)
+                cr.line_to(x + w - 8, round(y) + 0.5)
+        cr.stroke()
+
+        for a_, b_ in self.pontes:  # relações entre grupos: curva tracejada, acesa em destaque com as duas no 10+
+            (x1, y1), (x2, y2) = self.pontos[a_], self.pontos[b_]
+            d = math.hypot(x2 - x1, y2 - y1) or 1
+            k = 0.18 * d * (1 if (len(a_) + len(b_)) % 2 else -1)
+            qx, qy = (x1 + x2) / 2 - (y2 - y1) / d * k, (y1 + y2) / 2 + (x2 - x1) / d * k
+            cr.move_to(x1, y1)
+            cr.curve_to(x1 + 2 / 3 * (qx - x1), y1 + 2 / 3 * (qy - y1), x2 + 2 / 3 * (qx - x2), y2 + 2 / 3 * (qy - y2), x2, y2)
+            if ligacao_acesa(nivel(a_), nivel(b_)):
+                cr.set_source_rgba(*cores["destaque"])
+                cr.set_line_width(1.5)
+                cr.set_dash([])
+            else:
+                cr.set_source_rgba(*cores["tinta"][:3], 0.4)
+                cr.set_line_width(0.9)
+                cr.set_dash([3, 4])
+            cr.stroke()
+        cr.set_dash([])
+
+        for grupo, figura in FIGURAS_DO_CEU.items():
+            for a_, b_ in figura:
+                acesa = ligacao_acesa(nivel(a_), nivel(b_))
+                cr.set_source_rgba(*(cores["destaque"] if acesa else (*cores["tinta"][:3], 0.6)))
+                cr.set_line_width(1.8 if acesa else 1.0)
+                if linha_entre(cr, self.pontos[a_], self.pontos[b_], raio_no_ceu(nivel(a_)) + 3, raio_no_ceu(nivel(b_)) + 3):
+                    cr.stroke()
+
+        for grupo, (x, y, w, h) in caixas.items():
+            titulo = self.create_pango_layout("")
+            titulo.set_markup(f"<span size='small' weight='600' letter_spacing='1600'><i>{grupo.upper()}</i></span>", -1)
+            cr.set_source_rgba(*cores["apagado"])
+            cr.move_to(x + 12, y + 10)
+            PangoCairo.show_layout(cr, titulo)
+
+        for skill, (x, y) in self.pontos.items():
+            n, r = nivel(skill), raio_no_ceu(nivel(skill))
+            forma = brilho_por_nivel(n)
+            if forma == "cheia":
+                cr.set_source_rgba(*cores["destaque"])
+                cr.set_line_width(1.2)
+                for ux, uy in ((1, 0), (-1, 0), (0, 1), (0, -1)):  # os raios de quem chegou ao 10
+                    cr.move_to(x + ux * (r + 3), y + uy * (r + 3))
+                    cr.line_to(x + ux * (r + 8), y + uy * (r + 8))
+                cr.stroke()
+                desenhar_estrela(cr, x, y, r, "cheia", cores["destaque"])
+            else:
+                desenhar_estrela(cr, x, y, r, forma, cores["tinta"], cores["destaque"])
+            if skill == self.escolhida and self.has_focus():
+                mira(cr, x, y, r + 11, r + 17, cores["tinta"])
+            nome = self.create_pango_layout("")
+            cor_do_nivel = "destaque" if n >= 10 else "apagado"
+            hexa = "#%02x%02x%02x" % tuple(round(v * 255) for v in cores[cor_do_nivel][:3])
+            peso = "bold" if skill == self.escolhida else "normal"
+            nome.set_markup(f"<span size='small' weight='{peso}'>{GLib.markup_escape_text(SUBEIXOS[skill])} "
+                            f"<span weight='bold' foreground='{hexa}'>{n}</span></span>", -1)
+            lw, lh = nome.get_pixel_size()
+            cr.set_source_rgba(*cores["tinta"])
+            cr.move_to(x - lw / 2, y + r + 6)
+            PangoCairo.show_layout(cr, nome)
+        return False
+
+    def abrir(self, skill):
+        JanelaDaSkill(self.ficha, skill).show_all()
+
+    def soltar(self, _, ev):
+        if self.apertou and math.hypot(ev.x - self.apertou[0], ev.y - self.apertou[1]) < 5:
+            skill = talento_em(self.pontos, ev.x, ev.y, 24)
+            if skill:
+                self.escolhida = skill
+                self.grab_focus()
+                self.queue_draw()
+                self.abrir(skill)
+        self.apertou = None
+        return False
+
+    def teclar(self, _, ev):
+        direcoes = {Gdk.KEY_Left: (-1, 0), Gdk.KEY_Right: (1, 0), Gdk.KEY_Up: (0, -1), Gdk.KEY_Down: (0, 1)}
+        if ev.keyval in direcoes:
+            self.escolhida = vizinho_na_direcao(self.pontos, self.escolhida, *direcoes[ev.keyval])
+            if self.escolhida:
+                self.get_accessible().set_name(f"Céu das skills: {SUBEIXOS[self.escolhida]}, nível "
+                                               f"{self.niveis.get(self.escolhida, 1)}")
+            self.queue_draw()
+            return True
+        if ev.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_space) and self.escolhida:
+            self.abrir(self.escolhida)
+            return True
+        return False
+
+    def dica(self, _, x, y, _teclado, tip):
+        skill = talento_em(self.pontos, x, y, 24)
+        if not skill:
+            return False
+        ligadas = sorted(SUBEIXOS[b if a_ == skill else a_] for a_, b in self.pontes if skill in (a_, b))
+        tip.set_text(f"{SUBEIXOS[skill]} · nível {self.niveis.get(skill, 1)}"
+                     + (f"\nLigada a: {', '.join(ligadas)}" if ligadas else "") + "\nClique para abrir a árvore de talentos")
         return True
 
 
@@ -8654,6 +8878,20 @@ class Ficha(ComBotaoFechar, Gtk.Window):
         pagina.pack_start(colunas, True, True, 0)
         return pagina
 
+    def pagina_do_ceu(self, j):
+        """Todas as skills como mapa do céu; a lista com XP e ferrugem continua nas abas Skills e Estudos."""
+        pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        niveis = {parte: j["skills"][parte][1] for parte in SUBEIXOS}
+        ceu = CeuDasSkills(self, niveis, relacoes_do_arquivo(self.roadmaps))
+        quadro = Gtk.Box()
+        quadro.get_style_context().add_class("placa")
+        quadro.pack_start(ceu, True, True, 0)
+        pagina.pack_start(quadro, True, True, 0)
+        pagina.pack_start(rotulo("Estrela em contorno: nível 1–4 · meia: 5–9 · cheia com raios: 10+. Linha: mesmo grupo; "
+                                 "tracejado: um talento de uma cita a outra; a ligação acende quando as duas têm nível 10+. "
+                                 "Clique numa estrela para abrir a árvore.", "apagado", wrap=True), False, False, 0)
+        return pagina
+
     def personagem(self, j):
         pagina = Gtk.Box(spacing=12)
         grafico = self.coluna(f"{com_titulo(j)} · nível {j['nivel']}")
@@ -9769,6 +10007,7 @@ class Ficha(ComBotaoFechar, Gtk.Window):
         self.secoes.add_titled(self.personagem(j), "ficha", "Ficha")
         self.secoes.add_titled(self.pagina_de_skills(j, EIXOS), "skills", "Skills")
         self.secoes.add_titled(self.pagina_de_skills(j, ESTUDOS, ("estudos",)), "estudos", "Estudos")
+        self.secoes.add_titled(self.pagina_do_ceu(j), "ceu", "Céu")
         self.secoes.add_titled(self.pagina_equipamento(j), "equipamento", "Equipamento")
         self.secoes.add_titled(self.pagina_enciclopedia(j), "conquistas", "Conquistas")
         personagem = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
