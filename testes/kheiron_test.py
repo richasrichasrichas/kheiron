@@ -2804,6 +2804,11 @@ class ConfiguracaoETemas(unittest.TestCase):
             paleta = a.TEMAS[chave]["paleta"]
             self.assertEqual("#%02x%02x%02x" % a._na_paleta((245, 236, 217), paleta), tinta)
 
+    def test_temas_novos_vem_primeiro_e_os_antigos_sao_legado(self):
+        self.assertEqual(list(a.TEMAS)[:3], ["caderno", "constelacao", "vaso"])
+        for chave, t in a.TEMAS.items():
+            self.assertEqual(t["nome"].endswith(" (Legado)"), chave not in ("caderno", "constelacao", "vaso"), chave)
+
     def test_o_selo_na_tela_troca_com_o_tema(self):
         antes = a._TEMA_ATUAL
         self.addCleanup(setattr, a, "_TEMA_ATUAL", antes)

@@ -1070,14 +1070,6 @@ CONFIG_PADRAO = {"tema": "caderno", "acento": "tema", "transparencia": 90, "text
 # "claro": True = tema de papel (o Caderno), que não sai de rotação de matiz: cada cor do CSS sépia tem o seu par no papel (_no_caderno)
 TEMAS = {
     "caderno": {"nome": "Caderno", "matiz": None, "sat": 1.0, "destaque": None, "alfa_minimo": 1.0, "claro": True},
-    "sepia": {"nome": "Sépia", "matiz": None, "sat": 1.0, "destaque": None},
-    "grafite": {"nome": "Grafite", "matiz": 35, "sat": 0.06, "destaque": None},
-    "oceano": {"nome": "Oceano", "matiz": 205, "sat": 0.75, "destaque": 190},
-    "floresta": {"nome": "Floresta", "matiz": 140, "sat": 0.55, "destaque": 80},
-    "ameixa": {"nome": "Ameixa", "matiz": 285, "sat": 0.55, "destaque": 325},
-    "contraste": {"nome": "Alto contraste", "matiz": 35, "sat": 0.0, "destaque": 50, "alfa_minimo": 0.97,
-                  "trocas": {"#f0e4cc": "#ffffff", "#f5ecd9": "#ffffff", "#a8987a": "#d4d4d4", "#9a8c74": "#c4c4c4",
-                             "#9c8c72": "#c4c4c4", "#8a7c66": "#b0b0b0", "#86785f": "#b0b0b0", "#968870": "#b8b8b8"}},
     # "paleta": tema escuro com cores próprias; cada cor do CSS sépia tem o seu par nela (_na_paleta)
     "constelacao": {"nome": "Constelação", "matiz": None, "sat": 1.0, "destaque": None, "fonte_de_titulo": "Space Grotesk",
                     "paleta": {"fundo": (10, 18, 38), "superficie": (19, 29, 56), "apagado": (141, 155, 187), "tinta": (232, 238, 252),
@@ -1085,6 +1077,14 @@ TEMAS = {
     "vaso": {"nome": "Vaso grego", "matiz": None, "sat": 1.0, "destaque": None, "fonte_de_titulo": "Cinzel",
              "paleta": {"fundo": (23, 17, 13), "superficie": (36, 26, 20), "apagado": (168, 149, 124), "tinta": (236, 220, 192),
                         "destaque": (217, 119, 74), "vida": (229, 86, 106), "sucesso": (143, 174, 90)}},
+    "sepia": {"nome": "Sépia (Legado)", "matiz": None, "sat": 1.0, "destaque": None},
+    "grafite": {"nome": "Grafite (Legado)", "matiz": 35, "sat": 0.06, "destaque": None},
+    "oceano": {"nome": "Oceano (Legado)", "matiz": 205, "sat": 0.75, "destaque": 190},
+    "floresta": {"nome": "Floresta (Legado)", "matiz": 140, "sat": 0.55, "destaque": 80},
+    "ameixa": {"nome": "Ameixa (Legado)", "matiz": 285, "sat": 0.55, "destaque": 325},
+    "contraste": {"nome": "Alto contraste (Legado)", "matiz": 35, "sat": 0.0, "destaque": 50, "alfa_minimo": 0.97,
+                  "trocas": {"#f0e4cc": "#ffffff", "#f5ecd9": "#ffffff", "#a8987a": "#d4d4d4", "#9a8c74": "#c4c4c4",
+                             "#9c8c72": "#c4c4c4", "#8a7c66": "#b0b0b0", "#86785f": "#b0b0b0", "#968870": "#b8b8b8"}},
 }
 ACENTOS = {"tema": ("Do tema", None), "dourado": ("Dourado", 41), "ambar": ("Âmbar", 24), "rosa": ("Rosa", 340),
            "verde": ("Verde", 120), "azul": ("Azul", 215), "lilas": ("Lilás", 270)}

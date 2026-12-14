@@ -390,7 +390,7 @@ O botão de engrenagem (Ctrl+,) agora tem três abas.
   O logo aparece junto do nível (ou do nome, na web) e nos estados vazios.
 - **Aparência:** nove temas: **Constelação** (noite azul, luz estelar, Space Grotesk), **Vaso grego** (preto de cerâmica,
   terracota, Cinzel), **Caderno** (o padrão: papel claro, tinta sépia, lacre, pontos de caderno e títulos em Fraunces) e os
-  seis anteriores (Sépia, Grafite, Oceano, Floresta, Ameixa e Alto contraste), cor de destaque (Dourado, Âmbar, Rosa,
+  seis anteriores, marcados como (Legado) no fim da lista (Sépia, Grafite, Oceano, Floresta, Ameixa e Alto contraste), cor de destaque (Dourado, Âmbar, Rosa,
   Verde, Azul, Lilás), transparência da janela (55% a 100%), tamanho do texto (90% a 140%), fonte e densidade. Tudo muda na hora,
   sem reiniciar. No Caderno o app usa o tema GTK claro só para si (a variante clara do tema do sistema, se houver). Os outros temas trocam o matiz das cores da família sépia e mantêm o brilho de cada uma, então o contraste se preserva;
   raridades, vida e erro não mudam de cor. Os desenhos feitos à mão (radar, mapa, companheiro) continuam sépia.
