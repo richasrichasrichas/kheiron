@@ -353,7 +353,9 @@ O botão de engrenagem (Ctrl+,) agora tem três abas.
   do app, e para testar notificação, sons, o efeito de ganho e o recado. Planejamento e Balanço abrem em prévia: não gravam nada.
 - **Programas:** atalhos para abrir o Anki e outros aplicativos (ou endereços http/https/file) direto do Kheiron. Cada atalho é um
   nome e um comando (`anki`, `firefox https://exemplo.com`); o app lista os programas conhecidos que estão instalados para você
-  adicionar com um clique. Eles aparecem no botão Programas do topo do dia e abrem em processo separado. Ficam em `programas.json`.
+  adicionar com um clique. O botão Programas do topo do dia abre uma janela com os ícones deles (o do `.desktop` do
+  programa, ou do tema de ícones); clicar abre em processo separado. Uma tarefa que cita o nome de um atalho ("revisar Anki")
+  ganha um botão com o ícone dele na lista do dia. Ficam em `programas.json`.
   Na aba Estudo, cada frente pode ser ligada a um atalho, e o balão do ciclo ganha o botão "Abrir …".
 - **Estudo:** as frentes do ciclo de estudo. Cada uma tem nome, blocos por ciclo, pausa (some da conta sem ser apagada) e ordem;
   dá para adicionar, apagar e recomeçar a contagem hoje (mantendo ou somando o número do ciclo). A contagem ignora caixa e acento
