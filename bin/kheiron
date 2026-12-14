@@ -94,6 +94,7 @@ import traceback
 import types
 import unicodedata
 import uuid
+import weakref
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from http import cookies as http_cookies
@@ -1268,9 +1269,11 @@ def _css_do_sinal(chave):
     if chave == "constelacao":
         pontos = ((20, 30, "232,238,252,0.55"), (150, 110, "232,238,252,0.35"), (90, 190, "255,233,168,0.45"))
         imagens = ", ".join(f"radial-gradient(circle at {x}px {y}px, rgba({c}) 1px, rgba({c[:-4]}0) 1.6px)" for x, y, c in pontos)
-        return css + f"window {{ background-image: {imagens}; background-size: 230px 230px; }}\n"
+        return css + (f"window {{ background-image: {imagens}; background-size: 230px 230px; }}\n"
+                      "row { padding-top: 0; padding-bottom: 0; }\n")
     grega = Path(RAIZ, "web", "grega.svg").as_uri()
-    return css + f"window {{ background-image: url(\"{grega}\"); background-repeat: repeat-x; }}\n"
+    return css + (f".divisor {{ min-height: 14px; background-image: url(\"{grega}\"); background-repeat: repeat-x; }}\n"
+                  f".guia {{ border-top: none; padding-top: 20px; background-image: url(\"{grega}\"); background-repeat: repeat-x; }}\n")
 
 
 def _css_no_caderno(texto, alfa, matiz_do_acento):
@@ -1593,6 +1596,11 @@ def aplicar_aparencia(config=None):
     if _PALETA_DO_GRAFICO is None:  # a paleta sépia original dos gráficos, para recalcular a partir dela
         _PALETA_DO_GRAFICO = (Grafico.TEXTO, Grafico.BARRA, Grafico.DESTAQUE)
     Grafico.TEXTO, Grafico.BARRA, Grafico.DESTAQUE = (cor_do_tema(c["tema"], c["acento"], cor) for cor in _PALETA_DO_GRAFICO)
+    for sinal in list(_SINAIS):
+        sinal.atualizar()
+    for janela in Gtk.Window.list_toplevels():  # os marcadores são desenhados ao montar a lista
+        if isinstance(janela, Janela) and getattr(janela, "lista", None):
+            janela.atualizar()
     return c
 
 
@@ -7488,7 +7496,7 @@ def pixbuf_do_icone(nome, tamanho):
     """icones/<nome>.svg no tamanho pedido (guardado); None se o arquivo não existe."""
     chave = (nome, tamanho)
     if chave not in _PIXBUFS:
-        caminho = caminho_do_icone(nome, bool(_CORES_DOS_ICONES))
+        caminho = caminho_do_icone(nome, tema_claro())  # os carimbos de tinta escura são só do papel
         cores = cores_do_icone(nome, _CORES_DOS_ICONES) if os.path.dirname(caminho) == PASTA_DE_ICONES else {}
         try:
             if cores:
@@ -7658,9 +7666,113 @@ def marcas_da_regua(largura, divisoes=10):
     return [(largura * k / divisoes, k * 2 == divisoes) for k in range(1, divisoes)]
 
 
+def tema_de_sinal():
+    """A chave do tema atual quando ele tem assinatura própria (Constelação, Vaso grego), ou None."""
+    return _TEMA_ATUAL[0] if "paleta" in TEMAS[_TEMA_ATUAL[0]] else None
+
+
+def cor_do_sinal(nome):
+    return tuple(v / 255 for v in TEMAS[_TEMA_ATUAL[0]]["paleta"][nome])
+
+
+_SINAIS = weakref.WeakSet()  # os logos na tela, para trocarem junto com o tema
+
+
+class SinalDoTema(Gtk.Image):
+    """O logo do tema (o arco em estrelas, o arqueiro do vaso); some nos temas sem assinatura."""
+
+    def __init__(self, tamanho):
+        super().__init__(no_show_all=True, valign=Gtk.Align.CENTER, halign=Gtk.Align.START)
+        self.tamanho = tamanho
+        _SINAIS.add(self)
+        self.atualizar()
+
+    def atualizar(self):
+        chave = tema_de_sinal()
+        if chave:
+            arquivo = os.path.join(RAIZ, "web", f"sinal-{chave}.svg")
+            self.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(arquivo, self.tamanho, self.tamanho))
+        self.set_visible(bool(chave))
+
+
+def desenhar_estrela_ligada(area, cr, feita):
+    """Marcador da Constelação: estrela de 4 pontas e a linha que liga as tarefas do dia (amarela no trecho cumprido)."""
+    largura, altura = area.get_allocated_width(), area.get_allocated_height()
+    x, y = largura / 2, altura / 2
+    linha_, cor = (91 / 255, 123 / 255, 214 / 255), cor_do_sinal("destaque")
+    cr.set_source_rgb(*(cor if feita else linha_))
+    cr.set_line_width(1)
+    for tem, fim in ((not area.primeira, 0), (not area.ultima, altura)):
+        if tem:
+            cr.move_to(x, y + (-9 if fim == 0 else 9))
+            cr.line_to(x, fim)
+            cr.stroke()
+    raio, meio = 8, 2.2
+    for k_, (dx, dy) in enumerate(((0, -raio), (meio, -meio), (raio, 0), (meio, meio), (0, raio), (-meio, meio),
+                                   (-raio, 0), (-meio, -meio))):
+        (cr.line_to if k_ else cr.move_to)(x + dx, y + dy)
+    cr.close_path()
+    cr.fill() if feita else cr.stroke()
+    return False
+
+
+def desenhar_xp_do_tema(barra, cr, chave):
+    """A barra de XP de cada assinatura: a trilha de estrelas ou o meandro."""
+    largura, y = barra.get_allocated_width(), barra.get_allocated_height() / 2
+    cheio = largura * max(0.0, min(1.0, barra.get_fraction()))
+    cor = cor_do_sinal("destaque")
+    cr.save()
+    if chave == "constelacao":
+        cr.set_source_rgb(91 / 255, 123 / 255, 214 / 255)
+        cr.set_line_width(1.2)
+        cr.set_dash([3, 4])
+        cr.move_to(5, y)
+        cr.line_to(largura - 5, y)
+        cr.stroke()
+        cr.set_dash([])
+        cr.set_source_rgb(*cor)
+        cr.set_line_width(1.6)
+        cr.move_to(5, y)
+        cr.line_to(max(5, cheio), y)
+        cr.stroke()
+        for n in range(8):
+            x = 5 + (largura - 10) * n / 7
+            cr.arc(x, y, 3.8, 0, 2 * math.pi)
+            if x <= cheio:
+                cr.set_source_rgb(*cor)
+                cr.fill()
+            else:
+                cr.set_source_rgb(*cor_do_sinal("superficie"))
+                cr.fill_preserve()
+                cr.set_source_rgb(91 / 255, 123 / 255, 214 / 255)
+                cr.stroke()
+    else:
+        def meandro():
+            topo = y - 7
+            for x in range(0, largura, 20):
+                cr.move_to(x, topo + 13)
+                cr.line_to(x + 20, topo + 13)
+                cr.move_to(x + 4, topo + 13)
+                for px, py in ((4, 1), (17, 1), (17, 9), (9, 9), (9, 5), (13, 5)):
+                    cr.line_to(x + px, topo + py)
+        cr.set_line_width(1.8)
+        cr.set_source_rgb(74 / 255, 52 / 255, 38 / 255)
+        meandro()
+        cr.stroke()
+        cr.rectangle(0, 0, cheio, barra.get_allocated_height())
+        cr.clip()
+        cr.set_source_rgb(*cor)
+        meandro()
+        cr.stroke()
+    cr.restore()
+    return True
+
+
 def desenhar_barra_a_tinta(barra, cr, tipo):
     """No Caderno a barra é desenho de caneta: vida em hachura vermelha com divisões leves; XP em tinta sépia com marcas de
     régua a cada 10%. Contorno a tinta, levemente irregular. Nos temas escuros devolve False e o GTK desenha como sempre."""
+    if tipo == "xp" and tema_de_sinal():
+        return desenhar_xp_do_tema(barra, cr, tema_de_sinal())
     if not tema_claro():
         return False
     largura, alto = barra.get_allocated_width(), barra.get_allocated_height()
@@ -7789,13 +7901,20 @@ def com_nome_embaixo(botao, nome):
 
 def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, projetos=None):
     """`programas` e `ao_abrir`: a tarefa que cita um atalho pelo nome ganha um botão com o ícone dele, que o abre."""
-    situacao = estado(evento, dia)
+    situacao, estrela = estado(evento, dia), None
     caixa = Gtk.Box(spacing=8)
     sinal = ESTADO.get(situacao) or ORIGEM.get(evento.get("origem")) or MARCA[tipo_de(evento)]
     if ao_clicar and not evento.get("externo"):
         marca = botao_de_texto(sinal, can_focus=False, tooltip_text="Concluir")
         marca.get_style_context().add_class("marca")
         marca.connect("clicked", lambda *_: ao_clicar(evento))
+        if tema_de_sinal() == "constelacao" and situacao in ("", "feito"):
+            estrela = Gtk.DrawingArea()
+            estrela.set_size_request(18, 34)
+            estrela.primeira = estrela.ultima = True
+            estrela.connect("draw", desenhar_estrela_ligada, situacao == "feito")
+            marca.remove(marca.get_child())
+            marca.add(estrela)
     else:
         marca = rotulo(sinal, "hora")
         if ao_clicar:  # alinha com os botões
@@ -7849,6 +7968,7 @@ def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, 
     r = Gtk.ListBoxRow()
     r.add(caixa)
     r.evento, r.dia = evento, dia
+    r.estrela = estrela
     return r
 
 
@@ -7970,6 +8090,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             janelas.pack_start(botao, True, True, 0)
         linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição está na dica do nível
+        linha_nivel.pack_start(SinalDoTema(34), False, False, 0)
         linha_nivel.pack_start(self.nivel, True, True, 0)
         linha_ganhos = Gtk.Box(spacing=8)
         linha_ganhos.pack_start(self.vida, False, False, 0)  # a vida onde ficavam as moedas
@@ -8036,6 +8157,9 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         cabeca.pack_end(programas, False, False, 0)
         self.janela_programas = None
         do_dia_placa.pack_start(cabeca, False, False, 0)
+        divisor = Gtk.Box()  # só o Vaso grego desenha a grega aqui
+        divisor.get_style_context().add_class("divisor")
+        do_dia_placa.pack_start(divisor, False, False, 0)
         self.lista = Gtk.ListBox(activate_on_single_click=False)
         self.lista.connect("row-activated", lambda _, r: self.mudar(r.evento, "feito"))
         self.lista.set_placeholder(self.vazio("Nada marcado para este dia. Digite uma tarefa abaixo."))
@@ -8150,8 +8274,12 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
 
     def vazio(self, texto):
         r = rotulo(texto, "apagado", valign=Gtk.Align.START, margin_top=6, margin_start=4)
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.START)
+        caixa.pack_start(SinalDoTema(64), False, False, 0)
+        caixa.pack_start(r, False, False, 0)
         r.show()
-        return r
+        caixa.show()
+        return caixa
 
     def dia(self):
         ano, mes, dia = self.calendario.get_date()
@@ -8341,6 +8469,9 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         for e in do_dia(self.todos(), dia):
             self.lista.add(linha(e, dia, ao_clicar=lambda ev: self.mudar(ev, "feito"), programas=programas,
                                  ao_abrir=self.abrir_programa_com_recado, projetos=projetos))
+        estrelas = [r.estrela for r in self.lista.get_children() if getattr(r, "estrela", None)]
+        for n, estrela in enumerate(estrelas):  # a linha vai da primeira à última
+            estrela.primeira, estrela.ultima = n == 0, n == len(estrelas) - 1
 
         def curta(d):
             return f"{DIAS[d.weekday()][:3]} {d.day:02d}/{d.month:02d}"
@@ -13909,7 +14040,7 @@ class PedidoWeb(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         for chave, valor in extra:
             self.send_header(chave, valor)
         self.end_headers()
