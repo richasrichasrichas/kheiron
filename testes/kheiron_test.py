@@ -2513,10 +2513,18 @@ class TreinoAerobicoEForca(unittest.TestCase):
 
 
 class ConfiguracaoETemas(unittest.TestCase):
-    def test_padrao_devolve_o_css_original_sem_mudar_um_byte(self):
-        self.assertEqual(a.css_do_tema(a.CONFIG_PADRAO), a.CSS)
-        self.assertEqual(a.css_do_tema({}), a.CSS)
-        self.assertEqual(a.css_do_tema({"tema": "inexistente", "texto": 77}), a.CSS)  # valor ruim vira o padrao
+    def test_sepia_devolve_o_css_original_sem_mudar_um_byte(self):
+        self.assertEqual(a.css_do_tema({**a.CONFIG_PADRAO, "tema": "sepia"}), a.CSS)
+        self.assertEqual(a.css_do_tema({"tema": "sepia"}), a.CSS)
+        self.assertEqual(a.css_do_tema({"tema": "sepia", "texto": 77}), a.CSS)  # valor ruim vira o padrao
+
+    def test_o_padrao_e_o_caderno(self):
+        self.assertEqual(a.CONFIG_PADRAO["tema"], "caderno")
+        self.assertEqual(a.normalizar_config({})["tema"], "caderno")
+        self.assertEqual(a.css_do_tema({}), a.css_do_tema({"tema": "caderno"}))
+        self.assertEqual(a.css_do_tema({"tema": "inexistente"}), a.css_do_tema({"tema": "caderno"}))  # valor ruim vira o padrao
+        self.assertEqual(a.normalizar_config({"tema": "oceano"})["tema"], "oceano")  # config salva mantem o tema dela
+        self.assertEqual(a.normalizar_config({"tema": "sepia"})["tema"], "sepia")
 
     def test_todos_os_temas_geram_css_ascii_e_valido(self):
         for tema in a.TEMAS:
@@ -2544,14 +2552,14 @@ class ConfiguracaoETemas(unittest.TestCase):
                 self.assertAlmostEqual(antes, depois, delta=0.02, msg=tema)
 
     def test_acento_troca_so_os_dourados(self):
-        css = a.css_do_tema({"acento": "azul"}).decode()
+        css = a.css_do_tema({"tema": "sepia", "acento": "azul"}).decode()
         self.assertNotIn("#e6c88a", css)
         self.assertIn("#f0e4cc", css)  # a tinta fica sepia: so o destaque mudou
         self.assertNotIn("230,200,138", css)
 
     def test_transparencia_escala_fonte_e_densidade(self):
-        self.assertIn("rgba(22, 16, 10, 0.70)", a.css_do_tema({"transparencia": 70}).decode())
-        self.assertIn("rgba(22, 16, 10, 1.00)", a.css_do_tema({"transparencia": 100}).decode())
+        self.assertIn("rgba(22, 16, 10, 0.70)", a.css_do_tema({"tema": "sepia", "transparencia": 70}).decode())
+        self.assertIn("rgba(22, 16, 10, 1.00)", a.css_do_tema({"tema": "sepia", "transparencia": 100}).decode())
         css = a.css_do_tema({"texto": 125}, base_px=14).decode()
         self.assertIn(".titulo { font-size: 25.0px", css)  # 20 px x 125%
         self.assertIn("font-size: 17.5px", css)  # o tamanho base da janela
@@ -2618,12 +2626,12 @@ class ConfiguracaoETemas(unittest.TestCase):
         for tema in a.TEMAS:
             if tema != "caderno":
                 css = a.css_do_tema({"tema": tema}).decode()
-                self.assertNotIn("Fraunces", css)
+                self.assertNotIn("font-family: Fraunces", css)
                 self.assertNotIn("background-size", css)
 
     def test_normalizar_config(self):
         c = a.normalizar_config({"transparencia": "abc", "meta_agua": 500, "texto": 99, "tema": 3, "pet": 0})
-        self.assertEqual((c["transparencia"], c["meta_agua"], c["texto"], c["tema"], c["pet"]), (90, 20, 100, "sepia", False))
+        self.assertEqual((c["transparencia"], c["meta_agua"], c["texto"], c["tema"], c["pet"]), (90, 20, 100, "caderno", False))
         self.assertEqual(a.normalizar_config("lixo"), a.normalizar_config({}))
         self.assertEqual(a.normalizar_config({"transparencia": 10})["transparencia"], 55)
 

@@ -906,8 +906,11 @@ REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes
 
 CSS = b"""
 /* Sistema visual da agenda (ASCII: este bloco e bytes).
-   Identidade: sepia quente, neutra em 90% da tela, um so acento (dourado); cores de estado (vida em vermelho,
-   raridades) so onde significam algo. Escala de espaco 4, 8, 12, 16, 24. Dois raios: 12 nos paineis e baloes,
+   Identidade: "caderno de heroi". O tema padrao (Caderno) e papel creme com pontos de caderno, placas de pergaminho,
+   tinta sepia e um so destaque, o lacre (o selo de cera das conquistas e do icone); titulos e numeros grandes em
+   Fraunces, o resto em Inter. Este bloco e a versao escura (tema Sepia): mesma regra, um so acento
+   (dourado); o Caderno e derivado dele cor a cor (_no_caderno). Cores de estado (vida em vermelho, raridades) so onde
+   significam algo. Escala de espaco 4, 8, 12, 16, 24. Dois raios: 12 nos paineis e baloes,
    8 nos controles e linhas. Texto nunca abaixo de 13 px; rotulos em frase normal, sem caixa alta. Um botao
    cheio (.primaria) por tela; o resto e o botao comum; todo controle responde ao mouse. */
 @define-color accent #e6c88a;
@@ -1041,13 +1044,14 @@ button.casa.vazio { border-color: rgba(245,236,217,0.09); background-color: rgba
 
 
 # ------------------------------------------------------------------------------------------------------------------
-# Aparência e ajustes. O CSS acima é o tema Sépia. Os outros temas são o mesmo CSS com as cores da família sépia trocadas de
-# matiz (o brilho de cada cor se mantém, então o contraste também); as cores com significado (raridades, vida, erro) não mudam.
+# Aparência e ajustes. O CSS acima é o tema Sépia. O padrão é o Caderno, claro, tirado dele cor a cor (_no_caderno). Os outros
+# temas são o mesmo CSS com as cores da família sépia trocadas de matiz (o brilho de cada cor se mantém, então o contraste também);
+# as cores com significado (raridades, vida, erro) não mudam. Quem já tem config salva fica com o tema dela.
 # ------------------------------------------------------------------------------------------------------------------
 CONFIG = os.path.expanduser("~/.local/share/kheiron/config.json")
 PROGRAMAS = os.path.expanduser("~/.local/share/kheiron/programas.json")  # [{nome, comando}] atalhos para abrir outros programas
 REGISTRO = os.path.expanduser("~/.local/share/kheiron/registro.json")  # [{id, tipo, texto, dia, feito}] impressões e melhorias do app
-CONFIG_PADRAO = {"tema": "sepia", "acento": "tema", "transparencia": 90, "texto": 100, "fonte": "Inter", "densidade": "confortavel",
+CONFIG_PADRAO = {"tema": "caderno", "acento": "tema", "transparencia": 90, "texto": 100, "fonte": "Inter", "densidade": "confortavel",
                  "pet": True, "meta_agua": 8, "debug": False,
                  # modo sem travas: desligado por padrão; o interruptor geral e cada recurso são independentes
                  "sem_travas": False, "sem_travas_desde": None, "sem_teto": True, "quase_vitoria": True, "aversao_a_perda": True}
