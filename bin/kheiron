@@ -10185,8 +10185,6 @@ class JanelaDaSkill(ComBotaoFechar, Gtk.Window):
         experiencia.pack_start(FileiraDeEstrelas(fracao, 20, 8, f"XP de {SUBEIXOS[skill]}: {texto}; {acesas} de 20 estrelas "
                                                                 f"acesas, cada uma vale 5% do nível"), True, True, 0)
         self.raiz.pack_start(experiencia, False, False, 0)
-        self.andamento = Gtk.ProgressBar(tooltip_text="Talentos aprendidos na árvore")
-        self.raiz.pack_start(self.andamento, False, False, 0)
         if self.espinha:
             pulos = Gtk.Box(spacing=4)
             pulos.pack_start(rotulo("Nível", "apagado"), False, False, 4)
@@ -10263,7 +10261,6 @@ class JanelaDaSkill(ComBotaoFechar, Gtk.Window):
         self.pontos.set_text(f"◆ {livres} ponto(s) de talento")
         self.pontos.set_tooltip_text(f"{pontos_ganhos(self.alcancado)} ganhos (nível {self.alcancado} × {PONTOS_POR_NIVEL}), "
                                      f"{pontos_gastos(self.progresso, self.skill)} gastos")
-        self.andamento.set_fraction(feitos / total if total else 0)
         self.encher_painel()
         if self.escolhido:
             self.tela.get_accessible().set_description(f"Escolhido: {self.escolhido}, {self.situacoes[self.escolhido]}")
