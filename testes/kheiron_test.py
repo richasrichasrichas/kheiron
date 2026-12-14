@@ -1298,6 +1298,18 @@ class ArvoreComoConstelacao(unittest.TestCase):
         self.assertEqual(a.cores_da_constelacao((0.18, 0.13, 0.09), lacre)["destaque"][:3], lacre)  # o lacre fica
 
 
+class BarraDeEstrelas(unittest.TestCase):
+    def test_estrelas_acesas(self):
+        self.assertEqual(a.estrelas_acesas(0, 4), ["apagada"] * 4)
+        self.assertEqual(a.estrelas_acesas(1, 4), ["cheia"] * 4)
+        self.assertEqual(a.estrelas_acesas(0.5, 4), ["cheia", "cheia", "apagada", "apagada"])
+        self.assertEqual(a.estrelas_acesas(0.775, 20).count("cheia"), 15)
+        self.assertEqual(a.estrelas_acesas(0.775, 20)[15], "meia")  # a que está enchendo
+        self.assertEqual(a.estrelas_acesas(1.7, 3), ["cheia"] * 3)
+        self.assertEqual(a.estrelas_acesas(-1, 3), ["apagada"] * 3)
+        self.assertTrue(all(len(a.estrelas_acesas(f / 37, 10)) == 10 for f in range(38)))
+
+
 class SugerirComArvore(unittest.TestCase):
     ARVORE = {"redes": {"talentos": {"Modelo OSI": [], "TCP/IP": ["Modelo OSI"], "BGP": ["TCP/IP"], "Wireshark (opcional)": []}}}
 

@@ -4303,6 +4303,57 @@ def linha_entre(cr, a, b, folga_a, folga_b):
     return True
 
 
+def estrelas_acesas(fracao, n):
+    """A barra de XP em n estrelas: as cheias, uma meia (a que está enchendo) e as apagadas."""
+    fracao = min(1.0, max(0.0, fracao))
+    cheias = math.floor(fracao * n + 1e-9)
+    return ["cheia"] * cheias + ["meia"] * (cheias < n and fracao * n - cheias > 1e-9) + \
+        ["apagada"] * (n - cheias - (cheias < n and fracao * n - cheias > 1e-9))
+
+
+class FileiraDeEstrelas(Gtk.DrawingArea):
+    """Barra de progresso como fileira de estrelas que se acendem (a acessibilidade lê o texto da `descricao`)."""
+
+    def __init__(self, fracao, n=20, raio=8, descricao=""):
+        super().__init__()
+        self.fracao, self.n, self.r = fracao, n, raio
+        self.set_size_request(int(n * raio * 1.7), int(raio * 2 + 6))
+        self.set_valign(Gtk.Align.CENTER)
+        self.connect("draw", self.desenhar)
+        if descricao:
+            self.set_tooltip_text(descricao)
+            self.get_accessible().set_name(descricao)
+
+    def desenhar(self, _, cr):
+        cores, largura, altura = cores_do_widget(self), self.get_allocated_width(), self.get_allocated_height()
+        estados, y = estrelas_acesas(self.fracao, self.n), altura / 2
+        passo = (largura - 2 * self.r - 2) / max(1, self.n - 1)
+        xs = [self.r + 1 + i * passo for i in range(self.n)]
+        acesas = sum(e != "apagada" for e in estados)
+        cr.set_line_cap(cairo.LineCap.ROUND)
+        if acesas > 1:
+            cr.set_source_rgba(*cores["destaque"])
+            cr.set_line_width(1.2)
+            cr.move_to(xs[0], y)
+            cr.line_to(xs[acesas - 1], y)
+            cr.stroke()
+        if acesas < self.n:
+            cr.set_source_rgba(*cores["apagado"])
+            cr.set_dash([0.1, 4])
+            cr.move_to(xs[max(0, acesas - 1)] + (self.r if acesas else 0), y)
+            cr.line_to(xs[-1], y)
+            cr.stroke()
+            cr.set_dash([])
+        for x, estado in zip(xs, estados):
+            if estado == "cheia":
+                desenhar_estrela(cr, x, y, self.r, "cheia", cores["destaque"])
+            elif estado == "meia":
+                desenhar_estrela(cr, x, y, self.r, "meia", cores["tinta"], cores["destaque"])
+            else:
+                desenhar_estrela(cr, x, y, self.r, "ponto", cores["apagado"])
+        return False
+
+
 class Constelacao(Gtk.DrawingArea):
     """A árvore de talentos de uma skill como constelação: cada talento uma estrela, os pré-requisitos linhas finas."""
     RAIO = 10
@@ -8568,7 +8619,8 @@ class Ficha(ComBotaoFechar, Gtk.Window):
             fracao, dica = 1.0, f"{xp} XP · nível máximo"
         if degrau < len(DEGRAUS):
             dica += f"\nPróxima patente: {PATENTES[degrau]} no nível {DEGRAUS[degrau]}"
-        celula.pack_start(Gtk.ProgressBar(fraction=fracao), False, False, 0)
+        celula.pack_start(FileiraDeEstrelas(fracao, 10, 6, f"{SUBEIXOS[parte]}: {round(fracao * 10)} de 10 estrelas para o "
+                                                        f"próximo nível"), False, False, 0)
         if parte in j["ferrugem"]:
             dica += f"\n{titulo} · último treino há {parado} dia(s)"
             if parado <= CARENCIA:
@@ -9799,7 +9851,19 @@ class JanelaDaSkill(ComBotaoFechar, Gtk.Window):
         self.pontos = rotulo("", "hora")
         topo.pack_end(self.pontos, False, False, 12)
         self.raiz.pack_start(topo, False, False, 0)
-        self.andamento = Gtk.ProgressBar()
+        xp = foto["subeixos"][skill]
+        if nivel < 99:
+            base, alvo = TABELA_XP[nivel - 1], TABELA_XP[nivel]
+            fracao, texto = (xp - base) / (alvo - base), f"{xp} / {alvo} XP · faltam {alvo - xp} para o {nivel + 1}"
+        else:
+            fracao, texto = 1.0, f"{xp} XP · nível máximo"
+        acesas = estrelas_acesas(fracao, 20).count("cheia")
+        experiencia = Gtk.Box(spacing=12)
+        experiencia.pack_start(rotulo(texto, "apagado"), False, False, 0)
+        experiencia.pack_start(FileiraDeEstrelas(fracao, 20, 8, f"XP de {SUBEIXOS[skill]}: {texto}; {acesas} de 20 estrelas "
+                                                                f"acesas, cada uma vale 5% do nível"), True, True, 0)
+        self.raiz.pack_start(experiencia, False, False, 0)
+        self.andamento = Gtk.ProgressBar(tooltip_text="Talentos aprendidos na árvore")
         self.raiz.pack_start(self.andamento, False, False, 0)
         if self.espinha:
             pulos = Gtk.Box(spacing=4)
