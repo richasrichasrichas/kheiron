@@ -2787,7 +2787,7 @@ class ConfiguracaoETemas(unittest.TestCase):
         self.assertIn(".titulo { font-size: 25.0px", css)  # 20 px x 125%
         self.assertIn("font-size: 17.5px", css)  # o tamanho base da janela
         self.assertIn("font-family: serif", a.css_do_tema({"fonte": "Serifada"}).decode())
-        self.assertIn(".placa { padding: 10px; }", a.css_do_tema({"densidade": "compacta"}).decode())
+        self.assertIn(".placa, .folha { padding: 10px; }", a.css_do_tema({"densidade": "compacta"}).decode())
 
     def test_alto_contraste_usa_branco_puro_e_fundo_quase_opaco(self):
         css = a.css_do_tema({"tema": "contraste", "transparencia": 60}).decode()
@@ -2808,6 +2808,20 @@ class ConfiguracaoETemas(unittest.TestCase):
         self.assertEqual(list(a.TEMAS)[:3], ["caderno", "constelacao", "vaso"])
         for chave, t in a.TEMAS.items():
             self.assertEqual(t["nome"].endswith(" (Legado)"), chave not in ("caderno", "constelacao", "vaso"), chave)
+
+    def test_as_outras_janelas_usam_a_mesma_placa_da_tela_inicial(self):
+        for tema in a.TEMAS:
+            css = a.css_do_tema({"tema": tema}).decode()
+            self.assertIn(".placa, .folha {", css, tema)
+        janela = a.JanelaDeProgramas.__mro__[1]  # ComBotaoFechar
+
+        class Outra(janela, a.Gtk.Window):
+            pass
+
+        caixa, outra = a.Gtk.Box(), Outra()
+        outra.add(caixa)
+        self.assertTrue(caixa.get_style_context().has_class("folha"))
+        outra.destroy()
 
     def test_o_selo_na_tela_troca_com_o_tema(self):
         antes = a._TEMA_ATUAL
