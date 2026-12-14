@@ -3674,13 +3674,21 @@ class TelaPrincipalEnxuta(unittest.TestCase):
     def test_novo_evento_abre_junto_do_campo(self):
         self.assertIs(self.w.balao_evento.get_relative_to(), self.w.campo)
 
-    def test_botoes_das_janelas_so_com_icone_e_nome_na_dica(self):
-        fileira = self.w.botao_passe.get_parent()
-        botoes = fileira.get_children()
-        self.assertEqual(len(botoes), 8)
-        for botao in botoes:
-            self.assertFalse(botao.get_label())
-            self.assertRegex(botao.get_tooltip_text(), r"\(Ctrl\+.\)")
+    def test_jogo_no_cartao_do_nivel_e_vida_sob_o_calendario(self):
+        def nome_de(botao):
+            if botao.get_label():
+                return botao.get_label()
+            caixa = botao.get_child().get_children()[0]  # o Passe: ícone e nome sob o selo
+            return next(w.get_label() for w in caixa.get_children() if isinstance(w, a.Gtk.Label))
+
+        jogo_ = self.w.botao_passe.get_parent().get_children()
+        self.assertEqual([nome_de(b) for b in jogo_], ["Ficha", "Skills", "Expedição", "Loja", "Passe"])
+        grade = self.w.botoes_da_vida
+        vida = [grade.get_child_at(n % 4, n // 4) for n in range(8)]
+        self.assertEqual([b.get_label() for b in vida],
+                         ["Do dia", "Sono", "Treino", "Dieta", "Corpo", "Hábitos", "Pessoas", "Finanças"])
+        for botao in jogo_ + vida:
+            self.assertTrue(botao.get_tooltip_text())
             self.assertTrue(botao.get_accessible().get_name())
 
     def test_selo_do_passe_e_andar_na_dica_do_nivel(self):
