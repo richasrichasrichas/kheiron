@@ -162,7 +162,9 @@
     const li = el('li', { class: 'tarefa' + (feita ? ' tarefa--feita' : '') + (encerrada ? ' tarefa--encerrada' : ''), 'data-id': t.id },
       marca,
       el('div', { class: 'tarefa__corpo' },
-        el('p', { class: 'tarefa__titulo', texto: t.titulo }),
+        t.grupo ? el('span', { class: 'tarefa__grupo tarefa__grupo--' + t.grupo, texto: t.nome_do_grupo,
+          title: (t.grupo === 'projeto' ? 'Projeto: ' : 'Tag: ') + t.nome_do_grupo }) : null,
+        el('p', { class: 'tarefa__titulo', texto: t.grupo ? t.texto : t.titulo }),
         el('p', { class: 'tarefa__detalhes' }, textoDaTarefa(t))),
       botaoMais);
 

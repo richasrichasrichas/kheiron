@@ -955,6 +955,9 @@ button.primaria:hover { background-color: #f1d9a3; }
 button.primaria:active { background-color: #c9a566; }
 button.primaria:disabled, button.primaria:disabled label { background-color: rgba(230,200,138,0.25); color: #6f6250; }
 .coracoes { color: #e0707e; font-size: 17px; }
+label.projeto, label.tag { font-size: 11px; font-weight: 700; border-radius: 4px; padding: 0 6px; }
+label.projeto { background-color: #e6c88a; color: #2e2118; }
+label.tag { border: 1px solid rgba(230,200,138,0.45); color: #a8987a; }
 button.nome { background: transparent; border-color: transparent; padding: 0 4px; min-height: 0; }
 button.nome label { font-size: 20px; font-weight: 700; color: #f5ecd9; }
 button.nome:hover { background: rgba(230,200,138,0.18); }
@@ -1132,6 +1135,8 @@ calendar.header, calendar.button { color: #2e2118; }
 .titulo { letter-spacing: -0.2px; }
 .secao { font-family: Fraunces, serif; font-size: 15px; color: #2e2118; }
 .hora { color: #6f5b46; }
+label.projeto { background-color: #8f2227; color: #fbf6ea; }
+label.tag { border-color: rgba(46,33,24,0.40); color: #6f5b46; }
 .hora.nivel { font-family: Fraunces, serif; font-size: 17px; color: #2e2118; }
 button.marca { color: #2e2118; }
 .guia { border-top: 1px dotted rgba(46,33,24,0.40); }
@@ -2081,6 +2086,27 @@ def separar_prazo(texto, hoje):
             if dia:
                 return dia, " ".join((antes + " " + depois).split())
     return None, texto
+
+
+# "Nome: resto". Tudo em maiúsculas é projeto ("ESTUDO DE CASO IPAM: …"); o resto é tag de organização ("Anki: …").
+_GRUPO = re.compile(r"^\s*(?P<nome>[^\W\d_][^:]{0,39}?)\s*:\s+(?P<resto>\S.*)$")
+
+
+def separar_grupo(titulo, projetos=()):
+    """(tipo, nome, resto): tipo é "projeto", "tag" ou "" (sem prefixo, e aí o resto é o título inteiro).
+    `projetos`: nomes já escritos em maiúsculas alguma vez, que seguem sendo projeto em qualquer grafia."""
+    m = _GRUPO.match(titulo)
+    if not m or len(m["nome"].split()) > 6:
+        return "", "", titulo
+    nome = m["nome"]
+    projeto = (nome.isupper() and sum(c.isalpha() for c in nome) > 1) or sem_acento(nome) in projetos
+    return "projeto" if projeto else "tag", nome, m["resto"]
+
+
+def projetos_de(eventos):
+    """Os projetos que aparecem nos títulos, na forma de comparação de separar_grupo."""
+    achados = (separar_grupo(e["titulo"]) for e in eventos)
+    return {sem_acento(nome) for tipo, nome, _ in achados if tipo == "projeto"}
 
 
 def interpretar(texto, hoje=None):
@@ -7683,7 +7709,7 @@ def com_nome_embaixo(botao, nome):
     return botao
 
 
-def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None):
+def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, projetos=None):
     """`programas` e `ao_abrir`: a tarefa que cita um atalho pelo nome ganha um botão com o ícone dele, que o abre."""
     situacao = estado(evento, dia)
     caixa = Gtk.Box(spacing=8)
@@ -7703,14 +7729,24 @@ def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None):
     quando = " ".join(p for p in (prefixo, evento.get("hora", "")) if p)
     if quando:
         caixa.pack_start(rotulo(quando, "hora"), False, False, 0)
+    grupo, nome_do_grupo, texto = "", "", evento["titulo"]
     if ao_clicar:  # a lista do dia quebra o texto comprido; a de próximos dias mantém uma linha só (reticências e dica)
-        titulo = rotulo(evento["titulo"], "feito" if situacao else None, wrap=True)
+        grupo, nome_do_grupo, texto = separar_grupo(evento["titulo"], projetos or ())
+        titulo = rotulo(texto, "feito" if situacao else None, wrap=True)
     else:
         titulo = rotulo(evento["titulo"], "feito" if situacao else None, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1)
         titulo.set_tooltip_text(evento["titulo"])
     if situacao == "cancelado":
-        titulo.set_markup(f"<s>{GLib.markup_escape_text(evento['titulo'])}</s>")
-    caixa.pack_start(titulo, True, True, 0)
+        titulo.set_markup(f"<s>{GLib.markup_escape_text(texto)}</s>")
+    if grupo:  # o projeto ou a tag vai numa etiqueta acima do título, sem estreitar o texto
+        etiqueta = rotulo(nome_do_grupo, grupo, halign=Gtk.Align.START)
+        etiqueta.set_tooltip_text(("Projeto: " if grupo == "projeto" else "Tag: ") + nome_do_grupo)
+        coluna = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        coluna.pack_start(etiqueta, False, False, 0)
+        coluna.pack_start(titulo, False, False, 0)
+        caixa.pack_start(coluna, True, True, 0)
+    else:
+        caixa.pack_start(titulo, True, True, 0)
     mais = detalhes_do_evento(evento)
     if mais:
         titulo.set_tooltip_text(mais if ao_clicar else f"{evento['titulo']}\n{mais}")
@@ -8223,9 +8259,10 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             for filho in lista.get_children():
                 lista.remove(filho)
         programas = carregar_programas()
+        projetos = projetos_de(carregar_historico_como_tarefas() + self.todos())
         for e in do_dia(self.todos(), dia):
             self.lista.add(linha(e, dia, ao_clicar=lambda ev: self.mudar(ev, "feito"), programas=programas,
-                                 ao_abrir=self.abrir_programa_com_recado))
+                                 ao_abrir=self.abrir_programa_com_recado, projetos=projetos))
 
         def curta(d):
             return f"{DIAS[d.weekday()][:3]} {d.day:02d}/{d.month:02d}"
@@ -13688,12 +13725,14 @@ def token_da_web():
     return token
 
 
-def tarefa_para_web(e, dia):
+def tarefa_para_web(e, dia, projetos=()):
+    grupo, nome_do_grupo, texto = separar_grupo(e["titulo"], projetos)
     xp, moedas = premio(e) if tipo_de(e) == "tarefa" else (0, 0)
     return {"id": e["id"], "titulo": e["titulo"], "tipo": tipo_de(e), "hora": e.get("hora", ""), "estado": estado(e, dia),
             "dificuldade": e.get("dificuldade", "") if tipo_de(e) == "tarefa" else "", "rotina": e_rotina(e),
             "prioridade": bool(e.get("prioridade")), "repete": e.get("repete", ""), "externo": bool(e.get("externo")),
-            "xp": xp, "skill": SUBEIXOS.get(e.get("subeixo"), "")}
+            "xp": xp, "skill": SUBEIXOS.get(e.get("subeixo"), ""),
+            "grupo": grupo, "nome_do_grupo": nome_do_grupo, "texto": texto}
 
 
 def jogador_da_web(eventos, hoje):
@@ -13714,7 +13753,7 @@ def painel_da_web(eventos, externos, dia, hoje):
     c = ciclo_de_estudo(carregar_historico(), carregar_estudo(), ler_json(CICLO, {}), hoje)
     abertas = [t for t in (tarefa_para_web(e, dia) for e in do_dia(todos, dia)) if t["tipo"] == "tarefa" and not t["rotina"]]
     return {"dia": dia.isoformat(), "hoje": hoje.isoformat(), "titulo": nome_do_dia(dia),
-            "tarefas": [tarefa_para_web(e, dia) for e in do_dia(todos, dia)],
+            "tarefas": [tarefa_para_web(e, dia, projetos_de(carregar_historico_como_tarefas() + todos)) for e in do_dia(todos, dia)],
             "resumo": {"feitas": sum(t["estado"] == "feito" for t in abertas), "total": len(abertas)},
             "jogador": jogador_da_web(eventos, hoje),
             "ciclo": {"numero": c["numero"], "completo": c["completo"], "proxima": c["proxima"], "frentes": c["frentes"]},

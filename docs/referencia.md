@@ -22,6 +22,10 @@ em `~/.local/share/kheiron-backups/` (mesmo disco). Testes: `python3 testes/khei
 O botão ⋯ ao lado do campo abre um balão com o seletor de skill (a agenda lembra a da última tarefa igual ou adivinha pelo
 título), o de repetição, a sintaxe do campo e a legenda dos sinais; um ponto em lacre no ⋯ avisa quando a skill ou a repetição
 fogem do padrão. F2 edita.
+Um nome com dois-pontos no começo vira etiqueta na lista do dia. **Em maiúsculas é projeto** ("ESTUDO DE CASO IPAM: entrega");
+**o resto é tag de organização** ("Anki: revisar"). Um nome já escrito em maiúsculas segue sendo projeto em qualquer grafia.
+O título salvo não muda.
+
 O campo também aceita o prazo escrito. A tarefa vai para esse dia e a expressão sai do título:
 
 - dia da semana: "próxima terça", "nessa quarta feira", "quinta que vem", "até sexta", "quarta-feira", "domingo";

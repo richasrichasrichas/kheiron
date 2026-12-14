@@ -120,6 +120,8 @@ code { font: 500 var(--t-pequeno)/1.4 ui-monospace, "SF Mono", Menlo, Consolas, 
 
 .tarefa__corpo { padding-top: 10px; min-width: 0; }
 .tarefa__titulo { overflow-wrap: anywhere; }
+.tarefa__grupo { display: inline-block; padding: 0 6px; border: 1px solid var(--linha-forte); border-radius: 4px; font-size: var(--t-rotulo); font-weight: 700; color: var(--muda); }
+.tarefa__grupo--projeto { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento, #fbf6ea); }
 .tarefa--feita .tarefa__titulo { text-decoration: line-through; color: var(--muda); }
 .tarefa--encerrada .tarefa__titulo { color: var(--muda); }
 .tarefa__detalhes { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); margin-top: var(--s-1); font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); }

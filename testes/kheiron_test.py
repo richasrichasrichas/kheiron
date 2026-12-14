@@ -143,6 +143,14 @@ class Regras(Base):
         self.assertEqual((r["data"], r["hora"], r["titulo"]), ("2026-12-15", "14:00", "dentista"))
         self.assertNotIn("data", a.interpretar("dentista próxima terça"))  # sem `hoje`, fica no título
 
+    def test_projeto_e_tag(self):
+        self.assertEqual(a.separar_grupo("ESTUDO DE CASO IPAM: Entrega"), ("projeto", "ESTUDO DE CASO IPAM", "Entrega"))
+        self.assertEqual(a.separar_grupo("Anki: revisar"), ("tag", "Anki", "revisar"))
+        projetos = a.projetos_de([{"titulo": "ESTUDO DE CASO IPAM: x"}, {"titulo": "Anki: y"}])
+        self.assertEqual(a.separar_grupo("Estudo de caso Ipam: slides", projetos)[0], "projeto")
+        for titulo in ("Reunião às 14:30", "ligar para a Ana", "Anki:", "https://exemplo.com"):
+            self.assertEqual(a.separar_grupo(titulo), ("", "", titulo))
+
     def test_curva_e_classes(self):
         self.assertEqual([a.TABELA_XP[n - 1] for n in (2, 10, 99)], [83, 1154, 13034431])
 
