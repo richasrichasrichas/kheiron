@@ -3478,6 +3478,19 @@ class BarrasATinta(unittest.TestCase):
             janela.destroy()
 
 
+class SelosDoCalendario(unittest.TestCase):
+    def test_selo_no_tema(self):
+        try:
+            a.aplicar_aparencia({"tema": "sepia"})
+            self.assertEqual(a.cor_do_selo("seguiu", False), a.CORES_DO_SELO["seguiu"])
+            self.assertEqual(a.cor_do_selo("seguiu", True), (0.12, 0.09, 0.06))
+            a.aplicar_aparencia({"tema": "caderno"})
+            self.assertEqual(tuple(round(v * 255) for v in a.cor_do_selo("seguiu", False)), a.CADERNO["sucesso"])
+            self.assertEqual(tuple(round(v * 255) for v in a.cor_do_selo("parcial", True)), a.CADERNO["pergaminho"])
+        finally:
+            a.aplicar_aparencia({"tema": "sepia"})
+
+
 class TelaPrincipalEnxuta(unittest.TestCase):
     def setUp(self):
         self.w = _janela_principal()

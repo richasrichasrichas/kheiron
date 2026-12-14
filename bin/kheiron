@@ -7412,6 +7412,17 @@ def dizer(recado, texto):
     recado.set_text(texto)
 
 
+CORES_DO_SELO = {"seguiu": (0.50, 0.68, 0.42), "parcial": (0.82, 0.54, 0.36)}  # plano seguido / em parte, no sépia
+
+
+def cor_do_selo(selo, no_dia_aberto):
+    """O ponto embaixo do dia no calendário, no tema atual: verde ou laranja (no Caderno, os pares escuros que se leem no
+    papel); sobre o dia aberto, a cor que contrasta com o fundo dele (tinta no dourado, papel no lacre)."""
+    if no_dia_aberto:
+        return tuple(v / 255 for v in CADERNO["pergaminho"]) if tema_claro() else (0.12, 0.09, 0.06)
+    return tinta(CORES_DO_SELO[selo])
+
+
 def tema_claro():
     return bool(TEMAS[_TEMA_ATUAL[0]].get("claro"))
 
@@ -8073,7 +8084,6 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
                 self.seguidos[d] = selo
         self.calendario.queue_draw()
 
-    CORES_DO_SELO = {"seguiu": (0.50, 0.68, 0.42), "parcial": (0.82, 0.54, 0.36)}
 
     def desenhar_selos(self, calendario, cr):
         """Um ponto embaixo do número dos dias em que o plano foi seguido (verde) ou cumprido em parte (laranja).
@@ -8088,7 +8098,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             linha_, coluna = divmod(primeira + d - 1, 7)
             x = w * (7.6 + 46.8 * (coluna + 0.5)) / 349
             y = h * (0.2958 + 0.1142 * linha_) + 10.5 * h / 240
-            cr.set_source_rgb(*((0.12, 0.09, 0.06) if d == dia_escolhido else self.CORES_DO_SELO[selo]))  # sobre o dourado do dia aberto
+            cr.set_source_rgb(*cor_do_selo(selo, d == dia_escolhido))
             cr.arc(x, y, 2.2, 0, 2 * math.pi)
             cr.fill()
         return False
