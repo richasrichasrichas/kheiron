@@ -906,8 +906,11 @@ REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes
 
 CSS = b"""
 /* Sistema visual da agenda (ASCII: este bloco e bytes).
-   Identidade: sepia quente, neutra em 90% da tela, um so acento (dourado); cores de estado (vida em vermelho,
-   raridades) so onde significam algo. Escala de espaco 4, 8, 12, 16, 24. Dois raios: 12 nos paineis e baloes,
+   Identidade: "caderno de heroi". O tema padrao (Caderno) e papel creme com pontos de caderno, placas de pergaminho,
+   tinta sepia e um so destaque, o lacre (o selo de cera das conquistas e do icone); titulos e numeros grandes em
+   Fraunces, o resto em Inter. Este bloco e a versao escura (tema Sepia): mesma regra, um so acento
+   (dourado); o Caderno e derivado dele cor a cor (_no_caderno). Cores de estado (vida em vermelho, raridades) so onde
+   significam algo. Escala de espaco 4, 8, 12, 16, 24. Dois raios: 12 nos paineis e baloes,
    8 nos controles e linhas. Texto nunca abaixo de 13 px; rotulos em frase normal, sem caixa alta. Um botao
    cheio (.primaria) por tela; o resto e o botao comum; todo controle responde ao mouse. */
 @define-color accent #e6c88a;
@@ -1041,18 +1044,21 @@ button.casa.vazio { border-color: rgba(245,236,217,0.09); background-color: rgba
 
 
 # ------------------------------------------------------------------------------------------------------------------
-# Aparência e ajustes. O CSS acima é o tema Sépia. Os outros temas são o mesmo CSS com as cores da família sépia trocadas de
-# matiz (o brilho de cada cor se mantém, então o contraste também); as cores com significado (raridades, vida, erro) não mudam.
+# Aparência e ajustes. O CSS acima é o tema Sépia. O padrão é o Caderno, claro, tirado dele cor a cor (_no_caderno). Os outros
+# temas são o mesmo CSS com as cores da família sépia trocadas de matiz (o brilho de cada cor se mantém, então o contraste também);
+# as cores com significado (raridades, vida, erro) não mudam. Quem já tem config salva fica com o tema dela.
 # ------------------------------------------------------------------------------------------------------------------
 CONFIG = os.path.expanduser("~/.local/share/kheiron/config.json")
 PROGRAMAS = os.path.expanduser("~/.local/share/kheiron/programas.json")  # [{nome, comando}] atalhos para abrir outros programas
 REGISTRO = os.path.expanduser("~/.local/share/kheiron/registro.json")  # [{id, tipo, texto, dia, feito}] impressões e melhorias do app
-CONFIG_PADRAO = {"tema": "sepia", "acento": "tema", "transparencia": 90, "texto": 100, "fonte": "Inter", "densidade": "confortavel",
+CONFIG_PADRAO = {"tema": "caderno", "acento": "tema", "transparencia": 90, "texto": 100, "fonte": "Inter", "densidade": "confortavel",
                  "pet": True, "meta_agua": 8, "debug": False,
                  # modo sem travas: desligado por padrão; o interruptor geral e cada recurso são independentes
                  "sem_travas": False, "sem_travas_desde": None, "sem_teto": True, "quase_vitoria": True, "aversao_a_perda": True}
-# tema: nome, matiz dos neutros (graus), fator de saturação dos neutros, matiz do destaque (None = o do tema sépia), textos opcionais
+# tema: nome, matiz dos neutros (graus), fator de saturação dos neutros, matiz do destaque (None = o do tema sépia), textos opcionais.
+# "claro": True = tema de papel (o Caderno), que não sai de rotação de matiz: cada cor do CSS sépia tem o seu par no papel (_no_caderno)
 TEMAS = {
+    "caderno": {"nome": "Caderno", "matiz": None, "sat": 1.0, "destaque": None, "alfa_minimo": 0.97, "claro": True},
     "sepia": {"nome": "Sépia", "matiz": None, "sat": 1.0, "destaque": None},
     "grafite": {"nome": "Grafite", "matiz": 35, "sat": 0.06, "destaque": None},
     "oceano": {"nome": "Oceano", "matiz": 205, "sat": 0.75, "destaque": 190},
@@ -1093,6 +1099,164 @@ def _tipo_de_cor(rgb):
         return "destaque"
     h, l, s = colorsys.rgb_to_hls(*(v / 255 for v in rgb))
     return "neutro" if 15 / 360 <= h <= 60 / 360 and s > 0.05 and 0.02 < l < 0.98 else None
+
+
+# ---- Caderno: o tema claro. Papel, tinta sépia e um só destaque, o lacre. ----
+CADERNO = {"papel": (243, 234, 214), "pergaminho": (251, 246, 234), "tinta": (46, 33, 24), "apagado": (111, 91, 70),
+           "lacre": (143, 34, 39), "azul": (47, 79, 115), "vida": (184, 50, 31), "sucesso": (63, 107, 58)}
+# o par de cada cor escrita no CSS sépia (texto claro vira tinta, dourado vira lacre, raridades escurecem para ler no papel)
+_NO_CADERNO = {
+    (240, 228, 204): (46, 33, 24), (245, 236, 217): (46, 33, 24), (216, 200, 168): (74, 58, 44),  # tintas
+    (168, 152, 122): (111, 91, 70), (154, 140, 116): (111, 91, 70), (156, 140, 114): (111, 91, 70),  # apagados
+    (138, 124, 102): (138, 120, 100), (111, 98, 80): (138, 120, 100), (134, 120, 95): (160, 143, 122),
+    (150, 136, 112): (160, 143, 122),
+    (31, 24, 16): (251, 246, 234), (27, 19, 12): (251, 246, 234), (255, 246, 226): (251, 246, 234),  # texto sobre o destaque
+    (22, 16, 10): (243, 234, 214), (30, 22, 15): (251, 246, 234),  # fundo da janela e dos balões
+    (230, 200, 138): (143, 34, 39), (184, 149, 90): (143, 34, 39), (242, 196, 106): (143, 34, 39),  # destaque: lacre
+    (241, 217, 163): (168, 53, 59), (217, 181, 115): (168, 53, 59), (201, 165, 102): (111, 26, 30),
+    (143, 113, 66): (111, 26, 30), (255, 224, 138): (184, 50, 31),
+    (214, 207, 192): (138, 132, 120), (217, 140, 166): (168, 71, 107), (127, 174, 106): (63, 107, 58),  # raridades
+    (111, 147, 184): (47, 79, 115), (169, 127, 208): (107, 69, 150), (176, 71, 58): (184, 50, 31),
+    (208, 138, 92): (154, 84, 36), (200, 88, 76): (184, 50, 31), (122, 47, 42): (138, 42, 28),  # estado: vida, erro
+    (240, 144, 126): (184, 50, 31), (224, 112, 126): (184, 50, 31),
+    (230, 184, 102): (143, 34, 39), (140, 77, 51): (138, 42, 28), (51, 41, 28): (214, 200, 174),  # mapa e quadrinhos dos hábitos
+}
+_LACRES = {(143, 34, 39), (168, 53, 59), (111, 26, 30)}  # o que o acento escolhido recolore no Caderno
+CSS_CADERNO = b"""
+/* Caderno: papel com pontos de caderno (dot grid), placas de pergaminho, linhas a tinta, titulos em Fraunces. */
+window { background-image: radial-gradient(circle, rgba(46,33,24,0.20) 1px, rgba(46,33,24,0) 1.5px);
+         background-size: 20px 20px; background-position: 10px 10px; }
+.placa { background-color: rgba(251,246,234,0.94); background-image: none; border: 1px solid rgba(46,33,24,0.24); }
+.titulo, button.nome label, .streak, .ganho.critico { font-family: Fraunces, serif; font-weight: 600; }
+calendar.header, calendar.button { color: #2e2118; }
+.titulo { letter-spacing: -0.2px; }
+.secao { font-family: Fraunces, serif; font-size: 15px; color: #2e2118; }
+.hora { color: #6f5b46; }
+.hora.nivel { font-family: Fraunces, serif; font-size: 17px; color: #2e2118; }
+button.marca { color: #2e2118; }
+.guia { border-top: 1px dotted rgba(46,33,24,0.40); }
+entry, combobox button, button { background-color: #fbf6ea; border: 1px solid rgba(46,33,24,0.50); }
+button:hover { background-color: #f3ead6; border-color: rgba(46,33,24,0.70); }
+button:active, button:checked { background-color: #eadfc6; }
+button:focus, entry:focus { border-color: #8f2227; }
+button:disabled, button:disabled label { color: #8a7864; border-color: rgba(46,33,24,0.25); }
+button.primaria { background-color: #8f2227; border-color: #8f2227; color: #fbf6ea; }
+button.primaria label { color: #fbf6ea; }
+button.primaria:hover { background-color: #a8353b; border-color: #a8353b; }
+button.primaria:active { background-color: #6f1a1e; }
+button.primaria:disabled { background-color: rgba(143,34,39,0.10); border-color: rgba(143,34,39,0.40); }
+button.primaria:disabled label { background-color: transparent; color: #8a5a50; }
+button.pronto { border-color: #8f2227; color: #8f2227; background-color: #fbf6ea; }
+button.fechar { background-color: transparent; border-color: transparent; }
+button.fechar:hover { background-color: rgba(184,50,31,0.14); border-color: rgba(184,50,31,0.50); }
+button.nome, button.skill, button.marca { background: transparent; border-color: transparent; }
+button.nome:hover, button.skill:hover { background: rgba(46,33,24,0.07); }
+.texto { background-color: #fbf6ea; border: 1px solid rgba(46,33,24,0.50); }
+row:selected, row:focus { background-image: none; background-color: rgba(46,33,24,0.08); border-color: rgba(46,33,24,0.30); }
+row:hover { background-color: rgba(46,33,24,0.05); }
+calendar:selected { background-color: #8f2227; color: #fbf6ea; }
+progressbar trough { background-color: rgba(46,33,24,0.08); border: 1px solid rgba(46,33,24,0.35); }
+progressbar progress { background-image: linear-gradient(to right, #6f1a1e, #8f2227); }
+progressbar.vida progress { background-image: linear-gradient(to right, #8a2a1c, #b8321f); }
+progressbar.pulso progress { background-image: linear-gradient(to right, #8f2227, #c97a6e); }
+popover, popover.background { border: 1px solid rgba(46,33,24,0.35); }
+popover entry, popover combobox button { color: #2e2118; background-color: #fbf6ea; }
+popover calendar:selected { background-color: #8f2227; color: #fbf6ea; }
+stacksidebar row:selected { background-color: rgba(143,34,39,0.10); }
+stacksidebar row:selected label { color: #8f2227; }
+button.talento.fechado { background-color: rgba(46,33,24,0.05); border-color: rgba(46,33,24,0.20); }
+button.talento.aberto { background-color: #fbf6ea; border-color: #2e2118; }
+button.talento.pronto { background-color: #fbf6ea; border-color: #8f2227; }
+button.talento.estudando { background-color: rgba(143,34,39,0.10); border-color: #a8353b; }
+button.talento.aprendido { background-color: #8f2227; border-color: #6f1a1e; }
+button.talento.aprendido label { color: #fbf6ea; }
+button.talento.escolhido { border-color: #2e2118; }
+button.casa, box.vitrine { background-color: #fbf6ea; }
+button.casa.vazio { border-color: rgba(46,33,24,0.25); background-color: rgba(251,246,234,0.6); }
+button.casa.vestido { background-color: rgba(143,34,39,0.12); }
+.tabela { border-color: rgba(46,33,24,0.30); }
+.celula.par { background-color: rgba(46,33,24,0.05); }
+"""
+
+# o que o gtk.css do próprio usuário pinta (cabeçalhos, abas, a cor de destaque do tema GTK) fica acima do CSS da aplicação; no
+# Caderno esta camada vai por cima dele, senão sobram faixas escuras e marcas douradas sobre o papel
+CSS_CADERNO_SOBRE = b"""
+@define-color accent_bg_color #8f2227;
+@define-color accent_fg_color #fbf6ea;
+@define-color accent_color #8f2227;
+headerbar, .titlebar, headerbar.titlebar, .titlebar:backdrop, headerbar:backdrop {
+    background: #f3ead6; background-image: none; color: #2e2118; box-shadow: none; border-bottom: 1px solid rgba(46,33,24,0.20); }
+menubar, .menubar, toolbar, .toolbar, .primary-toolbar, notebook > header, stackswitcher, .stack-switcher {
+    background-color: transparent; background-image: none; color: #2e2118; border-color: rgba(46,33,24,0.20); }
+menubar > menuitem:hover, menubar > item:hover { background-color: rgba(46,33,24,0.08); color: #2e2118; }
+notebook > header tab:checked, notebook > header > tabs > tab:checked { color: #8f2227; box-shadow: inset 0 -2px #8f2227; }
+check:checked, radio:checked { background-color: #8f2227; background-image: none; border-color: #8f2227; color: #fbf6ea; }
+"""
+
+
+def _no_caderno(rgb):
+    """O par de uma cor sépia no Caderno (r, g, b em 0..255). Fora do mapa: neutro escuro vira papel e claro vira tinta, na
+    proporção do brilho; dourado vira lacre; o resto (cores de significado que o mapa não conhece) fica."""
+    for de, para in _NO_CADERNO.items():
+        if sum(abs(x - y) for x, y in zip(de, rgb)) <= 4:  # tolera o arredondamento das cores escritas em 0..1
+            return para
+    if rgb == (0, 0, 0):
+        return CADERNO["pergaminho"]
+    tipo = _tipo_de_cor(rgb)
+    if tipo == "destaque":
+        return CADERNO["lacre"]
+    if tipo == "neutro":
+        import colorsys
+        t = max(0.0, min(1.0, (colorsys.rgb_to_hls(*(v / 255 for v in rgb))[1] - 0.07) / 0.80))
+        return tuple(round(p + (k - p) * t) for p, k in zip(CADERNO["papel"], CADERNO["tinta"]))
+    return rgb
+
+
+def _css_no_caderno(texto, alfa, matiz_do_acento):
+    """O CSS sépia passado para o papel: cada cor trocada pelo seu par, os véus claros viram traço de tinta, os poços escuros viram
+    pergaminho, e no fim o bloco próprio do Caderno (pontos, placas, botões, Fraunces)."""
+    def trocar(m):
+        token = m.group(0)
+        if token.startswith("#"):
+            rgb = tuple(int(token[k:k + 2], 16) for k in (1, 3, 5))
+            return "#%02x%02x%02x" % _no_caderno(rgb)
+        numeros = [p.strip() for p in token[token.index("(") + 1:-1].split(",")]
+        rgb, resto = tuple(int(float(p)) for p in numeros[:3]), numeros[3:]
+        if resto and rgb == (22, 16, 10):  # o fundo da janela: papel quase opaco
+            return "rgba(%d, %d, %d, %.2f)" % (*CADERNO["papel"], alfa)
+        if resto:
+            a = float(resto[0])
+            if rgb == (245, 236, 217):  # brilho de borda e véu claro: traço de tinta
+                novo, a = CADERNO["tinta"], a * 0.55
+            elif rgb == (0, 0, 0):  # poço escuro (fundo de controle) e sombra de texto: pergaminho
+                novo, a = CADERNO["pergaminho"], min(1.0, a * 2.4)
+            elif rgb == (230, 200, 138):  # véu dourado: tinta clarinha; só os traços fortes (foco) ficam em lacre
+                novo, a = (CADERNO["lacre"], a) if a >= 0.6 else (CADERNO["tinta"], a * 0.42)
+            else:
+                novo = _no_caderno(rgb)
+            resto = ["%g" % round(a, 3)] + resto[1:]
+        else:
+            novo = _no_caderno(rgb)
+        sep = ", " if ", " in token else ","
+        return ("rgba(%s)" if resto else "rgb(%s)") % sep.join([str(v) for v in novo] + resto)
+
+    texto = _COR.sub(trocar, texto)
+    texto = texto + CSS_CADERNO.decode("ascii")
+    if matiz_do_acento is not None:  # acento escolhido: o lacre muda de matiz, com o mesmo brilho
+        def acento(m):
+            token = m.group(0)
+            if token.startswith("#"):
+                rgb = tuple(int(token[k:k + 2], 16) for k in (1, 3, 5))
+                return "#%02x%02x%02x" % _recolorir(rgb, matiz_do_acento, 1.0) if rgb in _LACRES else token
+            numeros = [p.strip() for p in token[token.index("(") + 1:-1].split(",")]
+            rgb = tuple(int(float(p)) for p in numeros[:3])
+            if rgb not in _LACRES:
+                return token
+            sep = ", " if ", " in token else ","
+            corpo = sep.join([str(v) for v in _recolorir(rgb, matiz_do_acento, 1.0)] + numeros[3:])
+            return f"rgba({corpo})" if len(numeros) > 3 else f"rgb({corpo})"
+        texto = _COR.sub(acento, texto)
+    return texto
 
 
 def normalizar_config(bruta):
@@ -1211,7 +1375,9 @@ def css_do_tema(config, base_px=14.0, css=None):
     if matiz_do_acento is None:
         matiz_do_acento = tema["destaque"]
     alfa = max(c["transparencia"] / 100, tema.get("alfa_minimo", 0))
-    if alfa != 0.90:
+    if tema.get("claro"):
+        texto = _css_no_caderno(texto, alfa, ACENTOS[c["acento"]][1])
+    elif alfa != 0.90:
         texto = texto.replace("rgba(22, 16, 10, 0.90)", f"rgba(22, 16, 10, {alfa:.2f})")
 
     def trocar(m):
@@ -1232,7 +1398,7 @@ def css_do_tema(config, base_px=14.0, css=None):
 
     for de, para in tema.get("trocas", {}).items():  # primeiro as trocas exatas, sobre as cores originais
         texto = re.sub(re.escape(de), para, texto, flags=re.I)
-    if tema["matiz"] is not None or matiz_do_acento is not None:
+    if not tema.get("claro") and (tema["matiz"] is not None or matiz_do_acento is not None):
         texto = _COR.sub(trocar, texto)
     fonte, escala = FONTES[c["fonte"]], c["texto"] / 100
     if escala != 1:  # todos os tamanhos escritos no CSS crescem junto; depois entra o tamanho base da janela
@@ -1249,6 +1415,11 @@ def cor_do_tema(tema, acento, rgb):
     """Uma cor (r, g, b em 0..1) da família sépia, já no tema e no destaque escolhidos (para os gráficos desenhados à mão)."""
     t = TEMAS[tema]
     inteiro = tuple(round(v * 255) for v in rgb)
+    if t.get("claro"):
+        inteiro = _no_caderno(inteiro)
+        if ACENTOS[acento][1] is not None and inteiro in _LACRES:
+            inteiro = _recolorir(inteiro, ACENTOS[acento][1], 1.0)
+        return tuple(v / 255 for v in inteiro)
     tipo = _tipo_de_cor(inteiro)
     matiz_do_acento = ACENTOS[acento][1] if ACENTOS[acento][1] is not None else t["destaque"]
     if tipo == "neutro" and t["matiz"] is not None:
@@ -1257,8 +1428,63 @@ def cor_do_tema(tema, acento, rgb):
         inteiro = _recolorir(inteiro, matiz_do_acento, 1.0)
     return tuple(v / 255 for v in inteiro)
 
+def tinta(rgb):
+    """Uma cor de desenho à mão (r, g, b em 0..1, com alfa opcional no fim) no tema atual. Os temas escuros desenham com as cores
+    escritas; só o Caderno, de papel claro, troca cada uma pelo seu par (senão o traço claro some no papel)."""
+    tema, acento = _TEMA_ATUAL
+    if not TEMAS[tema].get("claro"):
+        return tuple(rgb)
+    return cor_do_tema(tema, acento, tuple(rgb[:3])) + tuple(rgb[3:])
+
+
+def tinta_hex(cor):
+    """O mesmo que tinta(), para as cores #rrggbb das marcações Pango."""
+    return "#%02x%02x%02x" % tuple(round(v * 255) for v in tinta(tuple(int(cor[k:k + 2], 16) / 255 for k in (1, 3, 5))))
+
+
+_TEMA_ATUAL = ("sepia", "tema")  # (tema, acento) carregados por aplicar_aparencia
 _ESTILO = None  # o CssProvider da aplicação (criado em do_startup)
+_ESTILO_SOBRE = None  # a camada do Caderno acima do gtk.css do usuário (criada na primeira aplicar_aparencia com a tela pronta)
 _PALETA_DO_GRAFICO = None
+
+
+_TEMA_GTK_ORIGINAL = None  # (nome do tema GTK, prefere escuro) do sistema, para voltar a ele ao sair do Caderno
+
+
+def tema_gtk_claro(nome):
+    """O tema GTK claro que acompanha o Caderno: a variante clara do tema do sistema (adw-gtk3-dark -> adw-gtk3) se existir,
+    senão o Adwaita, que vem dentro do GTK. Assim os controles que o CSS não pinta (caixas de marcar, rolagem, menus) não ficam
+    escuros sobre o papel."""
+    nome = nome or "Adwaita"
+    for sufixo in ("-dark", "-Dark", "_dark"):
+        if nome.endswith(sufixo):
+            claro = nome[:-len(sufixo)]
+            pastas = ("/usr/share/themes", "/usr/local/share/themes", os.path.expanduser("~/.themes"),
+                      os.path.expanduser("~/.local/share/themes"))
+            if any(os.path.isdir(os.path.join(p, claro, "gtk-3.0")) for p in pastas):
+                return claro
+            return "Adwaita"
+    return nome
+
+
+def _tema_gtk_claro(configuracoes, claro):
+    """Troca o tema GTK só deste processo (o do sistema não muda) para o claro, ou devolve o original."""
+    global _TEMA_GTK_ORIGINAL
+    if configuracoes is None:
+        return
+    try:
+        if _TEMA_GTK_ORIGINAL is None:
+            _TEMA_GTK_ORIGINAL = (configuracoes.get_property("gtk-theme-name"),
+                                  configuracoes.get_property("gtk-application-prefer-dark-theme"))
+        nome, escuro = _TEMA_GTK_ORIGINAL
+        if claro:
+            nome, escuro = tema_gtk_claro(nome), False
+        if configuracoes.get_property("gtk-theme-name") != nome:
+            configuracoes.set_property("gtk-theme-name", nome)
+        if configuracoes.get_property("gtk-application-prefer-dark-theme") != escuro:
+            configuracoes.set_property("gtk-application-prefer-dark-theme", escuro)
+    except (TypeError, GLib.Error):
+        pass
 
 
 def aplicar_aparencia(config=None):
@@ -1272,8 +1498,24 @@ def aplicar_aparencia(config=None):
         base = Pango.FontDescription(configuracoes.get_property("gtk-font-name")).get_size() / Pango.SCALE * dpi / 72
     except Exception:
         pass
+    global _TEMA_ATUAL
+    _TEMA_ATUAL = (c["tema"], c["acento"])
+    _tema_gtk_claro(configuracoes, TEMAS[c["tema"]].get("claro", False))
     if _ESTILO is not None:
         _ESTILO.load_from_data(css_do_tema(c, base if base > 6 else 14.0))
+        global _ESTILO_SOBRE
+        claro = TEMAS[c["tema"]].get("claro", False)
+        if _ESTILO_SOBRE is None and claro:  # acima do gtk.css do usuário (prioridade USER); só existe depois do 1º Caderno
+            _ESTILO_SOBRE = Gtk.CssProvider()
+            Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), _ESTILO_SOBRE,
+                                                     Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
+        if _ESTILO_SOBRE is not None:
+            _ESTILO_SOBRE.load_from_data(CSS_CADERNO_SOBRE if claro else b"")
+    cores = {"#e6c88a": "#2e2118", "#b8955a": "#8f2227"} if TEMAS[c["tema"]].get("claro") else {}
+    if cores != _CORES_DOS_ICONES:  # os ícones SVG são traço dourado: no papel saem a tinta, com o preenchimento em lacre
+        _CORES_DOS_ICONES.clear()
+        _CORES_DOS_ICONES.update(cores)
+        _PIXBUFS.clear()
     if _PALETA_DO_GRAFICO is None:  # a paleta sépia original dos gráficos, para recalcular a partir dela
         _PALETA_DO_GRAFICO = (Grafico.TEXTO, Grafico.BARRA, Grafico.DESTAQUE)
     Grafico.TEXTO, Grafico.BARRA, Grafico.DESTAQUE = (cor_do_tema(c["tema"], c["acento"], cor) for cor in _PALETA_DO_GRAFICO)
@@ -6978,7 +7220,9 @@ def nome_do_dia(dia):
 
 
 PASTA_DE_ICONES = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "icones")
+ICONE_DO_APP = os.path.join(PASTA_DE_ICONES, "app", "kheiron.svg")  # o selo de lacre com o K de arqueiro (o mesmo da web)
 _PIXBUFS = {}
+_CORES_DOS_ICONES = {}  # trocas de cor nos SVG para o tema atual (vazio = as cores do arquivo)
 _FICHA_DE_ICONE = re.compile(r"\{([a-z0-9-]+)(?:\|([a-z]+))?\}")  # {icone} ou {icone|raridade}
 COR_DA_RARIDADE = {"branco": (0.84, 0.81, 0.75), "rosa": (0.85, 0.55, 0.65), "verde": (0.50, 0.68, 0.42),
                    "azul": (0.44, 0.58, 0.72), "roxo": (0.66, 0.50, 0.82), "maldito": (0.69, 0.28, 0.23),
@@ -6989,10 +7233,21 @@ def pixbuf_do_icone(nome, tamanho):
     """icones/<nome>.svg no tamanho pedido (guardado); None se o arquivo não existe."""
     chave = (nome, tamanho)
     if chave not in _PIXBUFS:
+        caminho = os.path.join(PASTA_DE_ICONES, nome + ".svg")
         try:
-            _PIXBUFS[chave] = GdkPixbuf.Pixbuf.new_from_file_at_size(
-                os.path.join(PASTA_DE_ICONES, nome + ".svg"), tamanho, tamanho)
-        except (GLib.Error, TypeError):
+            if _CORES_DOS_ICONES:
+                with open(caminho, encoding="utf-8") as f:
+                    svg = f.read()
+                for de, para in _CORES_DOS_ICONES.items():
+                    svg = re.sub(re.escape(de), para, svg, flags=re.I)
+                leitor = GdkPixbuf.PixbufLoader.new_with_type("svg")
+                leitor.set_size(tamanho, tamanho)
+                leitor.write(svg.encode("utf-8"))
+                leitor.close()
+                _PIXBUFS[chave] = leitor.get_pixbuf()
+            else:
+                _PIXBUFS[chave] = GdkPixbuf.Pixbuf.new_from_file_at_size(caminho, tamanho, tamanho)
+        except (GLib.Error, TypeError, OSError):
             _PIXBUFS[chave] = None
     return _PIXBUFS[chave]
 
@@ -7259,6 +7514,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
 
         placar = self.placa(esquerda)
         self.nivel = rotulo("", "hora", ellipsize=Pango.EllipsizeMode.END, max_width_chars=1)  # uma linha só; a dica traz inteiro
+        self.nivel.get_style_context().add_class("nivel")  # o Caderno escreve o nível em Fraunces
         self.andar = rotulo("", "apagado")
         self.barra_xp = Gtk.ProgressBar()
         self.sequencia = Fila("", "apagado")  # moedas e cristais
@@ -8759,7 +9015,7 @@ class Quadrinhos(Gtk.DrawingArea):
 
     def desenhar(self, _, cr):
         for n, (_d, situacao) in enumerate(self.dias):
-            cr.set_source_rgba(*self.CORES[situacao])
+            cr.set_source_rgba(*tinta(self.CORES[situacao]))
             cr.rectangle(n * (self.LADO + self.VAO), 1, self.LADO, self.LADO)
             cr.fill()
         return False
@@ -8799,27 +9055,27 @@ class Mapa(Gtk.DrawingArea):
         tumbas = {max(1, t["andar"]) for t in self.x["cemiterio"]}
         cr.set_line_width(3)
         for n in range(self.primeiro + 2, self.total + 1):
-            cr.set_source_rgba(0.90, 0.72, 0.40, 0.8 if n <= self.x["andar"] else 0.15)
+            cr.set_source_rgba(*tinta((0.90, 0.72, 0.40)), 0.8 if n <= self.x["andar"] else 0.15)
             cr.move_to(*self.lugar(n - 1))
             cr.line_to(*self.lugar(n))
             cr.stroke()
         for n in range(self.primeiro + 1, self.total + 1):
             cx, cy = self.lugar(n)
             chefe = n % ANDARES_POR_CHEFE == 0
-            cr.set_source_rgb(0.55, 0.30, 0.20) if chefe else cr.set_source_rgb(0.20, 0.16, 0.11)
+            cr.set_source_rgb(*tinta((0.55, 0.30, 0.20))) if chefe else cr.set_source_rgb(*tinta((0.20, 0.16, 0.11)))
             if n <= self.x["andar"] and not (self.x["chefe"] and n == self.x["andar"]):
-                cr.set_source_rgb(0.90, 0.72, 0.40)
+                cr.set_source_rgb(*tinta((0.90, 0.72, 0.40)))
             if chefe:
                 cr.rectangle(cx - 11, cy - 11, 22, 22)
             else:
                 cr.arc(cx, cy, 8, 0, 6.2832)
             cr.fill()
             if n == atual:
-                cr.set_source_rgb(0.96, 0.93, 0.85)
+                cr.set_source_rgb(*tinta((0.96, 0.93, 0.85)))
                 cr.arc(cx, cy, 16, 0, 6.2832)
                 cr.stroke()
             if n in tumbas:
-                cr.set_source_rgb(0.96, 0.93, 0.85)
+                cr.set_source_rgb(*tinta((0.96, 0.93, 0.85)))
                 cr.set_line_width(2)
                 for x0, y0, x1, y1 in ((0, -19, 0, -8), (-4, -16, 4, -16)):
                     cr.move_to(cx + 12 + x0, cy + y0)
@@ -9168,7 +9424,7 @@ class Ficha(ComBotaoFechar, Gtk.Window):
                                     ellipsize=Pango.EllipsizeMode.END, max_width_chars=18), False, False, 0)
         if rodape:
             dentro.pack_start(Gtk.Label(use_markup=True,
-                                        label=f"<span size='9750' foreground='#e6c88a'>{rodape}</span>"), False, False, 0)
+                                        label=f"<span size='9750' foreground='{tinta_hex('#e6c88a')}'>{rodape}</span>"), False, False, 0)
         botao.add(dentro)
         botao.set_size_request(124, 88)
         if ao_clicar:
@@ -13273,6 +13529,10 @@ class Agenda(Gtk.Application):
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
+        try:  # o selo de lacre em todas as janelas (instalado, o .desktop dá o mesmo ícone pelo nome kheiron)
+            Gtk.Window.set_default_icon_from_file(ICONE_DO_APP)
+        except GLib.Error:
+            Gtk.Window.set_default_icon_name("kheiron")
         global _ESTILO
         _ESTILO = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), _ESTILO,

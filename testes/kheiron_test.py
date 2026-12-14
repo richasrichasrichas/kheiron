@@ -2663,10 +2663,18 @@ class TreinoAerobicoEForca(unittest.TestCase):
 
 
 class ConfiguracaoETemas(unittest.TestCase):
-    def test_padrao_devolve_o_css_original_sem_mudar_um_byte(self):
-        self.assertEqual(a.css_do_tema(a.CONFIG_PADRAO), a.CSS)
-        self.assertEqual(a.css_do_tema({}), a.CSS)
-        self.assertEqual(a.css_do_tema({"tema": "inexistente", "texto": 77}), a.CSS)  # valor ruim vira o padrao
+    def test_sepia_devolve_o_css_original_sem_mudar_um_byte(self):
+        self.assertEqual(a.css_do_tema({**a.CONFIG_PADRAO, "tema": "sepia"}), a.CSS)
+        self.assertEqual(a.css_do_tema({"tema": "sepia"}), a.CSS)
+        self.assertEqual(a.css_do_tema({"tema": "sepia", "texto": 77}), a.CSS)  # valor ruim vira o padrao
+
+    def test_o_padrao_e_o_caderno(self):
+        self.assertEqual(a.CONFIG_PADRAO["tema"], "caderno")
+        self.assertEqual(a.normalizar_config({})["tema"], "caderno")
+        self.assertEqual(a.css_do_tema({}), a.css_do_tema({"tema": "caderno"}))
+        self.assertEqual(a.css_do_tema({"tema": "inexistente"}), a.css_do_tema({"tema": "caderno"}))  # valor ruim vira o padrao
+        self.assertEqual(a.normalizar_config({"tema": "oceano"})["tema"], "oceano")  # config salva mantem o tema dela
+        self.assertEqual(a.normalizar_config({"tema": "sepia"})["tema"], "sepia")
 
     def test_todos_os_temas_geram_css_ascii_e_valido(self):
         for tema in a.TEMAS:
@@ -2694,14 +2702,14 @@ class ConfiguracaoETemas(unittest.TestCase):
                 self.assertAlmostEqual(antes, depois, delta=0.02, msg=tema)
 
     def test_acento_troca_so_os_dourados(self):
-        css = a.css_do_tema({"acento": "azul"}).decode()
+        css = a.css_do_tema({"tema": "sepia", "acento": "azul"}).decode()
         self.assertNotIn("#e6c88a", css)
         self.assertIn("#f0e4cc", css)  # a tinta fica sepia: so o destaque mudou
         self.assertNotIn("230,200,138", css)
 
     def test_transparencia_escala_fonte_e_densidade(self):
-        self.assertIn("rgba(22, 16, 10, 0.70)", a.css_do_tema({"transparencia": 70}).decode())
-        self.assertIn("rgba(22, 16, 10, 1.00)", a.css_do_tema({"transparencia": 100}).decode())
+        self.assertIn("rgba(22, 16, 10, 0.70)", a.css_do_tema({"tema": "sepia", "transparencia": 70}).decode())
+        self.assertIn("rgba(22, 16, 10, 1.00)", a.css_do_tema({"tema": "sepia", "transparencia": 100}).decode())
         css = a.css_do_tema({"texto": 125}, base_px=14).decode()
         self.assertIn(".titulo { font-size: 25.0px", css)  # 20 px x 125%
         self.assertIn("font-size: 17.5px", css)  # o tamanho base da janela
@@ -2713,9 +2721,80 @@ class ConfiguracaoETemas(unittest.TestCase):
         self.assertIn("@define-color ink #ffffff", css)
         self.assertIn("0.97)", css)  # nao deixa ficar transparente a ponto de perder contraste
 
+    def test_caderno_e_um_tema_claro_com_a_paleta_do_papel(self):
+        css = a.css_do_tema({"tema": "caderno"}).decode()
+        self.assertIn("@define-color ink #2e2118", css)  # tinta sepia
+        self.assertIn("@define-color accent #8f2227", css)  # lacre, o unico destaque
+        self.assertIn("@define-color muted #6f5b46", css)  # apagado
+        self.assertIn("rgba(243, 234, 214, 0.97)", css)  # papel quase opaco
+        self.assertIn("button.primaria { background-color: #8f2227; border-color: #8f2227; color: #fbf6ea; }", css)
+        self.assertIn("calendar:selected { background-color: #8f2227; color: #fbf6ea; }", css)
+        self.assertIn("background-size: 20px 20px", css)  # o dot grid do caderno
+        self.assertRegex(css, r"\.titulo[^{]*\{ font-family: Fraunces, serif")
+        for escura in ("#f0e4cc", "#e6c88a", "#f5ecd9", "230,200,138", "245,236,217", "22, 16, 10", "rgb(30, 22, 15)"):
+            self.assertNotIn(escura, css)  # nada da paleta escura sobrou
+        self.assertIn("rgba(243, 234, 214, 0.97)", a.css_do_tema({"tema": "caderno", "transparencia": 55}).decode())
+        self.assertIn("rgba(243, 234, 214, 1.00)", a.css_do_tema({"tema": "caderno", "transparencia": 100}).decode())
+
+    def test_caderno_tem_contraste_de_leitura(self):
+        def luz(rgb):
+            v = [c / 255 for c in rgb]
+            v = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in v]
+            return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+        def contraste(x, y):
+            claro, escuro = sorted((luz(x), luz(y)), reverse=True)
+            return (claro + 0.05) / (escuro + 0.05)
+        papel, pergaminho = a.CADERNO["papel"], a.CADERNO["pergaminho"]
+        for papel_ in (papel, pergaminho):
+            for papel_de in ("tinta", "apagado", "lacre", "azul", "vida", "sucesso"):
+                self.assertGreaterEqual(contraste(a.CADERNO[papel_de], papel_), 4.5, papel_de)
+        self.assertGreaterEqual(contraste(pergaminho, a.CADERNO["lacre"]), 4.5)  # texto do botao primario
+
+    def test_caderno_acento_troca_o_lacre(self):
+        css = a.css_do_tema({"tema": "caderno", "acento": "azul"}).decode()
+        self.assertNotIn("#8f2227", css)
+        self.assertNotIn("143,34,39", css)
+        self.assertIn("@define-color ink #2e2118", css)  # a tinta continua sepia
+
+    def test_caderno_nas_cores_desenhadas_a_mao(self):
+        def em_255(t):
+            return tuple(round(v * 255) for v in t)
+        self.assertEqual(em_255(a.cor_do_tema("caderno", "tema", (22 / 255, 16 / 255, 10 / 255))), a.CADERNO["papel"])
+        self.assertEqual(em_255(a.cor_do_tema("caderno", "tema", (0.94, 0.89, 0.80))), a.CADERNO["tinta"])
+        self.assertEqual(em_255(a.cor_do_tema("caderno", "tema", (0.90, 0.78, 0.54))), a.CADERNO["lacre"])
+        texto = a.cor_do_tema("caderno", "tema", a.Grafico.TEXTO)  # o texto dos graficos fica escuro no papel
+        self.assertLess(sum(texto) / 3, 0.4)
+
+    def test_tema_gtk_claro_acompanha_o_caderno(self):
+        self.assertEqual(a.tema_gtk_claro("Adwaita"), "Adwaita")
+        self.assertEqual(a.tema_gtk_claro("TemaQueNaoExiste-dark"), "Adwaita")
+        self.assertEqual(a.tema_gtk_claro(None), "Adwaita")
+
+    def test_os_temas_escuros_nao_mudaram_com_o_caderno(self):
+        self.assertEqual(a.css_do_tema({"tema": "sepia"}), a.CSS)
+        for tema in a.TEMAS:
+            if tema != "caderno":
+                css = a.css_do_tema({"tema": tema}).decode()
+                self.assertNotIn("font-family: Fraunces", css)
+                self.assertNotIn("background-size", css)
+
+    def test_icone_do_app_e_entrada_no_menu(self):
+        self.assertTrue(os.path.isfile(a.ICONE_DO_APP))
+        a.Gtk.Window.set_default_icon_from_file(a.ICONE_DO_APP)  # o SVG carrega (levanta GLib.Error se nao)
+        with open(a.ICONE_DO_APP, encoding="utf-8") as f:
+            self.assertIn("#8f2227", f.read())  # o selo de lacre
+        desktop = os.path.join(os.path.dirname(a.ICONE_DO_APP), "br.local.kheiron.desktop")
+        with open(desktop, encoding="utf-8") as f:
+            linhas = dict(l.strip().split("=", 1) for l in f if "=" in l)
+        self.assertEqual((linhas["Name"], linhas["Icon"], linhas["StartupWMClass"]), ("Kheiron", "kheiron", "br.local.kheiron"))
+        self.assertEqual(linhas["Categories"], "Office;Calendar;")
+        with open(a.__file__, encoding="utf-8") as f:
+            self.assertIn('GLib.set_prgname("br.local.kheiron")', f.read())  # o painel casa a janela com o .desktop
+
     def test_normalizar_config(self):
         c = a.normalizar_config({"transparencia": "abc", "meta_agua": 500, "texto": 99, "tema": 3, "pet": 0})
-        self.assertEqual((c["transparencia"], c["meta_agua"], c["texto"], c["tema"], c["pet"]), (90, 20, 100, "sepia", False))
+        self.assertEqual((c["transparencia"], c["meta_agua"], c["texto"], c["tema"], c["pet"]), (90, 20, 100, "caderno", False))
         self.assertEqual(a.normalizar_config("lixo"), a.normalizar_config({}))
         self.assertEqual(a.normalizar_config({"transparencia": 10})["transparencia"], 55)
 

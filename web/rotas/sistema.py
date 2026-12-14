@@ -19,6 +19,13 @@ MAX_ITENS_DO_REGISTRO = 1000
 BASE_NEUTROS = {"--bg": "#17120d", "--bg-alt": "#1f1812", "--bg-alto": "#281f17", "--linha": "#3a2f23", "--linha-forte": "#5b4a37",
                 "--tinta": "#f0e4cc", "--muda": "#b3a385", "--sobre-acento": "#1b130c"}
 BASE_ACENTO = "#e6c88a"
+# Tema Caderno (claro, papel e tinta, lacre como único destaque): paleta fixa, não é recolorida como os temas escuros.
+CADERNO = {"--bg": "#f3ead6", "--bg-alt": "#fbf6ea", "--bg-alto": "#e9dec3", "--linha": "#d9cbab", "--linha-forte": "#8a7658",
+           "--tinta": "#2e2118", "--muda": "#6f5b46", "--sobre-acento": "#fbf6ea", "--ok": "#3f6b3a", "--aviso": "#8a5a1c",
+           "--erro": "#b8321f"}
+LACRE = "#8f2227"
+# Acentos escolhidos nos temas claros: tintas escuras de brilho parecido com o do lacre (contraste de 4,5:1 sobre o papel)
+CADERNO_ACENTOS = {"dourado": "#7a5a10", "ambar": "#9a4a12", "rosa": "#a02a58", "verde": "#2f6a3a", "azul": "#2f4f73", "lilas": "#6a3f8f"}
 FONTES_CSS = {"Inter": 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
               "Sistema": "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
               "Serifada": "Georgia, 'Times New Roman', serif",
@@ -36,6 +43,8 @@ def _rgb(texto):
 def tokens_do_tema(k, tema, acento):
     """Cores CSS (--bg, --acento...) de um tema e acento. Cópia adaptada de css_do_tema()/cor_do_tema() do app, que só existem
     ligadas ao CSS do GTK: usa as mesmas _recolorir e as mesmas tabelas TEMAS/ACENTOS, então o brilho (e o contraste) se mantém."""
+    if tema == "caderno":  # o acento "Do tema" é o lacre
+        return {**CADERNO, "--acento": CADERNO_ACENTOS.get(acento, LACRE)}
     t = k.TEMAS[tema]
     matiz_acento = k.ACENTOS[acento][1]
     if matiz_acento is None:

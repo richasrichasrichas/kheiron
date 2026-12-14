@@ -1,5 +1,6 @@
-/* Aplica o tema guardado antes de a página desenhar (sem piscar o sépia). A escolha é gravada por views/sistema.js. */
+/* Aplica o tema guardado antes de a página desenhar (sem piscar). A escolha é gravada por views/sistema.js. */
 (() => {
+  document.documentElement.dataset.tema = document.documentElement.dataset.tema || 'caderno'; // padrão quando nada foi escolhido
   try {
     const a = JSON.parse(localStorage.getItem('kheiron-aparencia') || 'null');
     if (!a || !a.tokens) return;
@@ -9,7 +10,7 @@
     if (a.config) {
       raiz.style.fontSize = `${a.config.texto}%`;
       raiz.dataset.densidade = a.config.densidade;
-      raiz.dataset.tema = a.config.tema;
+      raiz.dataset.tema = a.config.tema || 'caderno';
     }
   } catch (e) { /* guardado torto: o servidor aplica depois */ }
 })();
