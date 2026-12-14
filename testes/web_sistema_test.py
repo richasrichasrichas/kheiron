@@ -123,7 +123,7 @@ class SistemaWeb(unittest.TestCase):
         self.assertEqual(a.carregar_config()["tema"], "oceano")
         self.web.post("/api/sistema/ajustes", {"meta_agua": 5})
         codigo, d = self.web.post("/api/sistema/aparencia/restaurar", {})
-        self.assertEqual(d["config"]["tema"], "sepia")
+        self.assertEqual(d["config"]["tema"], a.CONFIG_PADRAO["tema"])
         self.assertEqual(a.carregar_config()["meta_agua"], 5)  # a meta de água não é aparência
 
     def test_aparencia_recusa_entradas_ruins(self):
@@ -134,7 +134,7 @@ class SistemaWeb(unittest.TestCase):
             with self.subTest(corpo=corpo):
                 codigo, d = self.web.post("/api/sistema/aparencia", corpo)
                 self.assertEqual(codigo, 400, d)
-        self.assertEqual(a.carregar_config()["tema"], "sepia")
+        self.assertEqual(a.carregar_config()["tema"], a.CONFIG_PADRAO["tema"])
 
     # ---- estudo
     def test_estudo_grava_ordem_pausa_e_programa(self):
