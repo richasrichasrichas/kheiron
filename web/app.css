@@ -206,11 +206,11 @@ code { font: 500 var(--t-pequeno)/1.4 ui-monospace, "SF Mono", Menlo, Consolas, 
 
 /* ===== casco: nav por áreas, folha do celular, abas, blocos compartilhados ===== */
 .nav__areas { display: flex; gap: var(--s-1); margin-right: auto; margin-left: var(--s-4); }
-.nav__link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-3); font-size: 0.9375rem; font-weight: 500; color: var(--muda); text-decoration: none; border-radius: var(--r-sm); background-image: linear-gradient(var(--acento), var(--acento)); background-repeat: no-repeat; background-position: var(--s-3) calc(100% - 8px); background-size: 0 2px; transition: color var(--m-out) var(--ease), background-size var(--m-in) var(--ease); }
-.nav__link[aria-current="page"] { color: var(--tinta); background-size: calc(100% - var(--s-5)) 2px; }
+.nav__link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-2); font-size: 0.9375rem; font-weight: 500; color: var(--muda); text-decoration: none; border-radius: var(--r-sm); background-image: linear-gradient(var(--acento), var(--acento)); background-repeat: no-repeat; background-position: var(--s-2) calc(100% - 8px); background-size: 0 2px; transition: color var(--m-out) var(--ease), background-size var(--m-in) var(--ease); }
+.nav__link[aria-current="page"] { color: var(--tinta); background-size: calc(100% - var(--s-4)) 2px; }
 @media (hover: hover) and (pointer: fine) { .nav__link:hover { color: var(--tinta); } }
 .nav__menu { display: none; min-height: 44px; }
-@media (max-width: 1023px) { .nav__nivel .barra { display: none; } }
+@media (max-width: 1279px) { .nav__nivel .barra { display: none; } }
 @media (max-width: 899px) { .nav__areas { display: none; } .nav__menu { display: inline-flex; } .marca { margin-right: auto; } }
 @media (max-width: 479px) { .nav__sequencia { display: none; } }
 
@@ -245,5 +245,5 @@ textarea.campo { min-height: 96px; padding: var(--s-3) var(--s-4); resize: verti
 .formulario { display: grid; gap: var(--s-4); max-width: 640px; }
 
 .nav__moedas { font-size: var(--t-pequeno); font-weight: 500; color: var(--muda); white-space: nowrap; }
-@media (max-width: 1099px) { .nav__moedas { display: none; } }
+@media (max-width: 1279px) { .nav__moedas { display: none; } }
 .abas--mais { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
