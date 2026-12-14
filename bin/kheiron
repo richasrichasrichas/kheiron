@@ -76,6 +76,7 @@ gravação e lembra também o que foi apagado. Itens do Google não entram.
 import bisect
 import cairo
 import calendar
+import glob
 import hmac
 import importlib.util
 import json
@@ -89,6 +90,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import threading
 import traceback
 import types
@@ -6254,6 +6256,107 @@ def encerrar_lancamento(itens, ident, ano, mes):
             i = {**i, "ate": min(anterior, i.get("ate", anterior))}
         novos.append(i)
     return novos
+
+
+# ---- estatísticas do Anki deste computador: só leitura, sempre numa cópia (o Anki aberto trava o banco) ----
+LUGARES_DO_ANKI = ("~/.local/share/Anki2/*/collection.anki2", "~/.var/app/net.ankiweb.Anki/data/Anki2/*/collection.anki2")
+
+
+def colecao_do_anki():
+    """A coleção mexida por último, ou None se não há Anki aqui."""
+    achadas = [c for padrao in LUGARES_DO_ANKI for c in glob.glob(os.path.expanduser(padrao))]
+    return max(achadas, key=os.path.getmtime, default=None)
+
+
+def ler_anki(caminho):
+    """{rollover, criada, revisoes: [(ms, resposta, ms gastos, tipo)], cartoes: [(fila, vence, intervalo, baralho)], baralhos}."""
+    with tempfile.TemporaryDirectory() as pasta:
+        copia = os.path.join(pasta, "c.anki2")
+        shutil.copyfile(caminho, copia)
+        if os.path.exists(caminho + "-wal"):
+            shutil.copyfile(caminho + "-wal", copia + "-wal")
+        banco = sqlite3.connect(copia)
+        try:
+            banco.create_collation("unicase", lambda a, b: (a.casefold() > b.casefold()) - (a.casefold() < b.casefold()))
+            conf = banco.execute("select val from config where key = 'rollover'").fetchone()
+            return {"rollover": int(json.loads(conf[0])) if conf else 4,
+                    "criada": banco.execute("select crt from col").fetchone()[0],
+                    "revisoes": banco.execute("select id, ease, time, type from revlog where ease > 0").fetchall(),
+                    "cartoes": banco.execute("select queue, due, ivl, did from cards").fetchall(),
+                    "baralhos": {i: n.split("\x1f") for i, n in banco.execute("select id, name from decks")}}
+        finally:
+            banco.close()
+
+
+def resumo_do_anki(dados, agora):
+    """No formato das áreas da tela de estatísticas: {numeros, leituras, graficos}."""
+    def dia(segundos):  # o dia do Anki vira na hora configurada, não à meia-noite
+        return (datetime.fromtimestamp(segundos) - timedelta(hours=dados["rollover"])).date()
+
+    hoje = dia(agora.timestamp())
+    indice = (hoje - dia(dados["criada"])).days
+    respostas, gasto, certas, maduras = {}, {}, 0, 0
+    for quando, facilidade, ms, tipo in dados["revisoes"]:
+        d = dia(quando / 1000)
+        respostas[d] = respostas.get(d, 0) + 1
+        gasto[d] = gasto.get(d, 0) + ms / 1000
+        if tipo == 1 and (hoje - d).days < 30:
+            maduras += 1
+            certas += facilidade > 1
+    seguidos, d = 0, hoje if hoje in respostas else hoje - timedelta(days=1)
+    while d in respostas:
+        seguidos, d = seguidos + 1, d - timedelta(days=1)
+
+    filas = [(fila, vence, intervalo) for fila, vence, intervalo, _ in dados["cartoes"]]
+    vencidas = sum(1 for fila, vence, _ in filas
+                   if (fila in (2, 3) and vence <= indice) or (fila == 1 and vence <= agora.timestamp()))
+    estados = (("novos", sum(f == 0 for f, _, _ in filas)),
+               ("aprendendo", sum(f in (1, 3) for f, _, _ in filas)),
+               ("jovens", sum(f == 2 and i < 21 for f, _, i in filas)),
+               ("maduros", sum(f == 2 and i >= 21 for f, _, i in filas)),
+               ("suspensos", sum(f < 0 for f, _, _ in filas)))
+    por_baralho = {}
+    for fila, vence, _, baralho in dados["cartoes"]:
+        nome = dados["baralhos"].get(baralho, ["?"])
+        nome = nome[1] if len(nome) > 1 and nome[0] == "TUDO" else nome[0]  # o baralho guarda-chuva não diz nada
+        if fila >= 0:
+            por_baralho[nome] = por_baralho.get(nome, 0) + 1
+
+    ultimos = [hoje - timedelta(days=n) for n in range(29, -1, -1)]
+    total = sum(respostas.values())
+    media = sum(gasto.values()) / total if total else 0
+    leituras = []
+    if vencidas and media:
+        leituras.append(f"Há {vencidas} cartão(ões) para revisar: uns {max(1, round(vencidas * media * 1.2 / 60))} min no seu ritmo.")
+    elif not vencidas:
+        leituras.append("Nada vencido para revisar agora.")
+    numeros = [("respostas hoje", respostas.get(hoje, 0)), ("minutos hoje", round(gasto.get(hoje, 0) / 60, 1)),
+               ("para revisar", vencidas), ("dias seguidos", seguidos),
+               ("dias estudados nos últimos 30", sum(d in respostas for d in ultimos)),
+               ("segundos por resposta", round(media, 1) if total else "sem dados"),
+               ("acerto nas revisões (30 dias)", f"{round(100 * certas / maduras)}%" if maduras else "sem dados"),
+               ("cartões", len(filas)), *estados]
+    graficos_ = [
+        ("Respostas por dia", "barras", [(f"{d:%d/%m}", respostas.get(d, 0)) for d in ultimos], None),
+        ("Minutos por dia", "linha", [(f"{d:%d/%m}", round(gasto.get(d, 0) / 60, 1)) for d in ultimos], None),
+        ("Revisões nos próximos 14 dias", "barras",
+         [(f"{hoje + timedelta(days=n):%d/%m}", sum(1 for f, v, _ in filas if f in (2, 3) and v == indice + n))
+          for n in range(1, 15)], None),
+        ("Cartões por estado", "horizontal", [(n, v) for n, v in estados if v], None),
+        ("Cartões por baralho", "horizontal", sorted(por_baralho.items(), key=lambda p: -p[1])[:10], None),
+    ]
+    return {"numeros": numeros, "leituras": leituras, "graficos": graficos_}
+
+
+def estatisticas_do_anki(agora=None):
+    """A área 'Anki' das estatísticas, ou None sem coleção. Erro de leitura vira uma frase, nunca derruba a tela."""
+    caminho = colecao_do_anki()
+    if not caminho:
+        return None
+    try:
+        return resumo_do_anki(ler_anki(caminho), agora or datetime.now())
+    except (OSError, sqlite3.Error, ValueError, TypeError) as erro:
+        return {"numeros": [], "leituras": [f"Não deu para ler a coleção do Anki ({erro})."], "graficos": []}
 
 
 TIPOS_DE_REGISTRO = ("impressão", "melhoria")
@@ -13185,6 +13288,9 @@ class JanelaAvulsa(Ficha):
         todos = insights(j, carregar_historico(), self.dona.eventos, carregar_pessoas(), ler_json(SONO, {}),
                          carregar_progresso(), hoje)
         todos["Comparativo"] = comparativo(ler_json(SONO, {}), ler_json(TREINO, {}), hoje)
+        anki = estatisticas_do_anki()
+        if anki:
+            todos["Anki"] = anki
         ordem = [*dados.items(), *todos.items()]
         prioridades = next((par for par in ordem if par[0] == "Prioridades"), None)
         if prioridades:  # as prioridades vêm logo depois do panorama geral, antes das estatísticas soltas

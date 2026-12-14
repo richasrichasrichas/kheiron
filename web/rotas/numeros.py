@@ -58,6 +58,9 @@ def _montar(k, hoje):
     linhas_elo, _ = k.resumo_do_elo(sono, treino, hoje, deitar)
     comparativo["leituras"] = linhas_elo + comparativo["leituras"]
     todos["Comparativo"] = comparativo
+    anki = k.estatisticas_do_anki()
+    if anki:
+        todos["Anki"] = anki
     ordem = [*dados.items(), *todos.items()]
     prioridades = next((p for p in ordem if p[0] == "Prioridades"), None)
     if prioridades:  # logo depois do panorama geral, como no app
