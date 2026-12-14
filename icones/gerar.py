@@ -237,6 +237,7 @@ UI["loja"] = lambda: miolo("M3.500 9.500L5 4h14l1.500 5.500z") + linha("M3.500 9
 UI["corpo"] = lambda: circulo(12, 5.500, 2.600, False) + miolo("M8.500 10 L15.500 10 L14.500 16 L9.500 16 Z") + linha("M12 9.500 L12 16") + linha("M7 11 L12 9.500 L17 11") + linha("M12 16 L8.500 21") + linha("M12 16 L15.500 21")
 UI["fechar"] = lambda: linha("M6.500 6.500 L17.500 17.500 M17.500 6.500 L6.500 17.500")
 UI["passe"] = lambda: miolo(estrela(5, 9.500, 4.200)) + circulo(12, 12, 1.200)
+UI["financas"] = lambda: (miolo("M4 7.5h15.5v12H4z") + linha("M4 7.5V6.2a1.7 1.7 0 0 1 1.700-1.700H16v3M19.500 11h-4.200a2.500 2.500 0 0 0 0 5h4.200"))  # carteira
 UI["configuracoes"] = lambda: miolo(estrela(8, 10.500, 8)) + circulo(12, 12, 3.200, False)
 UI["skills"] = lambda: (linha("M11.200 11.200L17.200 7M11.200 15.800L16.400 18.400") + miolo(estrela(4, 6.800, 2, 8.500, 13.500))
                           + miolo(estrela(4, 3, 1, 19, 5.500)) + miolo(estrela(4, 2.600, .900, 18.500, 19)))  # constelação: a grande e duas menores

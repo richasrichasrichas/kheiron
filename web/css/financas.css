@@ -1,0 +1,30 @@
+/* Kheiron web: área financas (estilos só desta área; use os tokens de app.css). */
+.financas-topo { display: flex; align-items: center; gap: var(--s-3); }
+.financas-titulo { min-width: 0; flex: 0 1 14ch; text-align: center; }
+@media (max-width: 639px) { .financas-titulo { flex: 1; font-size: var(--t-h2); } }
+
+.financas-totais { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); margin: 0; }
+.financas-totais div { min-width: 0; }
+.financas-totais dt { font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); }
+.financas-totais dd { font-size: 1.5rem; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 639px) { .financas-totais { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
+  .financas-totais div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s-3); }
+  .financas-totais dd { font-size: 1.25rem; } }
+.financas-negativo { color: var(--erro); }
+
+.financas-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap); align-items: start; }
+.financas-coluna { display: grid; gap: var(--gap); min-width: 0; }
+@media (max-width: 899px) { .financas-layout { grid-template-columns: minmax(0, 1fr); } }
+
+.financas-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: var(--s-4); }
+.financas-campos .campo { width: 100%; }
+
+.financas-categorias { display: grid; gap: var(--s-4); }
+.financas-categoria__topo { display: flex; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-2); font-size: var(--t-pequeno); font-variant-numeric: tabular-nums; }
+
+.financas-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-1) var(--s-3); align-items: baseline; padding: var(--s-3) 0; border-bottom: 1px solid var(--linha); }
+.financas-item:last-child { border-bottom: 0; }
+.financas-item__dia, .financas-item__detalhe { font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); font-variant-numeric: tabular-nums; }
+.financas-item__descricao { overflow-wrap: anywhere; }
+.financas-item__valor { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.financas-item__acoes { grid-column: 2 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
