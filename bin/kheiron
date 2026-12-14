@@ -6414,6 +6414,25 @@ def ler_ofx(conteudo):
     return sorted(achados, key=lambda a: a["dia"])
 
 
+def ler_extrato(nome, conteudo):
+    """Qualquer formato aceito -> o mesmo de ler_ofx. CSV, Excel e PDF ficam em modulos/extratos.py."""
+    if nome.lower().endswith(".ofx"):
+        return ler_ofx(conteudo)
+    if len(conteudo) > EXTRATO_MAXIMO:
+        raise ValueError("Arquivo grande demais para ser um extrato.")
+    spec = importlib.util.spec_from_file_location("kheiron_extratos", os.path.join(RAIZ, "modulos", "extratos.py"))
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    achados, vistos = [], {}
+    for dia, valor, descricao in modulo.ler(nome, conteudo):
+        if abs(valor) <= VALOR_MAXIMO:
+            chave = f"{dia}|{valor}|{descricao}"
+            vistos[chave] = vistos.get(chave, 0) + 1  # duas compras iguais no mesmo arquivo são duas
+            marca = hashlib.sha256(f"{chave}|{vistos[chave]}".encode()).hexdigest()[:24]
+            achados.append({"dia": dia.isoformat(), "valor": valor, "descricao": descricao, "marca": marca})
+    return sorted(achados, key=lambda a: a["dia"])
+
+
 def _so_o_nome(descricao):
     """A descrição sem datas, números e pontuação: o que se repete de um mês para outro."""
     return " ".join(re.sub(r"[^a-z ]+", " ", sem_acento(descricao.lower())).split())
@@ -6440,8 +6459,8 @@ def preparar_extrato(linhas, itens):
         if linha_["marca"] in ja:
             continue
         tipo, valor, dia = "receita" if linha_["valor"] > 0 else "despesa", abs(linha_["valor"]), date.fromisoformat(linha_["dia"])
-        repetido = any(not i.get("marca") and i["tipo"] == tipo and i["valor"] == valor
-                       and (i.get("fixo") or abs((date.fromisoformat(i["quando"]) - dia).days) <= 3)
+        repetido = any(i["tipo"] == tipo and i["valor"] == valor
+                       and (i.get("fixo") or abs((date.fromisoformat(i["quando"]) - dia).days) <= (0 if i.get("marca") else 3))
                        for i in lancamentos_do_mes(itens, dia.year, dia.month))
         preparados.append({"tipo": tipo, "valor": valor, "dia": linha_["dia"], "descricao": linha_["descricao"],
                            "marca": linha_["marca"], "repetido": repetido,
@@ -12658,7 +12677,7 @@ class JanelaAvulsa(Ficha):
             botao.connect("clicked", lambda _, p=passo: redesenhar(((ano * 12 + mes - 1 + p) // 12, (mes - 1 + p) % 12 + 1)))
             topo.pack_start(botao, False, False, 0)
         topo.pack_start(rotulo(f"{MESES[mes - 1].capitalize()} de {ano}", "titulo"), False, False, 4)
-        extrato = Gtk.Button(label="Importar extrato (OFX)", tooltip_text="Lê o arquivo do seu computador; nada sai dele")
+        extrato = Gtk.Button(label="Importar extrato", tooltip_text="OFX, CSV, Excel ou PDF. Lido do seu computador; nada sai dele")
         extrato.connect("clicked", lambda *_: self.importar_extrato(redesenhar))
         topo.pack_end(extrato, False, False, 0)
         miolo.pack_start(topo, False, False, 0)
@@ -12753,13 +12772,14 @@ class JanelaAvulsa(Ficha):
         return self.dona.rolagem(miolo)
 
     def importar_extrato(self, redesenhar):
-        escolha = Gtk.FileChooserDialog(title="Extrato em OFX", transient_for=self, modal=True,
+        escolha = Gtk.FileChooserDialog(title="Extrato do banco ou cartão", transient_for=self, modal=True,
                                         action=Gtk.FileChooserAction.OPEN)
         escolha.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Abrir", Gtk.ResponseType.OK)
         filtro = Gtk.FileFilter()
-        filtro.set_name("Extrato OFX")
-        for padrao in ("*.ofx", "*.OFX"):
-            filtro.add_pattern(padrao)
+        filtro.set_name("Extrato (OFX, CSV, Excel, PDF)")
+        for extensao in ("ofx", "csv", "xlsx", "pdf"):
+            filtro.add_pattern(f"*.{extensao}")
+            filtro.add_pattern(f"*.{extensao.upper()}")
         escolha.add_filter(filtro)
         caminho = escolha.get_filename() if escolha.run() == Gtk.ResponseType.OK else None
         escolha.destroy()
@@ -12773,7 +12793,7 @@ class JanelaAvulsa(Ficha):
 
         try:
             with open(caminho, "rb") as f:
-                linhas = ler_ofx(f.read(EXTRATO_MAXIMO + 1))
+                linhas = ler_extrato(caminho, f.read(EXTRATO_MAXIMO + 1))
         except (OSError, ValueError) as erro:
             avisar_(str(erro))
             return
@@ -12781,10 +12801,16 @@ class JanelaAvulsa(Ficha):
         if not novas:
             avisar_("Nada novo nesse extrato." if linhas else "Não achei lançamentos nesse arquivo.")
             return
-        conferir, escolhidas = self.conferir_extrato(novas)
-        sim = conferir.run() == Gtk.ResponseType.OK
-        marcadas = escolhidas()
-        conferir.destroy()
+        while True:
+            conferir, escolhidas = self.conferir_extrato(novas)
+            resposta = conferir.run()
+            marcadas = escolhidas()
+            conferir.destroy()
+            if resposta != Gtk.ResponseType.APPLY:
+                break
+            linhas = [{**linha_, "valor": -linha_["valor"]} for linha_ in linhas]  # o arquivo escreve o sinal ao contrário
+            novas = preparar_extrato(linhas, carregar_financas())
+        sim = resposta == Gtk.ResponseType.OK
         if sim and marcadas:
             salvar_financas(carregar_financas() + importados(marcadas))
             ano, mes = map(int, max(p["dia"] for p in marcadas)[:7].split("-"))
@@ -12793,7 +12819,8 @@ class JanelaAvulsa(Ficha):
     def conferir_extrato(self, novas):
         """A janela de conferência: desmarcar o que não entra e acertar a categoria. Devolve (diálogo, escolhidas())."""
         dialogo = Gtk.Dialog(title="Conferir o extrato", transient_for=self, modal=True)
-        dialogo.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Importar marcados", Gtk.ResponseType.OK)
+        dialogo.add_buttons("Trocar receita ↔ despesa", Gtk.ResponseType.APPLY, "Cancelar", Gtk.ResponseType.CANCEL,
+                            "Importar marcados", Gtk.ResponseType.OK)
         dialogo.set_default_size(760, 520)
         lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=12)
         lista.pack_start(rotulo("Desmarque o pagamento da fatura do cartão e as transferências entre contas suas, "

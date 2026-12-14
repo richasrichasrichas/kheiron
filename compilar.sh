@@ -12,7 +12,7 @@ PATH="$PWD/.venv-compilar/bin:$PATH" .venv-compilar/bin/python -m nuitka \
     --include-module=copy --gi-version=Gtk=3.0 --gi-version=Gdk=3.0 \
     --include-data-files=bin/kheiron-roadmaps.json=kheiron-roadmaps.json \
     --include-data-dir=dados=dados --include-data-dir=icones=icones \
-    --include-raw-dir=web=web \
+    --include-raw-dir=web=web --include-raw-dir=modulos=modulos \
     build/kheiron.py
 mkdir -p dist
 cp build/kheiron dist/kheiron
