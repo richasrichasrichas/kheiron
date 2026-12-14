@@ -2,6 +2,7 @@
 """Testes das regras da agenda. Roda numa pasta pessoal temporária; não toca nos seus dados."""
 import gc
 import importlib.util
+import io
 import json
 import math
 import os
@@ -10,6 +11,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 from datetime import date, datetime, timedelta
 from importlib.machinery import SourceFileLoader
@@ -2890,6 +2892,44 @@ class ConfiguracaoETemas(unittest.TestCase):
         for ruim in (b"qualquer coisa", b"<OFX>" + b" " * a.EXTRATO_MAXIMO):
             with self.assertRaises(ValueError):
                 a.ler_ofx(ruim)
+
+    def test_extrato_csv_excel_e_pdf(self):
+        def movimentos(nome, conteudo):
+            return [(x["dia"], x["valor"], x["descricao"]) for x in a.ler_extrato(nome, conteudo)]
+
+        esperado = [("2026-12-05", 250000, "Salário"), ("2026-12-07", -6240, "Padaria")]
+        inter = "Extrato;Conta\n\nData Lançamento;Histórico;Descrição;Valor;Saldo\n05/12/2026;Pix;Salário;2.500,00;2.500,00\n07/12/2026;Compra;Padaria;-62,40;2.437,60\n"
+        self.assertEqual(movimentos("e.csv", inter.encode("cp1252")), esperado)
+        cartao = "date,title,amount\n2026-12-07,Padaria,62.40\n"
+        self.assertEqual(movimentos("n.CSV", cartao.encode()), esperado[1:])
+        duas = "data;descricao;debito;credito\n07/12/2026;Padaria;62,40;\n05/12/2026;Salário;;2500\n"
+        self.assertEqual(movimentos("d.csv", duas.encode()), esperado)
+        ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+        def t(ref, texto):
+            return f'<c r="{ref}" t="inlineStr"><is><t>{texto}</t></is></c>'
+        def n(ref, valor):
+            return f'<c r="{ref}"><v>{valor}</v></c>'
+        folha = (f'<worksheet xmlns="{ns}"><sheetData><row>{t("A1", "Data")}{t("B1", "Descrição")}{t("D1", "Valor")}</row>'
+                 f'<row>{n("A2", (date(2026, 12, 5) - date(1899, 12, 30)).days)}{t("B2", "Salário")}{n("D2", 2500)}</row>'
+                 f'<row>{t("A3", "07/12/2026")}{t("B3", "Padaria")}{n("D3", -62.4)}</row></sheetData></worksheet>')
+        memoria = io.BytesIO()
+        with zipfile.ZipFile(memoria, "w") as z:
+            z.writestr("xl/worksheets/sheet1.xml", folha)
+        self.assertEqual(movimentos("p.xlsx", memoria.getvalue()), esperado)
+        spec = importlib.util.spec_from_file_location("extratos", os.path.join(a.RAIZ, "modulos", "extratos.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        texto = ("Extrato 01/12/2026\n  SALDO ANTERIOR 0,00\n05/12  Salário            2.500,00 C   2.500,00\n"
+                 "07 DEZ  Padaria          - R$ 62,40\n31/12/2026 saldo do dia 2.437,60\n")
+        self.assertEqual([(d.isoformat(), v, x) for d, v, x in m.do_texto(texto, date(2026, 12, 14))], esperado)
+        self.assertEqual(m.do_texto("Fatura\n07/12 Padaria 62,40\n", date(2026, 12, 14))[0][1], -6240)
+        for nome, ruim in (("a.xls", b"x"), ("a.csv", b"nome;idade\n"), ("a.xlsx", b"nada")):
+            with self.assertRaises(ValueError, msg=nome):
+                a.ler_extrato(nome, ruim)
+        com_senha = mock.Mock(returncode=1, stderr=b"Command Line Error: Incorrect password")
+        with mock.patch.object(a.subprocess, "run", return_value=com_senha):
+            with self.assertRaisesRegex(ValueError, "senha"):
+                a.ler_extrato("a.pdf", b"nada")
 
     def test_o_selo_na_tela_troca_com_o_tema(self):
         antes = a._TEMA_ATUAL
