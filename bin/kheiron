@@ -1158,6 +1158,7 @@ calendar:selected { background-color: #8f2227; color: #fbf6ea; }
 progressbar trough { background-color: rgba(46,33,24,0.08); border: 1px solid rgba(46,33,24,0.35); }
 progressbar progress { background-image: linear-gradient(to right, #4a3a2c, #2e2118); }  /* XP a tinta; o vermelho fica para a vida */
 progressbar.vida progress { background-image: linear-gradient(to right, #8a2a1c, #b8321f); }
+progressbar.a-tinta trough, progressbar.a-tinta progress { min-height: 12px; }  /* desenhadas a caneta (barra_a_tinta) */
 progressbar.pulso progress { background-image: linear-gradient(to right, #8f2227, #c97a6e); }
 popover, popover.background { border: 1px solid rgba(46,33,24,0.35); }
 popover entry, popover combobox button { color: #2e2118; background-color: #fbf6ea; }
@@ -7411,6 +7412,111 @@ def dizer(recado, texto):
     recado.set_text(texto)
 
 
+def tema_claro():
+    return bool(TEMAS[_TEMA_ATUAL[0]].get("claro"))
+
+
+def pontos_da_borda(largura, altura, semente, passo=7.0, tremor=0.35):
+    """O contorno de uma barra feita a caneta: retângulo de cantos levemente arredondados cujas bordas de cima e de baixo
+    tremem um pouco (fixo por semente, para não mexer a cada redesenho)."""
+    sorte = random.Random(semente)
+    n = max(2, int(largura // passo))
+    cima = [(largura * k / n, sorte.uniform(-tremor, tremor)) for k in range(n + 1)]
+    baixo = [(largura * k / n, altura + sorte.uniform(-tremor, tremor)) for k in range(n, -1, -1)]
+    return cima + baixo
+
+
+def marcas_da_regua(largura, divisoes=10):
+    """As posições x das marcas de régua (a cada 1/divisoes), sem as pontas; a do meio é a maior."""
+    return [(largura * k / divisoes, k * 2 == divisoes) for k in range(1, divisoes)]
+
+
+def desenhar_barra_a_tinta(barra, cr, tipo):
+    """No Caderno a barra é desenho de caneta: vida em hachura vermelha com divisões leves; XP em tinta sépia com marcas de
+    régua a cada 10%. Contorno a tinta, levemente irregular. Nos temas escuros devolve False e o GTK desenha como sempre."""
+    if not tema_claro():
+        return False
+    largura, alto = barra.get_allocated_width(), barra.get_allocated_height()
+    altura = min(alto - 2, 12)
+    x0, y0 = 1.0, (alto - altura) / 2
+    largura_util = largura - 2
+    fracao = max(0.0, min(1.0, barra.get_fraction()))
+    tinta_ = tuple(v / 255 for v in CADERNO["tinta"])
+    pulso = barra.get_style_context().has_class("pulso")
+    cor = tuple(v / 255 for v in CADERNO["lacre" if pulso else "vida" if tipo == "vida" else "tinta"])
+    borda = pontos_da_borda(largura_util, altura, len(tipo) * 7919 + largura)
+    cr.save()
+    cr.translate(x0, y0)
+    cr.move_to(*borda[0])
+    for ponto_ in borda[1:]:
+        cr.line_to(*ponto_)
+    cr.close_path()
+    contorno = cr.copy_path()
+    cr.set_source_rgba(*tinta_, 0.06)  # o trilho: papel um pouco mais escuro
+    cr.fill_preserve()
+    cr.clip()
+    cheio = largura_util * fracao
+    if cheio > 0:
+        if tipo == "vida":
+            cr.set_source_rgba(*cor, 0.16)
+            cr.rectangle(0, -1, cheio, altura + 2)
+            cr.fill()
+            cr.save()
+            cr.rectangle(0, -1, cheio, altura + 2)
+            cr.clip()
+            cr.set_source_rgba(*cor, 0.95)
+            cr.set_line_width(1.2)
+            x = -altura
+            while x < cheio:  # hachura de caneta, em diagonal
+                cr.move_to(x, altura + 1)
+                cr.line_to(x + altura + 2, -1)
+                x += 3.2
+            cr.stroke()
+            cr.restore()
+            cr.set_source_rgba(*cor, 0.9)  # a ponta da vida: um traço firme
+            cr.set_line_width(1.4)
+            cr.move_to(cheio, 0)
+            cr.line_to(cheio, altura)
+            cr.stroke()
+        else:
+            sepia = cor if pulso else tuple(v / 255 for v in CADERNO["apagado"])
+            cr.set_source_rgba(*sepia, 0.92)
+            cr.rectangle(0, -1, cheio, altura + 2)
+            cr.fill()
+    if tipo == "vida":  # divisões leves, em quartos
+        cr.set_source_rgba(*tinta_, 0.28)
+        cr.set_line_width(1)
+        for x, _ in marcas_da_regua(largura_util, 4):
+            cr.move_to(round(x) + 0.5, 1)
+            cr.line_to(round(x) + 0.5, altura - 1)
+        cr.stroke()
+    else:  # régua: marca curta a cada 10%, a do meio mais longa; clara sobre a tinta, escura sobre o papel
+        for x, meio in marcas_da_regua(largura_util):
+            sobre_a_tinta = x < cheio
+            cr.set_source_rgba(*(tuple(v / 255 for v in CADERNO["pergaminho"]) if sobre_a_tinta else tinta_),
+                               0.85 if sobre_a_tinta else 0.45)
+            cr.set_line_width(1)
+            cr.move_to(round(x) + 0.5, altura)
+            cr.line_to(round(x) + 0.5, altura - (altura * 0.75 if meio else altura * 0.45))
+            cr.stroke()
+    cr.reset_clip()
+    cr.new_path()
+    cr.append_path(contorno)
+    cr.set_source_rgba(*tinta_, 0.9)
+    cr.set_line_width(1.1)
+    cr.stroke()
+    cr.restore()
+    return True
+
+
+def barra_a_tinta(barra, tipo, nome):
+    """Liga o desenho de caneta do Caderno a uma Gtk.ProgressBar (que segue dando o valor e o nome acessíveis)."""
+    barra.get_style_context().add_class("a-tinta")
+    barra.get_accessible().set_name(nome)
+    barra.connect("draw", desenhar_barra_a_tinta, tipo)
+    return barra
+
+
 def botao_com_selo(filho, dica):
     """Botão de ícone com um selo pequeno no canto (ponto ou número em lacre), escondido até haver algo a mostrar."""
     botao = Gtk.Button(tooltip_text=dica)
@@ -7593,7 +7699,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         placar = self.placa(esquerda)
         self.nivel = rotulo("", "hora", ellipsize=Pango.EllipsizeMode.END, max_width_chars=1)  # uma linha só; a dica traz inteiro
         self.nivel.get_style_context().add_class("nivel")  # o Caderno escreve o nível em Fraunces
-        self.barra_xp = Gtk.ProgressBar()
+        self.barra_xp = barra_a_tinta(Gtk.ProgressBar(), "xp", "XP do nível")
         self.sequencia = Fila("", "apagado")  # moedas e cristais
         self.streak = Fila("", "streak", tamanho=24)  # dias seguidos, em destaque
         self.ganho = rotulo("", "ganho")  # o que a última conclusão rendeu: aparece e some
@@ -7604,6 +7710,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.barra_vida = Gtk.ProgressBar(valign=Gtk.Align.CENTER)  # a vida da expedição, só a barra, curta
         self.barra_vida.set_size_request(90, -1)
         self.barra_vida.get_style_context().add_class("vida")
+        barra_a_tinta(self.barra_vida, "vida", "Vida da expedição")
         self.vida = Gtk.Box(spacing=6)
         self.vida.pack_start(self.barra_vida, False, False, 0)
         janelas = Gtk.Box(spacing=4, homogeneous=True)

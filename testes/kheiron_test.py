@@ -3446,6 +3446,38 @@ class IconesDoTema(unittest.TestCase):
             self.assertGreaterEqual((papel + 0.05) / (luz(a.CADERNO[cor]) + 0.05), 3, cor)
 
 
+class BarrasATinta(unittest.TestCase):
+    def test_borda_treme_pouco_e_fica_igual_a_cada_desenho(self):
+        borda = a.pontos_da_borda(200, 12, 42)
+        self.assertEqual(borda, a.pontos_da_borda(200, 12, 42))
+        self.assertTrue(all(-0.5 <= y <= 0.5 or 11.5 <= y <= 12.5 for _, y in borda))
+        self.assertEqual((borda[0][0], borda[-1][0]), (0, 0))
+
+    def test_regua_a_cada_dez_por_cento_com_o_meio_maior(self):
+        marcas = a.marcas_da_regua(100)
+        self.assertEqual([round(x) for x, _ in marcas], list(range(10, 100, 10)))
+        self.assertEqual([x for x, meio in marcas if meio], [50])
+
+    def test_so_o_caderno_desenha_a_caneta(self):
+        if not a.Gtk.init_check()[0]:
+            self.skipTest("sem tela")
+        barra = a.barra_a_tinta(a.Gtk.ProgressBar(), "vida", "Vida da expedição")
+        self.assertEqual(barra.get_accessible().get_name(), "Vida da expedição")
+        barra.set_fraction(0.5)
+        janela = a.Gtk.OffscreenWindow()
+        janela.add(barra)
+        janela.show_all()
+        superficie = a.cairo.ImageSurface(a.cairo.FORMAT_ARGB32, 100, 20)
+        try:
+            a.aplicar_aparencia({"tema": "sepia"})
+            self.assertFalse(a.desenhar_barra_a_tinta(barra, a.cairo.Context(superficie), "vida"))
+            a.aplicar_aparencia({"tema": "caderno"})
+            self.assertTrue(a.desenhar_barra_a_tinta(barra, a.cairo.Context(superficie), "vida"))
+        finally:
+            a.aplicar_aparencia({"tema": "sepia"})
+            janela.destroy()
+
+
 class TelaPrincipalEnxuta(unittest.TestCase):
     def setUp(self):
         self.w = _janela_principal()
