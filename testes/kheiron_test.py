@@ -2,6 +2,7 @@
 """Testes das regras da agenda. Roda numa pasta pessoal temporária; não toca nos seus dados."""
 import importlib.util
 import json
+import math
 import os
 import random
 import shutil
@@ -1249,6 +1250,52 @@ class RelacoesEntreSkills(unittest.TestCase):
         self.assertNotIn(("jardinagem", "redes"), pares)  # redes micorrízicas
         self.assertNotIn(("fisica", "organizacao"), pares)  # energia física
         self.assertTrue(all(x in a.SUBEIXOS and y in a.SUBEIXOS for x, y in pares))
+
+
+class ArvoreComoConstelacao(unittest.TestCase):
+    def test_estado_visual_de_cada_talento(self):
+        nos = {"A": [], "B": ["A"], "C": ["A"], "D": ["B"], "E (opcional)": []}
+        p = {"s": {"feitos": {"A": "2026-12-01"}, "meus": [], "link": "",
+                   "andamento": {"B": {"estudou": "x"}, "C": {"estudou": "x", "praticou": "y"}}}}
+        visto = {n: a.estado_visual(nos, p, "s", n) for n in nos}
+        self.assertEqual(visto, {"A": "aprendido", "B": "estudando", "C": "pronto", "D": "fechado", "E (opcional)": "aberto"})
+
+    def test_lugares_sem_sobrepor_e_espinha_reta(self):
+        r = a.carregar_roadmaps()
+        for skill in ("matematica", "programacao", "jogos"):
+            nos = a.arvore(r, {}, skill)
+            espinha = [n for n in nos if "marco" in r[skill].get("detalhes", {}).get(n, {})]
+            pontos = a.lugares_da_constelacao(a.posicoes(nos, espinha), espinha)
+            self.assertEqual(pontos, a.lugares_da_constelacao(a.posicoes(nos, espinha), espinha))  # sempre igual
+            lista = list(pontos.values())
+            for i, (x, y) in enumerate(lista):
+                self.assertTrue(x > 0 and y > 0)
+                for x2, y2 in lista[i + 1:]:
+                    self.assertGreater(math.hypot(x - x2, y - y2), 40, skill)
+            largura, altura = a.tamanho_da_constelacao(pontos)
+            self.assertTrue(all(x < largura and y < altura for x, y in lista))
+            self.assertEqual(len({pontos[n][0] for n in espinha}), min(1, len(espinha)))
+
+    def test_clique_e_setas(self):
+        pontos = {"meio": (100, 100), "direita": (180, 110), "baixo": (95, 170), "longe": (400, 100)}
+        self.assertEqual(a.talento_em(pontos, 104, 96), "meio")
+        self.assertIsNone(a.talento_em(pontos, 140, 140))
+        self.assertIsNone(a.talento_em({}, 0, 0))
+        self.assertEqual(a.vizinho_na_direcao(pontos, "meio", 1, 0), "direita")
+        self.assertEqual(a.vizinho_na_direcao(pontos, "meio", 0, 1), "baixo")
+        self.assertEqual(a.vizinho_na_direcao(pontos, "meio", -1, 0), "meio")  # nada à esquerda: fica
+        self.assertEqual(a.vizinho_na_direcao(pontos, None, 1, 0), "meio")  # sem escolhido: o de cima
+
+    def test_cores_seguem_o_tema_claro_e_o_escuro(self):
+        escuro = a.cores_da_constelacao((0.96, 0.93, 0.85), (0.90, 0.78, 0.54))
+        self.assertFalse(escuro["claro"])
+        self.assertEqual(escuro["destaque"][:3], (0.90, 0.78, 0.54))
+        claro = a.cores_da_constelacao((0x2e / 255, 0x21 / 255, 0x18 / 255), (0.90, 0.78, 0.54))
+        self.assertTrue(claro["claro"])
+        self.assertLess(a._luz(claro["destaque"]), 0.31)  # o dourado do escuro escurece no papel claro
+        self.assertEqual(claro["azul"][:3], a.TINTA_AZUL["claro"])
+        lacre = (0x8f / 255, 0x22 / 255, 0x27 / 255)
+        self.assertEqual(a.cores_da_constelacao((0.18, 0.13, 0.09), lacre)["destaque"][:3], lacre)  # o lacre fica
 
 
 class SugerirComArvore(unittest.TestCase):

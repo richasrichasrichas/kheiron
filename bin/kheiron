@@ -3153,6 +3153,65 @@ def posicoes(nos, espinha=()):
     return lugar
 
 
+def estado_visual(nos, progresso, skill, nome):
+    """Como a estrela do talento aparece: aprendido, pronto (falta pagar), estudando (falta praticar), aberto ou fechado."""
+    situacao = estado_do_talento(nos, da_skill(progresso, skill)["feitos"], nome)
+    if situacao == "aberto" and pronto_para_aprender(progresso, skill, nome):
+        return "pronto"
+    if situacao == "aberto" and etapa_do_talento(progresso, skill, nome) == "praticar":
+        return "estudando"
+    return situacao
+
+
+COLUNA_DA_CONSTELACAO, LINHA_DA_CONSTELACAO, MARGEM_DA_CONSTELACAO = 220, 62, (36, 56)
+
+
+def lugares_da_constelacao(lugar, espinha=()):
+    """{talento: (x, y)} em pixels a partir de `posicoes`: a grade ganha um leve desvio fixo por nome, para parecer céu.
+    A espinha de marcos fica em linha reta."""
+    pontos = {}
+    for nome, (c, l) in lugar.items():
+        h = sum(map(ord, nome)) * 7919
+        dx, dy = (0, 0) if nome in espinha else ((h % 7 - 3) * 4, (h // 7 % 5 - 2) * 3)
+        pontos[nome] = (MARGEM_DA_CONSTELACAO[0] + c * COLUNA_DA_CONSTELACAO + dx,
+                        MARGEM_DA_CONSTELACAO[1] + l * LINHA_DA_CONSTELACAO + dy)
+    return pontos
+
+
+def tamanho_da_constelacao(pontos):
+    """(largura, altura) que cabe todas as estrelas e os nomes à direita delas."""
+    if not pontos:
+        return 400, 300
+    return (max(x for x, _ in pontos.values()) + COLUNA_DA_CONSTELACAO,
+            max(y for _, y in pontos.values()) + MARGEM_DA_CONSTELACAO[1])
+
+
+def talento_em(pontos, x, y, raio=18):
+    """O talento cuja estrela está mais perto de (x, y), até `raio` pixels; ou None."""
+    perto = min(pontos, key=lambda n: (pontos[n][0] - x) ** 2 + (pontos[n][1] - y) ** 2, default=None)
+    if perto is None or math.hypot(pontos[perto][0] - x, pontos[perto][1] - y) > raio:
+        return None
+    return perto
+
+
+def vizinho_na_direcao(pontos, atual, dx, dy):
+    """A estrela mais perto na direção (dx, dy) a partir de `atual` (para andar com as setas); ou `atual`."""
+    if atual not in pontos:
+        return min(pontos, key=lambda n: pontos[n][::-1], default=None)
+    x0, y0 = pontos[atual]
+    melhor, nota = atual, None
+    for nome, (x, y) in pontos.items():
+        vx, vy = x - x0, y - y0
+        frente = vx * dx + vy * dy  # quanto anda na direção pedida
+        lado = abs(vx * dy - vy * dx)  # quanto foge para o lado
+        if nome == atual or frente <= 0 or 2 * frente < lado:  # fora do leque de ~60° de cada lado
+            continue
+        n = frente + 2 * lado
+        if nota is None or n < nota:
+            melhor, nota = nome, n
+    return melhor
+
+
 def adicionar_talento(roadmaps, progresso, skill, texto, pede=""):
     texto, nos = " ".join(texto.split()), arvore(roadmaps, progresso, skill)
     if not texto or texto in nos:
@@ -4147,6 +4206,261 @@ class Grafico(Gtk.DrawingArea):
         if not 0 <= i < len(self.dados):
             return False
         tip.set_text(f"{self.dados[i][0]}: {self.dados[i][1]:g}")
+        return True
+
+
+# Constelações (skills e roadmaps): estrelas de 4 pontas a tinta, nas cores do tema. A tinta é a cor do texto do
+# widget; o destaque vem da paleta dos gráficos (Grafico.DESTAQUE, já no tema e no destaque escolhidos).
+TINTA_AZUL = {"escuro": (0.58, 0.71, 0.88), "claro": (0.184, 0.310, 0.451)}  # a tinta azul dos opcionais (#2f4f73 no claro)
+
+
+def _luz(rgb):
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+
+def cores_da_constelacao(tinta, destaque):
+    """{tinta, apagado, destaque, azul, claro} (rgba) a partir da cor do texto e do destaque do tema.
+    Texto escuro quer dizer papel claro: aí o destaque e o azul escurecem até terem contraste com o papel."""
+    tinta = tuple(tinta[:3])
+    claro = _luz(tinta) < 0.5
+    destaque = tuple(destaque[:3])
+    while claro and _luz(destaque) > 0.30:
+        destaque = tuple(v * 0.85 for v in destaque)
+    while not claro and _luz(destaque) < 0.35:
+        destaque = tuple(v + (1 - v) * 0.2 for v in destaque)
+    return {"tinta": (*tinta, 1.0), "apagado": (*tinta, 0.5), "destaque": (*destaque, 1.0),
+            "azul": (*TINTA_AZUL["claro" if claro else "escuro"], 1.0), "claro": claro}
+
+
+def cores_do_widget(widget):
+    estilo = widget.get_style_context()
+    cor = estilo.get_color(estilo.get_state())
+    return cores_da_constelacao((cor.red, cor.green, cor.blue), Grafico.DESTAQUE)
+
+
+def caminho_da_estrela(cr, x, y, r, metade=False):
+    """Estrela de 4 pontas de raio r (ou só a metade esquerda dela)."""
+    k = r / 11
+    cr.move_to(x, y - 11 * k)
+    if not metade:
+        cr.curve_to(x + 2 * k, y - 4 * k, x + 4 * k, y - 2 * k, x + 11 * k, y)
+        cr.curve_to(x + 4 * k, y + 2 * k, x + 2 * k, y + 4 * k, x, y + 11 * k)
+    else:
+        cr.line_to(x, y + 11 * k)
+    cr.curve_to(x - 2 * k, y + 4 * k, x - 4 * k, y + 2 * k, x - 11 * k, y)
+    cr.curve_to(x - 4 * k, y - 2 * k, x - 2 * k, y - 4 * k, x, y - 11 * k)
+    cr.close_path()
+
+
+def desenhar_estrela(cr, x, y, r, forma, cor, cor_da_metade=None):
+    """forma: cheia, meia (contorno com a metade esquerda cheia), contorno ou ponto."""
+    cr.save()
+    cr.set_dash([])
+    if forma == "ponto":
+        cr.arc(x, y, max(1.6, r * 0.26), 0, 2 * math.pi)
+        cr.set_source_rgba(*cor)
+        cr.fill()
+    elif forma == "cheia":
+        caminho_da_estrela(cr, x, y, r)
+        cr.set_source_rgba(*cor)
+        cr.fill()
+    else:
+        if forma == "meia":
+            caminho_da_estrela(cr, x, y, r, metade=True)
+            cr.set_source_rgba(*(cor_da_metade or cor))
+            cr.fill()
+        caminho_da_estrela(cr, x, y, r)
+        cr.set_source_rgba(*cor)
+        cr.set_line_width(1.4)
+        cr.set_line_join(cairo.LineJoin.ROUND)
+        cr.stroke()
+    cr.restore()
+
+
+def mira(cr, x, y, perto, longe, cor):
+    """Os quatro traços em volta da estrela escolhida."""
+    cr.save()
+    cr.set_dash([])
+    cr.set_source_rgba(*cor)
+    cr.set_line_width(1.6)
+    cr.set_line_cap(cairo.LineCap.ROUND)
+    for ux, uy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+        cr.move_to(x + ux * perto, y + uy * perto)
+        cr.line_to(x + ux * longe, y + uy * longe)
+    cr.stroke()
+    cr.restore()
+
+
+def linha_entre(cr, a, b, folga_a, folga_b):
+    """Segmento de a até b, parando antes das estrelas (as linhas não riscam o desenho delas)."""
+    (x1, y1), (x2, y2) = a, b
+    d = math.hypot(x2 - x1, y2 - y1)
+    if d <= folga_a + folga_b:
+        return False
+    ux, uy = (x2 - x1) / d, (y2 - y1) / d
+    cr.move_to(x1 + ux * folga_a, y1 + uy * folga_a)
+    cr.line_to(x2 - ux * folga_b, y2 - uy * folga_b)
+    return True
+
+
+class Constelacao(Gtk.DrawingArea):
+    """A árvore de talentos de uma skill como constelação: cada talento uma estrela, os pré-requisitos linhas finas."""
+    RAIO = 10
+
+    def __init__(self, janela):
+        super().__init__(can_focus=True, has_tooltip=True)
+        self.janela, self.fase, self.rotulos, self.apertou = janela, 0.0, {}, None
+        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.KEY_PRESS_MASK)
+        self.connect("draw", self.desenhar)
+        self.connect("button-press-event", self.apertar)
+        self.connect("button-release-event", self.soltar)
+        self.connect("key-press-event", self.teclar)
+        self.connect("query-tooltip", self.dica)
+        self.relogio = GLib.timeout_add(120, self.pulsar)
+        self.connect("destroy", lambda *_: self.relogio and GLib.source_remove(self.relogio))
+        self.get_accessible().set_name(f"Constelação de {SUBEIXOS[janela.skill]}")
+
+    def raio(self, nome):
+        j = self.janela
+        return self.RAIO * (0.72 if opcional(nome) else 1.15 if nome in j.espinha else 1.0)
+
+    def pulsar(self):
+        """O aro tracejado das prontas respira devagar; só redesenha em volta delas."""
+        if not self.get_mapped():
+            return True
+        self.fase = (self.fase + 0.05) % 1.0
+        for nome, situacao in self.janela.situacoes.items():
+            if situacao == "pronto":
+                x, y = self.janela.estrelas[nome]
+                self.queue_draw_area(int(x - 32), int(y - 32), 64, 64)
+        return True
+
+    def desenhar(self, _, cr):
+        j, cores = self.janela, cores_do_widget(self)
+        x0, y0, x1, y1 = cr.clip_extents()
+
+        def a_vista(x, y, folga=40):
+            return x0 - folga <= x <= x1 + folga + COLUNA_DA_CONSTELACAO and y0 - folga <= y <= y1 + folga
+
+        sorteio = random.Random(j.skill)  # o campo de estrelinhas ao fundo, sempre o mesmo
+        largura, altura = self.get_allocated_width(), self.get_allocated_height()
+        cr.set_source_rgba(*cores["tinta"][:3], 0.22)
+        for _ in range(int(largura * altura / 9000)):
+            x, y, r = sorteio.uniform(0, largura), sorteio.uniform(0, altura), sorteio.choice((0.7, 0.9, 1.1))
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                cr.arc(x, y, r, 0, 2 * math.pi)
+                cr.fill()
+
+        cr.set_line_cap(cairo.LineCap.ROUND)
+        for nome, pais in j.nos.items():
+            b = j.estrelas[nome]
+            for pai in pais:
+                a = j.estrelas[pai]
+                if max(a[0], b[0]) < x0 - 20 or min(a[0], b[0]) > x1 + 20 or max(a[1], b[1]) < y0 - 20 or min(a[1], b[1]) > y1 + 20:
+                    continue  # fora do pedaço que está sendo redesenhado
+                espinha = nome in j.espinha and pai in j.espinha
+                opc = opcional(nome) or opcional(pai)
+                perto = j.escolhido in (nome, pai)
+                if j.situacoes[nome] == "fechado":
+                    cor, largura_, traco = cores["apagado"], 1.8 if espinha else 1.2, [0.1, 5]
+                elif j.situacoes[nome] == "aprendido" and j.situacoes[pai] == "aprendido":
+                    cor, largura_, traco = cores["azul" if opc else "destaque"], 2.6 if espinha else 1.4, []
+                else:
+                    cor, largura_, traco = (*cores["azul" if opc else "tinta"][:3], 0.85), 1.8 if espinha else 1.0, []
+                if perto:
+                    largura_ += 0.6
+                cr.set_source_rgba(*cor)
+                cr.set_line_width(largura_)
+                cr.set_dash(traco)
+                if linha_entre(cr, a, b, self.raio(pai) + 4, self.raio(nome) + 4):
+                    cr.stroke()
+        cr.set_dash([])
+
+        for nome, (x, y) in j.estrelas.items():
+            if not a_vista(x, y):
+                continue
+            situacao, r, opc = j.situacoes[nome], self.raio(nome), opcional(nome)
+            cor = cores["azul" if opc else "destaque"]
+            contorno = cores["azul" if opc else "tinta"]
+            if situacao == "aprendido":
+                desenhar_estrela(cr, x, y, r, "cheia", cor)
+            elif situacao == "estudando":
+                desenhar_estrela(cr, x, y, r, "meia", contorno, cor)
+            elif situacao in ("pronto", "aberto"):
+                desenhar_estrela(cr, x, y, r, "contorno", contorno)
+                if situacao == "pronto":
+                    onda = 0.5 - 0.5 * math.cos(2 * math.pi * self.fase)
+                    cr.arc(x, y, r * 1.4 + 4 + 4 * onda, 0, 2 * math.pi)
+                    cr.set_source_rgba(*cor[:3], 1.0 - 0.6 * onda)
+                    cr.set_line_width(1.3)
+                    cr.set_dash([3, 3.2])
+                    cr.stroke()
+                    cr.set_dash([])
+            else:
+                desenhar_estrela(cr, x, y, r * 1.1, "ponto", cores["azul"] if opc else cores["apagado"])
+            if nome == j.escolhido:
+                mira(cr, x, y, r + 12, r + 19, cores["tinta"])
+                if self.has_focus():  # a mira ganha um anel fino quando o teclado está aqui
+                    cr.set_source_rgba(*cores["tinta"][:3], 0.5)
+                    cr.set_line_width(1)
+                    cr.arc(x, y, r + 22, 0, 2 * math.pi)
+                    cr.stroke()
+
+            texto = self.create_pango_layout("")
+            peso = "bold" if nome == j.escolhido else "500" if situacao in ("aprendido", "pronto", "estudando") else "normal"
+            cor_do_texto = cores["azul"] if opc else cores["apagado"] if situacao == "fechado" else cores["tinta"]
+            texto.set_markup(f"<span weight='{peso}'>{GLib.markup_escape_text(nome.replace(' (opcional)', ''))}</span>", -1)
+            texto.set_width((COLUNA_DA_CONSTELACAO - 44) * Pango.SCALE)
+            texto.set_wrap(Pango.WrapMode.WORD_CHAR)
+            texto.set_height(-2)
+            texto.set_ellipsize(Pango.EllipsizeMode.END)
+            lw, lh = texto.get_pixel_size()
+            lx, ly = x + r + 7, y - lh - 2  # acima da linha que sai para a direita, para nenhuma riscar o nome
+            cr.set_source_rgba(*cor_do_texto)
+            cr.move_to(lx, ly)
+            PangoCairo.show_layout(cr, texto)
+            self.rotulos[nome] = (lx, ly, lw, lh)
+        return False
+
+    def no_ponto(self, x, y):
+        nome = talento_em(self.janela.estrelas, x, y)
+        if nome:
+            return nome
+        for nome, (lx, ly, lw, lh) in self.rotulos.items():
+            if lx <= x <= lx + lw and ly <= y <= ly + lh:
+                return nome
+        return None
+
+    def apertar(self, _, ev):
+        self.apertou = (ev.x, ev.y)
+        return False
+
+    def soltar(self, _, ev):
+        if self.apertou and math.hypot(ev.x - self.apertou[0], ev.y - self.apertou[1]) < 5:
+            nome = self.no_ponto(ev.x, ev.y)
+            if nome:
+                self.grab_focus()
+                self.janela.escolher(nome)
+        self.apertou = None
+        return False
+
+    def teclar(self, _, ev):
+        direcoes = {Gdk.KEY_Left: (-1, 0), Gdk.KEY_Right: (1, 0), Gdk.KEY_Up: (0, -1), Gdk.KEY_Down: (0, 1)}
+        if ev.keyval not in direcoes:
+            return False
+        nome = vizinho_na_direcao(self.janela.estrelas, self.janela.escolhido, *direcoes[ev.keyval])
+        if nome:
+            self.janela.escolher(nome)
+            self.janela.mostrar(nome)
+        return True
+
+    def dica(self, _, x, y, _teclado, tip):
+        nome = self.no_ponto(x, y)
+        if not nome:
+            return False
+        situacao = {"aprendido": "aprendido", "pronto": "pronto: falta pagar o ponto",
+                    "estudando": "estudando: falta praticar", "aberto": "aberto", "fechado": "fechado: falta a base"}
+        tip.set_text(f"{nome}\n{situacao[self.janela.situacoes[nome]]}")
         return True
 
 
@@ -9443,8 +9757,7 @@ class Ficha(ComBotaoFechar, Gtk.Window):
 
 
 class JanelaDaSkill(ComBotaoFechar, Gtk.Window):
-    """O perfil de uma skill: a árvore de talentos, em que cada conceito é base de outros."""
-    NO_L, NO_A, VAO_X, VAO_Y = 168, 60, 42, 10
+    """O perfil de uma skill: a árvore de talentos como constelação, em que cada conceito é base de outros."""
 
     def __init__(self, ficha, skill):
         super().__init__(title=SUBEIXOS[skill], transient_for=ficha, modal=True)
@@ -9498,21 +9811,10 @@ class JanelaDaSkill(ComBotaoFechar, Gtk.Window):
             self.raiz.pack_start(pulos, False, False, 0)
 
         corpo = Gtk.Box(spacing=12)
-        self.tela = Gtk.Fixed(margin=10)
-        self.tela.connect("draw", self.ligar)  # antes dos botões, para as linhas passarem por trás
-        self.botoes = {}
-        for nome, (c, l) in self.lugar.items():
-            botao = Gtk.Button(tooltip_text=nome)
-            botao.get_style_context().add_class("talento")
-            texto = rotulo(nome.replace(" (opcional)", " ◇"), wrap=True, max_width_chars=20, justify=Gtk.Justification.CENTER)
-            texto.set_xalign(0.5)
-            texto.set_lines(3)
-            texto.set_ellipsize(Pango.EllipsizeMode.END)
-            botao.add(texto)
-            botao.set_size_request(self.NO_L, self.NO_A)
-            botao.connect("clicked", lambda _, n=nome: self.escolher(n))
-            self.tela.put(botao, c * (self.NO_L + self.VAO_X), l * (self.NO_A + self.VAO_Y))
-            self.botoes[nome] = botao
+        self.estrelas = lugares_da_constelacao(self.lugar, self.espinha)
+        self.situacoes = {nome: estado_visual(self.nos, self.progresso, skill, nome) for nome in self.nos}
+        self.tela = Constelacao(self)
+        self.tela.set_size_request(*tamanho_da_constelacao(self.estrelas))
         rola = Gtk.ScrolledWindow()
         rola.add(self.tela)
         rola.get_style_context().add_class("placa")
@@ -9536,61 +9838,32 @@ class JanelaDaSkill(ComBotaoFechar, Gtk.Window):
 
     def focar(self):
         """Rola até o talento escolhido, deixando à vista a base dele."""
-        if self.escolhido in self.lugar:
-            c, l = self.lugar[self.escolhido]
-            for ajuste, onde in ((self.rola.get_hadjustment(), c * (self.NO_L + self.VAO_X)),
-                                 (self.rola.get_vadjustment(), l * (self.NO_A + self.VAO_Y))):
+        if self.escolhido in self.estrelas:
+            x, y = self.estrelas[self.escolhido]
+            for ajuste, onde in ((self.rola.get_hadjustment(), x), (self.rola.get_vadjustment(), y)):
                 ajuste.set_value(onde - ajuste.get_page_size() / 3)
+        self.tela.grab_focus()
         return False
+
+    def mostrar(self, nome):
+        """Rola só o bastante para a estrela (e o nome dela) ficar à vista."""
+        x, y = self.estrelas[nome]
+        for ajuste, antes, depois in ((self.rola.get_hadjustment(), x - 40, x + COLUNA_DA_CONSTELACAO),
+                                      (self.rola.get_vadjustment(), y - 60, y + 40)):
+            if antes < ajuste.get_value():
+                ajuste.set_value(antes)
+            elif depois > ajuste.get_value() + ajuste.get_page_size():
+                ajuste.set_value(depois - ajuste.get_page_size())
 
     def pular(self, nome):
         """Leva o nível para o alto da tela."""
         self.escolher(nome)
         self.rola.get_hadjustment().set_value(0)
-        self.rola.get_vadjustment().set_value(self.lugar[nome][1] * (self.NO_A + self.VAO_Y))
-
-    def ligar(self, _, cr):
-        for nome, pais in self.nos.items():
-            c, l = self.lugar[nome]
-            x2, y2 = c * (self.NO_L + self.VAO_X), l * (self.NO_A + self.VAO_Y) + self.NO_A / 2
-            for pai in pais:
-                pc, pl = self.lugar[pai]
-                x1, y1 = pc * (self.NO_L + self.VAO_X) + self.NO_L, pl * (self.NO_A + self.VAO_Y) + self.NO_A / 2
-                perto = self.escolhido in (nome, pai)
-                if pai in self.feitos:
-                    cr.set_source_rgba(0.90, 0.78, 0.54, 1.0 if perto else 0.8)
-                else:
-                    cr.set_source_rgba(0.96, 0.93, 0.85, 0.65 if perto else 0.20)
-                cr.set_line_width(3 if perto else 1.6)
-                cr.set_dash([5, 4] if opcional(pai) else [])
-                if pc == c:  # de um nível para o seguinte: reto para baixo
-                    cr.move_to(x2 + self.NO_L / 2, y1 + self.NO_A / 2)
-                    cr.line_to(x2 + self.NO_L / 2, y2 - self.NO_A / 2)
-                elif self.espinha:  # cotovelo: os ramos descem pelo vão sem se cruzar
-                    cr.move_to(x1, y1)
-                    cr.line_to(x1 + self.VAO_X / 2, y1)
-                    cr.line_to(x1 + self.VAO_X / 2, y2)
-                    cr.line_to(x2, y2)
-                else:
-                    cr.move_to(x1, y1)
-                    cr.curve_to(x1 + self.VAO_X, y1, x2 - self.VAO_X, y2, x2, y2)
-                cr.stroke()
-        return False
+        self.rola.get_vadjustment().set_value(self.estrelas[nome][1] - MARGEM_DA_CONSTELACAO[1])
 
     def pintar(self):
-        """Atualiza cores, contagem e painel sem remontar (a árvore não volta para o começo)."""
-        for nome, botao in self.botoes.items():
-            estilo = botao.get_style_context()
-            for classe in ("aprendido", "pronto", "estudando", "aberto", "fechado", "escolhido"):
-                estilo.remove_class(classe)
-            situacao_ = estado_do_talento(self.nos, self.feitos, nome)
-            if situacao_ == "aberto" and etapa_do_talento(self.progresso, self.skill, nome) == "praticar":
-                situacao_ = "estudando"
-            if situacao_ == "aberto" and pronto_para_aprender(self.progresso, self.skill, nome):
-                situacao_ = "pronto"
-            estilo.add_class(situacao_)
-            if nome == self.escolhido:
-                estilo.add_class("escolhido")
+        """Atualiza estrelas, contagem e painel sem remontar (a árvore não volta para o começo)."""
+        self.situacoes = {nome: estado_visual(self.nos, self.progresso, self.skill, nome) for nome in self.nos}
         feitos, total = contar_roadmap(self.roadmaps, self.progresso, self.skill)
         self.contagem.set_text(f"{feitos} de {total} talentos")
         livres = pontos_livres(self.alcancado, self.progresso, self.skill)
@@ -9599,6 +9872,8 @@ class JanelaDaSkill(ComBotaoFechar, Gtk.Window):
                                      f"{pontos_gastos(self.progresso, self.skill)} gastos")
         self.andamento.set_fraction(feitos / total if total else 0)
         self.encher_painel()
+        if self.escolhido:
+            self.tela.get_accessible().set_description(f"Escolhido: {self.escolhido}, {self.situacoes[self.escolhido]}")
         self.tela.queue_draw()
 
     def encher_painel(self):
