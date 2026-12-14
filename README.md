@@ -63,6 +63,9 @@ desta máquina). Precisa de Python com PyGObject e pycairo, `gcc` e internet na 
 O GTK continua sendo o do sistema onde o binário roda, e a biblioteca C de lá não pode ser mais antiga que a de onde compilou.
 A instalação normal (`instalar.sh`) segue usando o script.
 
+Para ARM (aarch64), o workflow `binario-arm` compila numa máquina ARM do GitHub a cada push na branch `binario`. O executável sai
+em Actions → binario-arm → artefato `kheiron-aarch64`; depois de baixar, `chmod +x kheiron`. Pede glibc 2.39 ou mais nova.
+
 ## Sobre vício
 
 O jogo é feito para envolver, e quem tem TDAH corre mais risco de uso problemático de jogos. Por isso não há ranking contra outras
