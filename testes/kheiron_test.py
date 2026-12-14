@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Testes das regras da agenda. Roda numa pasta pessoal temporária; não toca nos seus dados."""
+import gc
 import importlib.util
 import json
 import math
@@ -2802,6 +2803,22 @@ class ConfiguracaoETemas(unittest.TestCase):
             self.assertNotIn("#e6c88a", css)  # nenhum dourado do sépia sobra
             paleta = a.TEMAS[chave]["paleta"]
             self.assertEqual("#%02x%02x%02x" % a._na_paleta((245, 236, 217), paleta), tinta)
+
+    def test_temas_novos_vem_primeiro_e_os_antigos_sao_legado(self):
+        self.assertEqual(list(a.TEMAS)[:3], ["caderno", "constelacao", "vaso"])
+        for chave, t in a.TEMAS.items():
+            self.assertEqual(t["nome"].endswith(" (Legado)"), chave not in ("caderno", "constelacao", "vaso"), chave)
+
+    def test_o_selo_na_tela_troca_com_o_tema(self):
+        antes = a._TEMA_ATUAL
+        self.addCleanup(setattr, a, "_TEMA_ATUAL", antes)
+        caixa = a.Gtk.Box()
+        caixa.pack_start(a.SinalDoTema(34), False, False, 0)  # sem guardar referência, como na janela
+        gc.collect()
+        for tema, aparece in (("vaso", True), ("caderno", False), ("constelacao", True)):
+            a.aplicar_aparencia({"tema": tema})
+            self.assertEqual([w.get_visible() for w in caixa.get_children()], [aparece], tema)
+        caixa.destroy()
 
     def test_caderno_e_um_tema_claro_com_a_paleta_do_papel(self):
         css = a.css_do_tema({"tema": "caderno"}).decode()

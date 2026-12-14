@@ -94,7 +94,6 @@ import traceback
 import types
 import unicodedata
 import uuid
-import weakref
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from http import cookies as http_cookies
@@ -1071,14 +1070,6 @@ CONFIG_PADRAO = {"tema": "caderno", "acento": "tema", "transparencia": 90, "text
 # "claro": True = tema de papel (o Caderno), que não sai de rotação de matiz: cada cor do CSS sépia tem o seu par no papel (_no_caderno)
 TEMAS = {
     "caderno": {"nome": "Caderno", "matiz": None, "sat": 1.0, "destaque": None, "alfa_minimo": 1.0, "claro": True},
-    "sepia": {"nome": "Sépia", "matiz": None, "sat": 1.0, "destaque": None},
-    "grafite": {"nome": "Grafite", "matiz": 35, "sat": 0.06, "destaque": None},
-    "oceano": {"nome": "Oceano", "matiz": 205, "sat": 0.75, "destaque": 190},
-    "floresta": {"nome": "Floresta", "matiz": 140, "sat": 0.55, "destaque": 80},
-    "ameixa": {"nome": "Ameixa", "matiz": 285, "sat": 0.55, "destaque": 325},
-    "contraste": {"nome": "Alto contraste", "matiz": 35, "sat": 0.0, "destaque": 50, "alfa_minimo": 0.97,
-                  "trocas": {"#f0e4cc": "#ffffff", "#f5ecd9": "#ffffff", "#a8987a": "#d4d4d4", "#9a8c74": "#c4c4c4",
-                             "#9c8c72": "#c4c4c4", "#8a7c66": "#b0b0b0", "#86785f": "#b0b0b0", "#968870": "#b8b8b8"}},
     # "paleta": tema escuro com cores próprias; cada cor do CSS sépia tem o seu par nela (_na_paleta)
     "constelacao": {"nome": "Constelação", "matiz": None, "sat": 1.0, "destaque": None, "fonte_de_titulo": "Space Grotesk",
                     "paleta": {"fundo": (10, 18, 38), "superficie": (19, 29, 56), "apagado": (141, 155, 187), "tinta": (232, 238, 252),
@@ -1086,6 +1077,14 @@ TEMAS = {
     "vaso": {"nome": "Vaso grego", "matiz": None, "sat": 1.0, "destaque": None, "fonte_de_titulo": "Cinzel",
              "paleta": {"fundo": (23, 17, 13), "superficie": (36, 26, 20), "apagado": (168, 149, 124), "tinta": (236, 220, 192),
                         "destaque": (217, 119, 74), "vida": (229, 86, 106), "sucesso": (143, 174, 90)}},
+    "sepia": {"nome": "Sépia (Legado)", "matiz": None, "sat": 1.0, "destaque": None},
+    "grafite": {"nome": "Grafite (Legado)", "matiz": 35, "sat": 0.06, "destaque": None},
+    "oceano": {"nome": "Oceano (Legado)", "matiz": 205, "sat": 0.75, "destaque": 190},
+    "floresta": {"nome": "Floresta (Legado)", "matiz": 140, "sat": 0.55, "destaque": 80},
+    "ameixa": {"nome": "Ameixa (Legado)", "matiz": 285, "sat": 0.55, "destaque": 325},
+    "contraste": {"nome": "Alto contraste (Legado)", "matiz": 35, "sat": 0.0, "destaque": 50, "alfa_minimo": 0.97,
+                  "trocas": {"#f0e4cc": "#ffffff", "#f5ecd9": "#ffffff", "#a8987a": "#d4d4d4", "#9a8c74": "#c4c4c4",
+                             "#9c8c72": "#c4c4c4", "#8a7c66": "#b0b0b0", "#86785f": "#b0b0b0", "#968870": "#b8b8b8"}},
 }
 ACENTOS = {"tema": ("Do tema", None), "dourado": ("Dourado", 41), "ambar": ("Âmbar", 24), "rosa": ("Rosa", 340),
            "verde": ("Verde", 120), "azul": ("Azul", 215), "lilas": ("Lilás", 270)}
@@ -1272,7 +1271,8 @@ def _css_do_sinal(chave):
         return css + (f"window {{ background-image: {imagens}; background-size: 230px 230px; }}\n"
                       "row { padding-top: 0; padding-bottom: 0; }\n")
     grega = Path(RAIZ, "web", "grega.svg").as_uri()
-    return css + (f".divisor {{ min-height: 14px; background-image: url(\"{grega}\"); background-repeat: repeat-x; }}\n"
+    return css + ("progressbar.a-tinta trough, progressbar.a-tinta progress { min-height: 12px; }\n"
+                  f".divisor {{ min-height: 14px; background-image: url(\"{grega}\"); background-repeat: repeat-x; }}\n"
                   f".guia {{ border-top: none; padding-top: 20px; background-image: url(\"{grega}\"); background-repeat: repeat-x; }}\n")
 
 
@@ -7675,7 +7675,8 @@ def cor_do_sinal(nome):
     return tuple(v / 255 for v in TEMAS[_TEMA_ATUAL[0]]["paleta"][nome])
 
 
-_SINAIS = weakref.WeakSet()  # os logos na tela, para trocarem junto com o tema
+# os logos na tela, para trocarem junto com o tema. Referência forte: a fraca perdia o objeto Python com o widget ainda vivo
+_SINAIS = set()
 
 
 class SinalDoTema(Gtk.Image):
@@ -7685,6 +7686,7 @@ class SinalDoTema(Gtk.Image):
         super().__init__(no_show_all=True, valign=Gtk.Align.CENTER, halign=Gtk.Align.START)
         self.tamanho = tamanho
         _SINAIS.add(self)
+        self.connect("destroy", _SINAIS.discard)
         self.atualizar()
 
     def atualizar(self):
@@ -7747,15 +7749,22 @@ def desenhar_xp_do_tema(barra, cr, chave):
                 cr.set_source_rgb(91 / 255, 123 / 255, 214 / 255)
                 cr.stroke()
     else:
+        # o desenho (20 x 14) encolhe até a altura da barra, e só entram voltas inteiras na largura
+        altura = min(12, barra.get_allocated_height())
+        passo_y = altura / 14
+        voltas = max(1, round(largura / (20 * passo_y)))
+        passo_x = (largura - 2) / voltas / 20
+
         def meandro():
-            topo = y - 7
-            for x in range(0, largura, 20):
-                cr.move_to(x, topo + 13)
-                cr.line_to(x + 20, topo + 13)
-                cr.move_to(x + 4, topo + 13)
+            topo = y - altura / 2
+            for n in range(voltas):
+                x = 1 + n * 20 * passo_x
+                cr.move_to(x, topo + 13 * passo_y)
+                cr.line_to(x + 20 * passo_x, topo + 13 * passo_y)
+                cr.move_to(x + 4 * passo_x, topo + 13 * passo_y)
                 for px, py in ((4, 1), (17, 1), (17, 9), (9, 9), (9, 5), (13, 5)):
-                    cr.line_to(x + px, topo + py)
-        cr.set_line_width(1.8)
+                    cr.line_to(x + px * passo_x, topo + py * passo_y)
+        cr.set_line_width(1.4)
         cr.set_source_rgb(74 / 255, 52 / 255, 38 / 255)
         meandro()
         cr.stroke()

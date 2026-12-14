@@ -49,3 +49,7 @@ html[data-tema="vaso"] .barra[aria-label^="XP"]::before { content: ""; position:
 /* a máscara usa a grega a 55% de opacidade: duas camadas devolvem o traço cheio no trecho feito */
 html[data-tema="vaso"] .barra[aria-label^="XP"] .barra__preenchida { transform: none; border-radius: 0; clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0); background: var(--acento); -webkit-mask-image: url("/grega-cheia.svg"); mask-image: url("/grega-cheia.svg"); }
 html:is([data-tema="constelacao"], [data-tema="vaso"]) .marca { display: flex; align-items: center; white-space: nowrap; }
+/* a grega da barra: mais baixa e só em voltas inteiras, para não sair cortada */
+html[data-tema="vaso"] .barra[aria-label^="XP"] { height: 12px; }
+html[data-tema="vaso"] .barra[aria-label^="XP"]::before,
+html[data-tema="vaso"] .barra[aria-label^="XP"] .barra__preenchida { -webkit-mask-size: 17px 12px; mask-size: 17px 12px; -webkit-mask-repeat: round no-repeat; mask-repeat: round no-repeat; }
