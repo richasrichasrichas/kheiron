@@ -8158,14 +8158,20 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.balao_dieta = Gtk.Popover(relative_to=maca, position=Gtk.PositionType.BOTTOM)
         silhueta = botao_de_icone("corpo", "Composição corporal: peso, gordura e cintura (Ctrl+M)", "Corpo", tamanho=28)
         silhueta.connect("clicked", lambda *_: self.abrir_corpo())
-        for botao_, nome_ in ((sorte, "Do dia"), (lua, "Sono"), (halter, "Treino"), (maca, "Dieta"), (silhueta, "Corpo")):
-            com_nome_embaixo(botao_, nome_)
+        da_vida = [(sorte, "Do dia"), (lua, "Sono"), (halter, "Treino"), (maca, "Dieta"), (silhueta, "Corpo")]
+        for nome_, aba, dica in (("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
+                                 ("Finanças", "financas", "Controle financeiro (Ctrl+O)")):
+            botao_ = botao_de_icone(aba, dica, nome_, tamanho=28)
+            botao_.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
+            da_vida.append((botao_, nome_))
         placa.pack_start(no_calendario, False, False, 0)
-        fileira = Gtk.Box(spacing=6, homogeneous=True)  # os logs ocupam a largura toda, lado a lado
-        for botao_ in (sorte, lua, halter, maca, silhueta):
-            botao_.set_size_request(-1, 44)
-            fileira.pack_start(botao_, True, True, 0)
-        placa.pack_start(fileira, False, False, 6)
+        # sob o calendário fica a vida (o jogo mora no cartão do nível): duas fileiras de quatro, na largura toda
+        self.botoes_da_vida = Gtk.Grid(column_homogeneous=True, column_spacing=6, row_spacing=6)
+        for n, (botao_, nome_) in enumerate(da_vida):
+            com_nome_embaixo(botao_, nome_).set_size_request(-1, 44)
+            botao_.set_hexpand(True)
+            self.botoes_da_vida.attach(botao_, n % 4, n // 4, 1, 1)
+        placa.pack_start(self.botoes_da_vida, False, False, 6)
 
         placar = self.placa(esquerda)
         self.nivel = rotulo("", "hora", ellipsize=Pango.EllipsizeMode.END, max_width_chars=1)  # uma linha só; a dica traz inteiro
@@ -8189,19 +8195,16 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         for nome, aba, dica in (("Ficha", "personagem", "Ficha, equipamento e conquistas (Ctrl+F)"),
                                 ("Skills", "ceu", "Skills, estudos e o céu das constelações (Ctrl+S)"),
                                 ("Expedição", "expedicao", "Expedição (Ctrl+E)"),
-                                ("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
                                 ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)"),
-                                ("Passe", "passe", "Passe de temporada e missões (Ctrl+P)"),
-                                ("Finanças", "financas", "Controle financeiro (Ctrl+O)")):
-            # só o ícone: o nome e o atalho estão na dica (e no nome acessível)
+                                ("Passe", "passe", "Passe de temporada e missões (Ctrl+P)")):
             if aba == "passe":  # o Passe leva no canto o número do que espera resgate
-                botao, self.selo_passe = botao_com_selo(imagem_do_icone("passe", 20), dica)
-                botao.get_child().get_child().set_margin_start(9)
-                botao.get_child().get_child().set_margin_end(9)
+                pilha_ = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                pilha_.pack_start(imagem_do_icone("passe", 20), False, False, 0)
+                pilha_.pack_start(Gtk.Label(label=nome), False, False, 0)
+                botao, self.selo_passe = botao_com_selo(pilha_, dica)
                 self.botao_passe = botao
             else:
-                botao = botao_de_icone({"personagem": "ficha", "ceu": "skills"}.get(aba, aba), dica, nome)
-            botao.set_size_request(-1, 36)
+                botao = com_nome_embaixo(botao_de_icone({"personagem": "ficha", "ceu": "skills"}.get(aba, aba), dica, nome), nome)
             botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             janelas.pack_start(botao, True, True, 0)
         linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição está na dica do nível
