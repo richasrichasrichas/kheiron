@@ -12,4 +12,40 @@ html[data-tema="constelacao"] body {
     radial-gradient(circle at 90px 190px, rgba(255, 233, 168, .45) 1px, transparent 1.8px);
   background-size: 230px 230px;
 }
-html[data-tema="vaso"] body { background-image: url("/grega.svg"); background-repeat: repeat-x; }
+
+/* Logo de cada tema: ao lado do nome e nos estados vazios. */
+html[data-tema="constelacao"] { --sinal-do-tema: url("/sinal-constelacao.svg"); }
+html[data-tema="vaso"] { --sinal-do-tema: url("/sinal-vaso.svg"); }
+html:is([data-tema="constelacao"], [data-tema="vaso"]) .marca::before { content: ""; display: inline-block; width: 28px; height: 28px; margin-right: 8px; vertical-align: middle; background: var(--sinal-do-tema) center / contain no-repeat; }
+html:is([data-tema="constelacao"], [data-tema="vaso"]) .vazio::before { content: ""; display: block; width: 64px; height: 64px; margin-bottom: 8px; background: var(--sinal-do-tema) center / contain no-repeat; }
+
+/* Constelação: tarefas ligadas por uma linha (o trecho cumprido em amarelo) e marcadores em estrela. */
+html[data-tema="constelacao"] {
+  --estrela-cheia: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1L9.5 6.5 15 8 9.5 9.5 8 15 6.5 9.5 1 8 6.5 6.5z'/%3E%3C/svg%3E");
+  --estrela-vazia: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5L9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8 6.6 6.6z' fill='none' stroke='%23000' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+html[data-tema="constelacao"] .tarefa { position: relative; }
+html[data-tema="constelacao"] .tarefa::before { content: ""; position: absolute; left: 22px; top: 0; bottom: 0; width: 1px; background: #5b7bd6; }
+html[data-tema="constelacao"] .tarefa--feita::before { background: var(--acento); }
+html[data-tema="constelacao"] .tarefa:first-child::before { top: 34px; }
+html[data-tema="constelacao"] .tarefa:last-child::before { bottom: auto; height: 34px; }
+html[data-tema="constelacao"] .tarefa:only-child::before { display: none; }
+html[data-tema="constelacao"] :is(.caixa, .tarefa__ponto) { position: relative; width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--bg-alt); }
+html[data-tema="constelacao"] :is(.caixa, .tarefa__ponto)::before { content: ""; position: absolute; inset: 2px; background: #5b7bd6; -webkit-mask: var(--estrela-vazia) center / contain no-repeat; mask: var(--estrela-vazia) center / contain no-repeat; }
+html[data-tema="constelacao"] .caixa svg { display: none; }
+html[data-tema="constelacao"] .tarefa__marca[aria-checked="true"] .caixa { background: var(--bg-alt); }
+html[data-tema="constelacao"] .tarefa__marca[aria-checked="true"] .caixa::before { background: var(--acento); -webkit-mask-image: var(--estrela-cheia); mask-image: var(--estrela-cheia); }
+
+/* Constelação: o XP é uma trilha de estrelas. */
+html[data-tema="constelacao"] .barra[aria-label^="XP"] { height: 12px; border-radius: 0; background: radial-gradient(circle, transparent 2px, #5b7bd6 2.5px, #5b7bd6 3.5px, transparent 4px) left center / 14.28% 100% repeat-x; }
+html[data-tema="constelacao"] .barra[aria-label^="XP"] .barra__preenchida { transform: none; border-radius: 0; clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0); background: radial-gradient(circle, var(--acento) 3.5px, transparent 4px) left center / 14.28% 100% repeat-x, linear-gradient(var(--acento), var(--acento)) center / 100% 2px no-repeat; }
+
+/* Vaso grego: a grega divide as seções e preenche o XP. */
+html[data-tema="vaso"] .titulo::after { content: ""; display: block; height: 14px; margin-top: 6px; background: url("/grega.svg") repeat-x; }
+html[data-tema="vaso"] .barra[aria-label^="XP"] { height: 14px; border-radius: 0; background: none; }
+html[data-tema="vaso"] .barra[aria-label^="XP"]::before,
+html[data-tema="vaso"] .barra[aria-label^="XP"] .barra__preenchida { -webkit-mask: url("/grega.svg") left center / 20px 14px repeat-x; mask: url("/grega.svg") left center / 20px 14px repeat-x; }
+html[data-tema="vaso"] .barra[aria-label^="XP"]::before { content: ""; position: absolute; inset: 0; background: var(--linha-forte); }
+/* a máscara usa a grega a 55% de opacidade: duas camadas devolvem o traço cheio no trecho feito */
+html[data-tema="vaso"] .barra[aria-label^="XP"] .barra__preenchida { transform: none; border-radius: 0; clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0); background: var(--acento); -webkit-mask-image: url("/grega-cheia.svg"); mask-image: url("/grega-cheia.svg"); }
+html:is([data-tema="constelacao"], [data-tema="vaso"]) .marca { display: flex; align-items: center; white-space: nowrap; }

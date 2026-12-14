@@ -385,8 +385,11 @@ O botão Corpo (Ctrl+M) agora tem três abas: Resultados, Medidas e Perfil.
 O botão de engrenagem (Ctrl+,) agora tem três abas.
 - **Ajustes rápidos:** som ao concluir, companheiro visível, avisos de cobrança (liga e desliga o timer do systemd), meta de água
   (1 a 20 copos) e os horários de deitar, acordar e a meta de horas de sono.
+- **Assinaturas:** na Constelação, as tarefas do dia são estrelas ligadas por uma linha (amarela no trecho cumprido), o XP é uma
+  trilha de estrelas e o logo é o arco; no Vaso grego, a grega divide as seções e preenche a barra de XP, e o logo é o arqueiro.
+  O logo aparece junto do nível (ou do nome, na web) e nos estados vazios.
 - **Aparência:** nove temas: **Constelação** (noite azul, luz estelar, Space Grotesk), **Vaso grego** (preto de cerâmica,
-  terracota, Cinzel e a grega no topo), **Caderno** (o padrão: papel claro, tinta sépia, lacre, pontos de caderno e títulos em Fraunces) e os
+  terracota, Cinzel), **Caderno** (o padrão: papel claro, tinta sépia, lacre, pontos de caderno e títulos em Fraunces) e os
   seis anteriores (Sépia, Grafite, Oceano, Floresta, Ameixa e Alto contraste), cor de destaque (Dourado, Âmbar, Rosa,
   Verde, Azul, Lilás), transparência da janela (55% a 100%), tamanho do texto (90% a 140%), fonte e densidade. Tudo muda na hora,
   sem reiniciar. No Caderno o app usa o tema GTK claro só para si (a variante clara do tema do sistema, se houver). Os outros temas trocam o matiz das cores da família sépia e mantêm o brilho de cada uma, então o contraste se preserva;
