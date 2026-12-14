@@ -2563,6 +2563,64 @@ class ConfiguracaoETemas(unittest.TestCase):
         self.assertIn("@define-color ink #ffffff", css)
         self.assertIn("0.97)", css)  # nao deixa ficar transparente a ponto de perder contraste
 
+    def test_caderno_e_um_tema_claro_com_a_paleta_do_papel(self):
+        css = a.css_do_tema({"tema": "caderno"}).decode()
+        self.assertIn("@define-color ink #2e2118", css)  # tinta sepia
+        self.assertIn("@define-color accent #8f2227", css)  # lacre, o unico destaque
+        self.assertIn("@define-color muted #6f5b46", css)  # apagado
+        self.assertIn("rgba(243, 234, 214, 0.97)", css)  # papel quase opaco
+        self.assertIn("button.primaria { background-color: #8f2227; border-color: #8f2227; color: #fbf6ea; }", css)
+        self.assertIn("calendar:selected { background-color: #8f2227; color: #fbf6ea; }", css)
+        self.assertIn("background-size: 20px 20px", css)  # o dot grid do caderno
+        self.assertRegex(css, r"\.titulo[^{]*\{ font-family: Fraunces, serif")
+        for escura in ("#f0e4cc", "#e6c88a", "#f5ecd9", "230,200,138", "245,236,217", "22, 16, 10", "rgb(30, 22, 15)"):
+            self.assertNotIn(escura, css)  # nada da paleta escura sobrou
+        self.assertIn("rgba(243, 234, 214, 0.97)", a.css_do_tema({"tema": "caderno", "transparencia": 55}).decode())
+        self.assertIn("rgba(243, 234, 214, 1.00)", a.css_do_tema({"tema": "caderno", "transparencia": 100}).decode())
+
+    def test_caderno_tem_contraste_de_leitura(self):
+        def luz(rgb):
+            v = [c / 255 for c in rgb]
+            v = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in v]
+            return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+        def contraste(x, y):
+            claro, escuro = sorted((luz(x), luz(y)), reverse=True)
+            return (claro + 0.05) / (escuro + 0.05)
+        papel, pergaminho = a.CADERNO["papel"], a.CADERNO["pergaminho"]
+        for papel_ in (papel, pergaminho):
+            for papel_de in ("tinta", "apagado", "lacre", "azul", "vida", "sucesso"):
+                self.assertGreaterEqual(contraste(a.CADERNO[papel_de], papel_), 4.5, papel_de)
+        self.assertGreaterEqual(contraste(pergaminho, a.CADERNO["lacre"]), 4.5)  # texto do botao primario
+
+    def test_caderno_acento_troca_o_lacre(self):
+        css = a.css_do_tema({"tema": "caderno", "acento": "azul"}).decode()
+        self.assertNotIn("#8f2227", css)
+        self.assertNotIn("143,34,39", css)
+        self.assertIn("@define-color ink #2e2118", css)  # a tinta continua sepia
+
+    def test_caderno_nas_cores_desenhadas_a_mao(self):
+        def em_255(t):
+            return tuple(round(v * 255) for v in t)
+        self.assertEqual(em_255(a.cor_do_tema("caderno", "tema", (22 / 255, 16 / 255, 10 / 255))), a.CADERNO["papel"])
+        self.assertEqual(em_255(a.cor_do_tema("caderno", "tema", (0.94, 0.89, 0.80))), a.CADERNO["tinta"])
+        self.assertEqual(em_255(a.cor_do_tema("caderno", "tema", (0.90, 0.78, 0.54))), a.CADERNO["lacre"])
+        texto = a.cor_do_tema("caderno", "tema", a.Grafico.TEXTO)  # o texto dos graficos fica escuro no papel
+        self.assertLess(sum(texto) / 3, 0.4)
+
+    def test_tema_gtk_claro_acompanha_o_caderno(self):
+        self.assertEqual(a.tema_gtk_claro("Adwaita"), "Adwaita")
+        self.assertEqual(a.tema_gtk_claro("TemaQueNaoExiste-dark"), "Adwaita")
+        self.assertEqual(a.tema_gtk_claro(None), "Adwaita")
+
+    def test_os_temas_escuros_nao_mudaram_com_o_caderno(self):
+        self.assertEqual(a.css_do_tema({"tema": "sepia"}), a.CSS)
+        for tema in a.TEMAS:
+            if tema != "caderno":
+                css = a.css_do_tema({"tema": tema}).decode()
+                self.assertNotIn("Fraunces", css)
+                self.assertNotIn("background-size", css)
+
     def test_normalizar_config(self):
         c = a.normalizar_config({"transparencia": "abc", "meta_agua": 500, "texto": 99, "tema": 3, "pet": 0})
         self.assertEqual((c["transparencia"], c["meta_agua"], c["texto"], c["tema"], c["pet"]), (90, 20, 100, "sepia", False))
