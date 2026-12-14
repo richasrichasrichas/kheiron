@@ -3399,6 +3399,62 @@ class AtividadeDoDia(unittest.TestCase):
         self.assertEqual({d["seria"] for d in dias}, {True, False})
 
 
+_APP = []
+
+
+def _janela_principal():
+    """A janela principal de verdade (sem mostrar), na pasta temporária; None sem tela."""
+    if not a.Gtk.init_check()[0]:
+        return None
+    if not _APP:
+        _APP.append(a.Gtk.Application(application_id="br.local.kheironteste", flags=a.Gio.ApplicationFlags.NON_UNIQUE))
+        _APP[0].register(None)  # a janela só entra no app depois do startup
+    return a.Janela(_APP[0])
+
+
+class TelaPrincipalEnxuta(unittest.TestCase):
+    def setUp(self):
+        self.w = _janela_principal()
+        if self.w is None:
+            self.skipTest("sem tela")
+
+    def tearDown(self):
+        self.w.destroy()
+
+    def test_ponto_no_balao_so_fora_do_padrao(self):
+        self.assertFalse(a.opcoes_fora_do_padrao("auto", "nao"))
+        self.assertFalse(a.opcoes_fora_do_padrao(None, None))
+        self.assertTrue(a.opcoes_fora_do_padrao("redes", "nao"))
+        self.assertTrue(a.opcoes_fora_do_padrao("auto", "semana"))
+        self.assertFalse(self.w.ponto_opcoes.get_visible())
+        self.w.skill.set_active_id("redes")
+        self.assertTrue(self.w.ponto_opcoes.get_visible())
+        self.assertIn("Redes", self.w.botao_opcoes.get_tooltip_text())
+        self.w.skill.set_active_id("auto")
+        self.w.repete.set_active_id("mes")
+        self.assertTrue(self.w.ponto_opcoes.get_visible())
+        self.w.repete.set_active_id("nao")
+        self.assertFalse(self.w.ponto_opcoes.get_visible())
+
+    def test_seletores_do_balao_gravam_a_tarefa(self):
+        self.w.skill.set_active_id("redes")
+        self.w.repete.set_active_id("semana")
+        self.w.campo.set_text("revisar o roteador")
+        self.w.adicionar()
+        nova = next(e for e in self.w.eventos if e["titulo"] == "revisar o roteador")
+        self.assertEqual((nova["subeixo"], nova["repete"]), ("redes", "semana"))
+        self.assertFalse(self.w.ponto_opcoes.get_visible())  # o campo volta ao padrão depois de anotar
+        self.w.eventos.remove(nova)
+        a.salvar(self.w.eventos)
+
+    def test_recado_aparece_acima_do_campo_e_some(self):
+        self.assertFalse(self.w.aviso_do_campo.get_visible())
+        self.w.recado("Editando: Enter salva, Esc desiste.")
+        self.assertTrue(self.w.aviso_do_campo.get_visible())
+        self.w.apagar_recado()
+        self.assertFalse(self.w.aviso_do_campo.get_visible())
+
+
 if __name__ == "__main__":
     try:
         unittest.main()

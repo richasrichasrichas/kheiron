@@ -904,6 +904,10 @@ SUPRIMENTOS = {
     "antidoto": ("item-antidoto", "Antídoto", "Tira uma maldição.", 45),
     "pedra": ("item-pedra", "Pedra de amolar", "Golpes no chefe em dobro hoje.", 55)}
 PROXIMOS_DIAS = 14  # quantos dias o painel "Próximos" olha à frente
+# a legenda da lista do dia: no balão "⋯" ao lado do campo e na Ajuda (markup Pango ou {ícone})
+SINAIS_DA_LISTA = (("•", "tarefa"), ("×", "feita (Espaço)"), (">", "migrada (>)"), ("<s> • </s>", "cancelada (x)"),
+                   ("{estrela}", "prioridade (*)"), ("○", "evento"), ("–", "nota"), ("{coracao}", "aniversário"),
+                   ("{bandeira}", "feriado"), ("◇", "do Google"))
 REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
@@ -933,6 +937,7 @@ button.fechar:hover { background-color: rgba(176,71,58,0.35); border-color: rgba
 .hora { color: #e6c88a; font-weight: 600; }
 .streak { font-size: 22px; font-weight: 800; color: #f2c46a; }
 .mini { font-size: 13px; }
+.selo { font-size: 13px; font-weight: 800; color: #f2c46a; }
 .erro { color: #f0907e; font-weight: 600; }
 .ganho { font-size: 14px; font-weight: 700; color: #e6c88a; }
 .ganho.critico { font-size: 18px; font-weight: 800; color: #ffe08a; }
@@ -7304,7 +7309,7 @@ def rotulo(texto, classe=None, **opcoes):
     if _FICHA_DE_ICONE.search(texto):
         return Fila(texto, classe, **opcoes)
     opcoes.pop("tamanho", None)
-    r = Gtk.Label(label=texto, xalign=0, **opcoes)
+    r = Gtk.Label(label=texto, **{"xalign": 0, **opcoes})
     if classe:
         r.get_style_context().add_class(classe)
     return r
@@ -7352,6 +7357,25 @@ def dizer(recado, texto):
     recado.get_style_context().remove_class("erro")
     recado.get_style_context().add_class("apagado")
     recado.set_text(texto)
+
+
+def botao_com_selo(filho, dica):
+    """Botão de ícone com um selo pequeno no canto (ponto ou número em lacre), escondido até haver algo a mostrar."""
+    botao = Gtk.Button(tooltip_text=dica)
+    botao.get_accessible().set_name(dica)
+    botao.get_style_context().add_class("icone")
+    camadas = Gtk.Overlay()
+    camadas.add(filho)
+    selo = rotulo("", "selo", halign=Gtk.Align.END, valign=Gtk.Align.START, no_show_all=True)
+    camadas.add_overlay(selo)
+    camadas.set_overlay_pass_through(selo, True)
+    botao.add(camadas)
+    return botao, selo
+
+
+def opcoes_fora_do_padrao(skill, repete):
+    """O "⋯" do campo ganha um ponto quando a skill ou a repetição escolhidas no balão não são as de sempre."""
+    return (skill or "auto") != "auto" or (repete or "nao") != "nao"
 
 
 def com_nome_embaixo(botao, nome):
@@ -7555,17 +7579,10 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         placar.pack_start(self.aviso_de_perda, False, False, 2)
         placar.pack_start(self.aviso_sem_travas, False, False, 2)
 
-        legenda = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)  # glossário + instruções, acima do campo de entrada
-        legenda.get_style_context().add_class("guia")
-        grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=16, row_spacing=2, homogeneous=False,
-                            min_children_per_line=2, max_children_per_line=12)
-        abrir_legenda = Gtk.Expander(label="Legenda dos sinais")  # fechada: só quem precisa lembrar abre
-        abrir_legenda.add(grade)
-        legenda.pack_start(abrir_legenda, False, False, 0)
-        itens = (("•", "tarefa"), ("×", "feita (Espaço)"), (">", "migrada (>)"), ("<s> • </s>", "cancelada (x)"),
-                 ("{estrela}", "prioridade (*)"), ("○", "evento"), ("–", "nota"), ("{coracao}", "aniversário"),
-                 ("{bandeira}", "feriado"), ("◇", "do Google"))
-        for sinal, nome in itens:
+        # a legenda dos sinais mora no balão do "⋯", ao lado do campo (montado mais abaixo)
+        grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=16, row_spacing=2, homogeneous=True,
+                            min_children_per_line=2, max_children_per_line=2)
+        for sinal, nome in SINAIS_DA_LISTA:
             par = Gtk.Box(spacing=5)
             marca = rotulo(sinal, "hora", width_chars=2)
             if "{" not in sinal:
@@ -7621,12 +7638,38 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         for chave, nome in SUBEIXOS.items():
             self.skill.append(chave, nome)
         self.skill.set_active_id("auto")
+        # skill, repetição, sintaxe e legenda ficam no balão do "⋯"; o ponto em lacre avisa quando algo foge do padrão
+        self.botao_opcoes, self.ponto_opcoes = botao_com_selo(rotulo("⋯", "hora", xalign=0.5, width_chars=3),
+                                                              "Skill, repetição e como escrever")
+        self.ponto_opcoes.set_text("•")
+        self.botao_opcoes.get_child().get_child().set_markup('<span size="x-large">⋯</span>')
+        self.botao_opcoes.connect("clicked", lambda *_: self.balao_opcoes.popup())
+        self.balao_opcoes = Gtk.Popover(relative_to=self.botao_opcoes, position=Gtk.PositionType.TOP)
+        opcoes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=12, width_request=340)
+        escolhas = Gtk.Grid(column_spacing=8, row_spacing=6)
+        for n, (nome_, seletor) in enumerate((("Skill", self.skill), ("Repete", self.repete))):
+            escolhas.attach(rotulo(nome_, "apagado"), 0, n, 1, 1)
+            seletor.set_hexpand(True)
+            escolhas.attach(seletor, 1, n, 1, 1)
+        opcoes.pack_start(escolhas, False, False, 0)
+        opcoes.pack_start(rotulo("Como escrever", "secao", margin_top=4), False, False, 0)
+        sintaxe = rotulo("14:30 evento · - nota · * urgente · !m !d !e dificuldade · #skill · F2 edita · "
+                         "Ctrl+N evento · Ctrl+G sugere", "apagado", wrap=True, max_width_chars=44)
+        sintaxe.get_style_context().add_class("mini")
+        opcoes.pack_start(sintaxe, False, False, 0)
+        opcoes.pack_start(rotulo("Sinais", "secao", margin_top=4), False, False, 0)
+        opcoes.pack_start(grade, False, False, 0)
+        opcoes.show_all()
+        self.balao_opcoes.add(opcoes)
+        for seletor in (self.skill, self.repete):
+            seletor.connect("changed", lambda *_: self.atualizar_opcoes())
+        self.atualizar_opcoes()
         novo.pack_start(self.campo, True, True, 0)
-        novo.pack_start(self.skill, False, False, 0)
-        novo.pack_start(self.repete, False, False, 0)
-        self.dica = dica = rotulo("14:30 evento · - nota · * urgente · !m !d !e · F2 edita · Ctrl+G sugere", "apagado")
-        dica.get_style_context().add_class("mini")
-        legenda.pack_start(dica, False, False, 0)
+        novo.pack_start(self.botao_opcoes, False, False, 0)
+        # avisos curtos (recado) aparecem logo acima do campo e somem
+        self.aviso_do_campo = rotulo("", "apagado", wrap=True, max_width_chars=60, no_show_all=True)
+        self.aviso_do_campo.get_style_context().add_class("mini")
+        self.fim_do_recado = None
         self.foco = botao_de_texto("Começar · 5 min", tooltip_text="Só 5 minutos na tarefa selecionada. "
                                    "Ao terminar, a próxima conclusão em 30 min já entra com embalo (combo).")
         self.foco.get_style_context().add_class("foco")
@@ -7638,8 +7681,11 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         linha_foco.pack_start(self.foco, False, False, 0)
         linha_foco.pack_start(self.foco_texto, False, False, 0)
         do_dia_placa.pack_start(linha_foco, False, False, 6)
-        do_dia_placa.pack_start(legenda, False, False, 6)
-        do_dia_placa.pack_start(novo, False, False, 0)
+        entrada = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)  # o campo, separado da lista por um fio
+        entrada.get_style_context().add_class("guia")
+        entrada.pack_start(self.aviso_do_campo, False, False, 0)
+        entrada.pack_start(novo, False, False, 0)
+        do_dia_placa.pack_start(entrada, False, False, 6)
 
         abaixo = self.placa(direita)
         topo = Gtk.Box(spacing=8)
@@ -8105,13 +8151,27 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.foco_texto.set_text(texto)
 
     def recado(self, texto):
-        """Mostra um aviso curto no lugar da dica, por 5 segundos."""
-        if not hasattr(self, "dica_original"):
-            self.dica_original = self.dica.get_text()
-        self.dica.set_text(texto)
-        self.dica.set_line_wrap(True)
-        self.dica.set_max_width_chars(60)
-        GLib.timeout_add_seconds(5, lambda: self.dica.set_text(self.dica_original))
+        """Mostra um aviso curto logo acima do campo, por 5 segundos; depois a linha some."""
+        self.aviso_do_campo.set_text(texto)
+        self.aviso_do_campo.show()
+        if self.fim_do_recado:
+            GLib.source_remove(self.fim_do_recado)
+        self.fim_do_recado = GLib.timeout_add_seconds(5, self.apagar_recado)
+
+    def apagar_recado(self):
+        self.fim_do_recado = None
+        self.aviso_do_campo.hide()
+        self.aviso_do_campo.set_text("")
+        return False
+
+    def atualizar_opcoes(self):
+        """O ponto no "⋯" e a dica dele dizem se a skill ou a repetição fogem do padrão."""
+        fora = opcoes_fora_do_padrao(self.skill.get_active_id(), self.repete.get_active_id())
+        self.ponto_opcoes.set_visible(fora)
+        dica = "Skill, repetição e como escrever"
+        if fora:
+            dica += f" · agora: {self.skill.get_active_text()}, {self.repete.get_active_text()}"
+        self.botao_opcoes.set_tooltip_text(dica)
 
     def migrar_pendentes(self):
         for d, e in pendentes(self.eventos, date.today()):
@@ -8617,6 +8677,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         if ev.keyval == Gdk.KEY_Escape:
             if self.balao.get_visible():
                 self.balao.popdown()
+            elif self.balao_opcoes.get_visible():
+                self.balao_opcoes.popdown()
             elif self.editando:
                 self.cancelar_edicao()
             else:
@@ -8725,6 +8787,9 @@ def textos_de_ajuda():
                  ("14:30 dentista  (ou 1430)", "evento com horário"), ("- ideia para o projeto", "nota"),
                  ("o feriado", "evento sem horário"), ("* entregar relatório", "prioridade"),
                  ("ler @sab", "força o atributo Sabedoria")])),
+            ("Sinais da lista", "Os mesmos do balão ⋯ ao lado do campo, onde ficam também a skill e a repetição.", (
+                ("Sinal", "Quer dizer"),
+                [(sinal.replace("<s> • </s>", "• riscado"), nome) for sinal, nome in SINAIS_DA_LISTA])),
             ("Teclas na lista", "", (
                 ("Tecla", "Faz"),
                 [("Espaço", "conclui (×) ou desfaz"), (">", "migra para outro dia"), ("x", "cancela"),
@@ -8738,7 +8803,7 @@ def textos_de_ajuda():
                  ("parada há N dias", "uma das três skills que você há mais tempo não treina"),
                  ("nunca treinada", "uma skill que ainda não está no histórico"),
                  ("sorteada", "completa quando falta uma das outras")])),
-            ("Como a skill é escolhida", "1º o #nome no texto; 2º o seletor ao lado do campo; 3º em \"auto\", a "
+            ("Como a skill é escolhida", "1º o #nome no texto; 2º o seletor do balão ⋯ ao lado do campo; 3º em \"auto\", a "
              "skill da última tarefa com o mesmo título; 4º palavras do título (\"correr\" vira Esportes). "
              "Só dá para concluir ou desfazer hoje e ontem, e o que foi concluído fica no histórico mesmo que "
              "você apague a tarefa.", None)]),
