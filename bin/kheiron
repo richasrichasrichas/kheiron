@@ -962,7 +962,8 @@ button.nome:hover { background: rgba(230,200,138,0.18); }
 textview, textview text { background-color: transparent; color: #f0e4cc; }
 .compacto entry { min-height: 28px; }
 button.skill { background: transparent; border-color: transparent; padding: 0 4px; min-height: 0; font-weight: normal; }
-button.skill:hover { background: rgba(230,200,138,0.16); }
+button.discreto { background: transparent; border-color: transparent; padding: 2px 4px; min-height: 0; min-width: 0; }
+button.skill:hover, button.discreto:hover { background: rgba(230,200,138,0.16); }
 .assuntos button { min-width: 0; padding-left: 8px; padding-right: 8px; }
 .feito { color: #9c8c72; }
 .ferrugem { color: #d08a5c; }
@@ -1148,7 +1149,7 @@ button.pronto { border-color: #8f2227; color: #8f2227; background-color: #fbf6ea
 button.fechar { background-color: transparent; border-color: transparent; }
 button.fechar:hover { background-color: rgba(184,50,31,0.14); border-color: rgba(184,50,31,0.50); }
 button.nome, button.skill, button.marca { background: transparent; border-color: transparent; }
-button.nome:hover, button.skill:hover { background: rgba(46,33,24,0.07); }
+button.nome:hover, button.skill:hover, button.discreto:hover { background: rgba(46,33,24,0.07); }
 .texto { background-color: #fbf6ea; border: 1px solid rgba(46,33,24,0.50); }
 row:selected, row:focus { background-image: none; background-color: rgba(46,33,24,0.08); border-color: rgba(46,33,24,0.30); }
 row:hover { background-color: rgba(46,33,24,0.05); }
@@ -7498,11 +7499,18 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.calendario.connect("month-changed", lambda *_: self.marcar())
         self.seguidos = {}  # dia do mês -> "seguiu" ou "parcial": o selo desenhado embaixo do número
         self.calendario.connect_after("draw", self.desenhar_selos)
-        hoje = botao_de_icone("hoje", "Voltar para hoje (Ctrl+H)", "Hoje", tamanho=24)
-        hoje.connect("clicked", lambda *_: self.ir(date.today()))
-        marcar = botao_de_icone("novo-evento", "Marcar um evento rápido (Ctrl+N)", "Novo evento", tamanho=24)
-        marcar.connect("clicked", lambda *_: self.abrir_novo_evento())
-        self.balao_evento = Gtk.Popover(relative_to=marcar, position=Gtk.PositionType.BOTTOM)
+        # voltar para hoje: um ícone pequeno entre o mês e o ano, só quando o dia mostrado não é hoje (Ctrl+H sempre vale)
+        self.voltar_hoje = botao_de_icone("hoje", "Voltar para hoje (Ctrl+H)", "Hoje", tamanho=18)
+        self.voltar_hoje.get_style_context().add_class("discreto")
+        self.voltar_hoje.set_halign(Gtk.Align.CENTER)
+        self.voltar_hoje.set_valign(Gtk.Align.START)
+        self.voltar_hoje.set_margin_top(3)
+        self.voltar_hoje.set_no_show_all(True)
+        self.voltar_hoje.get_image().show()
+        self.voltar_hoje.connect("clicked", lambda *_: self.ir(date.today()))
+        no_calendario = Gtk.Overlay()
+        no_calendario.add(self.calendario)
+        no_calendario.add_overlay(self.voltar_hoje)
         sorte = botao_de_icone("do-dia", "A tarefa sorteada para hoje", "Do dia", tamanho=28)
         sorte.connect("clicked", lambda *_: self.abrir_atividade())
         self.balao_atividade = Gtk.Popover(relative_to=sorte, position=Gtk.PositionType.BOTTOM)
@@ -7518,14 +7526,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         silhueta.connect("clicked", lambda *_: self.abrir_corpo())
         for botao_, nome_ in ((sorte, "Do dia"), (lua, "Sono"), (halter, "Treino"), (maca, "Dieta"), (silhueta, "Corpo")):
             com_nome_embaixo(botao_, nome_)
-        for botao_, nome_ in ((hoje, "Hoje"), (marcar, "Novo evento")):  # os dois de cima levam o nome ao lado do ícone
-            botao_.set_label(nome_)
-            botao_.set_image_position(Gtk.PositionType.LEFT)
-        em_cima = Gtk.Box(spacing=6, homogeneous=True)
-        em_cima.pack_start(hoje, True, True, 0)
-        em_cima.pack_start(marcar, True, True, 0)
-        placa.pack_start(em_cima, False, False, 4)
-        placa.pack_start(self.calendario, False, False, 0)
+        placa.pack_start(no_calendario, False, False, 0)
         fileira = Gtk.Box(spacing=6, homogeneous=True)  # os logs ocupam a largura toda, lado a lado
         for botao_ in (sorte, lua, halter, maca, silhueta):
             botao_.set_size_request(-1, 44)
@@ -7637,6 +7638,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         novo = Gtk.Box(spacing=6)
         self.campo = Gtk.Entry(placeholder_text="tarefa · 14:30 evento · - nota")
         self.campo.connect("activate", lambda *_: self.adicionar())
+        self.balao_evento = Gtk.Popover(relative_to=self.campo, position=Gtk.PositionType.TOP)  # Ctrl+N
         self.repete = Gtk.ComboBoxText()
         for chave, nome in REPETE:
             self.repete.append(chave or "nao", nome)
@@ -7922,6 +7924,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
     def atualizar(self):
         dia = self.dia()
         self.titulo.set_text(nome_do_dia(dia))
+        self.voltar_hoje.set_visible(dia != date.today())
         for lista in (self.lista, self.futuros):
             for filho in lista.get_children():
                 lista.remove(filho)

@@ -3472,6 +3472,18 @@ class TelaPrincipalEnxuta(unittest.TestCase):
         self.assertFalse(self.w.linha_foco.get_visible())
         self.w.eventos[:] = []
 
+    def test_voltar_para_hoje_so_fora_de_hoje(self):
+        self.w.ir(date.today())
+        self.assertFalse(self.w.voltar_hoje.get_visible())
+        self.w.ir(date.today() - timedelta(days=1))
+        self.assertTrue(self.w.voltar_hoje.get_visible())
+        self.w.voltar_hoje.clicked()
+        self.assertEqual(self.w.dia(), date.today())
+        self.assertFalse(self.w.voltar_hoje.get_visible())
+
+    def test_novo_evento_abre_junto_do_campo(self):
+        self.assertIs(self.w.balao_evento.get_relative_to(), self.w.campo)
+
     def test_recado_aparece_acima_do_campo_e_some(self):
         self.assertFalse(self.w.aviso_do_campo.get_visible())
         self.w.recado("Editando: Enter salva, Esc desiste.")
