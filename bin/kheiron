@@ -7536,7 +7536,6 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         placar = self.placa(esquerda)
         self.nivel = rotulo("", "hora", ellipsize=Pango.EllipsizeMode.END, max_width_chars=1)  # uma linha só; a dica traz inteiro
         self.nivel.get_style_context().add_class("nivel")  # o Caderno escreve o nível em Fraunces
-        self.andar = rotulo("", "apagado")
         self.barra_xp = Gtk.ProgressBar()
         self.sequencia = Fila("", "apagado")  # moedas e cristais
         self.streak = Fila("", "streak", tamanho=24)  # dias seguidos, em destaque
@@ -7550,7 +7549,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.barra_vida.get_style_context().add_class("vida")
         self.vida = Gtk.Box(spacing=6)
         self.vida.pack_start(self.barra_vida, False, False, 0)
-        janelas = Gtk.Box(spacing=4)
+        janelas = Gtk.Box(spacing=4, homogeneous=True)
         janelas.get_style_context().add_class("assuntos")
         for nome, aba, dica in (("Ficha", "personagem", "Ficha, equipamento e conquistas (Ctrl+F)"),
                                 ("Skills", "ceu", "Skills, estudos e o céu das constelações (Ctrl+S)"),
@@ -7558,14 +7557,19 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
                                 ("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
                                 ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)"),
                                 ("Passe", "passe", "Passe de temporada e missões (Ctrl+P)")):
-            botao = com_nome_embaixo(botao_de_icone({"personagem": "ficha", "ceu": "skills"}.get(aba, aba), dica, nome), nome)
-            botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
-            if aba == "passe":
+            # só o ícone: o nome e o atalho estão na dica (e no nome acessível)
+            if aba == "passe":  # o Passe leva no canto o número do que espera resgate
+                botao, self.selo_passe = botao_com_selo(imagem_do_icone("passe", 20), dica)
+                botao.get_child().get_child().set_margin_start(9)
+                botao.get_child().get_child().set_margin_end(9)
                 self.botao_passe = botao
+            else:
+                botao = botao_de_icone({"personagem": "ficha", "ceu": "skills"}.get(aba, aba), dica, nome)
+            botao.set_size_request(-1, 36)
+            botao.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
             janelas.pack_start(botao, True, True, 0)
-        linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição fica ao lado do nível
+        linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição está na dica do nível
         linha_nivel.pack_start(self.nivel, True, True, 0)
-        linha_nivel.pack_end(self.andar, False, False, 0)
         linha_ganhos = Gtk.Box(spacing=8)
         linha_ganhos.pack_start(self.vida, False, False, 0)  # a vida onde ficavam as moedas
         linha_ganhos.pack_start(self.ganho, True, True, 0)
@@ -7951,7 +7955,6 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.atualizar_passe()
         self.atualizar_pet(j)
         self.nivel.set_text(f"Nível {j['nivel']} · {com_titulo(j)}")
-        self.nivel.set_tooltip_text(self.nivel.get_text())
         self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
         self.sequencia.set_text(f"{{moeda}} {j['moedas']} · {{cristal}} {j['cristais']}")
@@ -7973,14 +7976,14 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         bau = " · baú!" if ofertas(x) else ""
         self.barra_vida.set_fraction(max(0.0, min(1.0, x["hp"] / vida_maxima(x))))
         self.vida.set_tooltip_text(f"Vida da expedição: {x['hp']}/{vida_maxima(x)}")
-        self.andar.set_text(f"andar {x['andar']}")
         texto_do_rival = f"{chefe}{bau}".strip(" ·")
         self.rival.set_text(texto_do_rival)
         self.linha_vida.set_visible(bool(texto_do_rival))
         nome, efeito = SALAS[porta_do_dia(date.today())]
         quem = f"\n{r['nome']}, fraco contra {SUBEIXOS[r['skill']]}" if r else ""
         self.rival.set_tooltip_text(f"Porta de hoje: {nome}. {efeito}{quem}\nCtrl+E expedição e chefe")
-        self.andar.set_tooltip_text(self.rival.get_tooltip_text())
+        self.nivel.set_tooltip_text(f"{self.nivel.get_text()}\nExpedição: andar {x['andar']}\n"
+                                    + self.rival.get_tooltip_text())
         self.lista.show_all()
         self.futuros.show_all()
         if not self.foco_fim and not arrancada_viva(datetime.now()):
@@ -8100,8 +8103,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             1 for _, _, feito, meta, resgatada in andamento_das_missoes(historico, loja, hoje, contexto)
             if feito >= meta and not resgatada)
         fichas = extras_da(loja)["fichas"]
-        rotulo_ = "Passe" + (f" ({prontas})" if prontas else "")
-        self.botao_passe.set_label(rotulo_)
+        self.selo_passe.set_text(str(prontas))
+        self.selo_passe.set_visible(bool(prontas))
         self.botao_passe.set_tooltip_text(f"Passe e missões (Ctrl+P). Fichas: {fichas}. Prontas: {prontas}.")
 
     def mostrar_ganho(self, g):

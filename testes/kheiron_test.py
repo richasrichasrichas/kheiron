@@ -3484,6 +3484,27 @@ class TelaPrincipalEnxuta(unittest.TestCase):
     def test_novo_evento_abre_junto_do_campo(self):
         self.assertIs(self.w.balao_evento.get_relative_to(), self.w.campo)
 
+    def test_botoes_das_janelas_so_com_icone_e_nome_na_dica(self):
+        fileira = self.w.botao_passe.get_parent()
+        botoes = fileira.get_children()
+        self.assertEqual(len(botoes), 7)
+        for botao in botoes:
+            self.assertFalse(botao.get_label())
+            self.assertRegex(botao.get_tooltip_text(), r"\(Ctrl\+.\)")
+            self.assertTrue(botao.get_accessible().get_name())
+
+    def test_selo_do_passe_e_andar_na_dica_do_nivel(self):
+        with mock.patch.object(a, "passe_a_resgatar", return_value=[1, 2]), \
+                mock.patch.object(a, "andamento_das_missoes", return_value=[]):
+            self.w.atualizar_passe()
+        self.assertEqual((self.w.selo_passe.get_visible(), self.w.selo_passe.get_text()), (True, "2"))
+        with mock.patch.object(a, "passe_a_resgatar", return_value=[]), \
+                mock.patch.object(a, "andamento_das_missoes", return_value=[]):
+            self.w.atualizar_passe()
+        self.assertFalse(self.w.selo_passe.get_visible())
+        self.w.atualizar()
+        self.assertIn("andar", self.w.nivel.get_tooltip_text())
+
     def test_recado_aparece_acima_do_campo_e_some(self):
         self.assertFalse(self.w.aviso_do_campo.get_visible())
         self.w.recado("Editando: Enter salva, Esc desiste.")
