@@ -1831,7 +1831,7 @@ def fazer_backup(hoje):
     provisorio = destino + ".tmp"
     shutil.rmtree(provisorio, ignore_errors=True)
     os.makedirs(provisorio, mode=0o700)
-    for caminho in (ARQUIVO, LOJA, EXPEDICAO, PESSOAS, PROGRESSO):
+    for caminho in (ARQUIVO, LOJA, EXPEDICAO, PESSOAS, PROGRESSO, FINANCAS):
         if os.path.exists(caminho):
             shutil.copy2(caminho, provisorio)
     origem, copia = abrir_banco(), sqlite3.connect(os.path.join(provisorio, "agenda.db"))
@@ -6156,6 +6156,106 @@ def gravar_json(caminho, dados):
     os.replace(caminho + ".tmp", caminho)
 
 
+# ---- controle financeiro: lançamentos em centavos (nada de arredondar dinheiro em ponto flutuante) ----
+FINANCAS = os.path.expanduser("~/.local/share/kheiron/financas.json")  # [{id, tipo, valor, descricao, categoria, dia, fixo, ate?}]
+TIPOS_DE_LANCAMENTO = {"despesa": "Despesa", "receita": "Receita"}
+CATEGORIAS_DE_DINHEIRO = {
+    "despesa": ("Moradia", "Alimentação", "Transporte", "Saúde", "Estudos", "Lazer", "Assinaturas", "Outros"),
+    "receita": ("Salário", "Bolsa", "Freela", "Outros"),
+}
+VALOR_MAXIMO = 10 ** 11  # um bilhão de reais, em centavos
+
+
+def ler_valor(texto):
+    """'1.234,56', 'R$ 30' ou '12.5' -> centavos; None se não for um valor positivo."""
+    t = re.sub(r"(?i)r\$|\s", "", str(texto))
+    if "," in t or re.fullmatch(r"\d{1,3}(\.\d{3})+", t):  # escrita brasileira: ponto de milhar, vírgula de centavos
+        t = t.replace(".", "").replace(",", ".")
+    m = re.fullmatch(r"(\d{1,10})(?:\.(\d{1,2}))?", t)
+    if not m:
+        return None
+    centavos = int(m[1]) * 100 + int((m[2] or "").ljust(2, "0"))
+    return centavos if 0 < centavos <= VALOR_MAXIMO else None
+
+
+def formatar_reais(centavos):
+    inteiro, resto = divmod(abs(int(centavos)), 100)
+    return f"{'−' if centavos < 0 else ''}R$ {inteiro:,}".replace(",", ".") + f",{resto:02d}"
+
+
+def lancamento(tipo, valor, descricao, categoria, dia, fixo=False):
+    """Um lançamento novo, ou ValueError com a frase para a tela. `valor` é o texto digitado."""
+    if tipo not in TIPOS_DE_LANCAMENTO:
+        raise ValueError("Escolha receita ou despesa.")
+    centavos = ler_valor(valor)
+    if centavos is None:
+        raise ValueError("Valor inválido: use 25,90.")
+    descricao = " ".join(str(descricao).split())[:120]
+    if not descricao:
+        raise ValueError("Escreva uma descrição.")
+    if categoria not in CATEGORIAS_DE_DINHEIRO[tipo]:
+        categoria = "Outros"
+    return {"id": uuid.uuid4().hex, "tipo": tipo, "valor": centavos, "descricao": descricao, "categoria": categoria,
+            "dia": dia.isoformat(), "fixo": bool(fixo)}
+
+
+def carregar_financas():
+    itens = ler_json(FINANCAS, [])
+    bons = []
+    for i in itens if isinstance(itens, list) else []:
+        try:
+            if i["tipo"] in TIPOS_DE_LANCAMENTO and type(i["valor"]) is int and date.fromisoformat(i["dia"]) and i["id"]:
+                bons.append(i)
+        except (TypeError, KeyError, ValueError):
+            pass
+    return bons
+
+
+def salvar_financas(itens):
+    gravar_json(FINANCAS, itens)
+
+
+def lancamentos_do_mes(itens, ano, mes):
+    """Os do mês, com a data em que caem. O fixo se repete desde o mês em que começou até `ate` (inclusive)."""
+    chave, achados = f"{ano:04d}-{mes:02d}", []
+    for i in itens:
+        inicio = i["dia"][:7]
+        if inicio == chave or (i.get("fixo") and inicio < chave <= i.get("ate", "9999-99")):
+            dia = min(int(i["dia"][8:]), calendar.monthrange(ano, mes)[1])
+            achados.append({**i, "quando": date(ano, mes, dia).isoformat()})
+    return sorted(achados, key=lambda i: (i["quando"], i["descricao"]))
+
+
+def resumo_do_mes(itens, ano, mes):
+    do_mes_ = lancamentos_do_mes(itens, ano, mes)
+    totais = {t: sum(i["valor"] for i in do_mes_ if i["tipo"] == t) for t in TIPOS_DE_LANCAMENTO}
+    categorias = {}
+    for i in do_mes_:
+        if i["tipo"] == "despesa":
+            categorias[i["categoria"]] = categorias.get(i["categoria"], 0) + i["valor"]
+    return {"itens": do_mes_, "receitas": totais["receita"], "despesas": totais["despesa"],
+            "saldo": totais["receita"] - totais["despesa"],
+            "categorias": sorted(categorias.items(), key=lambda par: (-par[1], par[0]))}
+
+
+def apagar_lancamento(itens, ident):
+    """Some de todos os meses. Devolve a lista nova."""
+    return [i for i in itens if i["id"] != ident]
+
+
+def encerrar_lancamento(itens, ident, ano, mes):
+    """Um fixo deixa de valer a partir do mês dado; os meses anteriores continuam. Encerrado antes de começar, some."""
+    anterior = f"{ano - (mes == 1):04d}-{(mes - 2) % 12 + 1:02d}"
+    novos = []
+    for i in itens:
+        if i["id"] == ident and i.get("fixo"):
+            if anterior < i["dia"][:7]:
+                continue
+            i = {**i, "ate": min(anterior, i.get("ate", anterior))}
+        novos.append(i)
+    return novos
+
+
 TIPOS_DE_REGISTRO = ("impressão", "melhoria")
 
 
@@ -8091,7 +8191,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
                                 ("Expedição", "expedicao", "Expedição (Ctrl+E)"),
                                 ("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
                                 ("Loja", "loja", "Loja: mercador e recompensas (Ctrl+L)"),
-                                ("Passe", "passe", "Passe de temporada e missões (Ctrl+P)")):
+                                ("Passe", "passe", "Passe de temporada e missões (Ctrl+P)"),
+                                ("Finanças", "financas", "Controle financeiro (Ctrl+O)")):
             # só o ícone: o nome e o atalho estão na dica (e no nome acessível)
             if aba == "passe":  # o Passe leva no canto o número do que espera resgate
                 botao, self.selo_passe = botao_com_selo(imagem_do_icone("passe", 20), dica)
@@ -9327,6 +9428,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.abrir_ficha("loja")
         elif ctrl and ev.keyval == Gdk.KEY_p:
             self.abrir_ficha("passe")
+        elif ctrl and ev.keyval == Gdk.KEY_o:
+            self.abrir_ficha("financas")
         elif ctrl and ev.keyval == Gdk.KEY_comma:
             self.abrir_ficha("configuracoes")
         elif ctrl and ev.keyval == Gdk.KEY_g:
@@ -9813,6 +9916,7 @@ class Ficha(ComBotaoFechar, Gtk.Window):
         self.balcao = "gacha"
         self.assunto = "anotar"
         self.categoria_de_estatistica = "Geral"
+        self.mes_das_financas = None  # (ano, mês) aberto na aba Finanças
         self.circulo_filtrado = ""
         self.perfil = None  # id da pessoa com o perfil aberto
         self.lado = "gostos"  # aba aberta no perfil
@@ -12328,12 +12432,120 @@ class JanelaAvulsa(Ficha):
     """Expedição, Hábitos e Pessoas, cada uma na sua janela, fora da ficha."""
     TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas", "loja": "Loja",
                "configuracoes": "Configurações", "estatisticas": "Estatísticas",
-               "passe": "Passe e sorte", "treino": "Treino", "corpo": "Corpo"}
+               "passe": "Passe e sorte", "treino": "Treino", "corpo": "Corpo", "financas": "Finanças"}
 
     def __init__(self, dona, qual):
         super().__init__(dona, qual)
         self.set_title(self.TITULOS[qual])
         self.connect("delete-event", lambda *_: self.salvar_perfil() and False)
+
+    def pagina_financas(self):
+        """O mês escolhido: totais, despesas por categoria, um formulário e a lista."""
+        hoje = date.today()
+        ano, mes = self.mes_das_financas or (hoje.year, hoje.month)
+        resumo = resumo_do_mes(carregar_financas(), ano, mes)
+
+        def redesenhar(novo_mes=None):
+            self.mes_das_financas = novo_mes or (ano, mes)
+            GLib.idle_add(lambda: self.montar() and False)
+
+        miolo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=4)
+        topo = Gtk.Box(spacing=8)
+        for seta, passo, dica in (("‹", -1, "Mês anterior"), ("›", 1, "Próximo mês")):
+            botao = Gtk.Button(label=seta, tooltip_text=dica)
+            botao.connect("clicked", lambda _, p=passo: redesenhar(((ano * 12 + mes - 1 + p) // 12, (mes - 1 + p) % 12 + 1)))
+            topo.pack_start(botao, False, False, 0)
+        topo.pack_start(rotulo(f"{MESES[mes - 1].capitalize()} de {ano}", "titulo"), False, False, 4)
+        miolo.pack_start(topo, False, False, 0)
+        totais = Gtk.Box(spacing=24)
+        for nome, valor in (("Receitas", resumo["receitas"]), ("Despesas", resumo["despesas"]), ("Saldo", resumo["saldo"])):
+            par = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            par.pack_start(rotulo(nome, "apagado"), False, False, 0)
+            par.pack_start(rotulo(formatar_reais(valor), "erro" if valor < 0 else "titulo"), False, False, 0)
+            totais.pack_start(par, False, False, 0)
+        miolo.pack_start(totais, False, False, 0)
+        if resumo["categorias"]:
+            miolo.pack_start(Grafico("Despesas por categoria (R$)", "horizontal",
+                                     [(nome, round(valor / 100, 2)) for nome, valor in resumo["categorias"]]), False, False, 0)
+
+        tipo = Gtk.ComboBoxText()
+        for chave, nome in TIPOS_DE_LANCAMENTO.items():
+            tipo.append(chave, nome)
+        categoria = Gtk.ComboBoxText()
+
+        def trocar_categorias(*_):
+            categoria.remove_all()
+            for nome in CATEGORIAS_DE_DINHEIRO[tipo.get_active_id()]:
+                categoria.append(nome, nome)
+            categoria.set_active(0)
+
+        tipo.connect("changed", trocar_categorias)
+        tipo.set_active_id("despesa")
+        descricao = Gtk.Entry(placeholder_text="descrição", width_chars=18, hexpand=True)
+        valor = Gtk.Entry(placeholder_text="valor (25,90)", width_chars=12)
+        padrao = hoje if (hoje.year, hoje.month) == (ano, mes) else date(ano, mes, 1)
+        quando = Gtk.Entry(text=padrao.strftime("%d/%m/%Y"), width_chars=11)
+        fixo = Gtk.CheckButton(label="repete todo mês")
+        aviso = rotulo("", "erro")
+
+        def anotar(*_):
+            try:
+                dia = datetime.strptime(quando.get_text().strip(), "%d/%m/%Y").date()
+            except ValueError:
+                aviso.set_text("Data inválida: use 05/12/2026.")
+                return
+            try:
+                novo = lancamento(tipo.get_active_id(), valor.get_text(), descricao.get_text(), categoria.get_active_id(),
+                                  dia, fixo.get_active())
+            except ValueError as erro:
+                aviso.set_text(str(erro))
+                return
+            salvar_financas(carregar_financas() + [novo])
+            redesenhar((dia.year, dia.month))
+
+        for campo in (descricao, valor, quando):
+            campo.connect("activate", anotar)
+        linha_1, linha_2 = Gtk.Box(spacing=6), Gtk.Box(spacing=6)
+        for peca in (tipo, descricao, valor):
+            linha_1.pack_start(peca, peca is descricao, peca is descricao, 0)
+        for peca in (categoria, quando, fixo):
+            linha_2.pack_start(peca, False, False, 0)
+        adicionar = botao_primario("Adicionar")
+        adicionar.connect("clicked", anotar)
+        linha_2.pack_end(adicionar, False, False, 0)
+        for peca in (linha_1, linha_2, aviso):
+            miolo.pack_start(peca, False, False, 0)
+
+        def apagar(item, encerrar):
+            pergunta = (f"Encerrar “{item['descricao']}” a partir deste mês?" if encerrar else
+                        f"Apagar “{item['descricao']}”{' de todos os meses' if item.get('fixo') else ''}?")
+            dialogo = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
+                                        buttons=Gtk.ButtonsType.OK_CANCEL, text=pergunta)
+            sim = dialogo.run() == Gtk.ResponseType.OK
+            dialogo.destroy()
+            if sim:
+                itens = carregar_financas()
+                salvar_financas(encerrar_lancamento(itens, item["id"], ano, mes) if encerrar
+                                else apagar_lancamento(itens, item["id"]))
+                redesenhar()
+
+        for item in resumo["itens"]:
+            linha_ = Gtk.Box(spacing=8)
+            linha_.pack_start(rotulo(f"{date.fromisoformat(item['quando']):%d/%m}", "hora"), False, False, 0)
+            linha_.pack_start(rotulo(item["descricao"] + ("  ↻" if item.get("fixo") else ""), wrap=True), True, True, 0)
+            sinal = 1 if item["tipo"] == "receita" else -1
+            botoes = [("Apagar", False)] + ([("Encerrar", True)] if item.get("fixo") else [])
+            for nome, encerrar in botoes:
+                botao = Gtk.Button(label=nome)
+                botao.get_style_context().add_class("discreto")
+                botao.connect("clicked", lambda _, i=item, e=encerrar: apagar(i, e))
+                linha_.pack_end(botao, False, False, 0)
+            linha_.pack_end(rotulo(formatar_reais(sinal * item["valor"]), "erro" if sinal < 0 else None), False, False, 8)
+            linha_.pack_end(rotulo(item["categoria"], "apagado"), False, False, 0)
+            miolo.pack_start(linha_, False, False, 0)
+        if not resumo["itens"]:
+            miolo.pack_start(rotulo("Nada lançado neste mês.", "apagado"), False, False, 0)
+        return self.dona.rolagem(miolo)
 
     def pagina_passe(self):
         """Temporada do mês (degraus de recompensa), missões e o saldo de fichas."""
@@ -13617,6 +13829,8 @@ class JanelaAvulsa(Ficha):
             pagina = self.pagina_estatisticas()
         elif self.aba == "passe":
             pagina = self.pagina_passe()
+        elif self.aba == "financas":
+            pagina = self.pagina_financas()
         elif self.aba == "treino":
             pagina = self.pagina_treino()
         elif self.aba == "corpo":

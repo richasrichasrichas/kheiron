@@ -2823,6 +2823,27 @@ class ConfiguracaoETemas(unittest.TestCase):
         self.assertTrue(caixa.get_style_context().has_class("folha"))
         outra.destroy()
 
+    def test_financas_valores_fixos_e_resumo(self):
+        for texto, centavos in (("1.234,56", 123456), ("R$ 30", 3000), ("12.5", 1250), ("1.500", 150000), ("0,05", 5)):
+            self.assertEqual(a.ler_valor(texto), centavos, texto)
+        for texto in ("", "0", "-5", "abc", "1,234", "nan"):
+            self.assertIsNone(a.ler_valor(texto), texto)
+        self.assertEqual(a.formatar_reais(-123456), "−R$ 1.234,56")
+        aluguel = a.lancamento("despesa", "900", "aluguel", "Moradia", date(2026, 1, 31), True)
+        salario = a.lancamento("receita", "2.000", "salário", "Salário", date(2026, 2, 5))
+        itens = [aluguel, salario]
+        fev = a.resumo_do_mes(itens, 2026, 2)
+        self.assertEqual((fev["receitas"], fev["despesas"], fev["saldo"]), (200000, 90000, 110000))
+        self.assertEqual(fev["itens"][-1]["quando"], "2026-02-28")
+        self.assertEqual(a.resumo_do_mes(itens, 2025, 12)["itens"], [])
+        encerrados = a.encerrar_lancamento(itens, aluguel["id"], 2026, 3)
+        self.assertEqual(a.resumo_do_mes(encerrados, 2026, 2)["despesas"], 90000)
+        self.assertEqual(a.resumo_do_mes(encerrados, 2026, 3)["despesas"], 0)
+        self.assertEqual(a.encerrar_lancamento(itens, aluguel["id"], 2026, 1), [salario])
+        self.assertEqual(a.apagar_lancamento(itens, salario["id"]), [aluguel])
+        with self.assertRaises(ValueError):
+            a.lancamento("despesa", "x", "a", "Outros", date(2026, 1, 1))
+
     def test_o_selo_na_tela_troca_com_o_tema(self):
         antes = a._TEMA_ATUAL
         self.addCleanup(setattr, a, "_TEMA_ATUAL", antes)
@@ -3656,7 +3677,7 @@ class TelaPrincipalEnxuta(unittest.TestCase):
     def test_botoes_das_janelas_so_com_icone_e_nome_na_dica(self):
         fileira = self.w.botao_passe.get_parent()
         botoes = fileira.get_children()
-        self.assertEqual(len(botoes), 7)
+        self.assertEqual(len(botoes), 8)
         for botao in botoes:
             self.assertFalse(botao.get_label())
             self.assertRegex(botao.get_tooltip_text(), r"\(Ctrl\+.\)")
