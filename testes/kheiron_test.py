@@ -1166,11 +1166,12 @@ class Roadmaps(unittest.TestCase):
     def test_trilhas_do_documento_tem_dez_niveis_em_linha(self):
         r = a.carregar_roadmaps()
         com_trilha = [k for k, v in r.items() if "detalhes" in v]
-        self.assertEqual(len(com_trilha), 29)
+        self.assertEqual(len(com_trilha), 30)
         for skill in com_trilha:
             nos, mais = r[skill]["talentos"], r[skill]["detalhes"]
             espinha = [n for n in mais if "marco" in mais[n]]
-            self.assertEqual([mais[n]["fase"].split()[1] for n in espinha], [str(i) for i in range(10)], skill)
+            niveis = 7 if skill == "matematica" else 10  # a Matemática tem só a espinha de marcos, sem tópicos
+            self.assertEqual([mais[n]["fase"].split()[1] for n in espinha], [str(i) for i in range(niveis)], skill)
             lugar = a.posicoes(nos, espinha)
             self.assertEqual(set(lugar), set(nos), skill)
             self.assertEqual(len(set(lugar.values())), len(nos), skill)  # nenhum em cima do outro
@@ -1182,7 +1183,12 @@ class Roadmaps(unittest.TestCase):
                     self.assertTrue(any(n in pais for pais in nos.values()), (skill, n))
             for n, d in mais.items():
                 self.assertTrue(all(d.values()), (skill, n))
-                self.assertEqual(len(nos[n]), 0 if n == espinha[0] else 1, (skill, n))
+                if skill != "matematica":  # na Matemática a base opcional e os ramos também chegam aos marcos
+                    self.assertEqual(len(nos[n]), 0 if n == espinha[0] else 1, (skill, n))
+        espinha = [n for n in r["matematica"]["detalhes"]]
+        self.assertEqual(espinha, ["Pré-cálculo", "Cálculo", "Álgebra linear", "Conjuntos, raciocínio e demonstrações",
+                                   "Análise real", "Topologia geral", "Análise matemática"])
+        self.assertTrue(all(b in r["matematica"]["talentos"][a] for a, b in zip(espinha[1:], espinha)))
         self.assertIn("500 palavras", r["idiomas"]["talentos"])
 
     def test_aprender_pede_a_base(self):

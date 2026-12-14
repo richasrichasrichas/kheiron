@@ -166,6 +166,43 @@
    "Geometria diferencial avançada": [
     "Geometria diferencial"
    ]
+  },
+  "detalhes": {
+   "Pré-cálculo": {
+    "fase": "Nível 0 · Base",
+    "marco": "Resolver equações, inequações e problemas com funções polinomiais, exponenciais, logarítmicas e trigonométricas sem calculadora, esboçando os gráficos delas.",
+    "leitura": "Gelson Iezzi — Fundamentos de Matemática Elementar · Stewart, Redlin e Watson — Precalculus."
+   },
+   "Cálculo": {
+    "fase": "Nível 1 · Cálculo",
+    "marco": "Derivar e integrar funções de uma e de várias variáveis e usar isso em problemas de taxa, otimização, área e volume.",
+    "leitura": "James Stewart — Cálculo · Michael Spivak — Calculus."
+   },
+   "Álgebra linear": {
+    "fase": "Nível 2 · Vetores",
+    "marco": "Resolver sistemas, achar autovalores e autovetores e diagonalizar matrizes, explicando cada passo como transformação linear.",
+    "leitura": "Gilbert Strang — Introduction to Linear Algebra · Sheldon Axler — Linear Algebra Done Right."
+   },
+   "Conjuntos, raciocínio e demonstrações": {
+    "fase": "Nível 3 · Prova",
+    "marco": "Escrever demonstrações completas por indução, contradição e contrapositiva sobre conjuntos, funções e relações.",
+    "leitura": "Daniel Velleman — How to Prove It · Richard Hammack — Book of Proof."
+   },
+   "Análise real": {
+    "fase": "Nível 4 · Análise",
+    "marco": "Provar com épsilon e delta os teoremas de convergência, continuidade e integrabilidade na reta real.",
+    "leitura": "Elon Lages Lima — Análise Real, vol. 1 · Stephen Abbott — Understanding Analysis."
+   },
+   "Topologia geral": {
+    "fase": "Nível 5 · Espaços",
+    "marco": "Trabalhar com espaços métricos e topológicos (compacidade, conexidade, continuidade), provando os teoremas centrais.",
+    "leitura": "James Munkres — Topology · Elon Lages Lima — Espaços Métricos."
+   },
+   "Análise matemática": {
+    "fase": "Nível 6 · Rigor",
+    "marco": "Dominar medida e integração de Lebesgue e análise em várias variáveis, lendo e escrevendo provas no nível de pós-graduação.",
+    "leitura": "Walter Rudin — Principles of Mathematical Analysis · Terence Tao — Analysis I e II."
+   }
   }
  },
  "programacao": {
