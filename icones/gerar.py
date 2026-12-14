@@ -238,6 +238,8 @@ UI["corpo"] = lambda: circulo(12, 5.500, 2.600, False) + miolo("M8.500 10 L15.50
 UI["fechar"] = lambda: linha("M6.500 6.500 L17.500 17.500 M17.500 6.500 L6.500 17.500")
 UI["passe"] = lambda: miolo(estrela(5, 9.500, 4.200)) + circulo(12, 12, 1.200)
 UI["configuracoes"] = lambda: miolo(estrela(8, 10.500, 8)) + circulo(12, 12, 3.200, False)
+UI["skills"] = lambda: (linha("M11.200 11.200L17.200 7M11.200 15.800L16.400 18.400") + miolo(estrela(4, 6.800, 2, 8.500, 13.500))
+                          + miolo(estrela(4, 3, 1, 19, 5.500)) + miolo(estrela(4, 2.600, .900, 18.500, 19)))  # constelação: a grande e duas menores
 SLOTS.update(SLOTS_NOVOS)
 ITENS.update(ITENS_NOVOS)
 SLOTS["arma"] = lambda: ARMAS["espada"]()
