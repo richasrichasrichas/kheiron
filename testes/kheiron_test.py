@@ -3412,6 +3412,40 @@ def _janela_principal():
     return a.Janela(_APP[0])
 
 
+class IconesDoTema(unittest.TestCase):
+    def test_desenho_proprio_do_caderno_so_no_tema_claro(self):
+        for nome in ("moeda", "cristal", "chama"):
+            proprio = a.caminho_do_icone(nome, True)
+            self.assertEqual(os.path.basename(os.path.dirname(proprio)), "caderno", nome)
+            self.assertTrue(os.path.isfile(proprio))
+            self.assertEqual(os.path.dirname(a.caminho_do_icone(nome, False)), a.PASTA_DE_ICONES)
+        self.assertEqual(os.path.dirname(a.caminho_do_icone("ficha", True)), a.PASTA_DE_ICONES)  # sem desenho próprio
+
+    def test_carimbos_do_caderno_a_tinta_e_lacre(self):
+        for nome, cor in (("moeda", "#2e2118"), ("cristal", "#2e2118"), ("chama", "#8f2227")):
+            with open(a.caminho_do_icone(nome, True), encoding="utf-8") as f:
+                svg = f.read()
+            self.assertIn(f'stroke="{cor}"', svg)
+            self.assertNotIn("#e6c88a", svg)
+
+    def test_lacre_so_nos_icones_de_destaque(self):
+        trocas = {"#e6c88a": "#2e2118", "#b8955a": "#8f2227"}
+        self.assertEqual(a.cores_do_icone("ficha", {}), {})  # temas escuros: as cores do arquivo
+        self.assertEqual(a.cores_do_icone("ficha", trocas)["#b8955a"], "#2e2118")
+        self.assertEqual(a.cores_do_icone("loja", trocas)["#b8955a"], "#2e2118")
+        self.assertEqual(a.cores_do_icone("estrela", trocas)["#b8955a"], "#8f2227")
+        self.assertEqual(a.cores_do_icone("arma-espada", trocas)["#b8955a"], "#8f2227")
+
+    def test_contraste_da_tinta_e_do_lacre_no_papel(self):
+        def luz(rgb):
+            c = [v / 255 for v in rgb]
+            c = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+        papel = luz(a.CADERNO["pergaminho"])
+        for cor in ("tinta", "lacre", "vida"):
+            self.assertGreaterEqual((papel + 0.05) / (luz(a.CADERNO[cor]) + 0.05), 3, cor)
+
+
 class TelaPrincipalEnxuta(unittest.TestCase):
     def setUp(self):
         self.w = _janela_principal()

@@ -7247,16 +7247,41 @@ COR_DA_RARIDADE = {"branco": (0.84, 0.81, 0.75), "rosa": (0.85, 0.55, 0.65), "ve
                    "vermelho": (0.86, 0.18, 0.20)}  # o brilho dos corações de uma pessoa
 
 
+# no Caderno o miolo dos ícones é tinta clarinha; lacre só nos que são destaque (prioridade, coração, chefe e os tesouros)
+ICONES_EM_LACRE = {"estrela", "coracao", "chefe", "reliquia", "maldicao", "aviso"}
+PREFIXOS_EM_LACRE = ("arma-", "escudo-", "slot-", "item-")
+
+
+def caminho_do_icone(nome, claro):
+    """No tema claro, um desenho próprio em icones/caderno/ (moeda, cristal e chama como carimbos) vale mais que o sépia
+    recolorido; nos escuros, sempre o sépia."""
+    if claro:
+        proprio = os.path.join(PASTA_DE_ICONES, "caderno", nome + ".svg")
+        if os.path.isfile(proprio):
+            return proprio
+    return os.path.join(PASTA_DE_ICONES, nome + ".svg")
+
+
+def cores_do_icone(nome, trocas):
+    """As trocas de cor do SVG sépia no tema atual: o traço vira tinta; o miolo vira tinta também, menos nos de destaque."""
+    if not trocas:
+        return {}
+    if nome in ICONES_EM_LACRE or nome.startswith(PREFIXOS_EM_LACRE):
+        return dict(trocas)
+    return {**trocas, "#b8955a": trocas.get("#e6c88a", "#2e2118")}
+
+
 def pixbuf_do_icone(nome, tamanho):
     """icones/<nome>.svg no tamanho pedido (guardado); None se o arquivo não existe."""
     chave = (nome, tamanho)
     if chave not in _PIXBUFS:
-        caminho = os.path.join(PASTA_DE_ICONES, nome + ".svg")
+        caminho = caminho_do_icone(nome, bool(_CORES_DOS_ICONES))
+        cores = cores_do_icone(nome, _CORES_DOS_ICONES) if os.path.dirname(caminho) == PASTA_DE_ICONES else {}
         try:
-            if _CORES_DOS_ICONES:
+            if cores:
                 with open(caminho, encoding="utf-8") as f:
                     svg = f.read()
-                for de, para in _CORES_DOS_ICONES.items():
+                for de, para in cores.items():
                     svg = re.sub(re.escape(de), para, svg, flags=re.I)
                 leitor = GdkPixbuf.PixbufLoader.new_with_type("svg")
                 leitor.set_size(tamanho, tamanho)

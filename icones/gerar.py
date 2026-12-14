@@ -247,6 +247,33 @@ SLOTS["arma"] = lambda: ARMAS["espada"]()
 
 GRUPOS = {"": UI, "arma-": ARMAS, "escudo-": ESCUDOS, "slot-": SLOTS, "item-": ITENS}
 
+# ---- Caderno: desenhos próprios em caderno/, já a tinta (o app os prefere aos sépia recoloridos quando o tema é claro).
+# Moeda, cristal e chama viram carimbos de caneta: contorno a tinta, hachura no lugar do miolo; a chama é o destaque (lacre).
+TINTA, LACRE = "#2e2118", "#8f2227"
+
+
+def a_tinta(corpo, cor=TINTA, traco=1.7):
+    return svg(corpo, traco).replace(f'stroke="{COR}"', f'stroke="{cor}"', 1)
+
+
+def hachura(d):
+    return f'<path d="{d}" stroke-width="1"/>'
+
+
+CADERNO = {
+    "moeda": lambda: a_tinta('<circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="12" r="6.9" stroke-width="0.9" '
+                             'stroke-dasharray="1.1 1.4"/>' + linha("M14.300 9.600c-.3-.9-1.200-1.400-2.300-1.400-1.300 0-2.300.700-2.300 "
+                                                                   "1.800 0 2.400 4.700 1.300 4.700 3.800 0 1.100-1 1.900-2.400 1.900-1.200 "
+                                                                   "0-2.100-.6-2.400-1.500")),
+    "cristal": lambda: a_tinta(linha("M7 4h10l4 5-9 11L3 9z") + linha("M3 9h18M9 4l-2 5 5 11M15 4l2 5-5 11")
+                               + hachura("M5.4 11.2l2.3 2.8M6.6 10.1l3 3.7M14.6 10.6l-1.4 2.6")),
+    "chama": lambda: a_tinta(linha("M12 21c-4 0-6.500-2.800-6.500-6.200 0-3 2-4.800 3.200-7C9.500 6.200 10 4.500 9.800 3c3.200 1.500 "
+                                   "5.700 4.300 6 7.500.900-.600 1.500-1.600 1.700-2.800 1.200 1.800 1.500 3.500 1.500 5.500 0 3.600-2.700 "
+                                   "5.800-7 5.800z")
+                             + f'<path d="M12 21c-1.800 0-3-1.200-3-2.900 0-1.600 1.500-2.400 2-3.800 1.500.800 4 2.200 4 4.200 0 1.400-1 '
+                               f'2.500-3 2.500z" fill="{LACRE}"/>', LACRE),
+}
+
 
 def gerar():
     n = 0
@@ -257,6 +284,11 @@ def gerar():
             with open(os.path.join(AQUI, f"{completo}.svg"), "w", encoding="utf-8") as f:
                 f.write(svg(desenho(), traco))
             n += 1
+    os.makedirs(os.path.join(AQUI, "caderno"), exist_ok=True)
+    for nome, desenho in CADERNO.items():
+        with open(os.path.join(AQUI, "caderno", f"{nome}.svg"), "w", encoding="utf-8") as f:
+            f.write(desenho())
+        n += 1
     return n
 
 
