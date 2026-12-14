@@ -885,6 +885,17 @@ class ProgramasLigados(Base):
         self.assertIn("inválido", a.abrir_programa({"nome": "x", "comando": "anki 'aberto"}, guardar))
         self.assertIn("Não encontrei", a.abrir_programa({"nome": "x", "comando": "programa-que-nao-existe-123"}))
 
+    def test_tarefa_cita_o_programa_pelo_nome(self):
+        progs = [{"nome": "Anki", "comando": "anki"}, {"nome": "Anki Web", "comando": "https://ankiweb.net"},
+                 {"nome": "Código", "comando": "code"}]
+        self.assertEqual(a.programa_da_tarefa("revisar ANKI hoje", progs)["nome"], "Anki")
+        self.assertEqual(a.programa_da_tarefa("sincronizar o anki web", progs)["nome"], "Anki Web")
+        self.assertEqual(a.programa_da_tarefa("limpar o codigo", progs)["nome"], "Código")
+        self.assertIsNone(a.programa_da_tarefa("ankisado", progs))
+        self.assertIsNone(a.programa_da_tarefa("qualquer coisa", []))
+        self.assertEqual(a.executavel_do_programa({"comando": "/usr/bin/anki --p x"}), "anki")
+        self.assertIsNone(a.executavel_do_programa({"comando": "https://x.org"}))
+
     def test_frente_liga_ao_programa_pelo_nome(self):
         progs = [{"nome": "Anki", "comando": "anki"}]
         frentes = a.normalizar_frentes([{"nome": "Cálculo", "blocos": 2, "programa": " anki "}, {"nome": "TCC"}])

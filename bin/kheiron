@@ -5989,6 +5989,62 @@ def abrir_programa(programa, iniciar=None):
     return None
 
 
+def programa_da_tarefa(titulo, programas):
+    """O atalho cujo nome aparece no título da tarefa como palavra inteira (ignora caixa e acento); o nome mais
+    comprido ganha, para "Anki Web" não cair em "Anki". None se nenhum aparece."""
+    texto = chave_de_nome(titulo)
+    for p in sorted(programas, key=lambda p: -len(p["nome"])):
+        chave = chave_de_nome(p["nome"])
+        if chave and re.search(r"(?<!\w)" + re.escape(chave) + r"(?!\w)", texto):
+            return p
+    return None
+
+
+def executavel_do_programa(programa):
+    """O nome do executável do comando (sem caminho), ou None para endereço e comando inválido."""
+    comando = programa["comando"].strip()
+    if re.match(r"^(https?|file)://", comando):
+        return None
+    try:
+        partes = shlex.split(comando)
+    except ValueError:
+        return None
+    return os.path.basename(partes[0]) if partes else None
+
+
+_ICONES_DE_PROGRAMA = {}
+
+
+def icone_do_programa(programa):
+    """O Gio.Icon do programa: o do .desktop cujo executável bate com o comando, senão o do tema com o nome do
+    executável, senão um genérico (navegador para endereço). Guarda o resultado por comando."""
+    comando = programa["comando"].strip()
+    if comando in _ICONES_DE_PROGRAMA:
+        return _ICONES_DE_PROGRAMA[comando]
+    executavel = executavel_do_programa(programa)
+    icone = None
+    if executavel is None:
+        icone = Gio.ThemedIcon.new_with_default_fallbacks("web-browser") if re.match(r"^(https?|file)://", comando) else None
+    else:
+        for app in Gio.AppInfo.get_all():
+            exe = app.get_executable() or ""
+            if os.path.basename(exe) == executavel or (app.get_id() or "").lower() == executavel.lower() + ".desktop":
+                icone = app.get_icon()
+                if icone:
+                    break
+        if not icone and Gtk.IconTheme.get_default().has_icon(executavel):
+            icone = Gio.ThemedIcon.new(executavel)
+    icone = icone or Gio.ThemedIcon.new_with_default_fallbacks("application-x-executable")
+    _ICONES_DE_PROGRAMA[comando] = icone
+    return icone
+
+
+def imagem_do_programa(programa, tamanho):
+    imagem = Gtk.Image.new_from_gicon(icone_do_programa(programa), Gtk.IconSize.DIALOG)
+    imagem.set_pixel_size(tamanho)
+    return imagem
+
+
 def normalizar_frentes(frentes):
     """As frentes do ciclo como o arquivo guarda: nome sem espaços sobrando e sem repetir (ignora caixa e acento),
     blocos de 1 a 99 e `ativa` booleano. Frente sem nome some."""
@@ -6360,7 +6416,8 @@ def com_nome_embaixo(botao, nome):
     return botao
 
 
-def linha(evento, dia, prefixo="", ao_clicar=None):
+def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None):
+    """`programas` e `ao_abrir`: a tarefa que cita um atalho pelo nome ganha um botão com o ícone dele, que o abre."""
     situacao = estado(evento, dia)
     caixa = Gtk.Box(spacing=8)
     sinal = ESTADO.get(situacao) or ORIGEM.get(evento.get("origem")) or MARCA[tipo_de(evento)]
@@ -6393,6 +6450,13 @@ def linha(evento, dia, prefixo="", ao_clicar=None):
         caixa.pack_start(rotulo(mais, "apagado", ellipsize=Pango.EllipsizeMode.END, max_width_chars=30), False, False, 0)
     if evento.get("repete"):
         caixa.pack_end(rotulo("↻", "apagado"), False, False, 0)
+    programa_ = ao_abrir and tipo_de(evento) == "tarefa" and programa_da_tarefa(evento["titulo"], programas)
+    if programa_:
+        abrir = Gtk.Button(relief=Gtk.ReliefStyle.NONE, can_focus=False, valign=Gtk.Align.CENTER,
+                           tooltip_text=f"Abrir {programa_['nome']}")
+        abrir.add(imagem_do_programa(programa_, 18))
+        abrir.connect("clicked", lambda *_: ao_abrir(programa_))
+        caixa.pack_end(abrir, False, False, 0)
     if tipo_de(evento) == "tarefa" and not evento.get("externo"):
         dificuldade = DIFICULDADES.get(evento.get("dificuldade"), DIFICULDADES["facil"])
         extra = " ".join(p for p in (SUBEIXOS.get(evento.get("subeixo"), ""), dificuldade[1]) if p)
@@ -6589,7 +6653,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         programas = botao_de_icone("programas", "Programas: abrir o Anki e outros atalhos seus", "Programas")
         programas.connect("clicked", lambda *_: self.abrir_programas())
         cabeca.pack_end(programas, False, False, 0)
-        self.balao_programas = Gtk.Popover(relative_to=programas, position=Gtk.PositionType.BOTTOM)
+        self.janela_programas = None
         do_dia_placa.pack_start(cabeca, False, False, 0)
         self.lista = Gtk.ListBox(activate_on_single_click=False)
         self.lista.connect("row-activated", lambda _, r: self.mudar(r.evento, "feito"))
@@ -6855,8 +6919,10 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         for lista in (self.lista, self.futuros):
             for filho in lista.get_children():
                 lista.remove(filho)
+        programas = carregar_programas()
         for e in do_dia(self.todos(), dia):
-            self.lista.add(linha(e, dia, ao_clicar=lambda ev: self.mudar(ev, "feito")))
+            self.lista.add(linha(e, dia, ao_clicar=lambda ev: self.mudar(ev, "feito"), programas=programas,
+                                 ao_abrir=self.abrir_programa_com_recado))
 
         def curta(d):
             return f"{DIAS[d.weekday()][:3]} {d.day:02d}/{d.month:02d}"
@@ -7144,24 +7210,13 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.recado(erro or f"Abrindo {programa['nome']}…")
 
     def abrir_programas(self):
-        for filho in self.balao_programas.get_children():
-            self.balao_programas.remove(filho)
-        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=10, width_request=240)
-        lista = carregar_programas()
-        if not lista:
-            caixa.pack_start(rotulo("Nenhum programa ligado ainda.", "apagado"), False, False, 0)
-        for p in lista:
-            botao = Gtk.Button(label=p["nome"], relief=Gtk.ReliefStyle.NONE, halign=Gtk.Align.FILL, tooltip_text=p["comando"])
-            botao.get_child().set_xalign(0)
-            botao.connect("clicked", lambda _, p=p: (self.balao_programas.popdown(), self.abrir_programa_com_recado(p)))
-            caixa.pack_start(botao, False, False, 0)
-        ajustar = Gtk.Button(label="Ligar ou editar programas…", relief=Gtk.ReliefStyle.NONE)
-        ajustar.get_child().set_xalign(0)
-        ajustar.connect("clicked", lambda *_: (self.balao_programas.popdown(), self.abrir_ficha("configuracoes")))
-        caixa.pack_start(ajustar, False, False, 4)
-        self.balao_programas.add(caixa)
-        caixa.show_all()
-        self.balao_programas.popup()
+        """A janela dos atalhos: uma grade de ícones; clicar abre o programa. Se já está aberta, só volta à frente."""
+        if self.janela_programas:
+            self.janela_programas.present()
+            return
+        janela = self.janela_programas = JanelaDeProgramas(self)
+        janela.connect("destroy", lambda *_: setattr(self, "janela_programas", None))
+        janela.show_all()
 
     def abrir_ciclo(self):
         for filho in self.balao_ciclo.get_children():
@@ -8078,6 +8133,39 @@ class Mapa(Gtk.DrawingArea):
                 balao.set_text(" · ".join([f"andar {n}"] + notas))
                 return True
         return False
+
+
+class JanelaDeProgramas(ComBotaoFechar, Gtk.Window):
+    """Os atalhos de Programas como ícones grandes com o nome embaixo. Clicar abre e fecha a janela; Esc fecha."""
+
+    def __init__(self, dona):
+        super().__init__(title="Programas", transient_for=dona, destroy_with_parent=True,
+                         window_position=Gtk.WindowPosition.CENTER_ON_PARENT, default_width=460)
+        self.dona = dona
+        self.connect("key-press-event", lambda _w, e: e.keyval == Gdk.KEY_Escape and (self.close(), True)[1])
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=18)
+        self.add(caixa)
+        caixa.pack_start(rotulo("Programas", "titulo"), False, False, 0)
+        lista = carregar_programas()
+        if lista:
+            grade = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=8, row_spacing=8,
+                                min_children_per_line=3, max_children_per_line=5, valign=Gtk.Align.START)
+            for p in lista:
+                botao = Gtk.Button(relief=Gtk.ReliefStyle.NONE, tooltip_text=p["comando"], valign=Gtk.Align.START)
+                dentro = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                dentro.pack_start(imagem_do_programa(p, 48), False, False, 0)
+                nome = rotulo(p["nome"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=12)
+                nome.set_xalign(0.5)
+                dentro.pack_start(nome, False, False, 0)
+                botao.add(dentro)
+                botao.connect("clicked", lambda _, p=p: (self.close(), dona.abrir_programa_com_recado(p)))
+                grade.add(botao)
+            caixa.pack_start(grade, False, False, 0)
+        else:
+            caixa.pack_start(rotulo("Nenhum programa ligado ainda.", "apagado"), False, False, 0)
+        ajustar = Gtk.Button(label="Ligar ou editar programas…", relief=Gtk.ReliefStyle.NONE, halign=Gtk.Align.START)
+        ajustar.connect("clicked", lambda *_: (self.close(), dona.abrir_ficha("configuracoes")))
+        caixa.pack_start(ajustar, False, False, 0)
 
 
 class Ficha(ComBotaoFechar, Gtk.Window):
