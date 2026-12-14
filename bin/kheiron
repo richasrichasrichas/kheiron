@@ -7373,6 +7373,16 @@ def botao_com_selo(filho, dica):
     return botao, selo
 
 
+def tem_tarefa_aberta(eventos, dia):
+    """A linha do Começar só aparece quando o dia mostrado tem tarefa por fazer."""
+    return any(not estado(e, dia) and tipo_de(e) == "tarefa" for e in do_dia(eventos, dia))
+
+
+def arrancada_viva(agora):
+    """Os 30 min depois de um foco completo, enquanto a próxima conclusão ainda leva o combo."""
+    return bool(ARRANCADA["ate"]) and agora <= ARRANCADA["ate"]
+
+
 def opcoes_fora_do_padrao(skill, repete):
     """O "⋯" do campo ganha um ponto quando a skill ou a repetição escolhidas no balão não são as de sempre."""
     return (skill or "auto") != "auto" or (repete or "nao") != "nao"
@@ -7674,13 +7684,15 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
                                    "Ao terminar, a próxima conclusão em 30 min já entra com embalo (combo).")
         self.foco.get_style_context().add_class("foco")
         self.foco.connect("clicked", lambda *_: self.alternar_foco())
-        self.foco_texto = rotulo("Difícil começar? Só cinco minutos.", "apagado", ellipsize=Pango.EllipsizeMode.END,
-                                 max_width_chars=38)
+        # ao lado do botão, só a contagem do foco e o "Arrancou!"; fora disso a linha fica calada
+        self.foco_texto = rotulo("", "apagado", ellipsize=Pango.EllipsizeMode.END, max_width_chars=38, no_show_all=True)
         self.foco_texto.get_style_context().add_class("mini")
-        linha_foco = Gtk.Box(spacing=12)
-        linha_foco.pack_start(self.foco, False, False, 0)
-        linha_foco.pack_start(self.foco_texto, False, False, 0)
-        do_dia_placa.pack_start(linha_foco, False, False, 6)
+        self.linha_foco = Gtk.Box(spacing=12)
+        self.linha_foco.pack_start(self.foco, False, False, 0)
+        self.linha_foco.pack_start(self.foco_texto, False, False, 0)
+        self.linha_foco.show_all()
+        self.linha_foco.set_no_show_all(True)  # só aparece quando o dia mostrado tem tarefa aberta (ou há foco)
+        do_dia_placa.pack_start(self.linha_foco, False, False, 6)
         entrada = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)  # o campo, separado da lista por um fio
         entrada.get_style_context().add_class("guia")
         entrada.pack_start(self.aviso_do_campo, False, False, 0)
@@ -7968,7 +7980,19 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.andar.set_tooltip_text(self.rival.get_tooltip_text())
         self.lista.show_all()
         self.futuros.show_all()
+        if not self.foco_fim and not arrancada_viva(datetime.now()):
+            self.dizer_no_foco("")
+        self.mostrar_linha_do_foco()
         self.marcar()
+
+    def mostrar_linha_do_foco(self):
+        self.linha_foco.set_visible(bool(self.foco_fim) or self.foco_texto.get_visible()
+                                    or tem_tarefa_aberta(self.todos(), self.dia()))
+
+    def dizer_no_foco(self, texto):
+        """A frase ao lado do Começar: vazia, some."""
+        self.foco_texto.set_text(texto or "")
+        self.foco_texto.set_visible(bool(texto))
 
     def selecionar(self, ident):
         for r in self.lista.get_children():
@@ -8134,11 +8158,12 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         if resta <= 0:
             self.parar_foco(None)
             ARRANCADA["ate"] = datetime.now() + timedelta(minutes=ARRANCADA_MINUTOS)
-            self.foco_texto.set_text(f"Arrancou! Conclua algo em {ARRANCADA_MINUTOS} min: combo.")
+            self.dizer_no_foco(f"Arrancou! Conclua algo em {ARRANCADA_MINUTOS} min: combo.")
+            GLib.timeout_add_seconds(ARRANCADA_MINUTOS * 60 + 1, self.calar_o_foco)
             subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", "Você arrancou!",
                               f"Cinco minutos feitos. Conclua algo em {ARRANCADA_MINUTOS} min e ganhe combo."])
             return False
-        self.foco_texto.set_text(f"{resta // 60}:{resta % 60:02d} em “{self.foco_nome[:26]}”")
+        self.dizer_no_foco(f"{resta // 60}:{resta % 60:02d} em “{self.foco_nome[:26]}”")
         return True
 
     def parar_foco(self, texto):
@@ -8148,7 +8173,15 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.foco_tique = None
         self.foco.set_label("Começar · 5 min")
         if texto:
-            self.foco_texto.set_text(texto)
+            self.dizer_no_foco(texto)
+            GLib.timeout_add_seconds(5, self.calar_o_foco)
+
+    def calar_o_foco(self):
+        """Some a frase do foco quando não há contagem nem arrancada valendo; a linha some junto se o dia não tem tarefa."""
+        if not self.foco_fim and not arrancada_viva(datetime.now()):
+            self.dizer_no_foco("")
+            self.mostrar_linha_do_foco()
+        return False
 
     def recado(self, texto):
         """Mostra um aviso curto logo acima do campo, por 5 segundos; depois a linha some."""

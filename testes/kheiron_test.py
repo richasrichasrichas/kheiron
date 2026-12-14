@@ -3447,6 +3447,31 @@ class TelaPrincipalEnxuta(unittest.TestCase):
         self.w.eventos.remove(nova)
         a.salvar(self.w.eventos)
 
+    def test_tarefa_aberta_no_dia(self):
+        aberta, feita = quest("a", feita=False), quest("b")
+        evento = {**quest("c", feita=False), "tipo": "evento", "hora": "10:00"}
+        self.assertTrue(a.tem_tarefa_aberta([aberta, feita], HOJE))
+        self.assertFalse(a.tem_tarefa_aberta([feita, evento], HOJE))
+        self.assertFalse(a.tem_tarefa_aberta([aberta], HOJE + timedelta(days=1)))
+
+    def test_linha_do_foco_so_com_tarefa_aberta(self):
+        hoje = date.today()
+        self.w.eventos[:] = [{"id": "foco1", "data": hoje.isoformat(), "titulo": "ler", "tipo": "tarefa", "repete": ""}]
+        self.w.ir(hoje)
+        self.assertTrue(self.w.linha_foco.get_visible())
+        self.assertFalse(self.w.foco_texto.get_visible())  # sem foco, nada de frase ao lado do botão
+        self.w.ir(hoje + timedelta(days=3))
+        self.assertFalse(self.w.linha_foco.get_visible())
+        self.w.ir(hoje)
+        self.w.alternar_foco()
+        self.assertTrue(self.w.foco_texto.get_visible())
+        self.w.ir(hoje + timedelta(days=3))
+        self.assertTrue(self.w.linha_foco.get_visible())  # com a contagem correndo, a linha fica
+        self.w.parar_foco(None)
+        self.w.calar_o_foco()
+        self.assertFalse(self.w.linha_foco.get_visible())
+        self.w.eventos[:] = []
+
     def test_recado_aparece_acima_do_campo_e_some(self):
         self.assertFalse(self.w.aviso_do_campo.get_visible())
         self.w.recado("Editando: Enter salva, Esc desiste.")
