@@ -21,7 +21,7 @@ comigo: o que funciona é ver a coisa andar. Então o jogo só premia o que eu r
 - **O corpo:** sono, treino (880 exercícios e modelos salvos), dieta (tabela TACO) e antropometria com gasto calórico real.
 - **As pessoas:** corações que sobem quando você registra contato e caem quando some. Aniversários e ideias de presente.
 - **Seu jeito:** sete temas (o padrão é o Caderno, de papel claro), cor de destaque, tamanho de texto, tudo em Configurações (Ctrl+,).
-  A ideia visual é um caderno de herói: as skills e as árvores de talentos viram constelações, e a aba Céu da ficha mostra todas de uma vez ([captura](docs/ceu.png)).
+  A ideia visual é um caderno de herói: as skills e as árvores de talentos viram constelações, e a aba Céu da janela Skills mostra todas de uma vez ([captura](docs/ceu.png)).
 
 ## Instalar
 
@@ -38,7 +38,7 @@ Os dados ficam em `~/.local/share/kheiron/`, com backup diário em `~/.local/sha
 
 ## Começando
 
-1. Abra o Kheiron e escreva uma tarefa. 2. Conclua e veja o XP entrar. 3. Ctrl+F abre a ficha, Ctrl+B os hábitos, Ctrl+T o treino,
+1. Abra o Kheiron e escreva uma tarefa. 2. Conclua e veja o XP entrar. 3. Ctrl+F abre a ficha, Ctrl+S as skills, Ctrl+B os hábitos, Ctrl+T o treino,
 Ctrl+M o corpo. Cada tela tem uma explicação curta na aba Ajuda.
 
 ## Fora do PC

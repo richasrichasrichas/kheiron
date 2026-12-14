@@ -8,10 +8,12 @@ O manual por assunto, para consultar quando precisar. A visão geral e a instala
 e às 22h abre a janela se sobrar tarefa. Para desligar: `systemctl --user disable --now kheiron-cobranca.timer`.
 
 Jogo no modelo do [Dungeons and Habits](https://github.com/richasrichasrichas/dungeons-and-habits):
-`!m !d !e` define a dificuldade, `#redes` a skill, `@int` o atributo; Ctrl+F abre a ficha, Ctrl+L a loja
+`!m !d !e` define a dificuldade, `#redes` a skill, `@int` o atributo; Ctrl+F abre a ficha, Ctrl+S as skills, Ctrl+L a loja
 (recompensas em `~/.local/share/kheiron/loja.json`).
-A ficha abre num hexágono com os seis atributos.
-32 skills treináveis (abas Skills e Estudos: exatas, natureza e humanas) no estilo RuneScape (níveis 1–99, mesma curva de XP, patentes).
+A ficha abre num hexágono com os seis atributos e tem só três abas: Ficha, Equipamento e Conquistas.
+As skills saíram dela para a janela **Skills** (botão Skills na fileira da tela inicial, logo depois de Ficha, ou Ctrl+S),
+com as abas Céu (abre primeiro), Skills e Estudos.
+32 skills treináveis (janela Skills, abas Skills e Estudos: exatas, natureza e humanas) no estilo RuneScape (níveis 1–99, mesma curva de XP, patentes).
 O job vem do equipamento (estilo da arma × peso
 da armadura, 36 combinações) e o nível da skill ligada a ele dá o grau.
 Skill parada há 7 dias perde 2% por dia (piso: metade do máximo).
@@ -37,7 +39,7 @@ tópicos como ramos, cada um desdobrado nos conceitos específicos (esses não v
 de domínio e a leitura no painel. Os botões de 0 a 9 pulam entre os níveis. Idiomas tem a árvore geral e a de mandarim.
 Matemática tem 7 marcos na espinha, de Pré-cálculo a Análise matemática.
 
-**Céu** (aba da Ficha): as 32 skills como estrelas em seis constelações, **Ofício**, **Corpo e mente**, **Expressão**, **Exatas**,
+**Céu** (primeira aba da janela Skills): as 32 skills como estrelas em seis constelações, **Ofício**, **Corpo e mente**, **Expressão**, **Exatas**,
 **Natureza** e **Humanas**. O brilho segue o nível: contorno de 1 a 4, meia estrela de 5 a 9, estrela cheia com raios a partir do 10.
 A linha contínua liga skills do mesmo grupo; a tracejada liga skills relacionadas (um talento de uma cita a outra) e acende
 quando as duas têm nível 10 ou mais. Clicar numa estrela abre a árvore da skill. Captura em `docs/ceu.png`.
@@ -58,7 +60,7 @@ Ctrl+I: chefe a cada 5 andares; quests causam dano (dobro na skill fraca) e a vi
 Ctrl+E: expedição roguelike (vida, salas, bênçãos, morte); skills e moedas sobrevivem à morte.
 Na expedição: porta sorteada por dia, habilidades de arma e peito (energia das quests), pacto semanal, mapa e diário narrado.
 100 conquistas (dentro da aba Personagem) rendem moedas e títulos equipáveis.
-Equipamento (dentro de Personagem), inspirado em Stoneshard e Battle Brothers: 13 espaços,
+Equipamento (aba da Ficha), inspirado em Stoneshard e Battle Brothers: 13 espaços,
 famílias de arma com propriedades, itens amaldiçoados e bolsa com 2 suprimentos por expedição.
 A loja tem um mercador com 8 peças sorteadas por dia.
 A aba Ajuda explica cada tela.
