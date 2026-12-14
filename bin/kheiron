@@ -3104,6 +3104,28 @@ def em_blocos(nos, espinha):
     for nome, pais in nos.items():
         if pais and nome not in espinha:
             filhos.setdefault(pais[0], []).append(nome)
+    ancora = {n: i for i, n in enumerate(espinha)}  # de que nível é cada talento (seguindo a primeira base)
+
+    def nivel_de_(nome, vistos=()):
+        if nome not in ancora:
+            pais = nos.get(nome, [])
+            ancora[nome] = nivel_de_(pais[0], vistos + (nome,)) if pais and pais[0] not in vistos else None
+        return ancora[nome]
+
+    def galho(nome):
+        return {nome}.union(*(galho(f) for f in filhos.get(nome, [])))
+
+    def para_onde(nome):
+        """A que nível, em média, o galho se liga fora dele: os que puxam para níveis mais fundos descem no bloco,
+        e as ligações com o bloco seguinte ficam curtas (ordenação pelo baricentro)."""
+        dele = galho(nome)
+        fora = [nivel_de_(o) for n in dele for o in nos[n] if o not in dele] + \
+               [nivel_de_(f) for f, pais in nos.items() if f not in dele and dele.intersection(pais)]
+        fora = [x for x in fora if x is not None]
+        return sum(fora) / len(fora) if fora else 0
+
+    for pai in filhos:
+        filhos[pai].sort(key=para_onde)
     lugar, dos_niveis = {}, set()
 
     def ramo(nome, coluna, linha_):
@@ -3117,8 +3139,32 @@ def em_blocos(nos, espinha):
     livre = 0
     for nome in espinha:
         livre = ramo(nome, 0, livre)
-    soltos = {n: [p for p in pais if p not in dos_niveis] for n, pais in nos.items() if n not in dos_niveis}
-    if soltos:  # o que não é de nível nenhum fica em cima
+    # o que não é de nível nenhum mas sustenta algo da árvore fica à esquerda do que sustenta, na altura dele
+    # (a coluna pode ficar negativa); os filhos soltos entram antes dos pais
+    pendentes = [n for n in nos if n not in dos_niveis]
+    filhos_de = {n: [f for f, pais in nos.items() if n in pais] for n in pendentes}
+    ocupado = set(lugar.values())
+    andou = True
+    while andou:
+        andou = False
+        for n in list(pendentes):
+            if any(f in pendentes for f in filhos_de[n]):
+                continue
+            postos = [lugar[f] for f in filhos_de[n] if f in lugar]
+            pendentes.remove(n)
+            andou = True
+            if not postos:
+                continue
+            coluna_ = min(c for c, _ in postos) - 1
+            quer = round(sum(l for _, l in postos) / len(postos))
+            if coluna_ == 0:  # a coluna dos níveis é só da espinha: a base fica junto do que sustenta, logo acima
+                coluna_, quer = 1, min(l for c, l in postos if c == 1) - 1
+            linha_ = next(quer + d for k in range(2 * len(nos) + 2) for d in ((k + 1) // 2 * (1 if k % 2 else -1),)
+                          if (coluna_, quer + d) not in ocupado)
+            lugar[n] = (coluna_, linha_)
+            ocupado.add(lugar[n])
+    soltos = {n: [p for p in pais if p not in lugar] for n, pais in nos.items() if n not in lugar}
+    if soltos:  # o que não se liga a nada da árvore fica em cima
         de_cima = posicoes(soltos)
         altura = max(l for _, l in de_cima.values()) + 1
         lugar = {**de_cima, **{n: (c, l + altura) for n, (c, l) in lugar.items()}}
@@ -3170,7 +3216,10 @@ def lugares_da_constelacao(lugar, espinha=()):
     """{talento: (x, y)} em pixels a partir de `posicoes`: a grade ganha um leve desvio fixo por nome, para parecer céu.
     A espinha de marcos fica em linha reta."""
     pontos = {}
+    c0 = min((c for c, _ in lugar.values()), default=0)  # a coluna pode ser negativa (bases soltas à esquerda)
+    l0 = min((l for _, l in lugar.values()), default=0)
     for nome, (c, l) in lugar.items():
+        c, l = c - c0, l - l0
         h = sum(map(ord, nome)) * 7919
         dx, dy = (0, 0) if nome in espinha else ((h % 7 - 3) * 4, (h // 7 % 5 - 2) * 3)
         pontos[nome] = (MARGEM_DA_CONSTELACAO[0] + c * COLUNA_DA_CONSTELACAO + dx,
