@@ -8950,15 +8950,15 @@ class Radar(Gtk.DrawingArea):
 
         for valor in (30, 25, 20, 15, 10):  # teia, de fora para dentro, um anel a cada 5 pontos
             self.poligono(cr, centro, [maximo * raio_relativo(valor)] * total)
-            cr.set_source_rgba(0.96, 0.93, 0.85, 0.03)
+            cr.set_source_rgba(*tinta((0.96, 0.93, 0.85)), 0.03)
             cr.fill_preserve()
-            cr.set_source_rgba(0.90, 0.78, 0.54, 0.55 if valor == 30 else 0.14)
+            cr.set_source_rgba(*tinta((0.90, 0.78, 0.54)), 0.55 if valor == 30 else 0.14)
             cr.set_line_width(2 if valor == 30 else 1)
             cr.stroke()
         for n in range(total):
             cr.move_to(*centro)
             cr.line_to(*self.ponto(centro, maximo, n))
-        cr.set_source_rgba(0.96, 0.93, 0.85, 0.12)
+        cr.set_source_rgba(*tinta((0.96, 0.93, 0.85)), 0.12)
         cr.set_line_width(1)
         cr.stroke()
 
@@ -8966,24 +8966,24 @@ class Radar(Gtk.DrawingArea):
         cr.save()  # sombra deslocada, marca do estilo
         cr.translate(5, 6)
         self.poligono(cr, centro, raios)
-        cr.set_source_rgba(0, 0, 0, 0.45)
+        cr.set_source_rgba(0, 0, 0, 0.15 if TEMAS[_TEMA_ATUAL[0]].get("claro") else 0.45)
         cr.fill()
         cr.restore()
         brilho = cairo.RadialGradient(*centro, 0, *centro, maximo)
-        brilho.add_color_stop_rgba(0, 0.99, 0.90, 0.62, 0.85)
-        brilho.add_color_stop_rgba(1, 0.72, 0.50, 0.22, 0.62)
+        brilho.add_color_stop_rgba(0, *tinta((0.99, 0.90, 0.62)), 0.85)
+        brilho.add_color_stop_rgba(1, *tinta((0.72, 0.50, 0.22)), 0.62)
         self.poligono(cr, centro, raios)
         cr.set_source(brilho)
         cr.fill_preserve()
-        cr.set_source_rgb(0.98, 0.95, 0.88)
+        cr.set_source_rgb(*tinta((0.98, 0.95, 0.88)))
         cr.set_line_width(2.5)
         cr.set_line_join(cairo.LineJoin.ROUND)
         cr.stroke()
         for n, raio in enumerate(raios):
             cr.arc(*self.ponto(centro, raio, n), 5, 0, 2 * math.pi)
-            cr.set_source_rgb(0.98, 0.95, 0.88)
+            cr.set_source_rgb(*tinta((0.98, 0.95, 0.88)))
             cr.fill_preserve()
-            cr.set_source_rgb(0.56, 0.44, 0.26)
+            cr.set_source_rgb(*tinta((0.56, 0.44, 0.26)))
             cr.set_line_width(2)
             cr.stroke()
 
@@ -8993,9 +8993,10 @@ class Radar(Gtk.DrawingArea):
             lado, vertical = math.cos(angulo), math.sin(angulo)
             ancora_x = 0 if lado > 0.2 else 1 if lado < -0.2 else 0.5
             ancora_y = 1 if vertical < -0.9 else 0 if vertical > 0.9 else 0.5
-            cr.set_source_rgb(0.96, 0.93, 0.85)
-            self.texto(cr, x, y, f"<span foreground='#e6c88a' size='xx-large'><b>{valor}</b></span>\n"
-                                 f"<span size='9750' foreground='#cbbd9f'>{nome}</span>", ancora_x, ancora_y)
+            cr.set_source_rgb(*tinta((0.96, 0.93, 0.85)))
+            numero, rotulo_ = tinta_hex("#e6c88a"), tinta_hex("#cbbd9f")
+            self.texto(cr, x, y, f"<span foreground='{numero}' size='xx-large'><b>{valor}</b></span>\n"
+                                 f"<span size='9750' foreground='{rotulo_}'>{nome}</span>", ancora_x, ancora_y)
         return False
 
 
