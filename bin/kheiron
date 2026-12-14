@@ -1147,7 +1147,7 @@ row:selected, row:focus { background-image: none; background-color: rgba(46,33,2
 row:hover { background-color: rgba(46,33,24,0.05); }
 calendar:selected { background-color: #8f2227; color: #fbf6ea; }
 progressbar trough { background-color: rgba(46,33,24,0.08); border: 1px solid rgba(46,33,24,0.35); }
-progressbar progress { background-image: linear-gradient(to right, #6f1a1e, #8f2227); }
+progressbar progress { background-image: linear-gradient(to right, #4a3a2c, #2e2118); }  /* XP a tinta; o vermelho fica para a vida */
 progressbar.vida progress { background-image: linear-gradient(to right, #8a2a1c, #b8321f); }
 progressbar.pulso progress { background-image: linear-gradient(to right, #8f2227, #c97a6e); }
 popover, popover.background { border: 1px solid rgba(46,33,24,0.35); }
