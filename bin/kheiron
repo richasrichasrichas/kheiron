@@ -1835,7 +1835,7 @@ def fazer_backup(hoje):
     provisorio = destino + ".tmp"
     shutil.rmtree(provisorio, ignore_errors=True)
     os.makedirs(provisorio, mode=0o700)
-    for caminho in (ARQUIVO, LOJA, EXPEDICAO, PESSOAS, PROGRESSO, FINANCAS):
+    for caminho in (ARQUIVO, LOJA, EXPEDICAO, PESSOAS, PROGRESSO, FINANCAS, BIBLIOTECA):
         if os.path.exists(caminho):
             shutil.copy2(caminho, provisorio)
     origem, copia = abrir_banco(), sqlite3.connect(os.path.join(provisorio, "agenda.db"))
@@ -6524,7 +6524,13 @@ def _palavras(texto):
 
 
 def fila_de_leitura():
-    """Os textos da nota, na ordem dela. Quem já tem nota "FICHAMENTO ..." no mesmo cofre conta como lido."""
+    """Os textos da nota, na ordem dela (quem já tem nota "FICHAMENTO ..." no mesmo cofre conta como lido), e depois os
+    livros e artigos cadastrados no Kheiron, na ordem da lista."""
+    itens = _fila_da_nota()
+    return itens + textos_da_fila(carregar_biblioteca())
+
+
+def _fila_da_nota():
     caminho = nota_das_leituras()
     if not caminho:
         return []
@@ -6558,10 +6564,21 @@ def leituras_do_dia(eventos, dia):
     guardado = ler_json(LEITURAS, {})
     usados = dict(guardado.get("tarefas", {})) if isinstance(guardado, dict) else {}
     antes, por_id = dict(usados), {e["id"]: e for e in tarefas}
+    biblioteca, mexeu = carregar_biblioteca(), False
     for chave in list(usados):
         ident, quando = chave.split("|", 1)
         if ident in por_id and por_id[ident].get("estados", {}).get(quando) != "feito":
             del usados[chave]
+            for texto in biblioteca["itens"]:  # um cadastrado que esta tarefa marcou como lido volta a ser lido pela metade
+                if texto.get("lido_por") == chave:
+                    mudar_estado_do_texto(biblioteca, texto["id"], "lendo" if texto.get("pagina_atual") else "fila", date.today())
+                    mexeu = True
+
+    if mexeu:  # o que acabou de voltar para a fila já pode ser oferecido
+        lidos = {i["id"]: i["estado"] == "lido" for i in biblioteca["itens"]}
+        for i in fila:
+            if i.get("cadastrado"):
+                i["lido"] = lidos.get(i["id"], i["lido"])
 
     def disponiveis():
         return [i for i in fila if not i["lido"] and i["id"] not in usados.values()]
@@ -6570,9 +6587,15 @@ def leituras_do_dia(eventos, dia):
                     for quando, s in e.get("estados", {}).items() if s == "feito")
     for quando, _, ident in feitas:
         if f"{ident}|{quando}" not in usados and disponiveis():
-            usados[f"{ident}|{quando}"] = disponiveis()[0]["id"]
+            vez = disponiveis()[0]
+            usados[f"{ident}|{quando}"] = vez["id"]
+            if vez.get("cadastrado") and achar_texto(biblioteca, vez["id"]):  # concluir a tarefa conclui o texto: conta 1 nas metas
+                mudar_estado_do_texto(biblioteca, vez["id"], "lido", date.fromisoformat(quando))["lido_por"] = f"{ident}|{quando}"
+                mexeu = True
     if usados != antes:
         gravar_json(LEITURAS, {"tarefas": usados})
+    if mexeu:
+        gravar_biblioteca(biblioteca)
 
     por_texto, livres, achados = {i["id"]: i for i in fila}, disponiveis(), {}
     abertas = 0
@@ -6583,6 +6606,217 @@ def leituras_do_dia(eventos, dia):
         if texto:
             achados[e["id"]] = {**texto, "restam": len(livres)}
     return achados
+
+
+# ---- gerenciador de leituras: livros e artigos cadastrados, metas por período e sessões de leitura ----
+# Arquivo próprio (a nota do Obsidian segue só lida; leituras.json segue só com as tarefas): os cadastrados entram na
+# fila de leitura depois dos da nota, e concluir a tarefa que consome um deles o marca como lido.
+BIBLIOTECA = os.path.expanduser("~/.local/share/kheiron/biblioteca.json")  # {"itens": [...], "metas": [...], "sessoes": [...]}
+TIPOS_DE_TEXTO = {"livro": "Livro", "artigo": "Artigo"}
+ESTADOS_DE_TEXTO = {"fila": "Na fila", "lendo": "Lendo", "lido": "Lido"}
+PERIODOS_DE_META = {"dia": "Por dia", "semana": "Por semana", "mes": "Por mês"}
+UNIDADES_DE_META = {"paginas": "páginas", "minutos": "minutos", "textos": "textos concluídos"}
+LIMITES_DE_LEITURA = {"itens": 2000, "metas": 20, "sessoes": 20000, "paginas": 20000, "paginas_por_sessao": 5000,
+                      "minutos_por_sessao": 1440, "alvo": 100000}
+
+
+def carregar_biblioteca():
+    """{"itens", "metas", "sessoes"}: só o que tem a forma certa; arquivo ausente ou torto vira vazio."""
+    bruto = ler_json(BIBLIOTECA, {})
+    bruto = bruto if isinstance(bruto, dict) else {}
+
+    def validos(chave, exigidos):
+        lista = bruto.get(chave)
+        return [x for x in lista if isinstance(x, dict) and all(x.get(c) for c in exigidos)] if isinstance(lista, list) else []
+
+    itens = [i for i in validos("itens", ("id", "titulo")) if i.get("tipo") in TIPOS_DE_TEXTO]
+    for i in itens:
+        if i.get("estado") not in ESTADOS_DE_TEXTO:
+            i["estado"] = "fila"
+    metas = [m for m in validos("metas", ("id",)) if m.get("periodo") in PERIODOS_DE_META and m.get("unidade") in UNIDADES_DE_META
+             and isinstance(m.get("alvo"), int) and m["alvo"] > 0]
+    sessoes = [s for s in validos("sessoes", ("id", "dia", "item")) if isinstance(s.get("dia"), str)]
+    return {"itens": itens, "metas": metas, "sessoes": sessoes}
+
+
+def gravar_biblioteca(b):
+    gravar_json(BIBLIOTECA, b)
+
+
+def _inteiro_de_leitura(valor, nome, maximo, minimo=0):
+    """Número inteiro digitado ('' vira 0); ValueError em português se não couber."""
+    if isinstance(valor, str):
+        valor = valor.strip()
+        if not valor:
+            return 0
+    if isinstance(valor, bool) or not (isinstance(valor, int) or (isinstance(valor, str) and valor.isdigit() and len(valor) <= 9)):
+        raise ValueError(f"Use um número inteiro em {nome}.")
+    n = int(valor)
+    if not minimo <= n <= maximo:
+        raise ValueError(f"{nome.capitalize()}: use de {minimo} a {maximo}.")
+    return n
+
+
+def achar_texto(b, ident):
+    return next((i for i in b["itens"] if i["id"] == ident), None)
+
+
+def adicionar_texto(b, tipo, titulo, autor="", url="", paginas=""):
+    """Põe um livro ou artigo no fim da lista, na fila. Devolve o item; ValueError se algo não serve."""
+    if tipo not in TIPOS_DE_TEXTO:
+        raise ValueError("Escolha livro ou artigo.")
+    titulo, autor, url = " ".join(str(titulo or "").split()), " ".join(str(autor or "").split()), str(url or "").strip()
+    if not titulo:
+        raise ValueError("Escreva o título.")
+    if len(titulo) > 200 or len(autor) > 120:
+        raise ValueError("Título (até 200 letras) ou autor (até 120) comprido demais.")
+    if url and (len(url) > 500 or not re.match(r"https?://[^\s]+$", url)):
+        raise ValueError("O link precisa começar com http:// ou https://.")
+    total = _inteiro_de_leitura(paginas, "total de páginas", LIMITES_DE_LEITURA["paginas"])
+    if len(b["itens"]) >= LIMITES_DE_LEITURA["itens"]:
+        raise ValueError("Lista cheia: apague textos antigos.")
+    item = {"id": "kh" + uuid.uuid4().hex[:12], "tipo": tipo, "titulo": titulo, "autor": autor, "url": url,
+            "paginas": total or None, "pagina_atual": 0, "estado": "fila", "lido_em": None, "lido_por": None}
+    b["itens"].append(item)
+    return item
+
+
+def mudar_estado_do_texto(b, ident, estado, dia):
+    """Na fila, lendo ou lido (conta 1 texto no dia). Reabrir um lido o devolve a "lendo"; devolve o item ou None."""
+    item = achar_texto(b, ident)
+    if not item or estado not in ESTADOS_DE_TEXTO:
+        return None
+    item["estado"], item["lido_por"] = estado, None
+    item["lido_em"] = dia.isoformat() if estado == "lido" else None
+    return item
+
+
+def mover_texto(b, ident, passo):
+    """Sobe (-1) ou desce (+1) um texto entre os que ainda não foram lidos. Devolve True se mexeu."""
+    abertos = [n for n, i in enumerate(b["itens"]) if i["estado"] != "lido"]
+    ids = [b["itens"][n]["id"] for n in abertos]
+    if ident not in ids or passo not in (-1, 1) or not 0 <= ids.index(ident) + passo < len(ids):
+        return False
+    de, para = abertos[ids.index(ident)], abertos[ids.index(ident) + passo]
+    b["itens"][de], b["itens"][para] = b["itens"][para], b["itens"][de]
+    return True
+
+
+def apagar_texto(b, ident):
+    antes = len(b["itens"])
+    b["itens"] = [i for i in b["itens"] if i["id"] != ident]
+    b["sessoes"] = [s for s in b["sessoes"] if s["item"] != ident]
+    return len(b["itens"]) < antes
+
+
+def registrar_sessao(b, ident, dia, paginas="", minutos="", ate="", concluiu=False, hoje=None):
+    """Anota uma sessão de leitura: páginas lidas e/ou minutos, ou "parei na página X". A página atual do livro anda junto;
+    chegar à última página ou marcar `concluiu` conclui o texto (1 texto na meta). Devolve a sessão."""
+    item = achar_texto(b, ident)
+    if not item:
+        raise ValueError("Esse texto não está na lista.")
+    if hoje and dia > hoje:
+        raise ValueError("Não dá para anotar leitura de um dia que ainda não veio.")
+    paginas = _inteiro_de_leitura(paginas, "páginas", LIMITES_DE_LEITURA["paginas_por_sessao"])
+    minutos = _inteiro_de_leitura(minutos, "minutos", LIMITES_DE_LEITURA["minutos_por_sessao"])
+    ate = _inteiro_de_leitura(ate, "página em que parou", LIMITES_DE_LEITURA["paginas"])
+    if not (paginas or minutos or ate or concluiu):
+        raise ValueError("Anote páginas, minutos, a página em que parou ou conclua o texto.")
+    if len(b["sessoes"]) >= LIMITES_DE_LEITURA["sessoes"]:
+        raise ValueError("Histórico cheio de sessões.")
+    atual, total = item.get("pagina_atual") or 0, item.get("paginas")
+    novo = ate if ate else atual + paginas
+    if total:
+        novo = min(novo, total)
+    if ate and not paginas:
+        paginas = max(0, novo - atual)
+    sessao = {"id": uuid.uuid4().hex[:12], "dia": dia.isoformat(), "item": ident, "paginas": paginas, "minutos": minutos,
+              "avanco": novo - atual}
+    item["pagina_atual"] = novo
+    b["sessoes"].append(sessao)
+    if (total and atual < total <= novo) or concluiu:
+        mudar_estado_do_texto(b, ident, "lido", dia)
+    elif item["estado"] == "fila":
+        item["estado"] = "lendo"
+    return sessao
+
+
+def apagar_sessao(b, ident):
+    """Tira a sessão e desfaz o avanço dela na página atual do livro."""
+    sessao = next((s for s in b["sessoes"] if s["id"] == ident), None)
+    if not sessao:
+        return False
+    b["sessoes"].remove(sessao)
+    item = achar_texto(b, sessao["item"])
+    if item:
+        item["pagina_atual"] = max(0, (item.get("pagina_atual") or 0) - (sessao.get("avanco") or 0))
+    return True
+
+
+def adicionar_meta(b, periodo, unidade, alvo):
+    if periodo not in PERIODOS_DE_META or unidade not in UNIDADES_DE_META:
+        raise ValueError("Escolha o período e a unidade da meta.")
+    alvo = _inteiro_de_leitura(alvo, "alvo", LIMITES_DE_LEITURA["alvo"], minimo=1)
+    if not alvo:
+        raise ValueError("Escreva o alvo da meta, por exemplo 20.")
+    if any(m["periodo"] == periodo and m["unidade"] == unidade for m in b["metas"]):
+        raise ValueError(f"Já existe uma meta de {UNIDADES_DE_META[unidade]} {PERIODOS_DE_META[periodo].lower()}: apague a antiga.")
+    if len(b["metas"]) >= LIMITES_DE_LEITURA["metas"]:
+        raise ValueError("Metas demais: apague alguma.")
+    meta = {"id": uuid.uuid4().hex[:12], "periodo": periodo, "unidade": unidade, "alvo": alvo}
+    b["metas"].append(meta)
+    return meta
+
+
+def apagar_meta(b, ident):
+    antes = len(b["metas"])
+    b["metas"] = [m for m in b["metas"] if m["id"] != ident]
+    return len(b["metas"]) < antes
+
+
+def periodo_da_meta(periodo, hoje):
+    """(primeiro dia, último dia) do período que contém `hoje`: o dia; a semana de segunda a domingo; o mês civil."""
+    if periodo == "dia":
+        return hoje, hoje
+    if periodo == "semana":
+        segunda = hoje - timedelta(days=hoje.weekday())
+        return segunda, segunda + timedelta(days=6)
+    return hoje.replace(day=1), hoje.replace(day=calendar.monthrange(hoje.year, hoje.month)[1])
+
+
+def feito_na_meta(b, meta, hoje):
+    """Quanto da unidade da meta já foi feito no período atual. Texto concluído conta no dia em que foi marcado lido."""
+    inicio, fim = (d.isoformat() for d in periodo_da_meta(meta["periodo"], hoje))
+    if meta["unidade"] == "textos":
+        return sum(1 for i in b["itens"] if i["estado"] == "lido" and inicio <= (i.get("lido_em") or "") <= fim)
+    campo = "paginas" if meta["unidade"] == "paginas" else "minutos"
+    return sum(s.get(campo) or 0 for s in b["sessoes"] if inicio <= s["dia"] <= fim)
+
+
+def progresso_das_metas(b, hoje):
+    """Uma entrada por meta: período, unidade, alvo, feito, percentual (pode passar de 100) e a frase pronta."""
+    quando = {"dia": "hoje", "semana": "esta semana", "mes": "este mês"}
+    nomes = {"paginas": ("página", "páginas"), "minutos": ("min", "min"), "textos": ("texto", "textos")}
+    saida = []
+    for m in b["metas"]:
+        feito = feito_na_meta(b, m, hoje)
+        nome = nomes[m["unidade"]][0 if m["alvo"] == 1 else 1]
+        saida.append({**m, "feito": feito, "pct": feito * 100 // m["alvo"], "completa": feito >= m["alvo"],
+                      "texto": f"{feito}/{m['alvo']} {nome} {quando[m['periodo']]}"})
+    ordem = list(PERIODOS_DE_META)
+    return sorted(saida, key=lambda p: (ordem.index(p["periodo"]), list(UNIDADES_DE_META).index(p["unidade"])))
+
+
+def resumo_das_leituras(hoje):
+    """A frase curta da tela Hoje: "Leitura: 12/20 páginas hoje · 1/2 textos esta semana". Sem metas, vazia."""
+    metas = progresso_das_metas(carregar_biblioteca(), hoje)
+    return "Leitura: " + " · ".join(m["texto"] for m in metas) if metas else ""
+
+
+def textos_da_fila(b):
+    """Os cadastrados que entram na fila de leitura (depois dos da nota), na ordem da lista."""
+    return [{"id": i["id"], "titulo": i["titulo"], "url": i.get("url") or "", "lido": i["estado"] == "lido", "cadastrado": True}
+            for i in b["itens"]]
 
 
 TIPOS_DE_REGISTRO = ("impressão", "melhoria")
@@ -14624,6 +14858,7 @@ def painel_da_web(eventos, externos, dia, hoje):
             "tarefas": [{**tarefa_para_web(e, dia, projetos_de(carregar_historico_como_tarefas() + todos)),
                          "leitura": leituras.get(e["id"])} for e in do_dia(todos, dia)],
             "resumo": {"feitas": sum(t["estado"] == "feito" for t in abertas), "total": len(abertas)},
+            "leitura": resumo_das_leituras(hoje),
             "jogador": jogador_da_web(eventos, hoje),
             "ciclo": {"numero": c["numero"], "completo": c["completo"], "proxima": c["proxima"], "frentes": c["frentes"]},
             "mes": mes}
