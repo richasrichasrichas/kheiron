@@ -32,7 +32,7 @@ def registrar(k, rota):
         itens = [{"id": i["id"], "tipo": i["tipo"], "tipo_nome": k.TIPOS_DE_TEXTO[i["tipo"]], "titulo": i["titulo"],
                   "autor": i.get("autor", ""), "url": i.get("url", ""), "paginas": i.get("paginas"),
                   "pagina_atual": i.get("pagina_atual") or 0, "estado": i["estado"], "lido_em": i.get("lido_em"),
-                  "da_tarefa": bool(i.get("lido_por"))} for i in b["itens"]]
+                  "da_tarefa": bool(i.get("lido_por")), "comentarios": k.ultimos_comentarios(i)} for i in b["itens"]]
         recentes = [s for _, s in sorted(enumerate(b["sessoes"]), key=lambda n_s: (n_s[1]["dia"], n_s[0]), reverse=True)[:30]]
         guardado = k.ler_json(k.LEITURAS, {})
         usados = set(guardado.get("tarefas", {}).values()) if isinstance(guardado, dict) and isinstance(guardado.get("tarefas"), dict) else set()

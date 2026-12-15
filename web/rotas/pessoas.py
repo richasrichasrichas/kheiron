@@ -52,6 +52,7 @@ def registrar(k, rota):
             "esfriando": bool(k.esfriando(p, hoje)), "dias_sem_contato": k.dias_sem_contato(p, hoje),
             "falou_hoje": iso in p["feitas"], "aniversario": p.get("aniversario", ""), "aniversario_em": faltam,
             "personalidade": p.get("personalidade", ""), "gostos": ", ".join(gostos),
+            "comentarios": k.ultimos_comentarios(p),
             "acoes": [{"chave": c, "nome": n, "afeto": k.ACOES[c][1], "feito": c in feitas,
                        "quest": k.DIFICULDADES[k.ACOES[c][2]][0].lower()} for c, n in k.acoes_de(p)],
         }
