@@ -154,6 +154,20 @@ class Regras(Base):
         for titulo in ("Reunião às 14:30", "ligar para a Ana", "Anki:", "https://exemplo.com"):
             self.assertEqual(a.separar_grupo(titulo), ("", "", titulo))
 
+    def test_projeto_tem_prazo_corrente(self):
+        seg = date(2026, 12, 14)
+        e = {"id": "p", "data": seg.isoformat(), "titulo": "IPAM: slides", "tipo": "tarefa", "repete": ""}
+        comum = {**e, "id": "c", "titulo": "Anki: revisar"}
+        self.assertTrue(a.corrente(e) and not a.corrente(comum))
+        quarta = seg + timedelta(days=2)
+        self.assertTrue(all(a.acontece(e, seg + timedelta(days=n)) for n in range(10)))
+        self.assertFalse(a.acontece(comum, quarta))
+        self.assertEqual(a.pendentes([e, comum], quarta), [(seg, comum)])  # a de projeto segue, não fica para trás
+        self.assertTrue(a.seguindo(e, seg))
+        a.marcar_estado(e, quarta, "feito")
+        self.assertEqual([a.acontece(e, seg + timedelta(days=n)) for n in range(4)], [True, True, True, False])
+        self.assertFalse(a.seguindo(e, quarta))
+
     def test_curva_e_classes(self):
         self.assertEqual([a.TABELA_XP[n - 1] for n in (2, 10, 99)], [83, 1154, 13034431])
 

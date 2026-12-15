@@ -13,6 +13,7 @@ Escrever (Enter adiciona):
 No item selecionado (↓ sai do campo):
   Espaço conclui ×   > migra para amanhã (ou hoje, se atrasado)   x cancela
   * prioridade       Delete apaga
+Tarefa de projeto ("IPAM: etapa", nome em maiúsculas) tem prazo corrente: fica na agenda até ser resolvida.
 Alt+← → muda o dia · Ctrl+H hoje · Esc fecha.
 
 Ciclo de estudo (botão Ciclo, `kheiron --ciclo`): blocos concluídos de cada frente e qual está mais atrasada.
@@ -1946,10 +1947,24 @@ def salvar(eventos):
     subprocess.run(["pkill", f"-RTMIN+{SINAL_BARRA}", "-x", "waybar"], check=False)
 
 
+def corrente(e):
+    """Tarefa avulsa de projeto ("PROJETO: etapa"): o prazo é corrente, ela fica na agenda de dia em dia até ser
+    resolvida (feita, migrada ou cancelada), em vez de virar pendência de um dia só."""
+    return tipo_de(e) == "tarefa" and not e.get("repete") and separar_grupo(e.get("titulo", ""))[0] == "projeto"
+
+
+def seguindo(e, dia):
+    """Tarefa corrente ainda aberta nesse dia: segue para o próximo, então não conta como deixada para trás."""
+    return corrente(e) and not estado(e, dia)
+
+
 def acontece(evento, dia):
     inicio = date.fromisoformat(evento["data"])
     if dia < inicio:
         return False
+    if corrente(evento):  # de onde começou até o dia em que foi resolvida
+        resolvida = [d for d, v in evento.get("estados", {}).items() if v and d >= evento["data"]]
+        return not resolvida or dia.isoformat() <= min(resolvida)
     repete = evento.get("repete", "")
     if repete == "dia":
         return True
@@ -2692,7 +2707,8 @@ def e_rotina(e):
 def pendentes(eventos, hoje):
     """Tarefas avulsas de dias passados que ficaram sem solução."""
     atrasadas = [(date.fromisoformat(e["data"]), e) for e in eventos
-                 if tipo_de(e) == "tarefa" and not e.get("repete") and date.fromisoformat(e["data"]) < hoje]
+                 if tipo_de(e) == "tarefa" and not e.get("repete") and not corrente(e)
+                 and date.fromisoformat(e["data"]) < hoje]
     return sorted(((d, e) for d, e in atrasadas if not estado(e, d)), key=lambda par: par[0])
 
 
@@ -3977,7 +3993,7 @@ def progresso_do_pacto(p, eventos, historico, ate):
             feitos += any(r.get("dificuldade") in ("dificil", "epica") for r in feitas)
         else:
             feitos += bool(feitas) and not any(estado(e, dia) == "" for e in do_dia(eventos, dia)
-                                               if tipo_de(e) == "tarefa")
+                                               if tipo_de(e) == "tarefa" and not seguindo(e, dia))
         dia += timedelta(days=1)
     return feitos
 
@@ -4041,7 +4057,7 @@ def contas_do_dia(x, dia, eventos, historico, descanso):
     tem, mal = set(x["reliquias"]), set(x.get("maldicoes", []))
     porta, bonus, parado = porta_do_dia(dia), bonus_do_dia(x, iso), dia in descanso
     feitas = [r for r in historico if r["dia"] == iso]
-    estados = [estado(e, dia) for e in do_dia(eventos, dia) if tipo_de(e) == "tarefa"]
+    estados = [estado(e, dia) for e in do_dia(eventos, dia) if tipo_de(e) == "tarefa" and not seguindo(e, dia)]
     abertas_, fugas = estados.count(""), estados.count("migrado") + estados.count("cancelado")
     dificil = any(r.get("dificuldade") in ("dificil", "epica") for r in feitas)
     limpo = bool(feitas) and not abertas_
@@ -4289,7 +4305,7 @@ def jogo(eventos, hoje, loja=None, historico=None):
     atributos = {a: min(30, 10 + pontos[a] // 100 + sum(c.get("bonus", 0) for c in compras if c.get("atributo") == a))
                  for a in ATRIBUTOS}
     limpos = sum(1 for d, v in feitos.items() if d <= hoje and len(v) >= 3
-                 and all(estado(e, d) for e in do_dia(eventos, d) if tipo_de(e) == "tarefa"))
+                 and all(estado(e, d) for e in do_dia(eventos, d) if tipo_de(e) == "tarefa" and not seguindo(e, d)))
     nivel = 1
     while xp >= marco(nivel + 1):
         nivel += 1
@@ -4603,7 +4619,7 @@ def insights(j, historico, eventos, pessoas, sono, progresso, hoje, estudo=None,
     for n in range(PERIODO_DOS_INSIGHTS):
         d = hoje - timedelta(days=n + 1)  # hoje ainda está em aberto: não conta contra você
         tarefas += [(e, d) for e in do_dia(eventos, d) if tipo_de(e) == "tarefa" and e.get("origem") != "aniversario"
-                    and not e.get("rotina")]
+                    and not e.get("rotina") and not seguindo(e, d)]
     if len(tarefas) >= MIN_QUESTS_NO_PERIODO:
         feitas = sum(estado(e, d) == "feito" for e, d in tarefas)
         migradas = sum(estado(e, d) == "migrado" for e, d in tarefas)
@@ -7959,7 +7975,7 @@ def resumo_de_ontem(eventos, hoje, sempre=True):
     except (OSError, sqlite3.Error):
         feitas = []
     ficou = [e["titulo"] for e in do_dia(eventos, ontem)
-             if tipo_de(e) == "tarefa" and e.get("origem") != "aniversario" and not estado(e, ontem)]
+             if tipo_de(e) == "tarefa" and e.get("origem") != "aniversario" and not estado(e, ontem) and not corrente(e)]
     if not feitas and not ficou:
         return ["Ontem: nada registrado."] if sempre else []
     partes = []
@@ -9182,7 +9198,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         for n in range(1, PROXIMOS_DIAS + 1):
             d = date.today() + timedelta(days=n)
             for e in do_dia(self.todos(), d):
-                if not estado(e, d) and not e_rotina(e):  # a rotina já aparece no dia; aqui só o que foge dela
+                if not estado(e, d) and not e_rotina(e) and not (corrente(e) and e["data"] < d.isoformat()):
+                    # a rotina já aparece no dia, e a tarefa corrente só no dia em que começa
                     self.futuros.add(linha(e, d, curta(d)))
         tem_futuros = bool(self.futuros.get_children())
         self.nome_abaixo.set_text(f"{len(atrasadas)} pendente(s) e próximos {PROXIMOS_DIAS} dias" if atrasadas
