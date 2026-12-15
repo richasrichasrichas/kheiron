@@ -8722,7 +8722,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         no_calendario = Gtk.Overlay()
         no_calendario.add(self.calendario)
         no_calendario.add_overlay(self.voltar_hoje)
-        sorte = botao_de_icone("do-dia", "A tarefa sorteada para hoje", "Do dia", tamanho=28)
+        sorte = self.botao_do_dia = botao_de_texto("Tarefa do dia", tooltip_text="A tarefa sorteada para hoje")
         sorte.connect("clicked", lambda *_: self.abrir_atividade())
         self.balao_atividade = Gtk.Popover(relative_to=sorte, position=Gtk.PositionType.BOTTOM)
         lua = botao_de_icone("sono", "Log de sono: registrar a noite e ver a carga do dia", "Sono", tamanho=28)
@@ -8735,7 +8735,10 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.balao_dieta = Gtk.Popover(relative_to=maca, position=Gtk.PositionType.BOTTOM)
         silhueta = botao_de_icone("corpo", "Composição corporal: peso, gordura e cintura (Ctrl+M)", "Corpo", tamanho=28)
         silhueta.connect("clicked", lambda *_: self.abrir_corpo())
-        da_vida = [(sorte, "Do dia"), (lua, "Sono"), (halter, "Treino"), (maca, "Dieta"), (silhueta, "Corpo")]
+        # a tarefa sorteada mora ao lado do Começar; no lugar dela, na grade, ficam as leituras
+        self.botao_leitura = botao_de_icone("leituras", "Leituras: fila, metas e sessões (Ctrl+Y)", "Leituras", tamanho=28)
+        self.botao_leitura.connect("clicked", lambda *_: self.abrir_ficha("leituras"))
+        da_vida = [(self.botao_leitura, "Leituras"), (lua, "Sono"), (halter, "Treino"), (maca, "Dieta"), (silhueta, "Corpo")]
         for nome_, aba, dica in (("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
                                  ("Finanças", "financas", "Controle financeiro (Ctrl+O)")):
             botao_ = botao_de_icone(aba, dica, nome_, tamanho=28)
@@ -8800,13 +8803,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.pet.set_visible(carregar_config()["pet"])
         self.pet.set_tooltip_text("Seu companheiro. Clique para trocar.")
         # nome, vida, moedas e streak em cima; a barra de XP desce e fica colada nos botões das janelas
-        self.botao_leitura = Gtk.Button(tooltip_text="Leituras: fila, metas e sessões (Ctrl+Y)")
-        self.botao_leitura.get_style_context().add_class("discreto")
-        self.botao_leitura.connect("clicked", lambda *_: self.abrir_ficha("leituras"))
-        self.texto_da_leitura = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1)  # texto do usuário não leva {icone}
-        self.texto_da_leitura.get_style_context().add_class("hora")
-        self.botao_leitura.add(self.texto_da_leitura)
-        for peca in (linha_nivel, linha_vida, linha_ganhos, self.botao_leitura):
+        for peca in (linha_nivel, linha_vida, linha_ganhos):
             placar.pack_start(peca, False, False, 2)
         placar.pack_start(self.barra_xp, False, False, 5)
         placar.pack_start(janelas, False, False, 2)
@@ -8923,6 +8920,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.foco_texto.get_style_context().add_class("mini")
         self.linha_foco = Gtk.Box(spacing=12)
         self.linha_foco.pack_start(self.foco, False, False, 0)
+        self.linha_foco.pack_start(self.botao_do_dia, False, False, 0)
         self.linha_foco.pack_start(self.foco_texto, False, False, 0)
         self.linha_foco.show_all()
         self.linha_foco.set_no_show_all(True)  # só aparece quando o dia mostrado tem tarefa aberta (ou há foco)
@@ -9221,7 +9219,6 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.rival.set_text(texto_do_rival)
         self.linha_vida.set_visible(bool(texto_do_rival))
         resumo_da_leitura = resumo_das_leituras(date.today())
-        self.texto_da_leitura.set_text(resumo_da_leitura or "Leituras: fila e metas")
         self.botao_leitura.set_tooltip_text((resumo_da_leitura + "\n" if resumo_da_leitura else "") + "Leituras: fila, metas e sessões (Ctrl+Y)")
         nome, efeito = SALAS[porta_do_dia(date.today())]
         quem = f"\n{r['nome']}, fraco contra {SUBEIXOS[r['skill']]}" if r else ""
@@ -9237,8 +9234,9 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.marcar()
 
     def mostrar_linha_do_foco(self):
-        self.linha_foco.set_visible(bool(self.foco_fim) or self.foco_texto.get_visible()
-                                    or tem_tarefa_aberta(self.todos(), self.dia()))
+        self.linha_foco.set_visible(True)  # o Tarefa do dia mora aqui e vale mesmo sem tarefa aberta
+        self.foco.set_visible(bool(self.foco_fim) or self.foco_texto.get_visible()
+                              or tem_tarefa_aberta(self.todos(), self.dia()))
 
     def dizer_no_foco(self, texto):
         """A frase ao lado do Começar: vazia, some."""

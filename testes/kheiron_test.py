@@ -3882,7 +3882,7 @@ class TelaPrincipalEnxuta(unittest.TestCase):
         self.addCleanup(shutil.rmtree, pasta, ignore_errors=True)
         with mock.patch.object(a, "BIBLIOTECA", os.path.join(pasta, "biblioteca.json")):
             self.w.atualizar()
-            self.assertEqual(self.w.texto_da_leitura.get_text(), "Leituras: fila e metas")
+            self.assertEqual(self.w.botao_leitura.get_tooltip_text(), "Leituras: fila, metas e sessões (Ctrl+Y)")
             b = a.carregar_biblioteca()
             livro = a.adicionar_texto(b, "livro", "Livro {coracao}", "Autor", "https://x.br/l", "100")
             a.adicionar_texto(b, "artigo", "Artigo")
@@ -3890,7 +3890,7 @@ class TelaPrincipalEnxuta(unittest.TestCase):
             a.registrar_sessao(b, livro["id"], date.today(), paginas="5")
             a.gravar_biblioteca(b)
             self.w.atualizar()
-            self.assertEqual(self.w.texto_da_leitura.get_text(), "Leitura: 5/20 páginas hoje")
+            self.assertTrue(self.w.botao_leitura.get_tooltip_text().startswith("Leitura: 5/20 páginas hoje\n"))
             janela = a.JanelaAvulsa(self.w, "leituras")
             self.addCleanup(janela.destroy)
 
@@ -3948,22 +3948,25 @@ class TelaPrincipalEnxuta(unittest.TestCase):
         self.assertFalse(a.tem_tarefa_aberta([feita, evento], HOJE))
         self.assertFalse(a.tem_tarefa_aberta([aberta], HOJE + timedelta(days=1)))
 
-    def test_linha_do_foco_so_com_tarefa_aberta(self):
+    def test_comecar_so_com_tarefa_aberta_e_tarefa_do_dia_sempre(self):
         hoje = date.today()
         self.w.eventos[:] = [{"id": "foco1", "data": hoje.isoformat(), "titulo": "ler", "tipo": "tarefa", "repete": ""}]
         self.w.ir(hoje)
+        self.assertTrue(self.w.foco.get_visible())
         self.assertTrue(self.w.linha_foco.get_visible())
         self.assertFalse(self.w.foco_texto.get_visible())  # sem foco, nada de frase ao lado do botão
         self.w.ir(hoje + timedelta(days=3))
-        self.assertFalse(self.w.linha_foco.get_visible())
+        self.assertFalse(self.w.foco.get_visible())
+        self.assertTrue(self.w.botao_do_dia.get_visible())  # a tarefa do dia fica, com ou sem tarefa aberta
         self.w.ir(hoje)
         self.w.alternar_foco()
         self.assertTrue(self.w.foco_texto.get_visible())
         self.w.ir(hoje + timedelta(days=3))
-        self.assertTrue(self.w.linha_foco.get_visible())  # com a contagem correndo, a linha fica
+        self.assertTrue(self.w.foco.get_visible())  # com a contagem correndo, a linha fica
         self.w.parar_foco(None)
         self.w.calar_o_foco()
-        self.assertFalse(self.w.linha_foco.get_visible())
+        self.assertFalse(self.w.foco.get_visible())
+        self.assertTrue(self.w.botao_do_dia.get_visible())  # a tarefa do dia fica, com ou sem tarefa aberta
         self.w.eventos[:] = []
 
     def test_voltar_para_hoje_so_fora_de_hoje(self):
@@ -3990,7 +3993,7 @@ class TelaPrincipalEnxuta(unittest.TestCase):
         grade = self.w.botoes_da_vida
         vida = [grade.get_child_at(n % 4, n // 4) for n in range(8)]
         self.assertEqual([b.get_label() for b in vida],
-                         ["Do dia", "Sono", "Treino", "Dieta", "Corpo", "Hábitos", "Pessoas", "Finanças"])
+                         ["Leituras", "Sono", "Treino", "Dieta", "Corpo", "Hábitos", "Pessoas", "Finanças"])
         for botao in jogo_ + vida:
             self.assertTrue(botao.get_tooltip_text())
             self.assertTrue(botao.get_accessible().get_name())
