@@ -53,7 +53,8 @@ def registrar(k, rota):
         donos = loja.get("personagens", {})
         return {
             "saldo": saldo(j, loja), "aviso": AVISO,
-            "custo": {"um": k.CUSTO_DA_INVOCACAO, "dez": k.CUSTO_DE_DEZ},
+            "custo": {"um": k.CUSTO_DA_INVOCACAO, "dez": k.pagamento_de_dez(k.extras_da(loja)["fichas"])[1],
+                      "dez_fichas": k.pagamento_de_dez(k.extras_da(loja)["fichas"])[0]},
             "tier": tier, "tiers": k.TIERS,
             "pesos": [{**raridade(r), "peso": p} for r, p in k.PESOS_DO_GIRO.items()],
             "destaque": [{"ident": i, "nome": k.EQUIPAMENTOS[i][1], "espaco": k.ESPACOS[k.EQUIPAMENTOS[i][0]],
@@ -117,7 +118,7 @@ def registrar(k, rota):
                 return {"erro": "Sem fichas. Elas vêm do passe, das missões e da primeira quest do dia."}, 409
             resultados = k.invocar_ficha(loja, x, tier, destaque=destaque, dia=hoje)
         else:
-            custo = k.CUSTO_DE_DEZ if modo == "dez" else k.CUSTO_DA_INVOCACAO
+            custo = k.pagamento_de_dez(k.extras_da(loja)["fichas"])[1] if modo == "dez" else k.CUSTO_DA_INVOCACAO
             if j["moedas"] < custo:
                 return {"erro": f"Faltam {custo - j['moedas']} moedas para essa invocação."}, 409
             resultados = k.invocar(loja, x, tier, j["moedas"], dez=modo == "dez", destaque=destaque, dia=hoje)

@@ -34,7 +34,7 @@ class LojaWeb(unittest.TestCase):
     def test_gacha_mostra_custos_chances_e_teto(self):
         codigo, d = self.web.get("/api/loja/gacha")
         self.assertEqual(codigo, 200)
-        self.assertEqual(d["custo"], {"um": a.CUSTO_DA_INVOCACAO, "dez": a.CUSTO_DE_DEZ})
+        self.assertEqual(d["custo"], {"um": a.CUSTO_DA_INVOCACAO, "dez": a.CUSTO_DE_DEZ, "dez_fichas": 0})
         self.assertEqual(d["limite"], a.INVOCACOES_POR_DIA)
         self.assertEqual(sum(p["peso"] for p in d["pesos"]), 100)
         self.assertFalse(d["sem_teto"])

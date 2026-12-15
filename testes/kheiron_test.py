@@ -2472,6 +2472,19 @@ class PasseMissoesESorte(unittest.TestCase):
             self.assertTrue(any(a.ORDEM_DA_RARIDADE.index(i["raridade"]) >= 2 for i in r))
             self.assertEqual(a.extras_da(l)["gasto_gacha"], a.CUSTO_DE_DEZ)
 
+    def test_dez_mistura_fichas_e_moedas(self):
+        import random
+        self.assertEqual(a.pagamento_de_dez(7), (7, 3 * a.CUSTO_DA_INVOCACAO))
+        self.assertEqual(a.pagamento_de_dez(1), (0, a.CUSTO_DE_DEZ))  # uma ficha não bate o pacote: fica guardada
+        self.assertEqual(a.pagamento_de_dez(15), (10, 0))
+        x, loja = a.nova_expedicao(HOJE), self.loja()
+        a.extras_da(loja)["fichas"] = 7
+        moedas = a.extras_da(loja).get("moedas", 0)
+        self.assertIsNone(a.invocar(loja, x, 8, 269, dez=True))  # saldo curto: não gasta ficha
+        self.assertEqual(a.extras_da(loja)["fichas"], 7)
+        self.assertGreaterEqual(len(a.invocar(loja, x, 8, 270, dez=True, sorte=random.Random(2))), 10)
+        self.assertEqual((a.extras_da(loja)["fichas"], a.extras_da(loja)["moedas"]), (0, moedas - 270))
+
     def test_garantia_sem_raridade_no_tier_usa_a_melhor_existente(self):
         import random
         x = a.nova_expedicao(HOJE)

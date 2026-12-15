@@ -130,7 +130,7 @@
       if (res) res.focus({ preventScroll: false });
     };
     const um = ui.botao(`Invocar ×1 · ${g.custo.um} moedas`, { primario: true, desabilitado: g.saldo.moedas < g.custo.um || restantes < 1 });
-    const dez = ui.botao(`Invocar ×10 · ${g.custo.dez} moedas`, { desabilitado: g.saldo.moedas < g.custo.dez || restantes < 10 });
+    const dez = ui.botao(`Invocar ×10 · ${g.custo.dez_fichas ? `${plural(g.custo.dez_fichas, 'ficha', 'fichas')} + ` : ''}${g.custo.dez} moedas`, { desabilitado: g.saldo.moedas < g.custo.dez || restantes < 10 });
     const ficha = ui.botao(`Usar ficha (${g.saldo.fichas})`, { desabilitado: g.saldo.fichas < 1 || restantes < 1 });
     um.dataset.foco = 'um'; dez.dataset.foco = 'dez'; ficha.dataset.foco = 'ficha';
     um.addEventListener('click', () => invocar(um, 'um'));
