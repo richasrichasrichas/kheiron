@@ -9,7 +9,8 @@ Escrever (Enter adiciona):
   o festa            ○ evento
   - senha trocada    – nota
   * entregar lab     prioridade (vale com qualquer um)
-  > Ana: vai mudar   comentário na pessoa (ou na leitura) sem abrir a aba dela
+  > Ana: vai mudar   comentário na pessoa, na leitura ou no projeto (> IPAM: ...) sem abrir a aba dela
+  > ir ao oftalmo    anotação para organizar depois (bandeira ao lado do campo)
 
 No item selecionado (↓ sai do campo):
   Espaço conclui ×   > migra para amanhã (ou hoje, se atrasado)   x cancela
@@ -3392,16 +3393,51 @@ def atualizar_perfil(pessoa, campos):
 
 
 # Comentário rápido pelo campo da agenda: "> Ana: está procurando emprego" anota na pessoa (ou na leitura com esse
-# título) sem abrir a aba dela. O alvo vale pelo nome inteiro, pelo primeiro nome ou pelo começo do título, sem acento.
+# título, ou no projeto) sem abrir a aba dela. O alvo vale pelo nome inteiro, pelo primeiro nome ou pelo começo do
+# título, sem acento; projeto só pelo nome inteiro. Sem alvo conhecido ("> preciso ir no oftalmologista") vira
+# anotação geral, guardada para organizar depois (bandeira ao lado do campo).
 _COMENTARIO = re.compile(r"^\s*>\s*(?P<alvo>[^:]{1,80}?)\s*:\s*(?P<texto>\S.*)$")
+_ANOTACAO = re.compile(r"^\s*>\s*(?P<texto>\S.*)$")
+ANOTACOES = os.path.expanduser("~/.local/share/kheiron/anotacoes.json")  # [{id, dia, texto, projeto?}]
+
+
+def carregar_anotacoes():
+    bruto = ler_json(ANOTACOES, [])
+    return [a for a in bruto if isinstance(a, dict) and a.get("id") and isinstance(a.get("texto"), str)
+            and isinstance(a.get("dia"), str)] if isinstance(bruto, list) else []
+
+
+def gravar_anotacoes(lista):
+    gravar_json(ANOTACOES, lista)
+
+
+def apagar_anotacao(lista, ident):
+    """Tira a anotação da lista e a devolve (None se não existe)."""
+    achada = next((a for a in lista if a["id"] == ident), None)
+    if achada:
+        lista.remove(achada)
+    return achada
+
+
+def nomes_de_projetos(eventos):
+    """{nome sem acento: nome como foi escrito (em maiúsculas)} dos projetos nos títulos."""
+    nomes = {}
+    for e in eventos:
+        tipo, nome, _ = separar_grupo(e.get("titulo", ""))
+        if tipo == "projeto":
+            nomes.setdefault(" ".join(sem_acento(nome).split()), nome)
+    return nomes
 COMENTARIOS_NO_CARTAO = 3
 LIMITE_DO_COMENTARIO = 500
 
 
 def separar_comentario(texto):
-    """(alvo, comentário) se o texto é um comentário ("> alvo: texto"); senão None."""
+    """(alvo, comentário) se o texto é um comentário ("> alvo: texto"); (None, texto) se é só "> texto"; senão None."""
     m = _COMENTARIO.match(texto)
-    return (m["alvo"].strip(), m["texto"].strip()[:LIMITE_DO_COMENTARIO]) if m else None
+    if m:
+        return m["alvo"].strip(), m["texto"].strip()[:LIMITE_DO_COMENTARIO]
+    m = _ANOTACAO.match(texto)
+    return (None, m["texto"].strip()[:LIMITE_DO_COMENTARIO]) if m else None
 
 
 def achar_alvo(alvo, pessoas, textos):
@@ -3431,19 +3467,32 @@ def ultimos_comentarios(objeto, n=COMENTARIOS_NO_CARTAO):
     return saida
 
 
-def anotar_comentario(texto, hoje):
+def anotar_comentario(texto, hoje, eventos=None):
     """Grava o comentário digitado na agenda e devolve a mensagem. None se o texto não é comentário;
-    ValueError (com a mensagem para a tela) se o alvo não existe ou é ambíguo."""
+    ValueError (com a mensagem para a tela) se o alvo é ambíguo. Alvo que não é pessoa, leitura nem projeto
+    (ou nenhum alvo) vira anotação geral com o texto inteiro."""
     achado = separar_comentario(texto)
     if not achado:
         return None
     alvo, comentario = achado
     pessoas, biblioteca = carregar_pessoas(), carregar_biblioteca()
-    alvos = achar_alvo(alvo, pessoas, biblioteca["itens"])
-    if not alvos:
-        raise ValueError(f"Não achei “{alvo}” nas pessoas nem nas leituras. Use o nome como está cadastrado.")
+    alvos = achar_alvo(alvo, pessoas, biblioteca["itens"]) if alvo else []
+    if alvo:
+        if eventos is None:
+            eventos = carregar_historico_como_tarefas() + carregar()
+        projeto = nomes_de_projetos(eventos).get(" ".join(sem_acento(alvo).split()))
+        alvos += [("projeto", {"nome": projeto})] if projeto else []
+    if not alvos or alvos[0][0] == "projeto" and len(alvos) == 1:
+        anotacoes = carregar_anotacoes()
+        nova = {"id": uuid.uuid4().hex, "dia": hoje.isoformat(),
+                "texto": comentario if alvos or not alvo else f"{alvo}: {comentario}"[:LIMITE_DO_COMENTARIO]}
+        if alvos:
+            nova["projeto"] = alvos[0][1]["nome"]
+        gravar_anotacoes(anotacoes + [nova])
+        return (f"Comentário anotado no projeto {nova['projeto']}." if alvos
+                else "Anotado para organizar depois (bandeira ao lado do campo).")
     if len(alvos) > 1:
-        nomes = ", ".join(o["nome"] if t == "pessoa" else o["titulo"] for t, o in alvos[:5])
+        nomes = ", ".join(o["titulo"] if t == "leitura" else o["nome"] for t, o in alvos[:5])
         raise ValueError(f"“{alvo}” bate com mais de um: {nomes}. Escreva o nome inteiro.")
     tipo, objeto = alvos[0]
     comentar(objeto, comentario, hoje)
@@ -9080,8 +9129,14 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         for seletor in (self.skill, self.repete):
             seletor.connect("changed", lambda *_: self.atualizar_opcoes())
         self.atualizar_opcoes()
+        self.botao_anotacoes, self.ponto_anotacoes = botao_com_selo(imagem_do_icone("bandeira", 18),
+                                                                    "Anotações para organizar depois (> texto no campo)")
+        self.botao_anotacoes.connect("clicked", lambda *_: self.abrir_anotacoes())
+        self.balao_anotacoes = Gtk.Popover(relative_to=self.botao_anotacoes, position=Gtk.PositionType.TOP)
         novo.pack_start(self.campo, True, True, 0)
+        novo.pack_start(self.botao_anotacoes, False, False, 0)
         novo.pack_start(self.botao_opcoes, False, False, 0)
+        self.atualizar_anotacoes()
         # avisos curtos (recado) aparecem logo acima do campo e somem
         self.aviso_do_campo = rotulo("", "apagado", wrap=True, max_width_chars=60, no_show_all=True)
         self.aviso_do_campo.get_style_context().add_class("mini")
@@ -9608,6 +9663,57 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.mostrar_linha_do_foco()
         return False
 
+    def atualizar_anotacoes(self):
+        """O selo da bandeira conta as anotações guardadas."""
+        n = len(carregar_anotacoes())
+        self.ponto_anotacoes.set_text(str(n) if n else "")
+        self.ponto_anotacoes.set_visible(bool(n))
+
+    def abrir_anotacoes(self):
+        """O balão da bandeira: as anotações gerais e as de projeto, cada uma volta para o campo (vira tarefa) ou sai."""
+        for filho in self.balao_anotacoes.get_children():
+            self.balao_anotacoes.remove(filho)
+        lista = carregar_anotacoes()
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=12, width_request=380)
+        if not lista:
+            caixa.pack_start(rotulo("Nada anotado. Escreva “> texto” no campo para guardar algo para depois, ou "
+                                    "“> PROJETO: texto” para comentar um projeto.", "apagado", wrap=True, max_width_chars=48),
+                             False, False, 0)
+        grupos = {}
+        for a in lista:
+            grupos.setdefault(a.get("projeto") or "", []).append(a)
+        for projeto in sorted(grupos, key=lambda p: (p != "", p)):
+            caixa.pack_start(rotulo(f"Projeto {projeto}" if projeto else "Para organizar", "secao", margin_top=4), False, False, 0)
+            for a in grupos[projeto]:
+                linha_ = Gtk.Box(spacing=6)
+                quando = f"{date.fromisoformat(a['dia']):%d/%m}" if re.fullmatch(r"\d{4}-\d{2}-\d{2}", a["dia"]) else ""
+                texto_ = Gtk.Label(label=f"{quando}  {a['texto']}".strip(), xalign=0, wrap=True, max_width_chars=40)
+                linha_.pack_start(texto_, True, True, 0)
+                for nome_, dica, campo_ in (("Tarefa", "Leva o texto para o campo, para virar tarefa", True),
+                                            ("Apagar", "Tira a anotação", False)):
+                    b = Gtk.Button(label=nome_, tooltip_text=dica)
+                    b.connect("clicked", lambda _, i=a["id"], c=campo_: self.usar_anotacao(i, c))
+                    linha_.pack_end(b, False, False, 0)
+                caixa.pack_start(linha_, False, False, 0)
+        caixa.show_all()
+        self.balao_anotacoes.add(caixa)
+        self.balao_anotacoes.popup()
+
+    def usar_anotacao(self, ident, para_o_campo):
+        lista = carregar_anotacoes()
+        a = apagar_anotacao(lista, ident)
+        gravar_anotacoes(lista)
+        if a and para_o_campo:
+            self.balao_anotacoes.popdown()
+            self.campo.set_text(f"{a['projeto']}: {a['texto']}" if a.get("projeto") else a["texto"])
+            self.campo.grab_focus()
+            self.campo.set_position(-1)
+        elif lista:
+            self.abrir_anotacoes()
+        else:
+            self.balao_anotacoes.popdown()
+        self.atualizar_anotacoes()
+
     def recado(self, texto):
         """Mostra um aviso curto logo acima do campo, por 5 segundos; depois a linha some."""
         self.aviso_do_campo.set_text(texto)
@@ -10052,6 +10158,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             if anotado:
                 self.campo.set_text("")
                 self.recado(anotado)
+                self.atualizar_anotacoes()
                 return
         escolha = self.skill.get_active_id()
         anteriores = carregar_historico_como_tarefas() + self.eventos
@@ -10264,7 +10371,8 @@ def textos_de_ajuda():
                  ("14:30 dentista  (ou 1430)", "evento com horário"), ("- ideia para o projeto", "nota"),
                  ("o feriado", "evento sem horário"), ("* entregar relatório", "prioridade"),
                  ("ler @sab", "força o atributo Sabedoria"),
-                 ("> Ana: começou no emprego novo", "comentário na pessoa ou na leitura com esse nome")])),
+                 ("> Ana: começou no emprego novo", "comentário na pessoa, leitura ou projeto com esse nome"),
+                 ("> preciso ir no oftalmologista", "anotação para organizar depois (bandeira ao lado do campo)")])),
             ("Sinais da lista", "Os mesmos do balão ⋯ ao lado do campo, onde ficam também a skill e a repetição.", (
                 ("Sinal", "Quer dizer"),
                 [(sinal.replace("<s> • </s>", "• riscado"), nome) for sinal, nome in SINAIS_DA_LISTA])),

@@ -364,6 +364,15 @@
         el('p', { class: 'hoje-linha__meta', texto: p.curta })),
       ui.botao('Trazer', { pequeno: true, aria: `Trazer para hoje: ${p.titulo}`, onclick: () => trazer(p) }))));
 
+    const notas = x.anotacoes || [];
+    $('#hoje-notas').hidden = notas.length === 0;
+    $('#hoje-notas-lista').replaceChildren(...notas.map((a) => el('li', { class: 'hoje-linha' },
+      el('div', { class: 'hoje-linha__texto' },
+        el('p', { class: 'hoje-linha__titulo', texto: a.texto }),
+        el('p', { class: 'hoje-linha__meta', texto: [a.projeto && `Projeto ${a.projeto}`, datas.br(a.dia)].filter(Boolean).join(' · ') })),
+      ui.botao('Tarefa', { pequeno: true, aria: `Levar para o campo: ${a.texto}`, onclick: () => usarAnotacao(a, true) }),
+      ui.botao('Apagar', { pequeno: true, aria: `Apagar a anotação: ${a.texto}`, onclick: () => usarAnotacao(a, false) }))));
+
     $('#hoje-prox-titulo').textContent = `Próximos ${x.dias_a_frente} dias`;
     $('#hoje-prox-vazio').hidden = x.proximos.length > 0;
     $('#hoje-prox-lista').hidden = x.proximos.length === 0;
@@ -372,6 +381,18 @@
         'aria-label': `${p.titulo}, ${p.curta}${p.hora ? ' às ' + p.hora : ''}. Abrir o dia.` },
         el('span', { class: 'hoje-proximo__quando', texto: p.curta + (p.hora ? ' ' + p.hora : '') }),
         el('span', { class: 'hoje-proximo__titulo', texto: p.titulo })))));
+  }
+
+  async function usarAnotacao(a, paraOCampo) {
+    const { ok, dados } = await api('/api/hoje/anotacao/apagar', { id: a.id });
+    if (!ok) { avisar(dados.erro || 'Não deu para mexer na anotação.', 'erro'); return; }
+    if (paraOCampo) {
+      const campo = $('#nova-texto');
+      campo.value = a.projeto ? `${a.projeto}: ${a.texto}` : a.texto;
+      campo.focus();
+      avisar('No campo: ajuste e dê Enter para virar tarefa.');
+    } else avisar('Anotação apagada.');
+    await carregarExtras();
   }
 
   async function trazer(p) {
@@ -583,11 +604,15 @@
       el('p', { class: 'meta', id: 'hoje-pend-meta' }),
       el('ul', { class: 'hoje-linhas', id: 'hoje-pend-lista' }),
       ui.botao('Trazer todas para hoje', { onclick: trazerTodas }));
+    const notas = el('section', { class: 'cartao', id: 'hoje-notas', 'aria-labelledby': 'hoje-notas-titulo', hidden: true },
+      el('h2', { class: 'h2', id: 'hoje-notas-titulo', texto: 'Para organizar' }),
+      el('p', { class: 'meta', texto: 'Anotado com “> texto” no campo. “> PROJETO: texto” comenta um projeto.' }),
+      el('ul', { class: 'hoje-linhas', id: 'hoje-notas-lista' }));
     const prox = el('section', { class: 'cartao', 'aria-labelledby': 'hoje-prox-titulo' },
       el('h2', { class: 'h2', id: 'hoje-prox-titulo', texto: 'Próximos 14 dias' }),
       el('ul', { class: 'hoje-linhas', id: 'hoje-prox-lista', hidden: true }),
       el('p', { class: 'vazio', id: 'hoje-prox-vazio', texto: 'Nada marcado à frente.' }));
-    return [pend, prox];
+    return [pend, notas, prox];
   }
 
   /* ligações fixas */

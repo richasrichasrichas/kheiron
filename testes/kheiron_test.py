@@ -194,7 +194,7 @@ class Regras(Base):
     def test_comentario_pelo_campo_da_agenda(self):
         self.assertEqual(a.separar_comentario("> Ana Souza: vai mudar de emprego"), ("Ana Souza", "vai mudar de emprego"))
         self.assertIsNone(a.separar_comentario("Anki: revisar"))
-        self.assertIsNone(a.separar_comentario("> sem alvo"))
+        self.assertEqual(a.separar_comentario("> sem alvo"), (None, "sem alvo"))
         hoje = date(2026, 12, 15)
         pessoas = [a.nova_pessoa("Ana Souza", "amigo", hoje), a.nova_pessoa("Ângela", "amigo", hoje),
                    a.nova_pessoa("Bia", "amigo", hoje)]
@@ -206,10 +206,26 @@ class Regras(Base):
         a.salvar_pessoas(pessoas)
         self.assertIsNone(a.anotar_comentario("comprar pão", hoje))
         self.assertIn("Ana Souza", a.anotar_comentario("> ana: começou no emprego novo", hoje))
-        with self.assertRaises(ValueError):
-            a.anotar_comentario("> Carlos: oi", hoje)
         ana = a.carregar_pessoas()[0]
         self.assertEqual(a.ultimos_comentarios(ana), ["15/12: começou no emprego novo"])
+        with self.assertRaises(ValueError):  # Ana Souza e Ângela não: "a" sozinho não é nome, mas duas Anas sim
+            a.salvar_pessoas(pessoas + [a.nova_pessoa("Ana Lima", "amigo", hoje)])
+            a.anotar_comentario("> ana: oi", hoje)
+
+    def test_anotacao_geral_e_de_projeto(self):
+        hoje = date(2026, 12, 15)
+        eventos = [{"titulo": "ESTUDO DE CASO IPAM: entrega"}]
+        self.assertEqual(a.separar_comentario("> preciso ir no oftalmologista"), (None, "preciso ir no oftalmologista"))
+        self.assertIn("organizar", a.anotar_comentario("> preciso ir no oftalmologista", hoje, eventos))
+        self.assertIn("ESTUDO DE CASO IPAM", a.anotar_comentario("> estudo de caso ipam: falta o anexo B", hoje, eventos))
+        a.anotar_comentario("> Carlos: ligar de volta", hoje, eventos)  # alvo desconhecido: geral, com o texto inteiro
+        lista = a.carregar_anotacoes()
+        self.assertEqual([(n["texto"], n.get("projeto")) for n in lista],
+                         [("preciso ir no oftalmologista", None), ("falta o anexo B", "ESTUDO DE CASO IPAM"),
+                          ("Carlos: ligar de volta", None)])
+        self.assertTrue(a.apagar_anotacao(lista, lista[0]["id"]))
+        self.assertIsNone(a.apagar_anotacao(lista, "nada"))
+        self.assertEqual(len(lista), 2)
 
     def test_curva_e_classes(self):
         self.assertEqual([a.TABELA_XP[n - 1] for n in (2, 10, 99)], [83, 1154, 13034431])
@@ -3858,6 +3874,22 @@ def _janela_principal():
         _APP.append(a.Gtk.Application(application_id="br.local.kheironteste", flags=a.Gio.ApplicationFlags.NON_UNIQUE))
         _APP[0].register(None)  # a janela só entra no app depois do startup
     return a.Janela(_APP[0])
+
+
+class AnotacoesNaJanela(Base):
+    def test_anotar_pelo_campo_e_levar_de_volta(self):
+        janela = _janela_principal()
+        if janela is None:
+            self.skipTest("sem tela")
+        janela.campo.set_text("> preciso ir no oftalmologista")
+        janela.adicionar()
+        self.assertEqual(janela.campo.get_text(), "")
+        self.assertEqual(janela.ponto_anotacoes.get_text(), "1")
+        janela.abrir_anotacoes()
+        janela.usar_anotacao(a.carregar_anotacoes()[0]["id"], True)
+        self.assertEqual(janela.campo.get_text(), "preciso ir no oftalmologista")
+        self.assertEqual(a.carregar_anotacoes(), [])
+        janela.destroy()
 
 
 class IconesDoTema(unittest.TestCase):
