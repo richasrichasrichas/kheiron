@@ -22,6 +22,13 @@ comigo: o que funciona é ver a coisa andar. Então o jogo só premia o que eu r
 - **As pessoas:** corações que sobem quando você registra contato e caem quando some. Aniversários e ideias de presente.
 - **A leitura:** tarefas como "ler o texto da fila" mostram o próximo texto da nota `obras a referenciar` do Obsidian; concluir
   avança a fila, e o que já tem fichamento conta como lido.
+- **O gerenciador de leituras (Ctrl+Y, aba Leitura na web):** cadastre livros e artigos (título, autor, link, total de páginas) na fila,
+  com estados na fila, lendo e lido, e suba ou desça cada um. Defina metas por dia, semana (segunda a domingo) ou mês civil, em páginas,
+  minutos ou textos concluídos, quantas quiser ao mesmo tempo. Anote sessões (páginas lidas ou "parei na página X", minutos) e veja
+  feito/alvo de cada meta no período atual, a página atual de cada livro e um resumo na tela Hoje ("Leitura: 12/20 páginas hoje").
+  Concluir um texto conta 1 nas metas de textos. Os cadastrados entram na fila da nota do Obsidian, depois dos textos dela: ao
+  concluir a tarefa "ler o texto da fila" que consome um deles, ele passa a lido (desmarcar a tarefa o devolve). Os dados ficam em
+  `~/.local/share/kheiron/biblioteca.json` (entra no backup diário); a nota do Obsidian segue só lida e `leituras.json` não mudou.
 - **O dinheiro:** receitas, despesas e contas que repetem todo mês, com saldo e gastos por categoria (Ctrl+O). No app dá para importar
   o extrato do banco em OFX, CSV, Excel (.xlsx) ou PDF, lido do disco, sem rede (PDF pede o `pdftotext`).
 - **Seu jeito:** nove temas (o padrão é o Caderno, de papel claro), cor de destaque, tamanho de texto, tudo em Configurações (Ctrl+,).

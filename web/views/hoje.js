@@ -205,6 +205,7 @@
     document.title = `${d.titulo} · Kheiron`;
     const { feitas, total } = d.resumo;
     $('#resumo').textContent = total === 0 ? 'Nenhuma tarefa com XP neste dia.' : `${feitas} de ${total} ${total === 1 ? 'feita' : 'feitas'}`;
+    if (d.leitura) $('#resumo').textContent += ` · ${d.leitura}`;
     $('#dia-hoje').disabled = d.dia === d.hoje;
     const lista = $('#tarefas');
     lista.replaceChildren(...d.tarefas.map(linhaDaTarefa));

@@ -2959,6 +2959,157 @@ class ConfiguracaoETemas(unittest.TestCase):
                 um["estados"].clear()
                 self.assertEqual(a.leituras_do_dia(eventos, quinta)["dois"]["titulo"], "OS CEMITÉRIOS")
 
+    def biblioteca_vazia(self):
+        pasta = tempfile.mkdtemp(prefix="biblioteca-")
+        self.addCleanup(shutil.rmtree, pasta, ignore_errors=True)
+        patcher = mock.patch.object(a, "BIBLIOTECA", os.path.join(pasta, "biblioteca.json"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return a.carregar_biblioteca()
+
+    def test_leituras_cadastro_e_validacao(self):
+        b = self.biblioteca_vazia()
+        self.assertEqual(b, {"itens": [], "metas": [], "sessoes": []})
+        livro = a.adicionar_texto(b, "livro", "  Dom   Casmurro ", "Machado de Assis", "https://x.br/d", "256")
+        artigo = a.adicionar_texto(b, "artigo", "Sobre a fila")
+        self.assertEqual((livro["titulo"], livro["paginas"], livro["estado"], artigo["paginas"]), ("Dom Casmurro", 256, "fila", None))
+        for ruim in (("filme", "x"), ("livro", "  "), ("livro", "x", "", "javascript:alert(1)"), ("livro", "x", "", "", "abc"),
+                     ("livro", "x", "", "", "-3"), ("livro", "x", "", "", "99999999"), ("livro", "x" * 201)):
+            with self.assertRaises(ValueError, msg=ruim):
+                a.adicionar_texto(b, *ruim)
+        a.gravar_biblioteca(b)
+        self.assertEqual([i["titulo"] for i in a.carregar_biblioteca()["itens"]], ["Dom Casmurro", "Sobre a fila"])
+        with open(a.BIBLIOTECA, "w") as f:  # lixo no arquivo não derruba nada
+            json.dump({"itens": [1, {"id": "x"}, {"id": "y", "titulo": "t", "tipo": "livro", "estado": "?"}], "metas": "no"}, f)
+        lido = a.carregar_biblioteca()
+        self.assertEqual(([i["estado"] for i in lido["itens"]], lido["metas"], lido["sessoes"]), (["fila"], [], []))
+
+    def test_leituras_ordem_da_fila(self):
+        b = self.biblioteca_vazia()
+        ids = [a.adicionar_texto(b, "artigo", n)["id"] for n in "ABCD"]
+        a.mudar_estado_do_texto(b, ids[1], "lido", HOJE)
+        self.assertTrue(a.mover_texto(b, ids[2], -1))  # sobe sobre A, pulando o B que já foi lido
+        self.assertEqual([i["titulo"] for i in b["itens"] if i["estado"] != "lido"], ["C", "A", "D"])
+        self.assertFalse(a.mover_texto(b, ids[2], -1))  # já é o primeiro
+        self.assertFalse(a.mover_texto(b, ids[3], 1))  # já é o último
+        self.assertFalse(a.mover_texto(b, ids[1], 1))  # lido não anda
+        self.assertTrue(a.mover_texto(b, ids[2], 1))
+        self.assertEqual([i["titulo"] for i in b["itens"] if i["estado"] != "lido"], ["A", "C", "D"])
+
+    def test_leituras_sessao_pagina_atual_e_conclusao(self):
+        b = self.biblioteca_vazia()
+        livro = a.adicionar_texto(b, "livro", "Livro", paginas="100")
+        s1 = a.registrar_sessao(b, livro["id"], HOJE, paginas="30", minutos="45")
+        self.assertEqual((livro["pagina_atual"], livro["estado"], s1["paginas"]), (30, "lendo", 30))
+        s2 = a.registrar_sessao(b, livro["id"], HOJE, ate="50")  # "parei na 50": são 20 páginas
+        self.assertEqual((livro["pagina_atual"], s2["paginas"], s2["minutos"]), (50, 20, 0))
+        a.apagar_sessao(b, s2["id"])
+        self.assertEqual(livro["pagina_atual"], 30)
+        a.registrar_sessao(b, livro["id"], HOJE, paginas="500")  # passa do fim: para na última página e conclui
+        self.assertEqual((livro["pagina_atual"], livro["estado"], livro["lido_em"]), (100, "lido", HOJE.isoformat()))
+        a.mudar_estado_do_texto(b, livro["id"], "lendo", HOJE)
+        self.assertEqual((livro["estado"], livro["lido_em"]), ("lendo", None))
+        for ruim in ({}, {"paginas": "x"}, {"paginas": "-1"}, {"paginas": 6000}, {"minutos": 1441}):
+            with self.assertRaises(ValueError, msg=ruim):
+                a.registrar_sessao(b, livro["id"], HOJE, **ruim)
+        with self.assertRaises(ValueError):
+            a.registrar_sessao(b, livro["id"], HOJE + timedelta(days=1), paginas="1", hoje=HOJE)
+        with self.assertRaises(ValueError):
+            a.registrar_sessao(b, "nao-existe", HOJE, paginas="1")
+        artigo = a.adicionar_texto(b, "artigo", "Artigo")
+        a.registrar_sessao(b, artigo["id"], HOJE, minutos="10", concluiu=True)
+        self.assertEqual(artigo["estado"], "lido")
+        self.assertTrue(a.apagar_texto(b, livro["id"]))
+        self.assertTrue(all(s["item"] == artigo["id"] for s in b["sessoes"]))
+
+    def test_leituras_periodo_das_metas(self):
+        for dia_, esperado in ((date(2026, 12, 14), (date(2026, 12, 14), date(2026, 12, 20))),  # segunda
+                               (date(2026, 12, 20), (date(2026, 12, 14), date(2026, 12, 20))),  # domingo
+                               (date(2026, 12, 31), (date(2026, 12, 28), date(2027, 1, 3)))):  # a semana vira o ano
+            self.assertEqual(a.periodo_da_meta("semana", dia_), esperado)
+        self.assertEqual(a.periodo_da_meta("mes", date(2028, 2, 10)), (date(2028, 2, 1), date(2028, 2, 29)))
+        self.assertEqual(a.periodo_da_meta("dia", HOJE), (HOJE, HOJE))
+
+    def test_leituras_progresso_das_metas(self):
+        b = self.biblioteca_vazia()
+        quinta = date(2026, 12, 17)  # semana de 14 a 20/12
+        livro = a.adicionar_texto(b, "livro", "Livro", paginas="900")
+        artigo = a.adicionar_texto(b, "artigo", "Artigo")
+        for periodo, unidade, alvo in (("dia", "paginas", "20"), ("semana", "paginas", "100"), ("semana", "textos", "2"),
+                                       ("mes", "minutos", "120")):
+            a.adicionar_meta(b, periodo, unidade, alvo)
+        for ruim in (("dia", "paginas", "5"), ("ano", "paginas", "5"), ("dia", "horas", "5"), ("dia", "minutos", "0"),
+                     ("dia", "minutos", ""), ("dia", "minutos", "x")):
+            with self.assertRaises(ValueError, msg=ruim):
+                a.adicionar_meta(b, *ruim)
+        a.registrar_sessao(b, livro["id"], date(2026, 12, 13), paginas="50", minutos="60")  # domingo anterior: fora da semana
+        a.registrar_sessao(b, livro["id"], date(2026, 12, 15), paginas="40", minutos="30")
+        a.registrar_sessao(b, livro["id"], quinta, paginas="12", minutos="15")
+        a.registrar_sessao(b, artigo["id"], quinta, minutos="5", concluiu=True)
+        p = {(m["periodo"], m["unidade"]): m for m in a.progresso_das_metas(b, quinta)}
+        self.assertEqual(p[("dia", "paginas")]["texto"], "12/20 páginas hoje")
+        self.assertEqual((p[("dia", "paginas")]["pct"], p[("dia", "paginas")]["completa"]), (60, False))
+        self.assertEqual(p[("semana", "paginas")]["texto"], "52/100 páginas esta semana")
+        self.assertEqual(p[("semana", "textos")]["texto"], "1/2 textos esta semana")
+        self.assertEqual(p[("mes", "minutos")]["texto"], "110/120 min este mês")  # 60 do dia 13 também é do mês
+        a.mudar_estado_do_texto(b, artigo["id"], "lendo", quinta)  # reabrir tira o texto da conta
+        self.assertEqual(a.progresso_das_metas(b, quinta)[1]["feito"], 52)
+        self.assertEqual([m["texto"] for m in a.progresso_das_metas(b, quinta) if m["unidade"] == "textos"], ["0/2 textos esta semana"])
+        a.gravar_biblioteca(b)
+        self.assertTrue(a.resumo_das_leituras(quinta).startswith("Leitura: 12/20 páginas hoje · "))
+        self.assertTrue(a.resumo_das_leituras(quinta).endswith(" · +1"))  # 4 metas: mostra 3 e conta a outra
+        self.assertTrue(a.apagar_meta(b, b["metas"][0]["id"]))
+        a.gravar_biblioteca(b)
+        self.assertEqual(a.resumo_das_leituras(date(2030, 1, 1)).count("·"), 2)  # 3 metas, sem "+N"
+        a.gravar_biblioteca({"itens": [], "metas": [], "sessoes": []})
+        self.assertEqual(a.resumo_das_leituras(quinta), "")
+
+    def test_leituras_cadastrados_entram_na_fila_e_a_tarefa_conta_texto(self):
+        b = self.biblioteca_vazia()
+        with tempfile.TemporaryDirectory() as cofre:
+            os.makedirs(os.path.join(cofre, "notas"))
+            with open(os.path.join(cofre, "notas", "obras a referenciar.md"), "w", encoding="utf-8") as f:
+                f.write("# obras a referenciar\nTexto da nota número um\n")
+            primeiro = a.adicionar_texto(b, "artigo", "Primeiro cadastrado")
+            segundo = a.adicionar_texto(b, "livro", "Segundo cadastrado", paginas="10")
+            terceiro = a.adicionar_texto(b, "artigo", "Terceiro, já lido")
+            a.mudar_estado_do_texto(b, terceiro["id"], "lido", HOJE)
+            a.adicionar_meta(b, "semana", "textos", "5")
+            a.gravar_biblioteca(b)
+            segunda, terca = date(2026, 12, 14), date(2026, 12, 15)
+            tarefa = {"id": "t", "titulo": "ler o texto da fila", "data": segunda.isoformat(), "repete": "dia", "estados": {}}
+            with mock.patch.object(a, "NOTAS_DE_LEITURA", (os.path.join(cofre, "*", "obras a referenciar.md"),)), \
+                    mock.patch.object(a, "LEITURAS", os.path.join(cofre, "leituras.json")):
+                self.assertEqual([i["titulo"] for i in a.fila_de_leitura()],
+                                 ["Texto da nota número um", "Primeiro cadastrado", "Segundo cadastrado", "Terceiro, já lido"])
+                self.assertEqual(a.leituras_do_dia([tarefa], segunda)["t"]["restam"], 3)
+                for n, esperado in enumerate(("Texto da nota número um", "Primeiro cadastrado", "Segundo cadastrado")):
+                    dia_ = segunda + timedelta(days=n)
+                    self.assertEqual(a.leituras_do_dia([tarefa], dia_)["t"]["titulo"], esperado)
+                    tarefa["estados"][dia_.isoformat()] = "feito"
+                    self.assertEqual(a.leituras_do_dia([tarefa], dia_)["t"]["titulo"], esperado)
+                b = a.carregar_biblioteca()
+                self.assertEqual([(i["titulo"], i["estado"], i["lido_em"]) for i in b["itens"][:2]],
+                                 [("Primeiro cadastrado", "lido", terca.isoformat()),
+                                  ("Segundo cadastrado", "lido", (segunda + timedelta(days=2)).isoformat())])
+                self.assertEqual(a.progresso_das_metas(b, terca)[0]["feito"], 2)  # os dois cadastrados; o da nota não entra na conta
+                del tarefa["estados"][terca.isoformat()]  # desmarcar a terça devolve o texto à fila
+                a.leituras_do_dia([tarefa], terca)
+                b = a.carregar_biblioteca()
+                self.assertEqual((b["itens"][0]["estado"], b["itens"][0]["lido_em"], b["itens"][0]["lido_por"]), ("fila", None, None))
+                self.assertEqual(a.leituras_do_dia([tarefa], terca)["t"]["titulo"], "Primeiro cadastrado")
+                with open(a.LEITURAS, encoding="utf-8") as f:  # o formato de sempre
+                    self.assertEqual(set(json.load(f)), {"tarefas"})
+
+    def test_leituras_item_lido_a_mao_sai_da_fila(self):
+        b = self.biblioteca_vazia()
+        um, dois = a.adicionar_texto(b, "artigo", "Um"), a.adicionar_texto(b, "artigo", "Dois")
+        a.mudar_estado_do_texto(b, um["id"], "lido", HOJE)
+        a.gravar_biblioteca(b)
+        with mock.patch.object(a, "NOTAS_DE_LEITURA", ()), mock.patch.object(a, "LEITURAS", a.BIBLIOTECA + ".leituras"):
+            tarefa = {"id": "t", "titulo": "ler da fila", "data": HOJE.isoformat(), "repete": "", "estados": {}}
+            self.assertEqual(a.leituras_do_dia([tarefa], HOJE)["t"]["titulo"], "Dois")
+
     def test_o_selo_na_tela_troca_com_o_tema(self):
         antes = a._TEMA_ATUAL
         self.addCleanup(setattr, a, "_TEMA_ATUAL", antes)
@@ -3725,6 +3876,44 @@ class TelaPrincipalEnxuta(unittest.TestCase):
 
     def tearDown(self):
         self.w.destroy()
+
+    def test_leituras_resumo_na_tela_hoje_e_janela(self):
+        pasta = tempfile.mkdtemp(prefix="biblioteca-")
+        self.addCleanup(shutil.rmtree, pasta, ignore_errors=True)
+        with mock.patch.object(a, "BIBLIOTECA", os.path.join(pasta, "biblioteca.json")):
+            self.w.atualizar()
+            self.assertEqual(self.w.texto_da_leitura.get_text(), "Leituras: fila e metas")
+            b = a.carregar_biblioteca()
+            livro = a.adicionar_texto(b, "livro", "Livro {coracao}", "Autor", "https://x.br/l", "100")
+            a.adicionar_texto(b, "artigo", "Artigo")
+            a.adicionar_meta(b, "dia", "paginas", "20")
+            a.registrar_sessao(b, livro["id"], date.today(), paginas="5")
+            a.gravar_biblioteca(b)
+            self.w.atualizar()
+            self.assertEqual(self.w.texto_da_leitura.get_text(), "Leitura: 5/20 páginas hoje")
+            janela = a.JanelaAvulsa(self.w, "leituras")
+            self.addCleanup(janela.destroy)
+
+            def botoes(raiz):
+                achados = []
+                for filho in raiz.get_children() if hasattr(raiz, "get_children") else []:
+                    achados += ([filho] if isinstance(filho, a.Gtk.Button) else []) + botoes(filho)
+                return achados
+
+            def clicar(nome, n=0):
+                [b_ for b_ in botoes(janela) if b_.get_label() == nome][n].clicked()
+                while a.Gtk.events_pending():  # o redesenho vem num idle
+                    a.Gtk.main_iteration()
+
+            clicar("Começar")  # só o artigo ainda está na fila; o livro já tem sessão
+            self.assertEqual([i["estado"] for i in a.carregar_biblioteca()["itens"]], ["lendo", "lendo"])
+            clicar("Concluir", 1)
+            self.assertEqual(a.carregar_biblioteca()["itens"][1]["estado"], "lido")
+            clicar("Reabrir")
+            self.assertEqual(a.carregar_biblioteca()["itens"][1]["estado"], "lendo")
+            clicar("↓")
+            self.assertEqual([i["titulo"] for i in a.carregar_biblioteca()["itens"]], ["Artigo", "Livro {coracao}"])
+            janela.close()
 
     def test_ponto_no_balao_so_fora_do_padrao(self):
         self.assertFalse(a.opcoes_fora_do_padrao("auto", "nao"))
