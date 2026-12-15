@@ -6808,9 +6808,11 @@ def progresso_das_metas(b, hoje):
 
 
 def resumo_das_leituras(hoje):
-    """A frase curta da tela Hoje: "Leitura: 12/20 páginas hoje · 1/2 textos esta semana". Sem metas, vazia."""
+    """A frase curta da tela Hoje: "Leitura: 12/20 páginas hoje · 1/2 textos esta semana" (até 3 metas, depois "+N").
+    Sem metas, vazia."""
     metas = progresso_das_metas(carregar_biblioteca(), hoje)
-    return "Leitura: " + " · ".join(m["texto"] for m in metas) if metas else ""
+    partes = [m["texto"] for m in metas[:3]] + ([f"+{len(metas) - 3}"] if len(metas) > 3 else [])
+    return "Leitura: " + " · ".join(partes) if metas else ""
 
 
 def textos_da_fila(b):

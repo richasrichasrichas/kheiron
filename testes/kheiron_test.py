@@ -3057,9 +3057,10 @@ class ConfiguracaoETemas(unittest.TestCase):
         self.assertEqual([m["texto"] for m in a.progresso_das_metas(b, quinta) if m["unidade"] == "textos"], ["0/2 textos esta semana"])
         a.gravar_biblioteca(b)
         self.assertTrue(a.resumo_das_leituras(quinta).startswith("Leitura: 12/20 páginas hoje · "))
+        self.assertTrue(a.resumo_das_leituras(quinta).endswith(" · +1"))  # 4 metas: mostra 3 e conta a outra
         self.assertTrue(a.apagar_meta(b, b["metas"][0]["id"]))
         a.gravar_biblioteca(b)
-        self.assertEqual(a.resumo_das_leituras(date(2030, 1, 1)).count("·"), 2)
+        self.assertEqual(a.resumo_das_leituras(date(2030, 1, 1)).count("·"), 2)  # 3 metas, sem "+N"
         a.gravar_biblioteca({"itens": [], "metas": [], "sessoes": []})
         self.assertEqual(a.resumo_das_leituras(quinta), "")
 
