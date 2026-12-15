@@ -11,6 +11,9 @@ Escrever (Enter adiciona):
   * entregar lab     prioridade (vale com qualquer um)
   > Ana: vai mudar   comentário na pessoa, na leitura ou no projeto (> IPAM: ...) sem abrir a aba dela
   > ir ao oftalmo    anotação para organizar depois (bandeira ao lado do campo)
+  /comando           registra sem abrir aba: /sono 23:30 07:00 4 · /agua 2 · /peso 82,4 · /treino corrida 30 5km
+                     /comi almoço arroz · /gasto 35 almoço #comida · /ganho 1200 salário · /li 20 Dom Casmurro
+                     /falei Ana ligação · /presente Ana: livro · /feito relatório · /adiar relatório para sexta
 
 No item selecionado (↓ sai do campo):
   Espaço conclui ×   > migra para amanhã (ou hoje, se atrasado)   x cancela
@@ -3501,6 +3504,231 @@ def anotar_comentario(texto, hoje, eventos=None):
         return f"Comentário anotado em {objeto['nome']}."
     gravar_biblioteca(biblioteca)
     return f"Comentário anotado na leitura {objeto['titulo']}."
+
+
+# Comandos rápidos pelo campo da agenda: "/agua 2", "/gasto 35 almoço #comida", "/feito relatório"... Cada um só chama
+# a regra que a aba dele já usa e grava do mesmo jeito; a resposta vira o recado acima do campo.
+ALIASES_DE_TREINO = {"musculacao": "musculacao", "academia": "musculacao", "calistenia": "calistenia",
+                     "corrida": "corrida", "correr": "corrida", "caminhada": "caminhada", "caminhar": "caminhada",
+                     "ciclismo": "ciclismo", "bike": "ciclismo", "bicicleta": "ciclismo", "natacao": "natacao",
+                     "nadar": "natacao", "esporte": "esporte", "futebol": "esporte", "mobilidade": "mobilidade",
+                     "alongamento": "mobilidade", "yoga": "mobilidade", "outro": "outro"}
+ALIASES_DE_REFEICAO = {"cafe": "cafe", "cafe da manha": "cafe", "almoco": "almoco", "lanche": "lanche",
+                       "jantar": "jantar", "janta": "jantar", "ceia": "ceia"}
+ALIASES_DE_CATEGORIA = {"comida": "Alimentação", "mercado": "Alimentação", "restaurante": "Alimentação",
+                        "uber": "Transporte", "onibus": "Transporte", "gasolina": "Transporte", "aluguel": "Moradia",
+                        "luz": "Moradia", "farmacia": "Saúde", "remedio": "Saúde", "curso": "Estudos", "livro": "Estudos"}
+
+
+def _refeicao_da_hora(agora):
+    h = agora.hour
+    return "cafe" if h < 10 else "almoco" if h < 15 else "lanche" if h < 18 else "jantar" if h < 22 else "ceia"
+
+
+def _categoria_de(tipo, palavra):
+    chave = sem_acento(palavra)
+    if tipo == "despesa" and chave in ALIASES_DE_CATEGORIA:
+        return ALIASES_DE_CATEGORIA[chave]
+    return next((c for c in CATEGORIAS_DE_DINHEIRO[tipo] if sem_acento(c).startswith(chave)), "Outros")
+
+
+def _um_so(achados, nome, alvo, descrever):
+    """O único achado, ou ValueError dizendo que não achou ou que há mais de um."""
+    if not achados:
+        raise ValueError(f"Não achei {nome} “{alvo}”.")
+    if len(achados) > 1:
+        raise ValueError(f"“{alvo}” bate com mais de um: {', '.join(descrever(x) for x in achados[:5])}. Escreva mais.")
+    return achados[0]
+
+
+def _tarefas_que_batem(candidatas, texto):
+    """(evento, dia) cujo título bate com o texto (sem acento): o igual vence o que só contém."""
+    chave = " ".join(sem_acento(texto).split())
+    iguais = [(e, d) for e, d in candidatas if " ".join(sem_acento(e["titulo"]).split()) == chave]
+    return iguais or [(e, d) for e, d in candidatas if chave in sem_acento(e["titulo"])]
+
+
+def _cmd_sono(args, hoje, eventos):
+    partes = args.split()
+    if len(partes) < 2 or hora_valida(partes[0]) in (None, "") or hora_valida(partes[1]) in (None, ""):
+        raise ValueError("Use /sono 23:30 07:00 4 (deitou, acordou e a nota de 1 a 5, opcional).")
+    nota = partes[2] if len(partes) > 2 and partes[2].isdigit() else 3
+    return {"mensagem": anotar_sono(hoje, hora_valida(partes[0]), hora_valida(partes[1]), int(nota))}
+
+
+def _cmd_agua(args, hoje, eventos):
+    texto = args.strip() or "1"
+    if not re.fullmatch(r"[+-]?\d{1,2}", texto):
+        raise ValueError("Use /agua 2 (copos a somar; /agua -1 tira um).")
+    dieta = ler_json(DIETA, {})
+    total = registrar_agua(dieta, hoje, int(texto))
+    gravar_json(DIETA, dieta)
+    return {"mensagem": f"Água: {total} de {meta_de_agua()} copos hoje."}
+
+
+def _cmd_peso(args, hoje, eventos):
+    corpo = carregar_corpo()
+    antes = (corpo.get("registros") or {}).get(hoje.isoformat(), {})
+    extras = {k: v for k, v in antes.items() if k not in ("peso", "gordura", "cintura")}
+    registro = registrar_corpo(corpo, hoje, args.strip(), antes.get("gordura"), antes.get("cintura"), extras)
+    gravar_json(CORPO, corpo)
+    return {"mensagem": f"Peso de hoje: {registro['peso']:g} kg."}
+
+
+def _cmd_treino(args, hoje, eventos):
+    m = re.fullmatch(r"\s*(?P<tipo>\S+)\s+(?P<min>\d{1,3})\s*(?:min)?\s*(?P<resto>.*)", args)
+    tipo = ALIASES_DE_TREINO.get(sem_acento(m["tipo"])) if m else None
+    if not tipo:
+        raise ValueError("Use /treino corrida 30 5km, /treino musculação 50 supino 80kg 8x3; agachamento 10x4, "
+                         "ou /treino yoga 20.")
+    treinos, resto = ler_json(TREINO, {}), m["resto"].strip()
+    if tipo in AEROBICOS:
+        km = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*(?:km)?", resto)
+        if not km:
+            raise ValueError("Diga a distância: /treino corrida 30 5km.")
+        sessao = registrar_aerobico(treinos, hoje, tipo, m["min"], km[1])
+    elif tipo in FORCA and resto:
+        sessao, _ = registrar_forca(treinos, hoje, int(m["min"]), 3, resto, tipo=tipo)
+    else:
+        sessao = registrar_treino(treinos, hoje, tipo, m["min"], 3, resto)
+    gravar_json(TREINO, treinos)
+    return {"mensagem": f"Treino anotado: {descricao_da_sessao(sessao)}."}
+
+
+def _cmd_comi(args, hoje, eventos):
+    texto, refeicao = args.strip(), None
+    for nome in sorted(ALIASES_DE_REFEICAO, key=len, reverse=True):  # "café da manhã" antes de "café"
+        m = re.match(re.escape(nome) + r"\b[\s:,-]*", sem_acento(texto))
+        if m:
+            refeicao, texto = ALIASES_DE_REFEICAO[nome], texto[m.end():]
+            break
+    if not texto.strip():
+        raise ValueError("Use /comi almoço arroz, feijão e salada.")
+    refeicao = refeicao or _refeicao_da_hora(datetime.now())
+    dieta = ler_json(DIETA, {})
+    registrar_refeicao(dieta, hoje, refeicao, texto.strip())
+    gravar_json(DIETA, dieta)
+    return {"mensagem": f"{REFEICOES[refeicao]} anotado: {texto.strip()}."}
+
+
+def _lancar(tipo, args, hoje):
+    m = re.fullmatch(r"\s*(?P<valor>\d[\d.]*(?:,\d{1,2})?)\s+(?P<desc>.+?)(?:\s+#(?P<cat>\S+))?\s*", args)
+    if not m:
+        raise ValueError(f"Use /{'gasto' if tipo == 'despesa' else 'ganho'} 35,90 descrição #categoria (categoria opcional).")
+    novo = lancamento(tipo, m["valor"], m["desc"], _categoria_de(tipo, m["cat"]) if m["cat"] else "Outros", hoje)
+    salvar_financas(carregar_financas() + [novo])
+    valor = f"{novo['valor'] / 100:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return {"mensagem": f"{TIPOS_DE_LANCAMENTO[tipo]} de R$ {valor} anotada em {novo['categoria']}."}
+
+
+def _cmd_gasto(args, hoje, eventos):
+    return _lancar("despesa", args, hoje)
+
+
+def _cmd_ganho(args, hoje, eventos):
+    return _lancar("receita", args, hoje)
+
+
+def _cmd_li(args, hoje, eventos):
+    m = re.fullmatch(r"\s*(?P<pag>\d{1,4})\s*(?:p(?:ag(?:inas?)?)?\.?)?\s+(?P<titulo>.+?)\s*", args)
+    if not m:
+        raise ValueError("Use /li 20 Dom Casmurro (páginas lidas e o título, ou o começo dele).")
+    b = carregar_biblioteca()
+    abertos = [i for i in b["itens"] if i["estado"] != "lido"]
+    _, item = _um_so(achar_alvo(m["titulo"], [], abertos), "leitura aberta", m["titulo"], lambda x: x[1]["titulo"])
+    registrar_sessao(b, item["id"], hoje, m["pag"], hoje=hoje)
+    gravar_biblioteca(b)
+    item = achar_texto(b, item["id"])
+    return {"mensagem": f"{m['pag']} página(s) de {item['titulo']}" + (" e texto concluído!" if item["estado"] == "lido" else ".")}
+
+
+def _acao_do_contato(palavra):
+    chave = sem_acento(palavra)
+    return next((k for k, (nome, _, _) in ACOES.items() if chave in (k, sem_acento(nome), sem_acento(nome).split()[0])), None)
+
+
+def _cmd_falei(args, hoje, eventos):
+    palavras = args.split()
+    acao = _acao_do_contato(palavras[-1]) if len(palavras) > 1 else None
+    nome = " ".join(palavras[:-1] if acao else palavras)
+    if not nome:
+        raise ValueError("Use /falei Ana (ou /falei Ana ligação, junto, ajuda, presente).")
+    pessoas = carregar_pessoas()
+    _, p = _um_so(achar_alvo(nome, pessoas, []), "a pessoa", nome, lambda x: x[1]["nome"])
+    acao = acao or "mensagem"
+    if acao not in dict(acoes_de(p)):
+        raise ValueError(f"Essa ação não vale para {p['nome']}.")
+    if not registrar_contato(p, acao, hoje):
+        raise ValueError(f"{dict(acoes_de(p))[acao]} com {p['nome']} já está marcado hoje.")
+    salvar_pessoas(pessoas)
+    return {"mensagem": f"{dict(acoes_de(p))[acao]} com {p['nome']} anotado."}
+
+
+def _cmd_presente(args, hoje, eventos):
+    m = re.fullmatch(r"\s*(?P<nome>[^:]+?)\s*:\s*(?P<ideia>\S.*?)\s*", args)
+    if not m:
+        raise ValueError("Use /presente Ana: livro de receitas.")
+    pessoas = carregar_pessoas()
+    _, p = _um_so(achar_alvo(m["nome"], pessoas, []), "a pessoa", m["nome"], lambda x: x[1]["nome"])
+    ideia, link = (m["ideia"], "") if not re.match(r"https?://", m["ideia"]) else ("", m["ideia"])
+    if not adicionar_presente(p, ideia[:120], link):
+        raise ValueError("Escreva a ideia ou cole um link.")
+    salvar_pessoas(pessoas)
+    return {"mensagem": f"Ideia de presente para {p['nome']} anotada."}
+
+
+def _abertas_de(eventos, hoje):
+    """(evento, dia) das tarefas ainda abertas: as de hoje e as que ficaram para trás."""
+    return [(e, hoje) for e in do_dia(eventos, hoje) if tipo_de(e) == "tarefa" and not estado(e, hoje)
+            and not e.get("externo")] + [(e, d) for d, e in pendentes(eventos, hoje)]
+
+
+def _cmd_feito(args, hoje, eventos):
+    if not args.strip():
+        raise ValueError("Use /feito parte do título da tarefa.")
+    e, dia = _um_so(_tarefas_que_batem(_abertas_de(eventos, hoje), args), "tarefa aberta com", args.strip(),
+                    lambda x: x[0]["titulo"])
+    return {"concluir": (e["id"], dia.isoformat()), "mensagem": f"Concluída: {e['titulo']}."}
+
+
+def _cmd_adiar(args, hoje, eventos):
+    destino, texto = separar_prazo(args, hoje)
+    destino = destino or hoje + timedelta(days=1)
+    if not texto.strip():
+        raise ValueError("Use /adiar parte do título sexta (sem dia, vai para amanhã).")
+    e, dia = _um_so(_tarefas_que_batem(_abertas_de(eventos, hoje), texto), "tarefa aberta com", texto.strip(),
+                    lambda x: x[0]["titulo"])
+    if destino <= dia:
+        raise ValueError("Escolha um dia depois do dia da tarefa.")
+    migrar(eventos, e, dia, destino)
+    return {"agenda": True, "mensagem": f"{e['titulo']} foi para {DIAS[destino.weekday()][:3]} {destino:%d/%m}."}
+
+
+COMANDOS = {  # nome: (função, uso)
+    "sono": (_cmd_sono, "/sono 23:30 07:00 4"), "agua": (_cmd_agua, "/agua 2"), "peso": (_cmd_peso, "/peso 82,4"),
+    "treino": (_cmd_treino, "/treino corrida 30 5km"), "comi": (_cmd_comi, "/comi almoço arroz e feijão"),
+    "gasto": (_cmd_gasto, "/gasto 35 almoço #comida"), "ganho": (_cmd_ganho, "/ganho 1200 salário"),
+    "li": (_cmd_li, "/li 20 Dom Casmurro"), "falei": (_cmd_falei, "/falei Ana ligação"),
+    "presente": (_cmd_presente, "/presente Ana: livro"), "feito": (_cmd_feito, "/feito relatório"),
+    "adiar": (_cmd_adiar, "/adiar relatório sexta"),
+}
+
+
+def lista_de_comandos():
+    return "Comandos: " + " · ".join(uso for _, uso in COMANDOS.values())
+
+
+def executar_comando(texto, hoje, eventos):
+    """Roda o "/comando" do campo. None se o texto não é comando; senão {"mensagem", e "concluir": (id, dia) para o
+    chamador concluir a tarefa como o clique faz, ou "agenda": True se mexeu em `eventos` (o chamador salva)}.
+    ValueError com a frase para a tela quando não dá."""
+    m = re.match(r"^\s*/(?P<nome>[^\s/]*)\s*(?P<args>.*)$", texto)
+    if not m:
+        return None
+    comando = COMANDOS.get(sem_acento(m["nome"]))
+    if not comando:
+        raise ValueError(lista_de_comandos())
+    return comando[0](m["args"].strip(), hoje, eventos)
 
 
 def adicionar_presente(pessoa, ideia, link=""):
@@ -9119,7 +9347,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         opcoes.pack_start(escolhas, False, False, 0)
         opcoes.pack_start(rotulo("Como escrever", "secao", margin_top=4), False, False, 0)
         sintaxe = rotulo("14:30 evento · - nota · * urgente · !m !d !e dificuldade · #skill · F2 edita · "
-                         "Ctrl+N evento · Ctrl+G sugere", "apagado", wrap=True, max_width_chars=44)
+                         "Ctrl+N evento · Ctrl+G sugere · > Ana: comentário · / sozinho lista os comandos "
+                         "(/agua 2, /gasto 35 almoço, /feito relatório...)", "apagado", wrap=True, max_width_chars=44)
         sintaxe.get_style_context().add_class("mini")
         opcoes.pack_start(sintaxe, False, False, 0)
         opcoes.pack_start(rotulo("Sinais", "secao", margin_top=4), False, False, 0)
@@ -10151,6 +10380,25 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
     def adicionar(self):
         if not self.editando:
             try:
+                comando = executar_comando(self.campo.get_text(), date.today(), self.eventos)
+            except ValueError as erro:
+                self.recado(str(erro))
+                return
+            if comando:
+                self.campo.set_text("")
+                if comando.get("concluir"):
+                    ident, dia = comando["concluir"]
+                    evento = next(e for e in self.eventos if e["id"] == ident)
+                    self.mudar(evento, "feito", quando=date.fromisoformat(dia))
+                    return
+                if comando.get("agenda"):
+                    salvar(self.eventos)
+                else:  # o comando gravou por conta própria (o sono, por exemplo, marca a quest de saúde)
+                    self.eventos = carregar()
+                self.atualizar()
+                self.recado(comando["mensagem"])
+                return
+            try:
                 anotado = anotar_comentario(self.campo.get_text(), date.today())
             except ValueError as erro:
                 self.recado(str(erro))
@@ -10372,7 +10620,13 @@ def textos_de_ajuda():
                  ("o feriado", "evento sem horário"), ("* entregar relatório", "prioridade"),
                  ("ler @sab", "força o atributo Sabedoria"),
                  ("> Ana: começou no emprego novo", "comentário na pessoa, leitura ou projeto com esse nome"),
-                 ("> preciso ir no oftalmologista", "anotação para organizar depois (bandeira ao lado do campo)")])),
+                 ("> preciso ir no oftalmologista", "anotação para organizar depois (bandeira ao lado do campo)"),
+                 ("/agua 2 · /peso 82,4 · /sono 23:30 07:00 4", "registra no corpo sem abrir a aba"),
+                 ("/treino corrida 30 5km · /comi almoço arroz", "treino e refeição de hoje"),
+                 ("/gasto 35 almoço #comida · /ganho 1200 salário", "lançamento nas finanças"),
+                 ("/li 20 Dom Casmurro · /falei Ana ligação · /presente Ana: livro", "leitura e pessoas"),
+                 ("/feito relatório · /adiar relatório para sexta", "conclui ou adia a tarefa que bate"),
+                 ("/", "lista os comandos")])),
             ("Sinais da lista", "Os mesmos do balão ⋯ ao lado do campo, onde ficam também a skill e a repetição.", (
                 ("Sinal", "Quer dizer"),
                 [(sinal.replace("<s> • </s>", "• riscado"), nome) for sinal, nome in SINAIS_DA_LISTA])),

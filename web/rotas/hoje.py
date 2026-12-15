@@ -5,7 +5,7 @@ As rotas do casco (GET /api/dia, POST /api/estado|tarefas|apagar) ficam em bin/k
   GET  /api/hoje/extras?d=          pendências, próximos 14 dias, lembretes, atividade do dia, foco, listas dos formulários
   GET  /api/hoje/editar?id=         o texto da tarefa na sintaxe do campo (escrever), skill e repetição
   POST /api/hoje/editar             {id, texto, skill, repete}
-  POST /api/hoje/nova               {dia, texto, skill, repete}  ("> texto" anota em vez de criar tarefa)
+  POST /api/hoje/nova               {dia, texto, skill, repete}  ("> texto" anota e "/comando" registra, em vez de criar tarefa)
   POST /api/hoje/anotacao/apagar    {id}: tira uma anotação (as anotações vêm nos extras)
   POST /api/hoje/dificuldade        {id, dia}: cicla fácil, média, difícil, épica
   POST /api/hoje/migrar-pendentes   leva todas as pendências para hoje
@@ -167,6 +167,16 @@ def registrar(k, rota):
         texto = _texto(c.get("texto"))
         if not texto:
             return {"erro": "Escreva a tarefa."}, 400
+        eventos_ = k.carregar()
+        comando = k.executar_comando(texto, date.today(), eventos_)  # ValueError vira 400 com a frase
+        if comando:
+            if comando.get("concluir"):
+                ident, dia_ = comando["concluir"]
+                resposta, codigo = k.alterar_estado_da_web(eventos_, ident, date.fromisoformat(dia_), "feito", date.today())
+                return ({**resposta, "recado": comando["mensagem"]}, codigo) if codigo == 200 else (resposta, codigo)
+            if comando.get("agenda"):
+                k.salvar(eventos_)
+            return {"ok": True, "recado": comando["mensagem"]}, 200
         try:
             anotado = k.anotar_comentario(texto, date.today())
         except ValueError as erro:

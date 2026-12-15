@@ -3876,6 +3876,87 @@ def _janela_principal():
     return a.Janela(_APP[0])
 
 
+class ComandosRapidos(Base):
+    def cmd(self, texto, eventos=None):
+        return a.executar_comando(texto, HOJE, [] if eventos is None else eventos)
+
+    def test_nao_e_comando_e_comando_desconhecido(self):
+        self.assertIsNone(self.cmd("comprar pão"))
+        self.assertIsNone(self.cmd("ler 1/2 capítulo"))
+        with self.assertRaises(ValueError) as erro:
+            self.cmd("/voar 3")
+        self.assertIn("/agua 2", str(erro.exception))
+
+    def test_corpo(self):
+        self.assertIn("2 de", self.cmd("/água 2")["mensagem"])
+        self.cmd("/agua -1")
+        self.assertEqual(a.ler_json(a.DIETA, {})[HOJE.isoformat()]["agua"], 1)
+        with self.assertRaises(ValueError):
+            self.cmd("/agua muito")
+        self.cmd("/peso 82,4")
+        self.assertEqual(a.carregar_corpo()["registros"][HOJE.isoformat()]["peso"], 82.4)
+        with self.assertRaises(ValueError):
+            self.cmd("/peso 900")
+        self.cmd("/treino corrida 30 5km")
+        self.cmd("/treino musculação 50 supino 80kg 8x3; barra fixa 8x3")
+        self.cmd("/treino yoga 20")
+        tipos = [t["tipo"] for t in a.ler_json(a.TREINO, {})[HOJE.isoformat()]]
+        self.assertEqual(tipos, ["corrida", "musculacao", "mobilidade"])
+        with self.assertRaises(ValueError):
+            self.cmd("/treino corrida 30")  # sem distância
+        self.cmd("/comi almoço arroz e feijão")
+        self.cmd("/comi café da manhã pão")
+        refeicoes = a.ler_json(a.DIETA, {})[HOJE.isoformat()]["refeicoes"]
+        self.assertEqual([(r["refeicao"], r["texto"]) for r in refeicoes], [("almoco", "arroz e feijão"), ("cafe", "pão")])
+        self.cmd("/sono 23:30 07:00 4")
+        self.assertIn(HOJE.isoformat(), a.ler_json(a.SONO, {}))
+
+    def test_dinheiro(self):
+        self.assertIn("R$ 35,90", self.cmd("/gasto 35,90 almoço #comida")["mensagem"])
+        self.cmd("/ganho 1.200 salário #sal")
+        itens = a.carregar_financas()
+        self.assertEqual([(i["tipo"], i["valor"], i["categoria"]) for i in itens],
+                         [("despesa", 3590, "Alimentação"), ("receita", 120000, "Salário")])
+        with self.assertRaises(ValueError):
+            self.cmd("/gasto almoço")
+
+    def test_leitura_e_pessoas(self):
+        b = a.carregar_biblioteca()
+        a.adicionar_texto(b, "livro", "Dom Casmurro", paginas="200")
+        a.gravar_biblioteca(b)
+        self.assertIn("Dom Casmurro", self.cmd("/li 20 dom")["mensagem"])
+        self.assertEqual(a.carregar_biblioteca()["itens"][0]["pagina_atual"], 20)
+        with self.assertRaises(ValueError):
+            self.cmd("/li 20 Inexistente")
+        a.salvar_pessoas([a.nova_pessoa("Ana Souza", "amigo", HOJE)])
+        self.assertIn("Ligação", self.cmd("/falei ana ligação")["mensagem"])
+        self.cmd("/falei Ana")
+        self.assertEqual(a.carregar_pessoas()[0]["feitas"][HOJE.isoformat()], ["ligacao", "mensagem"])
+        with self.assertRaises(ValueError):
+            self.cmd("/falei Ana")  # mensagem já marcada hoje
+        self.cmd("/presente Ana: livro de receitas")
+        self.assertEqual(a.carregar_pessoas()[0]["presentes"][0]["ideia"], "livro de receitas")
+
+    def test_agenda(self):
+        rel = {"id": "r", "data": HOJE.isoformat(), "titulo": "Entregar relatório", "tipo": "tarefa", "repete": ""}
+        ler = {"id": "l", "data": HOJE.isoformat(), "titulo": "Ler artigo", "tipo": "tarefa", "repete": ""}
+        eventos = [rel, ler]
+        self.assertEqual(self.cmd("/feito relatorio", eventos)["concluir"], ("r", HOJE.isoformat()))
+        with self.assertRaises(ValueError):
+            self.cmd("/feito r", eventos)  # bate com as duas
+        self.assertIn("seg 14/12", self.cmd("/adiar ler para segunda", eventos)["mensagem"])  # HOJE é sexta
+        self.assertEqual(eventos[-1]["data"], "2026-12-14")
+        with self.assertRaises(ValueError):
+            self.cmd("/adiar relatório hoje", eventos)  # para o mesmo dia não é adiar
+
+    def test_adiar_para_amanha_por_padrao(self):
+        ler = {"id": "l", "data": HOJE.isoformat(), "titulo": "Ler artigo", "tipo": "tarefa", "repete": ""}
+        eventos = [ler]
+        self.assertTrue(self.cmd("/adiar ler", eventos)["agenda"])
+        self.assertEqual(a.estado(ler, HOJE), "migrado")
+        self.assertEqual(eventos[-1]["data"], (HOJE + timedelta(days=1)).isoformat())
+
+
 class AnotacoesNaJanela(Base):
     def test_anotar_pelo_campo_e_levar_de_volta(self):
         janela = _janela_principal()
@@ -3889,6 +3970,24 @@ class AnotacoesNaJanela(Base):
         janela.usar_anotacao(a.carregar_anotacoes()[0]["id"], True)
         self.assertEqual(janela.campo.get_text(), "preciso ir no oftalmologista")
         self.assertEqual(a.carregar_anotacoes(), [])
+        janela.destroy()
+
+    def test_comandos_pela_janela(self):
+        janela = _janela_principal()
+        if janela is None:
+            self.skipTest("sem tela")
+        janela.campo.set_text("/agua 2")
+        janela.adicionar()
+        self.assertEqual(janela.campo.get_text(), "")
+        self.assertEqual(a.ler_json(a.DIETA, {})[date.today().isoformat()]["agua"], 2)
+        janela.campo.set_text("entregar relatório")
+        janela.adicionar()
+        janela.campo.set_text("/feito relatorio")
+        janela.adicionar()
+        self.assertEqual(a.estado(a.carregar()[0], date.today()), "feito")
+        janela.campo.set_text("/feito nada")
+        janela.adicionar()
+        self.assertEqual(janela.campo.get_text(), "/feito nada")  # erro: o texto fica para corrigir
         janela.destroy()
 
 
