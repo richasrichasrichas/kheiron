@@ -10953,10 +10953,12 @@ class Ficha(ComBotaoFechar, Gtk.Window):
         um = botao_primario(f"Invocar ×1 · ◈ {CUSTO_DA_INVOCACAO}")
         um.set_sensitive(j["moedas"] >= CUSTO_DA_INVOCACAO and restantes >= 1)
         um.connect("clicked", lambda *_: concluir(invocar(self.loja, x, tier, j["moedas"], destaque=destaque)))
-        dez = Gtk.Button(label=f"Invocar ×10 · ◈ {CUSTO_DE_DEZ} (verde ou melhor garantido)", sensitive=j["moedas"] >= CUSTO_DE_DEZ and restantes >= 10)
+        fichas_dez, moedas_dez = pagamento_de_dez(fichas)
+        preco_dez = (f"{fichas_dez} ficha(s) + " if fichas_dez else "") + f"◈ {moedas_dez}"
+        dez = Gtk.Button(label=f"Invocar ×10 · {preco_dez} (verde ou melhor garantido)", sensitive=j["moedas"] >= moedas_dez and restantes >= 10)
         dez.connect("clicked", lambda *_: concluir(invocar(self.loja, x, tier, j["moedas"], dez=True, destaque=destaque)))
         ficha = Gtk.Button(label=f"Usar ficha ({fichas})", sensitive=fichas >= 1 and restantes >= 1)
-        ficha.connect("clicked", lambda *_: concluir([r] if (r := girar_sorte(self.loja, x, tier, destaque=destaque)) else None))
+        ficha.connect("clicked", lambda *_: concluir(invocar_ficha(self.loja, x, tier, destaque=destaque)))
         for b_ in (um, dez, ficha):
             botoes.pack_start(b_, False, False, 0)
         pagina.pack_start(botoes, False, False, 8)
@@ -12306,17 +12308,26 @@ def girar_sorte(loja, x, tier_maximo, sorte=None, destaque=()):
     return _premiar(loja, x, tier_maximo, sorte or random.SystemRandom(), destaque=destaque)
 
 
+def pagamento_de_dez(fichas):
+    """(fichas, moedas) do ×10: cada ficha cobre uma invocação e o resto sai a ◈ CUSTO_DA_INVOCACAO cada
+    (7 fichas + ◈ 270). Só entra ficha quando sai mais barato que o pacote de ◈ CUSTO_DE_DEZ."""
+    usadas = min(max(fichas, 0), 10)
+    moedas = (10 - usadas) * CUSTO_DA_INVOCACAO
+    return (usadas, moedas) if moedas < CUSTO_DE_DEZ else (0, CUSTO_DE_DEZ)
+
+
 def invocar(loja, x, tier_maximo, moedas, dez=False, sorte=None, destaque=(), dia=None):
     """Paga em moedas (o saldo é `moedas`) e devolve a lista de peças: 1 invocação, ou 10 com a última no mínimo verde.
-    None se o saldo não chega."""
-    custo = CUSTO_DE_DEZ if dez else CUSTO_DA_INVOCACAO
+    O ×10 usa as fichas que houver (pagamento_de_dez). None se o saldo não chega."""
+    extras = extras_da(loja)
+    fichas, custo = pagamento_de_dez(extras["fichas"]) if dez else (0, CUSTO_DA_INVOCACAO)
     dia = dia or date.today()
     limite = limite_de_invocacoes()
     if moedas < custo or (limite is not None and invocacoes_de_hoje(loja, dia) + (10 if dez else 1) > limite):
         return None
     _contar_invocacoes(loja, dia, 10 if dez else 1)
     sorte = sorte or random.SystemRandom()
-    extras = extras_da(loja)
+    extras["fichas"] -= fichas
     extras["moedas"] -= custo
     extras["gasto_gacha"] = extras.get("gasto_gacha", 0) + custo
     saida = []
