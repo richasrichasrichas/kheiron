@@ -19,6 +19,7 @@ Alt+← → muda o dia · Ctrl+H hoje · Esc fecha.
 Ciclo de estudo (botão Ciclo, `kheiron --ciclo`): blocos concluídos de cada frente e qual está mais atrasada.
 Sono (botão Sono, `kheiron --sono 23:30 07:00 4`): anota a noite (deitou, acordou, qualidade 1-5) e mostra a carga do dia
 (plena, leve ou recuperacao). Metas e frentes: ~/.local/share/kheiron/estudo.json.
+A limpeza de sono leva o horário, de 15 em 15 min, até o ciclo ideal (acordar na meta, ciclos de 90 min).
 Cobrança (timer kheiron-cobranca, a cada 5 min): aviso às 8h, 12h, 18h e 22h e a cada 2h de uso;
 às 22h, se sobrar tarefa, a janela abre sozinha. Opções: --cobrar, --avisar, --barra.
 
@@ -7557,6 +7558,100 @@ def carga_do_dia(sono, hoje, alvo=8.0):
     return carga, DICA_DE_CARGA[carga]
 
 
+# Limpeza de sono: leva o horário de hoje, aos poucos, até o ciclo ideal da rotina. O ideal acorda na hora da meta e
+# deita um número inteiro de ciclos de 90 min antes (mais o tempo de pegar no sono). Cada passo muda 15 min; o próximo
+# só vem quando NOITES_PARA_AVANCAR das últimas noites desde o passo ficaram no passo (com folga de TOLERANCIA_DO_PASSO).
+CICLO_DE_SONO, PEGAR_NO_SONO, PASSO_DE_SONO, TOLERANCIA_DO_PASSO, NOITES_PARA_AVANCAR = 90, 15, 15, 10, 3
+
+
+def _da_noite(hora):
+    """Minutos desde o meio-dia: 23:00 e 01:00 ficam em ordem na mesma noite."""
+    return (minutos_de(hora) - 720) % 1440
+
+
+def _hora_da_noite(m):
+    m = (round(m) + 720) % 1440
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
+def ciclo_ideal(estudo):
+    """(deitar, acordar, ciclos): acordar na meta, deitar os ciclos de 90 min que mais se aproximam da meta de horas."""
+    ciclos = max(4, round((estudo["alvo_horas"] * 60 - PEGAR_NO_SONO) / CICLO_DE_SONO))
+    acordar = estudo["acordar"]
+    deitar = _hora_da_noite(_da_noite(acordar) - ciclos * CICLO_DE_SONO - PEGAR_NO_SONO)
+    return deitar, acordar, ciclos
+
+
+def _mediana(valores):
+    v = sorted(valores)
+    return v[len(v) // 2] if len(v) % 2 else (v[len(v) // 2 - 1] + v[len(v) // 2]) / 2
+
+
+def _rumo(atual, alvo):
+    """Um passo (no máximo PASSO_DE_SONO min) de `atual` na direção de `alvo`, em minutos da noite."""
+    return atual + max(-PASSO_DE_SONO, min(PASSO_DE_SONO, alvo - atual))
+
+
+def progressao_de_sono(sono, estudo, hoje):
+    """Avança a limpeza de sono guardada em estudo["limpeza_sono"] (muda `estudo`) e devolve o retrato dela, ou None
+    sem noites suficientes para saber onde você está (NOITES_PARA_AVANCAR nos últimos 7 dias)."""
+    ideal_d, ideal_a, ciclos = ciclo_ideal(estudo)
+    alvo = {"deitou": _da_noite(ideal_d), "acordou": _da_noite(ideal_a)}
+    p = estudo.get("limpeza_sono")
+    if not p or p.get("ideal") != [ideal_d, ideal_a]:  # começa (ou recomeça, se a meta mudou) de onde você está
+        recentes = [r for d, r in sono.items() if 0 <= (hoje - date.fromisoformat(d)).days < 7]
+        if len(recentes) < NOITES_PARA_AVANCAR:
+            return None
+        atual = {k: _mediana([_da_noite(r[k]) for r in recentes]) for k in alvo}
+        passo = {k: round(_rumo(atual[k], alvo[k])) for k in alvo}
+        p = {"inicio": hoje.isoformat(), "desde": hoje.isoformat(), "ideal": [ideal_d, ideal_a], "passos": 1,
+             "partida": [_hora_da_noite(atual["deitou"]), _hora_da_noite(atual["acordou"])],
+             "deitar": _hora_da_noite(passo["deitou"]), "acordar": _hora_da_noite(passo["acordou"])}
+        estudo["limpeza_sono"] = p
+    passo = {"deitou": _da_noite(p["deitar"]), "acordou": _da_noite(p["acordar"])}
+
+    def no_passo(r):
+        return all(abs(_da_noite(r[k]) - alvo[k]) <= abs(passo[k] - alvo[k]) + TOLERANCIA_DO_PASSO for k in alvo)
+
+    noites = [r for d, r in sono.items() if d >= p["desde"] and date.fromisoformat(d) <= hoje]
+    cumpridas = sum(no_passo(r) for r in noites)
+    chegou = passo == alvo
+    if not chegou and cumpridas >= NOITES_PARA_AVANCAR:
+        passo = {k: round(_rumo(passo[k], alvo[k])) for k in alvo}
+        p.update(deitar=_hora_da_noite(passo["deitou"]), acordar=_hora_da_noite(passo["acordou"]),
+                 desde=(hoje + timedelta(days=1)).isoformat(), passos=p["passos"] + 1)
+        cumpridas, chegou = 0, passo == alvo
+    faltam = max(math.ceil(abs(passo[k] - alvo[k]) / PASSO_DE_SONO) for k in alvo)
+    return {"deitar": p["deitar"], "acordar": p["acordar"], "ideal": (ideal_d, ideal_a), "ciclos": ciclos,
+            "passo": p["passos"], "faltam": faltam, "cumpridas": min(cumpridas, NOITES_PARA_AVANCAR),
+            "chegou": chegou, "partida": tuple(p["partida"])}
+
+
+def texto_da_progressao(pr):
+    """A linha da limpeza de sono para o resumo do sono."""
+    if not pr:
+        return (f"Limpeza de sono: anote {NOITES_PARA_AVANCAR} noites nesta semana para eu medir de onde você parte "
+                "e montar os passos até o ciclo ideal.")
+    ideal = f"{pr['ideal'][0]}–{pr['ideal'][1]}, {pr['ciclos']} ciclos de {CICLO_DE_SONO} min"
+    if pr["chegou"]:
+        return f"Limpeza de sono: você está no ciclo ideal ({ideal}). Mantenha os horários, inclusive no fim de semana."
+    return (f"Limpeza de sono · passo {pr['passo']} (faltam {pr['faltam']}): deite às {pr['deitar']} e acorde às "
+            f"{pr['acordar']}. {pr['cumpridas']} de {NOITES_PARA_AVANCAR} noites no passo; o próximo muda "
+            f"{PASSO_DE_SONO} min rumo ao ideal ({ideal}). Partiu de {pr['partida'][0]}–{pr['partida'][1]}.")
+
+
+def progressao_do_sono(hoje, sono=None):
+    """progressao_de_sono com o disco: lê o estudo e grava se a progressão andou."""
+    estudo = ler_json(ESTUDO, {})
+    completo = {**PADRAO_DE_ESTUDO, **estudo}
+    antes = json.dumps(completo.get("limpeza_sono"), sort_keys=True)
+    pr = progressao_de_sono(ler_json(SONO, {}) if sono is None else sono, completo, hoje)
+    if json.dumps(completo.get("limpeza_sono"), sort_keys=True) != antes:
+        estudo["limpeza_sono"] = completo["limpeza_sono"]
+        gravar_json(ESTUDO, estudo)
+    return pr
+
+
 def linha_de_sono(estudo):
     return (f"Meta de sono: deitar às {estudo['deitar']} e acordar às {estudo['acordar']} ({estudo['alvo_horas']:g} h). "
             "Revise uns 10 min de cartões e fique 30 min sem tela antes de deitar: o sono consolida o que você estudou.")
@@ -7963,7 +8058,7 @@ def resumo_do_sono(hoje):
                   f"dívida da semana {divida_de_sono(sono, hoje, estudo['alvo_horas']):.1f} h. Carga de hoje: {carga}."]
     else:
         linhas = ["Sono: sem registro de hoje (kheiron --sono 23:30 07:00 4)."]
-    return linhas + [dica]
+    return linhas + [dica, texto_da_progressao(progressao_do_sono(hoje, sono))]
 
 
 def resumo_de_ontem(eventos, hoje, sempre=True):

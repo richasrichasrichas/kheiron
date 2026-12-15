@@ -168,6 +168,29 @@ class Regras(Base):
         self.assertEqual([a.acontece(e, seg + timedelta(days=n)) for n in range(4)], [True, True, True, False])
         self.assertFalse(a.seguindo(e, quarta))
 
+    def test_limpeza_de_sono_anda_em_passos_ate_o_ciclo_ideal(self):
+        estudo = {"deitar": "23:00", "acordar": "07:00", "alvo_horas": 8.0}
+        self.assertEqual(a.ciclo_ideal(estudo), ("23:15", "07:00", 5))
+        seg = date(2026, 12, 14)
+        sono = {}
+        self.assertIsNone(a.progressao_de_sono(sono, estudo, seg))  # sem noites, não sabe de onde parte
+        for n in range(3):  # parte de 00:30–08:00
+            sono[(seg - timedelta(days=n)).isoformat()] = {"deitou": "00:30", "acordou": "08:00", "qualidade": 3}
+        pr = a.progressao_de_sono(sono, estudo, seg)
+        self.assertEqual((pr["deitar"], pr["acordar"], pr["passo"], pr["faltam"]), ("00:15", "07:45", 1, 4))
+        dia = seg
+        for _ in range(3):  # três noites no passo: o próximo vem 15 min mais perto
+            dia += timedelta(days=1)
+            sono[dia.isoformat()] = {"deitou": "00:20", "acordou": "07:45", "qualidade": 3}
+        pr = a.progressao_de_sono(sono, estudo, dia)
+        self.assertEqual((pr["deitar"], pr["acordar"], pr["passo"], pr["cumpridas"]), ("00:00", "07:30", 2, 0))
+        dia += timedelta(days=1)
+        sono[dia.isoformat()] = {"deitou": "01:30", "acordou": "09:00", "qualidade": 2}  # fora do passo: não conta
+        self.assertEqual(a.progressao_de_sono(sono, estudo, dia)["cumpridas"], 0)
+        estudo["limpeza_sono"].update(deitar="23:15", acordar="07:00")
+        self.assertTrue(a.progressao_de_sono(sono, estudo, dia)["chegou"])
+        self.assertIn("ciclo ideal", a.texto_da_progressao(a.progressao_de_sono(sono, estudo, dia)))
+
     def test_curva_e_classes(self):
         self.assertEqual([a.TABELA_XP[n - 1] for n in (2, 10, 99)], [83, 1154, 13034431])
 
@@ -1691,7 +1714,8 @@ class SonoECiclo(unittest.TestCase):
         self.assertTrue(ciclo[0].startswith("Ciclo 1:"))
         self.assertNotIn("Sono", ciclo[0])
         self.assertIn("Sono: sem registro", sono[0])
-        self.assertEqual(sono[-1], a.DICA_DE_CARGA["plena"])
+        self.assertEqual(sono[1], a.DICA_DE_CARGA["plena"])
+        self.assertTrue(sono[-1].startswith("Limpeza de sono"))
         self.assertFalse(any("Ciclo" in linha for linha in sono))
 
 
