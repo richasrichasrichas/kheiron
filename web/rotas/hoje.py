@@ -156,6 +156,12 @@ def registrar(k, rota):
         texto = _texto(c.get("texto"))
         if not texto:
             return {"erro": "Escreva a tarefa."}, 400
+        try:
+            anotado = k.anotar_comentario(texto, date.today())
+        except ValueError as erro:
+            return {"erro": str(erro)}, 409
+        if anotado:
+            return {"ok": True, "recado": anotado}, 200
         escolha, repete = _skill(k, c.get("skill")), _repete(k, c.get("repete"))
         dia = pedido.dia()
         eventos = k.carregar()

@@ -107,6 +107,7 @@
         el('p', { class: 'pessoas-detalhes' }, ...detalhes),
         p.personalidade ? el('p', { class: 'pessoas-trecho', texto: 'Personalidade: ' + p.personalidade }) : null,
         p.gostos ? el('p', { class: 'pessoas-trecho', texto: 'Gosta de: ' + p.gostos }) : null,
+        ...(p.comentarios || []).map((c) => el('p', { class: 'pessoas-trecho', texto: '› ' + c })),
         el('div', { class: 'pessoas-acoes', role: 'group', 'aria-label': `Registrar contato com ${p.nome}` },
           p.acoes.map((a) => el('button', {
             type: 'button', class: 'btn btn--secondary btn--pequeno' + (a.feito ? ' pessoas-feito' : ''), disabled: a.feito,

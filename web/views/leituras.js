@@ -137,7 +137,8 @@
           i.estado === 'fila' ? botao('Começar', 'comecar', `Começar a ler ${nome}`, ['/api/leituras/estado', { id: i.id, estado: 'lendo' }], 'Lendo.') : null,
           botao('Concluir', 'concluir', `Marcar ${nome} como lido`, ['/api/leituras/estado', { id: i.id, estado: 'lido' }], 'Lido: conta 1 texto nas metas.')];
       return el('li', { class: 'leituras-item' },
-        el('div', { class: 'leituras-item__texto' }, el('p', { class: 'leituras-item__titulo' }, destino), el('p', { class: 'leituras-item__detalhe', texto: detalhe }), andamento),
+        el('div', { class: 'leituras-item__texto' }, el('p', { class: 'leituras-item__titulo' }, destino), el('p', { class: 'leituras-item__detalhe', texto: detalhe }), andamento,
+          ...(i.comentarios || []).map((c) => el('p', { class: 'leituras-item__detalhe', texto: '› ' + c }))),
         el('div', { class: 'leituras-item__acoes' }, ...acoes,
           ui.confirmar('Apagar', 'Apagar o texto e as sessões dele?', () => agir('/api/leituras/apagar', { id: i.id }, 'Texto apagado.'), { aria: `Apagar ${nome}` })));
     }

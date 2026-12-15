@@ -191,6 +191,26 @@ class Regras(Base):
         self.assertTrue(a.progressao_de_sono(sono, estudo, dia)["chegou"])
         self.assertIn("ciclo ideal", a.texto_da_progressao(a.progressao_de_sono(sono, estudo, dia)))
 
+    def test_comentario_pelo_campo_da_agenda(self):
+        self.assertEqual(a.separar_comentario("> Ana Souza: vai mudar de emprego"), ("Ana Souza", "vai mudar de emprego"))
+        self.assertIsNone(a.separar_comentario("Anki: revisar"))
+        self.assertIsNone(a.separar_comentario("> sem alvo"))
+        hoje = date(2026, 12, 15)
+        pessoas = [a.nova_pessoa("Ana Souza", "amigo", hoje), a.nova_pessoa("Ângela", "amigo", hoje),
+                   a.nova_pessoa("Bia", "amigo", hoje)]
+        textos = [{"id": "x", "titulo": "Dom Casmurro", "tipo": "livro"}]
+        self.assertEqual([o["nome"] for _, o in a.achar_alvo("ana", pessoas, textos)], ["Ana Souza"])
+        self.assertEqual([o["nome"] for _, o in a.achar_alvo("angela", pessoas, textos)], ["Ângela"])
+        self.assertEqual(a.achar_alvo("dom", pessoas, textos)[0][0], "leitura")
+        self.assertEqual(a.achar_alvo("Carlos", pessoas, textos), [])
+        a.salvar_pessoas(pessoas)
+        self.assertIsNone(a.anotar_comentario("comprar pão", hoje))
+        self.assertIn("Ana Souza", a.anotar_comentario("> ana: começou no emprego novo", hoje))
+        with self.assertRaises(ValueError):
+            a.anotar_comentario("> Carlos: oi", hoje)
+        ana = a.carregar_pessoas()[0]
+        self.assertEqual(a.ultimos_comentarios(ana), ["15/12: começou no emprego novo"])
+
     def test_curva_e_classes(self):
         self.assertEqual([a.TABELA_XP[n - 1] for n in (2, 10, 99)], [83, 1154, 13034431])
 

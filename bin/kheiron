@@ -9,6 +9,7 @@ Escrever (Enter adiciona):
   o festa            ○ evento
   - senha trocada    – nota
   * entregar lab     prioridade (vale com qualquer um)
+  > Ana: vai mudar   comentário na pessoa (ou na leitura) sem abrir a aba dela
 
 No item selecionado (↓ sai do campo):
   Espaço conclui ×   > migra para amanhã (ou hoje, se atrasado)   x cancela
@@ -3388,6 +3389,69 @@ def atualizar_perfil(pessoa, campos):
             pessoa[lado] = {k: v for k, v in novos.items() if v}
     pessoa.update(campos)
     return avisos
+
+
+# Comentário rápido pelo campo da agenda: "> Ana: está procurando emprego" anota na pessoa (ou na leitura com esse
+# título) sem abrir a aba dela. O alvo vale pelo nome inteiro, pelo primeiro nome ou pelo começo do título, sem acento.
+_COMENTARIO = re.compile(r"^\s*>\s*(?P<alvo>[^:]{1,80}?)\s*:\s*(?P<texto>\S.*)$")
+COMENTARIOS_NO_CARTAO = 3
+LIMITE_DO_COMENTARIO = 500
+
+
+def separar_comentario(texto):
+    """(alvo, comentário) se o texto é um comentário ("> alvo: texto"); senão None."""
+    m = _COMENTARIO.match(texto)
+    return (m["alvo"].strip(), m["texto"].strip()[:LIMITE_DO_COMENTARIO]) if m else None
+
+
+def achar_alvo(alvo, pessoas, textos):
+    """[(tipo, objeto)] que batem com o alvo: pessoa pelo nome ou primeiro nome; leitura pelo título ou começo dele.
+    O encaixe exato vence o parcial."""
+    chave = " ".join(sem_acento(alvo).split())
+    exatos = [("pessoa", p) for p in pessoas if sem_acento(p["nome"]).strip() == chave] + \
+             [("leitura", i) for i in textos if sem_acento(i["titulo"]).strip() == chave]
+    if exatos:
+        return exatos
+    return [("pessoa", p) for p in pessoas if (sem_acento(p["nome"]).split() or [""])[0] == chave] + \
+           [("leitura", i) for i in textos if sem_acento(i["titulo"]).startswith(chave)]
+
+
+def comentar(objeto, texto, hoje):
+    objeto["comentarios"] = objeto.get("comentarios", []) + [{"dia": hoje.isoformat(), "texto": texto}]
+
+
+def ultimos_comentarios(objeto, n=COMENTARIOS_NO_CARTAO):
+    """Os n mais recentes, do mais novo ao mais velho, como 'dd/mm: texto'."""
+    saida = []
+    for c in reversed(objeto.get("comentarios", [])[-n:]):
+        try:
+            saida.append(f"{date.fromisoformat(c['dia']):%d/%m}: {c['texto']}")
+        except (KeyError, TypeError, ValueError):
+            continue
+    return saida
+
+
+def anotar_comentario(texto, hoje):
+    """Grava o comentário digitado na agenda e devolve a mensagem. None se o texto não é comentário;
+    ValueError (com a mensagem para a tela) se o alvo não existe ou é ambíguo."""
+    achado = separar_comentario(texto)
+    if not achado:
+        return None
+    alvo, comentario = achado
+    pessoas, biblioteca = carregar_pessoas(), carregar_biblioteca()
+    alvos = achar_alvo(alvo, pessoas, biblioteca["itens"])
+    if not alvos:
+        raise ValueError(f"Não achei “{alvo}” nas pessoas nem nas leituras. Use o nome como está cadastrado.")
+    if len(alvos) > 1:
+        nomes = ", ".join(o["nome"] if t == "pessoa" else o["titulo"] for t, o in alvos[:5])
+        raise ValueError(f"“{alvo}” bate com mais de um: {nomes}. Escreva o nome inteiro.")
+    tipo, objeto = alvos[0]
+    comentar(objeto, comentario, hoje)
+    if tipo == "pessoa":
+        salvar_pessoas(pessoas)
+        return f"Comentário anotado em {objeto['nome']}."
+    gravar_biblioteca(biblioteca)
+    return f"Comentário anotado na leitura {objeto['titulo']}."
 
 
 def adicionar_presente(pessoa, ideia, link=""):
@@ -9979,6 +10043,16 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.abrir_gerador()
 
     def adicionar(self):
+        if not self.editando:
+            try:
+                anotado = anotar_comentario(self.campo.get_text(), date.today())
+            except ValueError as erro:
+                self.recado(str(erro))
+                return
+            if anotado:
+                self.campo.set_text("")
+                self.recado(anotado)
+                return
         escolha = self.skill.get_active_id()
         anteriores = carregar_historico_como_tarefas() + self.eventos
         if self.editando:
@@ -10189,7 +10263,8 @@ def textos_de_ajuda():
                 [("ler capítulo 3", "tarefa fácil"), ("treinar !d #esportes", "tarefa difícil de Esportes"),
                  ("14:30 dentista  (ou 1430)", "evento com horário"), ("- ideia para o projeto", "nota"),
                  ("o feriado", "evento sem horário"), ("* entregar relatório", "prioridade"),
-                 ("ler @sab", "força o atributo Sabedoria")])),
+                 ("ler @sab", "força o atributo Sabedoria"),
+                 ("> Ana: começou no emprego novo", "comentário na pessoa ou na leitura com esse nome")])),
             ("Sinais da lista", "Os mesmos do balão ⋯ ao lado do campo, onde ficam também a skill e a repetição.", (
                 ("Sinal", "Quer dizer"),
                 [(sinal.replace("<s> • </s>", "• riscado"), nome) for sinal, nome in SINAIS_DA_LISTA])),
@@ -11362,6 +11437,9 @@ class Ficha(ComBotaoFechar, Gtk.Window):
         if gostos:
             cartao.pack_start(rotulo("Gosta de: " + ", ".join(v.strip(" ,") for v in gostos.values() if v.strip(" ,")), wrap=True,
                                     max_width_chars=70), False, False, 0)
+
+        for linha_ in ultimos_comentarios(p):
+            cartao.pack_start(rotulo("› " + linha_, "apagado", wrap=True, max_width_chars=70), False, False, 0)
 
         botoes, feitas = Gtk.Box(spacing=4), p["feitas"].get(hoje.isoformat(), [])
         for chave, nome in acoes_de(p):
@@ -13505,6 +13583,8 @@ class JanelaAvulsa(Ficha):
                 barra.set_fraction(min(1.0, (i.get("pagina_atual") or 0) / i["paginas"]))
                 barra_a_tinta(barra, "xp", f"Andamento de {i['titulo']}")
                 caixa.pack_start(barra, False, False, 0)
+            for linha_ in ultimos_comentarios(i):
+                caixa.pack_start(texto("› " + linha_, "apagado", margin_start=4, wrap=True), False, False, 0)
             return caixa
 
         for posicao, i in enumerate(abertos):
