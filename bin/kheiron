@@ -36,6 +36,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   Ctrl+L             loja
   Ctrl+N             marcar evento rápido (confraternização, compromisso…)
   Ctrl+K             estatísticas (botão ao lado da engrenagem das configurações)
+  Ctrl+Y             leituras: fila de livros e artigos, metas por período e sessões (botão sob o nível)
   Ctrl+T / Ctrl+D    log de treinos / log de dieta (botões ao lado do calendário, junto com Sono)
   Ctrl+J             planejar o dia (abre sozinho a partir das 6h) ou, depois das 20h, o balanço do dia
   Ctrl+,             configurações (inclui a Ajuda)
@@ -8799,7 +8800,13 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.pet.set_visible(carregar_config()["pet"])
         self.pet.set_tooltip_text("Seu companheiro. Clique para trocar.")
         # nome, vida, moedas e streak em cima; a barra de XP desce e fica colada nos botões das janelas
-        for peca in (linha_nivel, linha_vida, linha_ganhos):
+        self.botao_leitura = Gtk.Button(tooltip_text="Leituras: fila, metas e sessões (Ctrl+Y)")
+        self.botao_leitura.get_style_context().add_class("discreto")
+        self.botao_leitura.connect("clicked", lambda *_: self.abrir_ficha("leituras"))
+        self.texto_da_leitura = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1)  # texto do usuário não leva {icone}
+        self.texto_da_leitura.get_style_context().add_class("hora")
+        self.botao_leitura.add(self.texto_da_leitura)
+        for peca in (linha_nivel, linha_vida, linha_ganhos, self.botao_leitura):
             placar.pack_start(peca, False, False, 2)
         placar.pack_start(self.barra_xp, False, False, 5)
         placar.pack_start(janelas, False, False, 2)
@@ -9213,6 +9220,9 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         texto_do_rival = f"{chefe}{bau}".strip(" ·")
         self.rival.set_text(texto_do_rival)
         self.linha_vida.set_visible(bool(texto_do_rival))
+        resumo_da_leitura = resumo_das_leituras(date.today())
+        self.texto_da_leitura.set_text(resumo_da_leitura or "Leituras: fila e metas")
+        self.botao_leitura.set_tooltip_text((resumo_da_leitura + "\n" if resumo_da_leitura else "") + "Leituras: fila, metas e sessões (Ctrl+Y)")
         nome, efeito = SALAS[porta_do_dia(date.today())]
         quem = f"\n{r['nome']}, fraco contra {SUBEIXOS[r['skill']]}" if r else ""
         self.rival.set_tooltip_text(f"Porta de hoje: {nome}. {efeito}{quem}\nCtrl+E expedição e chefe")
@@ -10010,6 +10020,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.abrir_ficha("passe")
         elif ctrl and ev.keyval == Gdk.KEY_o:
             self.abrir_ficha("financas")
+        elif ctrl and ev.keyval == Gdk.KEY_y:
+            self.abrir_ficha("leituras")
         elif ctrl and ev.keyval == Gdk.KEY_comma:
             self.abrir_ficha("configuracoes")
         elif ctrl and ev.keyval == Gdk.KEY_g:
@@ -13012,7 +13024,7 @@ class JanelaAvulsa(Ficha):
     """Expedição, Hábitos e Pessoas, cada uma na sua janela, fora da ficha."""
     TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas", "loja": "Loja",
                "configuracoes": "Configurações", "estatisticas": "Estatísticas",
-               "passe": "Passe e sorte", "treino": "Treino", "corpo": "Corpo", "financas": "Finanças"}
+               "passe": "Passe e sorte", "treino": "Treino", "corpo": "Corpo", "financas": "Finanças", "leituras": "Leituras"}
 
     def __init__(self, dona, qual):
         super().__init__(dona, qual)
@@ -13209,6 +13221,233 @@ class JanelaAvulsa(Ficha):
         dialogo.get_content_area().pack_start(rola, True, True, 0)
         dialogo.get_content_area().show_all()
         return dialogo, lambda: [{**p, "categoria": c.get_active_id() or "Outros"} for p, m, c in campos if m.get_active()]
+
+    def pagina_leituras(self):
+        """Metas de leitura no período atual, a anotação das sessões, a fila de livros e artigos e as últimas sessões."""
+        hoje = date.today()
+        b = carregar_biblioteca()
+        rolagem_ = {"valor": getattr(self, "rolagem_das_leituras", 0)}
+
+        def redesenhar():
+            self.rolagem_das_leituras = rola.get_vadjustment().get_value()
+            GLib.idle_add(lambda: self.montar() and False)
+
+        def texto(conteudo, classe=None, **opcoes):  # texto do usuário não passa por {icone}
+            r = Gtk.Label(label=conteudo, xalign=0, **opcoes)
+            if classe:
+                r.get_style_context().add_class(classe)
+            return r
+
+        def agir(funcao, aviso_):
+            novo = carregar_biblioteca()
+            try:
+                funcao(novo)
+            except ValueError as erro:
+                aviso_.set_text(str(erro))
+                return False
+            gravar_biblioteca(novo)
+            redesenhar()
+            return True
+
+        def pequeno(nome, dica, ao_clicar, ativo=True):
+            botao = Gtk.Button(label=nome, tooltip_text=dica, sensitive=ativo)
+            botao.get_style_context().add_class("discreto")
+            botao.connect("clicked", lambda *_: ao_clicar())
+            return botao
+
+        def seletor(opcoes, ativo=None):
+            caixa = Gtk.ComboBoxText()
+            for chave, nome in opcoes:
+                caixa.append(chave, nome)
+            caixa.set_active_id(ativo or opcoes[0][0])
+            return caixa
+
+        miolo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=4)
+
+        # ---- metas ----
+        miolo.pack_start(rotulo("Metas no período atual", "titulo"), False, False, 0)
+        aviso_meta = rotulo("", "erro", wrap=True)
+        for m in progresso_das_metas(b, hoje):
+            linha_ = Gtk.Box(spacing=8)
+            linha_.pack_start(texto(m["texto"], width_chars=26), False, False, 0)
+            barra = Gtk.ProgressBar(valign=Gtk.Align.CENTER, hexpand=True)
+            barra.set_fraction(min(1.0, m["feito"] / m["alvo"]))
+            barra_a_tinta(barra, "xp", m["texto"])
+            linha_.pack_start(barra, True, True, 0)
+            linha_.pack_start(texto("meta batida" if m["completa"] else f"{m['pct']}%", "hora", width_chars=10), False, False, 0)
+            linha_.pack_end(pequeno("Apagar", "Apaga só a meta; as sessões ficam", lambda i=m["id"]: agir(lambda n: apagar_meta(n, i), aviso_meta)),
+                            False, False, 0)
+            miolo.pack_start(linha_, False, False, 0)
+        if not b["metas"]:
+            miolo.pack_start(rotulo("Nenhuma meta ainda. Crie uma: por dia, semana ou mês, em páginas, minutos ou textos concluídos.",
+                                    "apagado", wrap=True, max_width_chars=70), False, False, 0)
+        miolo.pack_start(rotulo("A semana vai de segunda a domingo; o mês é o mês civil.", "apagado"), False, False, 0)
+        periodo = seletor(list(PERIODOS_DE_META.items()))
+        unidade = seletor(list(UNIDADES_DE_META.items()), "paginas")
+        alvo = Gtk.Entry(placeholder_text="alvo (20)", width_chars=9)
+
+        def criar_meta(*_):
+            agir(lambda n: adicionar_meta(n, periodo.get_active_id(), unidade.get_active_id(), alvo.get_text()), aviso_meta)
+
+        alvo.connect("activate", criar_meta)
+        nova_meta = Gtk.Button(label="Criar meta")
+        nova_meta.connect("clicked", criar_meta)
+        linha_meta = Gtk.Box(spacing=6)
+        for peca in (periodo, unidade, alvo, nova_meta):
+            linha_meta.pack_start(peca, False, False, 0)
+        miolo.pack_start(linha_meta, False, False, 0)
+        miolo.pack_start(aviso_meta, False, False, 0)
+
+        # ---- anotar leitura ----
+        miolo.pack_start(rotulo("Anotar leitura", "titulo"), False, False, 6)
+        abertos = [i for i in b["itens"] if i["estado"] != "lido"]
+        aviso_sessao = rotulo("", "erro", wrap=True)
+        if abertos:
+            qual = seletor([(i["id"], f"{TIPOS_DE_TEXTO[i['tipo']]}: {i['titulo'][:60]}") for i in abertos])
+            quando = Gtk.Entry(text=hoje.strftime("%d/%m/%Y"), width_chars=11, tooltip_text="Dia da leitura (dd/mm/aaaa)")
+            paginas_ = Gtk.Entry(placeholder_text="páginas lidas", width_chars=12)
+            minutos_ = Gtk.Entry(placeholder_text="minutos", width_chars=8)
+            parei = Gtk.Entry(placeholder_text="parei na página", width_chars=14,
+                              tooltip_text="Em vez de contar as páginas lidas, diga em que página parou")
+            concluiu = Gtk.CheckButton(label="concluí este texto")
+
+            def anotar(*_):
+                try:
+                    dia_ = datetime.strptime(quando.get_text().strip(), "%d/%m/%Y").date()
+                except ValueError:
+                    aviso_sessao.set_text("Data inválida: use 05/12/2026.")
+                    return
+                agir(lambda n: registrar_sessao(n, qual.get_active_id(), dia_, paginas_.get_text(), minutos_.get_text(),
+                                                parei.get_text(), concluiu.get_active(), hoje), aviso_sessao)
+
+            for campo in (quando, paginas_, minutos_, parei):
+                campo.connect("activate", anotar)
+            linha_1, linha_2 = Gtk.Box(spacing=6), Gtk.Box(spacing=6)
+            linha_1.pack_start(qual, True, True, 0)
+            linha_1.pack_start(quando, False, False, 0)
+            for peca in (paginas_, minutos_, parei, concluiu):
+                linha_2.pack_start(peca, False, False, 0)
+            botao_anotar = botao_primario("Anotar leitura")
+            botao_anotar.connect("clicked", anotar)
+            linha_2.pack_end(botao_anotar, False, False, 0)
+            miolo.pack_start(linha_1, False, False, 0)
+            miolo.pack_start(linha_2, False, False, 0)
+        else:
+            miolo.pack_start(rotulo("Ponha um livro ou artigo na fila (abaixo) para anotar a leitura.", "apagado"), False, False, 0)
+        miolo.pack_start(aviso_sessao, False, False, 0)
+
+        # ---- fila ----
+        miolo.pack_start(rotulo("Fila de leitura", "titulo"), False, False, 6)
+        aviso_fila = rotulo("", "erro", wrap=True)
+        da_nota = [i for i in fila_de_leitura() if not i.get("cadastrado") and not i["lido"]
+                   and i["id"] not in set((ler_json(LEITURAS, {}) or {}).get("tarefas", {}).values())]
+        if da_nota:
+            miolo.pack_start(rotulo(f"Na frente da sua lista há {len(da_nota)} texto(s) da nota do Obsidian (só leitura). "
+                                    f"Próximo: {da_nota[0]['titulo']}", "apagado", wrap=True, max_width_chars=70), False, False, 0)
+
+        def linha_de_texto(i, posicao):
+            caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            topo = Gtk.Box(spacing=6)
+            if i["estado"] != "lido":
+                topo.pack_start(pequeno("↑", "Subir na fila", lambda: agir(lambda n: mover_texto(n, i["id"], -1), aviso_fila), posicao > 0),
+                                False, False, 0)
+                topo.pack_start(pequeno("↓", "Descer na fila", lambda: agir(lambda n: mover_texto(n, i["id"], 1), aviso_fila),
+                                        posicao < len(abertos) - 1), False, False, 0)
+            nome = f"{i['titulo']}" + (f" — {i['autor']}" if i.get("autor") else "")
+            topo.pack_start(texto(nome, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1, tooltip_text=nome), True, True, 4)
+            acoes = []
+            if i["estado"] == "lido":
+                acoes.append(("Reabrir", "Volta a Lendo e tira o texto da conta das metas",
+                              lambda: agir(lambda n: mudar_estado_do_texto(n, i["id"], "lendo", hoje), aviso_fila)))
+            else:
+                if i["estado"] == "fila":
+                    acoes.append(("Começar", "Marca como lendo",
+                                  lambda: agir(lambda n: mudar_estado_do_texto(n, i["id"], "lendo", hoje), aviso_fila)))
+                acoes.append(("Concluir", "Marca como lido: conta 1 texto nas metas",
+                              lambda: agir(lambda n: mudar_estado_do_texto(n, i["id"], "lido", hoje), aviso_fila)))
+            if i.get("url"):
+                acoes.append(("Abrir link", i["url"], lambda: Gtk.show_uri_on_window(self, i["url"], Gdk.CURRENT_TIME)))
+            acoes.append(("Apagar", "Apaga o texto e as sessões dele", lambda: self.apagar_texto_da_fila(i, lambda: agir(
+                lambda n: apagar_texto(n, i["id"]), aviso_fila))))
+            for nome_, dica, ao_clicar in reversed(acoes):
+                topo.pack_end(pequeno(nome_, dica, ao_clicar), False, False, 0)
+            caixa.pack_start(topo, False, False, 0)
+            estado_ = ESTADOS_DE_TEXTO[i["estado"]].lower() + (f" em {date.fromisoformat(i['lido_em']):%d/%m/%Y}" if i.get("lido_em") else "")
+            andamento = f"{TIPOS_DE_TEXTO[i['tipo']]} · {estado_}"
+            if i.get("paginas"):
+                andamento += f" · página {i.get('pagina_atual') or 0} de {i['paginas']}"
+            elif i.get("pagina_atual"):
+                andamento += f" · página {i['pagina_atual']}"
+            caixa.pack_start(texto(andamento, "hora", margin_start=4), False, False, 0)
+            if i.get("paginas"):
+                barra = Gtk.ProgressBar(margin_start=4, margin_end=4)
+                barra.set_fraction(min(1.0, (i.get("pagina_atual") or 0) / i["paginas"]))
+                barra_a_tinta(barra, "xp", f"Andamento de {i['titulo']}")
+                caixa.pack_start(barra, False, False, 0)
+            return caixa
+
+        for posicao, i in enumerate(abertos):
+            miolo.pack_start(linha_de_texto(i, posicao), False, False, 5)
+        if not abertos:
+            miolo.pack_start(rotulo("A fila está vazia.", "apagado"), False, False, 0)
+        lidos = [i for i in b["itens"] if i["estado"] == "lido"]
+        if lidos:
+            miolo.pack_start(rotulo("Lidos", "apagado"), False, False, 4)
+            for i in lidos:
+                miolo.pack_start(linha_de_texto(i, 0), False, False, 5)
+
+        tipo = seletor(list(TIPOS_DE_TEXTO.items()))
+        titulo_ = Gtk.Entry(placeholder_text="título", width_chars=24, hexpand=True, max_length=200)
+        autor = Gtk.Entry(placeholder_text="autor (opcional)", width_chars=16, max_length=120)
+        link = Gtk.Entry(placeholder_text="link (opcional)", width_chars=18, max_length=500)
+        total = Gtk.Entry(placeholder_text="páginas (opcional)", width_chars=12)
+
+        def pôr_na_fila(*_):
+            agir(lambda n: adicionar_texto(n, tipo.get_active_id(), titulo_.get_text(), autor.get_text(), link.get_text(),
+                                           total.get_text()), aviso_fila)
+
+        for campo in (titulo_, autor, link, total):
+            campo.connect("activate", pôr_na_fila)
+        linha_a, linha_b = Gtk.Box(spacing=6), Gtk.Box(spacing=6)
+        linha_a.pack_start(tipo, False, False, 0)
+        linha_a.pack_start(titulo_, True, True, 0)
+        for peca in (autor, link, total):
+            linha_b.pack_start(peca, False, False, 0)
+        adicionar = Gtk.Button(label="Pôr na fila")
+        adicionar.connect("clicked", pôr_na_fila)
+        linha_b.pack_end(adicionar, False, False, 0)
+        miolo.pack_start(linha_a, False, False, 4)
+        miolo.pack_start(linha_b, False, False, 0)
+        miolo.pack_start(aviso_fila, False, False, 0)
+
+        # ---- últimas sessões ----
+        miolo.pack_start(rotulo("Últimas sessões", "titulo"), False, False, 6)
+        titulos = {i["id"]: i["titulo"] for i in b["itens"]}
+        recentes = [s for _, s in sorted(enumerate(b["sessoes"]), key=lambda n_s: (n_s[1]["dia"], n_s[0]), reverse=True)[:10]]
+        for s in recentes:
+            linha_ = Gtk.Box(spacing=8)
+            linha_.pack_start(rotulo(f"{date.fromisoformat(s['dia']):%d/%m}", "hora"), False, False, 0)
+            partes = " · ".join(p for p in (f"{s['paginas']} pág." if s.get("paginas") else "",
+                                            f"{s['minutos']} min" if s.get("minutos") else "") if p) or "texto concluído"
+            nome = f"{titulos.get(s['item'], 'texto removido')} · {partes}"
+            linha_.pack_start(texto(nome, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1, tooltip_text=nome), True, True, 0)
+            linha_.pack_end(pequeno("Apagar", "Apaga a sessão e desfaz o avanço na página atual",
+                                    lambda i=s["id"]: agir(lambda n: apagar_sessao(n, i), aviso_sessao)), False, False, 0)
+            miolo.pack_start(linha_, False, False, 0)
+        if not recentes:
+            miolo.pack_start(rotulo("Nenhuma sessão anotada.", "apagado"), False, False, 0)
+
+        rola = self.dona.rolagem(miolo)
+        GLib.idle_add(lambda: rola.get_vadjustment().set_value(rolagem_["valor"]) and False)
+        return rola
+
+    def apagar_texto_da_fila(self, item, apagar):
+        dialogo = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
+                                    buttons=Gtk.ButtonsType.OK_CANCEL, text=f"Apagar “{item['titulo']}” e as sessões dele?")
+        sim = dialogo.run() == Gtk.ResponseType.OK
+        dialogo.destroy()
+        if sim:
+            apagar()
 
     def pagina_passe(self):
         """Temporada do mês (degraus de recompensa), missões e o saldo de fichas."""
@@ -14497,6 +14736,8 @@ class JanelaAvulsa(Ficha):
             pagina = self.pagina_passe()
         elif self.aba == "financas":
             pagina = self.pagina_financas()
+        elif self.aba == "leituras":
+            pagina = self.pagina_leituras()
         elif self.aba == "treino":
             pagina = self.pagina_treino()
         elif self.aba == "corpo":

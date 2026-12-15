@@ -3877,6 +3877,44 @@ class TelaPrincipalEnxuta(unittest.TestCase):
     def tearDown(self):
         self.w.destroy()
 
+    def test_leituras_resumo_na_tela_hoje_e_janela(self):
+        pasta = tempfile.mkdtemp(prefix="biblioteca-")
+        self.addCleanup(shutil.rmtree, pasta, ignore_errors=True)
+        with mock.patch.object(a, "BIBLIOTECA", os.path.join(pasta, "biblioteca.json")):
+            self.w.atualizar()
+            self.assertEqual(self.w.texto_da_leitura.get_text(), "Leituras: fila e metas")
+            b = a.carregar_biblioteca()
+            livro = a.adicionar_texto(b, "livro", "Livro {coracao}", "Autor", "https://x.br/l", "100")
+            a.adicionar_texto(b, "artigo", "Artigo")
+            a.adicionar_meta(b, "dia", "paginas", "20")
+            a.registrar_sessao(b, livro["id"], date.today(), paginas="5")
+            a.gravar_biblioteca(b)
+            self.w.atualizar()
+            self.assertEqual(self.w.texto_da_leitura.get_text(), "Leitura: 5/20 páginas hoje")
+            janela = a.JanelaAvulsa(self.w, "leituras")
+            self.addCleanup(janela.destroy)
+
+            def botoes(raiz):
+                achados = []
+                for filho in raiz.get_children() if hasattr(raiz, "get_children") else []:
+                    achados += ([filho] if isinstance(filho, a.Gtk.Button) else []) + botoes(filho)
+                return achados
+
+            def clicar(nome, n=0):
+                [b_ for b_ in botoes(janela) if b_.get_label() == nome][n].clicked()
+                while a.Gtk.events_pending():  # o redesenho vem num idle
+                    a.Gtk.main_iteration()
+
+            clicar("Começar")  # só o artigo ainda está na fila; o livro já tem sessão
+            self.assertEqual([i["estado"] for i in a.carregar_biblioteca()["itens"]], ["lendo", "lendo"])
+            clicar("Concluir", 1)
+            self.assertEqual(a.carregar_biblioteca()["itens"][1]["estado"], "lido")
+            clicar("Reabrir")
+            self.assertEqual(a.carregar_biblioteca()["itens"][1]["estado"], "lendo")
+            clicar("↓")
+            self.assertEqual([i["titulo"] for i in a.carregar_biblioteca()["itens"]], ["Artigo", "Livro {coracao}"])
+            janela.close()
+
     def test_ponto_no_balao_so_fora_do_padrao(self):
         self.assertFalse(a.opcoes_fora_do_padrao("auto", "nao"))
         self.assertFalse(a.opcoes_fora_do_padrao(None, None))
