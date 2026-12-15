@@ -1,0 +1,15 @@
+services:
+  kheiron:
+    build: .
+    image: kheiron
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:8765:8765" # só esta máquina
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo} # "hoje" e os prazos escritos dependem do fuso
+    volumes:
+      - kheiron:/dados
+
+volumes:
+  kheiron:

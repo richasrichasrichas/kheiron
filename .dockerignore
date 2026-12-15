@@ -1,0 +1,7 @@
+*
+!bin
+!web
+!dados
+!icones
+!modulos
+**/__pycache__

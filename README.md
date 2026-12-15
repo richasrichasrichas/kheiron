@@ -77,6 +77,26 @@ A instalação normal (`instalar.sh`) segue usando o script.
 Para ARM (aarch64), o workflow `binario-arm` compila numa máquina ARM do GitHub a cada push na branch `binario`. O executável sai
 em Actions → binario-arm → artefato `kheiron-aarch64`; depois de baixar, `chmod +x kheiron`. Pede glibc 2.39 ou mais nova.
 
+## Em container
+
+Para rodar o modo web em outra distribuição, no Windows ou no macOS, só com Docker (ou Podman):
+
+```sh
+docker compose up -d --build
+docker compose logs kheiron        # mostra o token; abra http://127.0.0.1:8765/?t=TOKEN
+```
+
+Sem o Compose:
+
+```sh
+docker build -t kheiron .
+docker run -d --name kheiron --init -p 127.0.0.1:8765:8765 -v kheiron:/dados kheiron
+docker logs kheiron
+```
+
+Os dados ficam no volume `kheiron`, separados dos da instalação nativa. Para usar os mesmos (usuário de id 1000), troque em
+`compose.yaml` o volume por `~/.local/share/kheiron:/dados/.local/share/kheiron`. A janela GTK, a barra e os avisos não entram.
+
 ## Sobre vício
 
 O jogo é feito para envolver, e quem tem TDAH corre mais risco de uso problemático de jogos. Por isso não há ranking contra outras
