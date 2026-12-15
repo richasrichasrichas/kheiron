@@ -342,11 +342,12 @@ def registrar(k, rota):
     def resumo_do_sono(sono_limpo, estudo, hoje, carga, dica):
         """Cópia de resumo_do_sono do app, sobre o sono já limpo de registros estragados."""
         registro = sono_limpo.get(hoje.isoformat())
+        limpeza = k.texto_da_progressao(k.progressao_do_sono(hoje, sono_limpo))
         if not registro:
-            return ["Sono: sem registro de hoje.", dica]
+            return ["Sono: sem registro de hoje.", dica, limpeza]
         divida = k.divida_de_sono(sono_limpo, hoje, estudo["alvo_horas"])
         return [f"Sono: {k.horas_de_sono(registro):.1f} h (qualidade {registro['qualidade']}/5), dívida da semana {divida:.1f} h. "
-                f"Carga de hoje: {carga}.", dica]
+                f"Carga de hoje: {carga}.", dica, limpeza]
 
     def estado_do_sono(hoje):
         estudo, sono = k.carregar_estudo(), k.ler_json(k.SONO, {})
