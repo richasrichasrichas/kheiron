@@ -10958,7 +10958,7 @@ class Ficha(ComBotaoFechar, Gtk.Window):
         dez = Gtk.Button(label=f"Invocar ×10 · {preco_dez} (verde ou melhor garantido)", sensitive=j["moedas"] >= moedas_dez and restantes >= 10)
         dez.connect("clicked", lambda *_: concluir(invocar(self.loja, x, tier, j["moedas"], dez=True, destaque=destaque)))
         ficha = Gtk.Button(label=f"Usar ficha ({fichas})", sensitive=fichas >= 1 and restantes >= 1)
-        ficha.connect("clicked", lambda *_: concluir([r] if (r := girar_sorte(self.loja, x, tier, destaque=destaque)) else None))
+        ficha.connect("clicked", lambda *_: concluir(invocar_ficha(self.loja, x, tier, destaque=destaque)))
         for b_ in (um, dez, ficha):
             botoes.pack_start(b_, False, False, 0)
         pagina.pack_start(botoes, False, False, 8)
