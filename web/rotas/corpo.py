@@ -363,17 +363,14 @@ def registrar(k, rota):
             noites.append({"dia": dia, "deitou": r["deitou"], "acordou": r["acordou"], "horas": round(horas_seguras(r), 2),
                            "qualidade": r.get("qualidade", 3)} if r else {"dia": dia, "horas": None})
         carga, dica = k.carga_do_dia(sono_limpo, hoje, alvo)
-        linhas_elo, geral = k.resumo_do_elo(sono_limpo, treinos, hoje, estudo["deitar"])
-        elo = None
-        if geral:
-            elo = {"nome": geral["nome"], "pdl": geral["pdl"], "percentil": round(geral["percentil"], 4), "posicao": geral["posicao"],
-                   "elo": geral["elo"], "janela": geral["janela"],
-                   "indicadores": [{"nome": n, "percentil": round(p, 4), "detalhe": d} for n, p, d in geral["indicadores"]]}
+        elo = k.painel_do_elo(hoje)
+        painel = k.painel_do_sono(sono_limpo, hoje, estudo, elo["elo"] if elo.get("classificado") else 0)
+        painel["log"] = [n for n in painel["log"] if (hoje - date.fromisoformat(n["dia"])).days <= DIAS_DE_SONO]  # só o que dá para corrigir
         return {"hoje": hoje.isoformat(), "meta": {"deitar": estudo["deitar"], "acordar": estudo["acordar"], "alvo_horas": alvo},
                 "noites": noites, "noites_no_grafico": NOITES_NO_GRAFICO, "dias_editaveis": DIAS_DE_SONO,
                 "estado": k.estado_do_sono(sono_limpo, hoje, alvo), "carga": carga, "dica": dica,
                 "divida": round(k.divida_de_sono(sono_limpo, hoje, alvo), 1), "resumo": resumo_do_sono(sono_limpo, estudo, hoje, carga, dica),
-                "elo": elo, "linhas_do_elo": linhas_elo, "horas_para_vencer": k.HORAS_PARA_VENCER}
+                "painel": painel, "horas_para_vencer": k.HORAS_PARA_VENCER}
 
     @rota("GET", "/api/corpo/sono")
     def sono(pedido):
@@ -410,6 +407,18 @@ def registrar(k, rota):
         if xp > 0 or moedas > 0:
             resposta["ganho"] = {"xp": max(0, xp), "moedas": max(0, moedas), "combo": 0, "critico": False}
         return resposta, 200
+
+    @rota("POST", "/api/corpo/sono/apagar")
+    def apagar_noite(pedido):
+        if not pedido.corpo.get("dia"):
+            raise ValueError("Diga qual noite apagar.")
+        dia = dia_do_corpo(pedido, minimo_dias=DIAS_DE_SONO)
+        sono = k.ler_json(k.SONO, {})
+        sono = sono if isinstance(sono, dict) else {}
+        if not k.apagar_noite(sono, dia):
+            return {"erro": "Não há noite anotada nesse dia."}, 404
+        k.gravar_json(k.SONO, sono)
+        return {"ok": True, "mensagem": f"Noite de {dia:%d/%m} apagada.", "estado": estado_do_sono(pedido.hoje)}, 200
 
     @rota("POST", "/api/corpo/sono/metas")
     def metas_de_sono(pedido):

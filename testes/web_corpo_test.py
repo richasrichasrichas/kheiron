@@ -169,7 +169,10 @@ class CorpoWeb(unittest.TestCase):
         self.assertEqual(len(d["noites"]), 30)
         self.assertEqual(d["carga"], "plena")
         self.assertEqual(d["meta"]["deitar"], "23:00")
-        self.assertIsNone(d["elo"])
+        self.assertNotIn("elo", d)
+        self.assertNotIn("linhas_do_elo", d)
+        self.assertEqual(d["painel"]["log"], [])
+        self.assertEqual(len(d["painel"]["grafico"]), 30)
 
     def test_sono_registra_e_corrige(self):
         c, d = self.web.post("/api/corpo/sono", {"deitou": "23:00", "acordou": "7:00", "qualidade": 4})
@@ -187,8 +190,14 @@ class CorpoWeb(unittest.TestCase):
         for n in (3, 2, 1, 0):
             c, d = self.web.post("/api/corpo/sono", {"dia": iso(n), "deitou": "22:30", "acordou": "06:30", "qualidade": 5})
             self.assertEqual(c, 200)
-        self.assertIsNotNone(d["estado"]["elo"])
-        self.assertIn("nome", d["estado"]["elo"])
+        self.assertNotIn("elo", d["estado"])
+        painel = d["estado"]["painel"]
+        self.assertEqual(len(painel["log"]), 4)
+        self.assertEqual(painel["log"][0]["dia"], iso(0))  # mais recente primeiro
+        self.assertEqual(painel["numeros"]["media"]["7"], 8)
+        self.assertEqual(painel["numeros"]["nota_media"]["7"], 5)
+        self.assertEqual(painel["numeros"]["noites_7h"], 4)
+        self.assertEqual(len(painel["partidas"]), 4)
         self.assertEqual(sum(n["horas"] is not None for n in d["estado"]["noites"]), 4)
 
     def test_sono_recusa(self):
@@ -204,6 +213,18 @@ class CorpoWeb(unittest.TestCase):
             self.assertEqual(c, 400, corpo)
             self.assertIn("erro", d)
         self.assertEqual(self.web.get("/api/corpo/sono")[1]["noites"][-1]["horas"], None)
+
+    def test_apagar_noite(self):
+        for n in (1, 0):
+            self.web.post("/api/corpo/sono", {"dia": iso(n), "deitou": "23:00", "acordou": "07:00", "qualidade": 4})
+        c, d = self.web.post("/api/corpo/sono/apagar", {"dia": iso(1)})
+        self.assertEqual(c, 200, d)
+        self.assertEqual([n["dia"] for n in d["estado"]["painel"]["log"]], [iso(0)])
+        self.assertIsNone(d["estado"]["noites"][-2]["horas"])
+        self.assertEqual(self.web.post("/api/corpo/sono/apagar", {"dia": iso(1)})[0], 404)  # de novo: já não existe
+        for corpo in ({}, {"dia": "x"}, {"dia": 5}, {"dia": iso(40)}, {"dia": (HOJE + timedelta(days=1)).isoformat()}, {"dia": None}):
+            self.assertEqual(self.web.post("/api/corpo/sono/apagar", corpo)[0], 400, corpo)
+        self.assertEqual(len(self.web.get("/api/corpo/sono")[1]["painel"]["log"]), 1)
 
     def test_metas_de_sono(self):
         c, d = self.web.post("/api/corpo/sono/metas", {"deitar": "22:30", "acordar": "6:30", "alvo_horas": "8,5"})
@@ -221,6 +242,7 @@ class CorpoWeb(unittest.TestCase):
         c, d = self.web.get("/api/corpo/sono")
         self.assertEqual(c, 200)
         self.assertIsNone(d["noites"][-1]["horas"])
+        self.assertEqual(d["painel"]["log"], [])
 
 
 if __name__ == "__main__":
