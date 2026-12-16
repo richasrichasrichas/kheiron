@@ -3819,6 +3819,145 @@ class EloGeral(unittest.TestCase):
             a.desenhar_elo(cr, pos, 48, 54)
 
 
+class EloGeralCompleto(unittest.TestCase):
+    HOJE = date(2026, 1, 10)
+
+    def sono(self, n=5, deitou="23:00", acordou="07:00"):
+        return {(self.HOJE - timedelta(k)).isoformat(): {"deitou": deitou, "acordou": acordou, "qualidade": 3} for k in range(n)}
+
+    def por_nome(self, lista):
+        return {i["nome"]: i for i in lista}
+
+    def test_indicadores_sao_dicts_e_sem_dados_extra_so_sono_e_atividade(self):
+        lista = a.indicadores(self.sono(), {}, self.HOJE)
+        self.assertEqual([i["nome"] for i in lista], ["Sono"])
+        self.assertEqual(set(lista[0]), {"nome", "nota", "base", "detalhe"})
+        self.assertEqual(lista[0]["base"], "mundo")
+
+    def test_constancia_habitos_leitura_relacoes_alimentacao_financas(self):
+        h = self.HOJE
+        historico = [{"dia": (h - timedelta(n)).isoformat(), "id": "x"} for n in range(0, 14, 2)]
+        pessoa = {"id": "p1", "nome": "Ana", "laco": "amigo", "inicio": (h - timedelta(60)).isoformat(),
+                  "feitas": {(h - timedelta(1)).isoformat(): ["conversa"]}, "base": 50}
+        a_lacos = list(a.LACOS)[0]
+        pessoa["laco"] = a_lacos
+        biblioteca = {"itens": [], "sessoes": [{"id": "s", "dia": h.isoformat(), "item": "i", "paginas": 10}],
+                      "metas": [{"id": "m", "periodo": "dia", "unidade": "paginas", "alvo": 20}]}
+        dieta = {(h - timedelta(n)).isoformat(): {"refeicoes": [{"refeicao": "almoco"}], "agua": 99} for n in range(14)}
+        financas = [{"id": "1", "tipo": "receita", "valor": 100000, "descricao": "s", "categoria": "Salário", "dia": "2026-01-02"},
+                    {"id": "2", "tipo": "despesa", "valor": 50000, "descricao": "d", "categoria": "Outros", "dia": "2026-01-03"}]
+        dados = {"historico": historico, "eventos": [], "descanso": set(), "pessoas": [pessoa], "estudos": None,
+                 "estudo": None, "biblioteca": biblioteca, "dieta": dieta, "financas": financas, "progresso": {}}
+        d = self.por_nome(a.indicadores(self.sono(), {}, h, dados))
+        self.assertAlmostEqual(d["Constância"]["nota"], 7 / 13)
+        self.assertEqual(d["Constância"]["base"], "meta")
+        self.assertAlmostEqual(d["Leitura"]["nota"], 0.5)
+        self.assertIn("Relações", d)
+        self.assertAlmostEqual(d["Alimentação"]["nota"], 1.0)
+        self.assertAlmostEqual(d["Finanças"]["nota"], 1.0)
+        self.assertNotIn("Estudos", d)
+        self.assertNotIn("Corpo", d)
+        for i in d.values():
+            self.assertTrue(0 <= i["nota"] <= 1)
+
+    def test_elo_e_media_e_mantem_tuplas_de_compatibilidade(self):
+        h = self.HOJE
+        dados = {"historico": [{"dia": h.isoformat(), "id": "x"}] * 1, "eventos": [], "descanso": set(), "pessoas": [],
+                 "estudos": None, "estudo": None, "biblioteca": {"itens": [], "metas": [], "sessoes": []},
+                 "dieta": {}, "financas": [], "progresso": {}}
+        g = a.elo_geral(self.sono(), {}, h, dados)
+        notas = [i["nota"] for i in g["lista"]]
+        self.assertAlmostEqual(g["percentil"], sum(notas) / len(notas))
+        self.assertEqual(len(g["indicadores"]), len(g["lista"]))
+        nome, p, detalhe = g["indicadores"][0]
+        self.assertEqual(nome, g["lista"][0]["nome"])
+
+    def test_estudos_contra_o_plano_com_desconto_de_revisao(self):
+        h = self.HOJE  # sábado
+        estudos = a.normalizar_estudos({"plano": {"5": [{"frente": "TCC", "inicio": "08:00", "minutos": 120}]},
+                                        "sessoes": [{"id": 1, "frente": "TCC", "inicio": "2026-01-10T08:00:00", "minutos": 60}]})
+        dados = {"historico": [], "eventos": [], "descanso": set(), "pessoas": [], "estudos": estudos, "estudo": None,
+                 "biblioteca": {"itens": [], "metas": [], "sessoes": []}, "dieta": {}, "financas": [], "progresso": {}}
+        d = self.por_nome(a.indicadores({}, {}, h, dados))
+        self.assertAlmostEqual(d["Estudos"]["nota"], 0.5)
+        estudos["disciplinas"] = {"Cálculo": {"topicos": [{"id": 9, "nome": "t", "estudado_em": "2026-01-01", "revisoes": 0,
+                                                            "proxima": "2026-01-05"}], "avaliacoes": []}}
+        d = self.por_nome(a.indicadores({}, {}, h, dados))
+        self.assertLess(d["Estudos"]["nota"], 0.5)
+
+    def test_dados_tortos_nao_quebram(self):
+        dados = {"historico": None, "eventos": None, "descanso": None, "pessoas": "x", "estudos": 3, "estudo": [],
+                 "biblioteca": None, "dieta": [], "financas": {}, "progresso": None}
+        self.assertEqual(a.indicadores({}, {}, self.HOJE, dados), [])
+        self.assertIsNone(a.elo_geral({}, {}, self.HOJE, dados))
+
+    def test_painel_do_elo(self):
+        p = a.painel_do_elo(self.HOJE, self.sono(), {}, None, "23:00")
+        self.assertTrue(p["classificado"])
+        self.assertEqual(p["indicadores"][0]["nome"], "Sono")
+        self.assertIn("proximo", p)
+        self.assertIn("recompensa", p)
+        json.dumps(p)
+        vazio = a.painel_do_elo(self.HOJE, {}, {}, None, "23:00")
+        self.assertFalse(vazio["classificado"])
+        json.dumps(vazio)
+
+    def test_mais_fraco_precisa_de_dois_indicadores(self):
+        treinos = {self.HOJE.isoformat(): [{"minutos": 500, "intensidade": 5}]}
+        p = a.painel_do_elo(self.HOJE, self.sono(n=5, deitou="02:00", acordou="06:00"), treinos, None, "23:00")
+        self.assertEqual(p["mais_fraco"]["nome"], "Sono")
+        p = a.painel_do_elo(self.HOJE, self.sono(), {}, None, "23:00")
+        self.assertIsNone(p["mais_fraco"])
+
+
+class PainelDoSono(unittest.TestCase):
+    HOJE = date(2026, 1, 30)
+    ESTUDO = {"deitar": "23:00", "acordar": "07:00", "alvo_horas": 8.0}
+
+    def noite(self, n, deitou="23:00", acordou="07:00", q=3):
+        return {(self.HOJE - timedelta(n)).isoformat(): {"deitou": deitou, "acordou": acordou, "qualidade": q}}
+
+    def test_numeros(self):
+        sono = {**self.noite(0, q=4), **self.noite(1, "00:00", "06:00", 2), **self.noite(2, "23:00", "07:00", 5)}
+        p = a.painel_do_sono(sono, self.HOJE, self.ESTUDO)
+        n = p["numeros"]
+        self.assertAlmostEqual(n["divida"], 2.0)  # só a noite de 6 h falta 2 h
+        self.assertAlmostEqual(n["media"]["7"], (8 + 6 + 8) / 3)
+        self.assertAlmostEqual(n["nota_media"]["7"], (4 + 2 + 5) / 3)
+        self.assertEqual(n["noites_7h"], 2)
+        self.assertEqual(n["melhor"]["dia"], (self.HOJE).isoformat()) if n["melhor"]["horas"] == 8 else None
+        self.assertEqual(n["pior"]["horas"], 6)
+        self.assertAlmostEqual(n["atraso_medio"], 60 / 3)
+        self.assertGreater(n["regularidade"], 0)
+        self.assertEqual(n["carga"], a.carga_do_dia(sono, self.HOJE, 8.0)[0])
+
+    def test_log_grafico_e_partidas(self):
+        sono = {**self.noite(0), **self.noite(3, "02:00", "05:00")}
+        p = a.painel_do_sono(sono, self.HOJE, self.ESTUDO)
+        self.assertEqual([r["dia"] for r in p["log"]], [self.HOJE.isoformat(), (self.HOJE - timedelta(3)).isoformat()])
+        self.assertEqual(set(p["log"][0]), {"dia", "deitou", "acordou", "horas", "qualidade"})
+        self.assertEqual(len(p["grafico"]), 30)
+        self.assertIsNone(p["grafico"][0]["horas"])
+        self.assertEqual(p["grafico"][-1]["horas"], 8.0)
+        self.assertEqual([x["resultado"] for x in p["partidas"]], ["vitoria", "derrota"])
+        json.dumps(p)
+
+    def test_vazio_e_registros_tortos(self):
+        p = a.painel_do_sono({}, self.HOJE, self.ESTUDO)
+        self.assertEqual(p["log"], [])
+        self.assertIsNone(p["numeros"]["media"]["7"])
+        self.assertIsNone(p["numeros"]["melhor"])
+        sono = {**self.noite(0), "lixo": {"deitou": "x"}, "2026-01-29": "texto", "2026-01-28": {"deitou": "25:00", "acordou": "07:00"}}
+        p = a.painel_do_sono(sono, self.HOJE, self.ESTUDO)
+        self.assertEqual(len(p["log"]), 1)
+
+    def test_apagar_noite(self):
+        sono = self.noite(0)
+        self.assertTrue(a.apagar_noite(sono, self.HOJE))
+        self.assertFalse(a.apagar_noite(sono, self.HOJE))
+        self.assertEqual(sono, {})
+
+
 class BencaoSomELimite(unittest.TestCase):
     def test_bencao_uma_por_dia(self):
         loja = {}

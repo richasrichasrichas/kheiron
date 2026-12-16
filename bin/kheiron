@@ -7307,6 +7307,67 @@ def registrar_sono(sono, dia, deitou, acordou, qualidade=3):
     return horas
 
 
+def apagar_noite(sono, dia):
+    """Tira a noite de `dia` do registro. False se não havia."""
+    return sono.pop(dia.isoformat(), None) is not None
+
+
+def _noites_validas(sono):
+    """{data: (registro, horas, qualidade)} só do que tem a forma certa (arquivo torto não derruba a tela)."""
+    saida = {}
+    for chave, r in (sono.items() if isinstance(sono, dict) else []):
+        try:
+            q = r.get("qualidade", 3)
+            saida[date.fromisoformat(chave)] = (r, horas_de_sono(r), q if isinstance(q, int) and not isinstance(q, bool) else 3)
+        except ERROS_DE_DADO:
+            pass
+    return saida
+
+
+def painel_do_sono(sono, hoje, estudo, elo=0, limite=60):
+    """As estatísticas e o log do sono como dicionário serializável (GTK e web). `estudo` traz deitar e alvo_horas; `elo` é o
+    elo geral (posição na lista ELOS) que define a janela das partidas."""
+    noites = {d: v for d, v in _noites_validas(sono).items() if d <= hoje}
+    alvo, deitar = estudo.get("alvo_horas", 8.0), estudo.get("deitar", "23:00")
+    limpo = {d.isoformat(): v[0] for d, v in noites.items()}
+
+    def janela(n):
+        return [v for d, v in noites.items() if 0 <= (hoje - d).days < n]
+
+    def media(n, i):
+        valores = [v[i] for v in janela(n)]
+        return sum(valores) / len(valores) if valores else None
+
+    ultimas = [(d, v) for d, v in sorted(noites.items()) if (hoje - d).days < 30]
+    de_deitar = [_da_noite(v[0]["deitou"]) for v in janela(14)]
+    regular = None
+    if len(de_deitar) >= 3:
+        m = sum(de_deitar) / len(de_deitar)
+        regular = math.sqrt(sum((x - m) ** 2 for x in de_deitar) / len(de_deitar))
+    atrasos = [(minutos_de(v[0]["deitou"]) - minutos_de(deitar) + 720) % 1440 - 720 for v in janela(14)]
+    melhor = max(ultimas, key=lambda t: (t[1][1], t[0]), default=None)
+    pior = min(ultimas, key=lambda t: (t[1][1], -t[0].toordinal()), default=None)
+
+    def noite(t):
+        return {"dia": t[0].isoformat(), "horas": round(t[1][1], 2)} if t else None
+
+    carga, dica = carga_do_dia(limpo, hoje, alvo)
+    numeros = {"divida": divida_de_sono(limpo, hoje, alvo), "carga": carga, "dica": dica, "estado": estado_do_sono(limpo, hoje, alvo),
+               "media": {str(n): media(n, 1) for n in (7, 14, 30)}, "nota_media": {str(n): media(n, 2) for n in (7, 30)},
+               "regularidade": regular, "atraso_medio": sum(atrasos) / len(atrasos) if atrasos else None,
+               "melhor": noite(melhor), "pior": noite(pior), "noites_7h": sum(v[1] >= 7 for _, v in ultimas)}
+    recentes = sorted(noites.items(), reverse=True)
+    log = [{"dia": d.isoformat(), "deitou": v[0]["deitou"], "acordou": v[0]["acordou"], "horas": round(v[1], 2), "qualidade": v[2]}
+           for d, v in recentes[:limite]]
+    grafico = []
+    for n in range(29, -1, -1):
+        d = hoje - timedelta(days=n)
+        v = noites.get(d)
+        grafico.append({"dia": d.isoformat(), "horas": round(v[1], 2) if v else None, "qualidade": v[2] if v else None})
+    partidas = [{"dia": d.isoformat(), "resultado": resultado_da_noite(v[0], deitar, elo)} for d, v in recentes[:7]]
+    return {"numeros": numeros, "log": log, "grafico": grafico, "partidas": partidas, "meta": {"deitar": deitar, "alvo_horas": alvo}}
+
+
 # ------------------------------------------------------------------------------------------------------------------
 # Elo geral: o conjunto dos seus indicadores (sono, atividade...) comparado com a média mundial vira um percentil só, e o
 # percentil vira o elo, como nos jogos ranqueados. Cada noite de sono ainda é uma partida curta (vitória, empate ou derrota)
@@ -7349,30 +7410,164 @@ def percentil_de_atividade(minutos):
     return 1 - (1 - INSUFICIENTES_NO_MUNDO) * math.exp(-(minutos - META_DA_OMS) / 200)
 
 
-def indicadores(sono, treinos, hoje):
-    """[(nome, percentil mundial de 0 a 1, detalhe)] dos indicadores que já têm dados para comparar."""
+JANELA_DO_ELO_DIAS = 14  # os indicadores de meta olham as últimas duas semanas
+ERROS_DE_DADO = (TypeError, KeyError, ValueError, AttributeError, IndexError)
+
+
+def _indicador(nome, nota, base, detalhe):
+    return {"nome": nome, "nota": max(0.0, min(1.0, float(nota))), "base": base, "detalhe": detalhe}
+
+
+def _dias_com_dado(dias, hoje):
+    """Quantos dos últimos 14 dias já existem para quem começou a registrar em `dias` (o primeiro dia dado)."""
+    primeiro = min(dias, default=None)
+    if primeiro is None or primeiro > hoje:
+        return 0
+    return min(JANELA_DO_ELO_DIAS, (hoje - primeiro).days + 1)
+
+
+def _de_constancia(hoje, d):
+    linhas = [r for r in (d.get("historico") or []) if isinstance(r, dict) and isinstance(r.get("dia"), str)]
+    todos = [date.fromisoformat(r["dia"]) for r in linhas]
+    span = _dias_com_dado(todos, hoje)
+    if span < 3:
+        return None
+    feitos = {x for x in todos if 0 <= (hoje - x).days < span}
+    return _indicador("Constância", len(feitos) / span, "meta", f"{len(feitos)} de {span} dias com quest concluída")
+
+
+def _de_habitos(hoje, d):
+    feitos = perdidos = 0
+    for h in habitos(d.get("eventos") or [], d.get("historico") or [], d.get("descanso") or set(), hoje):
+        for dia, est in h["dias"][-JANELA_DO_ELO_DIAS:]:
+            feitos += est == "feito"
+            perdidos += est == "perdido"
+    if feitos + perdidos < 3:
+        return None
+    return _indicador("Hábitos", feitos / (feitos + perdidos), "meta", f"{feitos} de {feitos + perdidos} dias cumpridos")
+
+
+def _de_estudos(hoje, d):
+    estudos = d.get("estudos")
+    if not isinstance(estudos, dict):
+        return None
+    plano = [f for f in minutos_da_semana(estudos, hoje) if f["planejado"] > 0]
+    vencidas = sum(1 for disc in estudos["disciplinas"].values() for t in disc["topicos"]
+                   if t.get("proxima") and t["proxima"] < hoje.isoformat())
+    progresso = d.get("progresso")
+    if isinstance(progresso, dict):
+        vencidas += sum(len(revisoes_vencidas(progresso, k, hoje)) for k in progresso if isinstance(progresso[k], dict))
+    desconto = min(0.3, 0.05 * vencidas)
+    sufixo = f"; {vencidas} revisão(ões) vencida(s)" if vencidas else ""
+    if plano:
+        total = sum(f["planejado"] for f in plano)
+        feito = sum(min(f["feito"], f["planejado"]) for f in plano)
+        return _indicador("Estudos", feito / total - desconto, "meta", f"{feito} de {total} min planejados na semana{sufixo}")
+    estudo, historico = d.get("estudo"), d.get("historico")
+    if isinstance(estudo, dict) and historico:
+        frentes = ciclo_de_estudo(historico, estudo, d.get("ciclo") or {}, hoje, estudos)["frentes"]
+        if frentes:
+            nota = sum(min(1, f["feitos"] / f["meta"]) for f in frentes) / len(frentes)
+            return _indicador("Estudos", nota - desconto, "meta", f"blocos do ciclo: {sum(f['feitos'] for f in frentes)} de "
+                                                                  f"{sum(f['meta'] for f in frentes)}{sufixo}")
+    return None
+
+
+def _de_leitura(hoje, d):
+    b = d.get("biblioteca")
+    if not isinstance(b, dict) or not b.get("metas"):
+        return None
+    metas = progresso_das_metas({"itens": b.get("itens") or [], "sessoes": b.get("sessoes") or [], "metas": b["metas"]}, hoje)
+    if not metas:
+        return None
+    nota = sum(min(1, m["feito"] / m["alvo"]) for m in metas) / len(metas)
+    return _indicador("Leitura", nota, "meta", f"{sum(m['completa'] for m in metas)} de {len(metas)} metas batidas")
+
+
+def _de_relacoes(hoje, d):
+    pessoas = [p for p in (d.get("pessoas") or []) if isinstance(p, dict)]
+    if not pessoas:
+        return None
+    em_dia = sum(not esfriando(p, hoje) for p in pessoas)
+    return _indicador("Relações", em_dia / len(pessoas), "meta", f"{em_dia} de {len(pessoas)} pessoas em dia")
+
+
+def _de_alimentacao(hoje, d):
+    dieta = d.get("dieta")
+    if not isinstance(dieta, dict):
+        return None
+    com_dado = [date.fromisoformat(k) for k, v in dieta.items() if isinstance(v, dict) and (v.get("refeicoes") or v.get("agua"))]
+    span = _dias_com_dado(com_dado, hoje)
+    if span < 3:
+        return None
+    meta, refeicoes, agua = meta_de_agua(), 0, 0
+    for n in range(span):
+        dia = dieta.get((hoje - timedelta(days=n)).isoformat())
+        if isinstance(dia, dict):
+            refeicoes += bool(dia.get("refeicoes"))
+            agua += (dia.get("agua") or 0) >= meta
+    return _indicador("Alimentação", (refeicoes + agua) / (2 * span), "meta",
+                      f"refeição em {refeicoes} e água na meta em {agua} dos últimos {span} dias")
+
+
+def _de_financas(hoje, d):
+    itens = d.get("financas")
+    if not isinstance(itens, list):
+        return None
+    r = resumo_do_mes(itens, hoje.year, hoje.month)
+    if not r["receitas"] and not r["despesas"]:
+        return None
+    nota = 1.0 if not r["despesas"] else min(1.0, r["receitas"] / r["despesas"])
+    return _indicador("Finanças", nota, "meta", f"{formatar_reais(r['despesas'])} de despesas para {formatar_reais(r['receitas'])} no mês")
+
+
+def indicadores(sono, treinos, hoje, dados=None):
+    """[{nome, nota 0..1, base "mundo"|"meta", detalhe}] dos indicadores com dados suficientes. Sono e atividade valem pelo
+    percentil mundial; os demais (`dados`, de dados_do_elo) pela fração da meta cumprida. Sem `dados`, só sono e atividade.
+    Peso e gordura ficam de fora (ver "Composição corporal")."""
     lista = []
-    noites = [horas_de_sono(sono[d]) for d in sono if 0 <= (hoje - date.fromisoformat(d)).days < 14]
+    try:
+        noites = [horas_de_sono(sono[d]) for d in sono if 0 <= (hoje - date.fromisoformat(d)).days < 14]
+    except ERROS_DE_DADO:
+        noites = []
     if len(noites) >= 3:
         media = sum(noites) / len(noites)
-        lista.append(("Sono", percentil_normal(media, POPULACOES_DE_SONO[0][1], POPULACOES_DE_SONO[0][2]),
-                      f"{media:.1f} h por noite em {len(noites)} noites"))
-    recente = any(treinos.get((hoje - timedelta(days=n)).isoformat()) for n in range(28))
-    if recente:
+        lista.append(_indicador("Sono", percentil_normal(media, POPULACOES_DE_SONO[0][1], POPULACOES_DE_SONO[0][2]), "mundo",
+                                f"{media:.1f} h por noite em {len(noites)} noites"))
+    if any(treinos.get((hoje - timedelta(days=n)).isoformat()) for n in range(28)):
         equivalente = minutos_equivalentes(treinos, hoje)
-        lista.append(("Atividade", percentil_de_atividade(equivalente), f"{equivalente} min de {META_DA_OMS} na semana"))
+        lista.append(_indicador("Atividade", percentil_de_atividade(equivalente), "mundo", f"{equivalente} min de {META_DA_OMS} na semana"))
+    if isinstance(dados, dict):
+        for calcula in (_de_constancia, _de_habitos, _de_estudos, _de_leitura, _de_relacoes, _de_alimentacao, _de_financas):
+            try:
+                item = calcula(hoje, dados)
+            except ERROS_DE_DADO:
+                item = None
+            if item:
+                lista.append(item)
     return lista
 
 
-def elo_geral(sono, treinos, hoje):
-    """O elo do conjunto: a média dos percentis dos indicadores. None se ainda não há o que comparar."""
-    lista = indicadores(sono, treinos, hoje)
+def dados_do_elo(hoje):
+    """Lê do disco o que os indicadores de meta precisam (para indicadores/elo_geral)."""
+    estudo = carregar_estudo()
+    return {"historico": carregar_historico(), "eventos": carregar(), "descanso": folgas(carregar_loja()),
+            "pessoas": carregar_pessoas(), "estudos": carregar_estudos(), "estudo": estudo, "ciclo": ler_json(CICLO, {}),
+            "biblioteca": carregar_biblioteca(), "dieta": ler_json(DIETA, {}), "financas": carregar_financas(),
+            "progresso": carregar_progresso()}
+
+
+def elo_geral(sono, treinos, hoje, dados=None):
+    """O elo do conjunto: a média das notas dos indicadores. None se ainda não há o que comparar. "lista" traz os
+    indicadores como dicts; "indicadores" mantém as tuplas (nome, nota, detalhe) de antes."""
+    lista = indicadores(sono, treinos, hoje, dados)
     if not lista:
         return None
-    percentil = sum(p for _, p, _ in lista) / len(lista)
+    percentil = sum(i["nota"] for i in lista) / len(lista)
     posicao, pdl = posicao_do_percentil(percentil)
     return {"percentil": percentil, "posicao": posicao, "pdl": pdl, "nome": nome_do_elo(posicao),
-            "elo": elo_da_posicao(posicao), "janela": JANELA_DO_ELO[elo_da_posicao(posicao)], "indicadores": lista}
+            "elo": elo_da_posicao(posicao), "janela": JANELA_DO_ELO[elo_da_posicao(posicao)], "lista": lista,
+            "indicadores": [(i["nome"], i["nota"], i["detalhe"]) for i in lista]}
 
 
 def resultado_da_noite(registro, deitar_meta, elo):
@@ -7447,19 +7642,63 @@ CORES_DOS_ELOS = ((0.50, 0.46, 0.44), (0.72, 0.45, 0.25), (0.72, 0.76, 0.80), (0
                   (0.55, 0.65, 0.98), (0.80, 0.45, 0.95))
 
 
-def resumo_do_elo(sono, treinos, hoje, deitar_meta):
+def resumo_do_elo(sono, treinos, hoje, deitar_meta, dados=None):
     """(linhas de texto, elo geral ou None) para a tela."""
-    g = elo_geral(sono, treinos, hoje)
+    g = elo_geral(sono, treinos, hoje, dados)
     if not g:
         return ["Elo geral: sem classificação ainda. Registre 3 noites de sono ou um treino para entrar na fila."], None
     linhas = [f"Elo geral: {g['nome']} · {g['pdl']} PDL", f"Você está acima de {g['percentil'] * 100:.0f}% da população mundial."]
-    for nome, p, detalhe in g["indicadores"]:
-        linhas.append(f"{nome}: acima de {p * 100:.0f}% do mundo ({detalhe})")
+    for i in g["lista"]:
+        linhas.append(f"{i['nome']}: acima de {i['nota'] * 100:.0f}% do mundo ({i['detalhe']})" if i["base"] == "mundo"
+                      else f"{i['nome']}: {i['nota'] * 100:.0f}% da sua meta ({i['detalhe']})")
+    fraco = indicador_mais_fraco(g["lista"])
+    if fraco:
+        linhas.append(f"O que mais puxa para baixo: {fraco['nome']} ({fraco['nota'] * 100:.0f}%).")
     if g["posicao"] < POSICAO_MESTRE:
         proximo = LIMITES_DOS_ELOS[g["elo"] + 1] if g["elo"] + 1 < len(LIMITES_DOS_ELOS) else 1.0
         linhas.append(f"Próximo elo ({ELOS[g['elo'] + 1]}) a partir de {proximo * 100:.0f}% do mundo.")
     linhas.append(f"Para a noite valer vitória: deitar até {g['janela']} min depois das {deitar_meta} e dormir {HORAS_PARA_VENCER:g} h ou mais.")
     return linhas, g
+
+
+def indicador_mais_fraco(lista):
+    """O indicador de menor nota, ou None se há menos de dois (um só não é "mais fraco" que nada)."""
+    return min(lista, key=lambda i: i["nota"]) if len(lista) >= 2 else None
+
+
+def percentil_da_posicao(posicao):
+    """Percentil mundial em que a posição começa."""
+    if posicao >= POSICAO_MESTRE:
+        return LIMITES_DOS_ELOS[-1]
+    e = elo_da_posicao(posicao)
+    return LIMITES_DOS_ELOS[e] + (LIMITES_DOS_ELOS[e + 1] - LIMITES_DOS_ELOS[e]) * (posicao % 4) / 4
+
+
+def painel_do_elo(hoje, sono=None, treinos=None, dados=None, deitar_meta=None):
+    """O painel do elo geral como dicionário serializável (GTK e web). Sem sono, treinos e dados, lê tudo do disco; com
+    qualquer um deles, usa só o que veio (dados ausente = só sono e atividade). Sem indicadores: {"classificado": False}."""
+    if sono is None and treinos is None and dados is None:
+        sono, treinos, dados = ler_json(SONO, {}), ler_json(TREINO, {}), dados_do_elo(hoje)
+    sono, treinos = sono if isinstance(sono, dict) else {}, treinos if isinstance(treinos, dict) else {}
+    deitar_meta = deitar_meta or carregar_estudo()["deitar"]
+    g = elo_geral(sono, treinos, hoje, dados)
+    regra = (f"Para a noite valer vitória: deitar até a janela do seu elo depois das {deitar_meta} e dormir "
+             f"{HORAS_PARA_VENCER:g} h ou mais.")
+    if not g:
+        return {"classificado": False, "indicadores": [], "mais_fraco": None, "proximo": None, "proximo_elo": None,
+                "recompensa": None, "regra_da_noite": regra,
+                "texto": "Sem classificação ainda. Registre 3 noites de sono ou um treino para entrar na fila."}
+    pos = g["posicao"]
+    mestre = pos >= POSICAO_MESTRE
+    fraco = indicador_mais_fraco(g["lista"])
+    proximo = None if mestre else {"nome": nome_do_elo(pos + 1), "percentil": percentil_da_posicao(pos + 1)}
+    proximo_elo = None if g["elo"] + 1 >= len(ELOS) else {"nome": ELOS[g["elo"] + 1], "percentil": LIMITES_DOS_ELOS[g["elo"] + 1]}
+    return {"classificado": True, "nome": g["nome"], "pdl": g["pdl"], "percentil": g["percentil"], "posicao": pos,
+            "elo": g["elo"], "janela": g["janela"], "indicadores": [dict(i) for i in g["lista"]],
+            "mais_fraco": dict(fraco) if fraco else None, "proximo": proximo, "proximo_elo": proximo_elo,
+            "recompensa": None if mestre else premio_da_promocao(pos + 1),
+            "regra_da_noite": regra.replace("a janela do seu elo", f"{g['janela']} min"),
+            "partidas": painel_do_sono(sono, hoje, {"deitar": deitar_meta, "alvo_horas": 8.0}, g["elo"])["partidas"]}
 
 
 def desenhar_elo(cr, posicao, largura, altura):
@@ -8256,7 +8495,7 @@ def anotar_sono(hoje, deitou, acordou, qualidade=3):
     salvar(eventos)
     loja = carregar_loja()
     treinos = ler_json(TREINO, {})
-    geral = elo_geral(sono, treinos, hoje)
+    geral = elo_geral(sono, treinos, hoje, dados_do_elo(hoje))
     pagamento = pagar_elo(loja, geral, sono.get(hoje.isoformat()), hoje, carregar_estudo()["deitar"])
     salvar_loja(loja)
     return (f"Sono registrado: {horas:.1f} h." + (" Quest de saúde concluída." if marcou else "")
