@@ -4271,6 +4271,467 @@ class TelaPrincipalEnxuta(unittest.TestCase):
         self.assertFalse(self.w.aviso_do_campo.get_visible())
 
 
+class Estudos(Base):
+    """Organização de estudos: disciplinas e provas, plano semanal, revisão de tópicos, sessão cronometrada."""
+    QUA = date(2026, 12, 16)  # quarta-feira
+
+    def dados(self):
+        return a.normalizar_estudos({})
+
+    def test_arquivo_ausente_ou_torto_vira_padrao(self):
+        d = a.carregar_estudos()
+        self.assertEqual(d["disciplinas"], {})
+        self.assertEqual(sorted(d["plano"]), ["0", "1", "2", "3", "4", "5", "6"])
+        self.assertEqual((d["media_alvo"], d["pomodoro"], d["cronometro"], d["sessoes"]), (7, {"foco": 25, "pausa": 5}, None, []))
+        os.makedirs(os.path.dirname(a.ESTUDOS_JSON), exist_ok=True)
+        with open(a.ESTUDOS_JSON, "w") as f:
+            f.write("{torto")
+        self.assertEqual(a.carregar_estudos()["disciplinas"], {})
+        for lixo in ([], "x", None, {"disciplinas": [], "plano": 3, "sessoes": "s", "pomodoro": {"foco": -4}, "media_alvo": "a"}):
+            d = a.normalizar_estudos(lixo)
+            self.assertEqual((d["disciplinas"], d["sessoes"], d["media_alvo"], d["pomodoro"]["foco"]), ({}, [], 7, 25))
+
+    def test_normalizar_descarta_o_que_nao_tem_forma(self):
+        d = a.normalizar_estudos({"disciplinas": {"Topo": {"topicos": [{"id": 1, "nome": "A"}, {"id": 2}, "x", {"nome": "B"}],
+                                                          "avaliacoes": [{"id": 3, "tipo": "prova", "titulo": "P1", "dia": "2026-12-20"},
+                                                                         {"id": 4, "tipo": "festa", "titulo": "x", "dia": "2026-12-20"},
+                                                                         {"id": 5, "tipo": "prova", "titulo": "P2", "dia": "ontem"}]},
+                                                  "Ruim": 5},
+                                  "plano": {"0": [{"frente": "Topo", "inicio": "08:00", "minutos": 50}, {"frente": "", "inicio": "08:00", "minutos": 5},
+                                                  {"frente": "X", "inicio": "25:00", "minutos": 5}], "9": []}})
+        self.assertEqual(list(d["disciplinas"]), ["Topo"])
+        self.assertEqual([t["nome"] for t in d["disciplinas"]["Topo"]["topicos"]], ["A"])
+        self.assertEqual([x["titulo"] for x in d["disciplinas"]["Topo"]["avaliacoes"]], ["P1"])
+        self.assertEqual(d["disciplinas"]["Topo"]["avaliacoes"][0]["peso"], 1)
+        self.assertEqual(d["plano"]["0"], [{"frente": "Topo", "inicio": "08:00", "minutos": 50}])
+        self.assertNotIn("9", d["plano"])
+
+    def test_gravar_e_carregar_e_backup(self):
+        d = self.dados()
+        a.adicionar_topico(d, "Topografia", "Poligonal")
+        a.gravar_estudos(d)
+        self.assertEqual(a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0]["nome"], "Poligonal")
+        a.salvar([quest("x", feita=False)])
+        self.assertTrue(a.fazer_backup(self.QUA))
+        self.assertTrue(os.path.exists(os.path.join(a.BACKUPS, self.QUA.isoformat(), "estudos.json")))
+
+    def test_topicos_adicionar_renomear_ordenar_apagar(self):
+        d = self.dados()
+        t1 = a.adicionar_topico(d, "Topografia", "  Poligonal ")
+        t2 = a.adicionar_topico(d, "topografia", "Nivelamento")  # mesma disciplina, ignora caixa
+        self.assertEqual(list(d["disciplinas"]), ["Topografia"])
+        self.assertEqual((t1["id"], t2["id"], t1["nome"]), (1, 2, "Poligonal"))
+        self.assertIsNone(a.adicionar_topico(d, "Topografia", "   "))
+        self.assertIsNone(a.adicionar_topico(d, "", "X"))
+        self.assertIsNone(a.adicionar_topico(d, "Topografia", "poligonal"))  # repetido
+        self.assertTrue(a.renomear_topico(d, "Topografia", 2, "Nivelamento geométrico"))
+        self.assertFalse(a.renomear_topico(d, "Topografia", 99, "x"))
+        self.assertFalse(a.renomear_topico(d, "Topografia", 2, "Poligonal"))
+        self.assertTrue(a.mover_topico(d, "Topografia", 2, -1))
+        self.assertEqual([t["id"] for t in d["disciplinas"]["Topografia"]["topicos"]], [2, 1])
+        self.assertFalse(a.mover_topico(d, "Topografia", 2, -1))  # já é o primeiro
+        self.assertTrue(a.apagar_topico(d, "Topografia", 2))
+        self.assertFalse(a.apagar_topico(d, "Topografia", 2))
+        self.assertEqual([t["id"] for t in d["disciplinas"]["Topografia"]["topicos"]], [1])
+        self.assertEqual(a.adicionar_topico(d, "Topografia", "Novo")["id"], 3)  # ids nunca voltam atrás
+
+    def test_ids_nunca_se_repetem_no_arquivo(self):
+        d = self.dados()
+        t = a.adicionar_topico(d, "A", "x")
+        av = a.adicionar_avaliacao(d, "A", "prova", "P1", self.QUA)
+        self.assertNotEqual(t["id"], av["id"])
+        a.apagar_topico(d, "A", t["id"])
+        self.assertGreater(a.adicionar_topico(d, "A", "y")["id"], av["id"])
+
+    def test_avaliacoes_validam_e_editam(self):
+        d = self.dados()
+        self.assertIsNone(a.adicionar_avaliacao(d, "A", "festa", "P1", self.QUA))
+        self.assertIsNone(a.adicionar_avaliacao(d, "A", "prova", "", self.QUA))
+        self.assertIsNone(a.adicionar_avaliacao(d, "A", "prova", "P1", "ontem"))
+        self.assertIsNone(a.adicionar_avaliacao(d, "A", "prova", "P1", self.QUA, peso=0))
+        self.assertIsNone(a.adicionar_avaliacao(d, "A", "prova", "P1", self.QUA, nota_max=-1))
+        av = a.adicionar_avaliacao(d, "A", "prova", "P1", self.QUA, peso=2)
+        self.assertEqual((av["dia"], av["peso"], av["nota"], av["nota_max"]), ("2026-12-16", 2, None, 10))
+        self.assertTrue(a.editar_avaliacao(d, "A", av["id"], nota=8.5))
+        self.assertEqual(av["nota"], 8.5)
+        self.assertFalse(a.editar_avaliacao(d, "A", av["id"], nota=11))  # acima da nota máxima
+        self.assertFalse(a.editar_avaliacao(d, "A", av["id"], nota=-1))
+        self.assertTrue(a.editar_avaliacao(d, "A", av["id"], nota=None))
+        self.assertIsNone(av["nota"])
+        self.assertTrue(a.editar_avaliacao(d, "A", av["id"], titulo="Prova 1", dia=date(2026, 12, 20), peso=3))
+        self.assertEqual((av["titulo"], av["dia"], av["peso"]), ("Prova 1", "2026-12-20", 3))
+        self.assertFalse(a.editar_avaliacao(d, "A", 999, nota=1))
+        self.assertTrue(a.apagar_avaliacao(d, "A", av["id"]))
+        self.assertEqual(d["disciplinas"]["A"]["avaliacoes"], [])
+
+    def test_media_ponderada_e_quanto_falta(self):
+        d = self.dados()
+        self.assertEqual(a.media_da_disciplina(d, "A")["media"], None)
+        p1 = a.adicionar_avaliacao(d, "A", "prova", "P1", date(2026, 12, 1), peso=2)
+        a.editar_avaliacao(d, "A", p1["id"], nota=6)
+        t = a.adicionar_avaliacao(d, "A", "trabalho", "T1", date(2026, 12, 5), peso=1, nota_max=5)
+        a.editar_avaliacao(d, "A", t["id"], nota=5)  # 10 na escala 0-10
+        p2 = a.adicionar_avaliacao(d, "A", "prova", "P2", date(2026, 12, 30), peso=2)
+        m = a.media_da_disciplina(d, "A")
+        self.assertAlmostEqual(m["media"], (6 * 2 + 10 * 1) / 3)  # 7,33
+        self.assertEqual(m["alvo"], 7)
+        self.assertEqual(m["proxima"]["id"], p2["id"])
+        # soma pesada precisa de 7*5 = 35; já tem 22; faltam 13 em peso 2 = 6,5
+        self.assertAlmostEqual(m["falta"], 6.5)
+        self.assertIn("6,5", m["texto"])
+        self.assertIn("P2", m["texto"])
+        d["media_alvo"] = 9
+        self.assertAlmostEqual(a.media_da_disciplina(d, "A")["falta"], (9 * 5 - 22) / 2)
+        d["media_alvo"] = 3
+        m = a.media_da_disciplina(d, "A")
+        self.assertEqual(m["falta"], 0)  # já garantida
+        d["media_alvo"] = 10
+        self.assertGreater(a.media_da_disciplina(d, "A")["falta"], 10)  # inalcançável
+        self.assertIn("não dá", a.media_da_disciplina(d, "A")["texto"])
+
+    def test_falta_na_proxima_na_escala_da_proxima(self):
+        d = self.dados()
+        p = a.adicionar_avaliacao(d, "A", "prova", "P1", self.QUA, peso=1, nota_max=100)
+        m = a.media_da_disciplina(d, "A")
+        self.assertAlmostEqual(m["falta"], 70)  # 7 de 10 vale 70 de 100
+        a.editar_avaliacao(d, "A", p["id"], nota=80)
+        m = a.media_da_disciplina(d, "A")
+        self.assertAlmostEqual(m["media"], 8)
+        self.assertIsNone(m["falta"])
+        self.assertIsNone(m["proxima"])
+
+    def test_alertas_de_avaliacao_em_ate_7_dias(self):
+        d = self.dados()
+        a.adicionar_avaliacao(d, "Topografia", "prova", "P1", self.QUA + timedelta(days=3))
+        a.adicionar_avaliacao(d, "Cálculo", "entrega", "Lista", self.QUA)
+        a.adicionar_avaliacao(d, "Física", "prova", "P1", self.QUA + timedelta(days=8))
+        a.adicionar_avaliacao(d, "Física", "prova", "P0", self.QUA - timedelta(days=1))
+        feita = a.adicionar_avaliacao(d, "Redes", "prova", "P1", self.QUA + timedelta(days=1))
+        a.editar_avaliacao(d, "Redes", feita["id"], nota=7)
+        al = a.alertas_de_estudo(d, self.QUA)
+        self.assertEqual(len(al), 2)
+        self.assertIn("Cálculo", al[0])
+        self.assertIn("hoje", al[0])
+        self.assertIn("Topografia", al[1])
+        self.assertIn("em 3 dias", al[1])
+        self.assertEqual(a.alertas_de_estudo(self.dados(), self.QUA), [])
+        self.assertEqual(a.alertas_de_estudo(None, self.QUA), [])
+
+    def test_ciclo_prioriza_frente_com_prova_proxima(self):
+        estudo = {"ciclo": [{"nome": "Cálculo", "blocos": 4}, {"nome": "Topografia", "blocos": 4}, {"nome": "Redes", "blocos": 4}]}
+        hist = [{"dia": self.QUA.isoformat(), "titulo": "Topografia: bloco"}]
+        d = self.dados()
+        sem = a.ciclo_de_estudo(hist, estudo, {"inicio": self.QUA.isoformat()}, self.QUA)
+        self.assertEqual(sem["proxima"], "Cálculo")  # regra de sempre
+        a.adicionar_avaliacao(d, "topografia", "prova", "P1", self.QUA + timedelta(days=5))
+        a.adicionar_avaliacao(d, "Redes", "entrega", "E1", self.QUA + timedelta(days=2))
+        a.adicionar_avaliacao(d, "Cálculo", "trabalho", "T", self.QUA + timedelta(days=1))  # trabalho não puxa a fila
+        c = a.ciclo_de_estudo(hist, estudo, {"inicio": self.QUA.isoformat()}, self.QUA, estudos=d)
+        self.assertEqual(c["proxima"], "Redes")
+        self.assertIn("E1", c["motivo"])
+        self.assertEqual(set(c), {"numero", "inicio", "frentes", "completo", "proxima", "motivo"})
+        # frente que já completou os blocos não é proposta, mesmo com prova
+        hist += [{"dia": self.QUA.isoformat(), "titulo": f"Redes: {n}"} for n in range(4)]
+        c = a.ciclo_de_estudo(hist, estudo, {"inicio": self.QUA.isoformat()}, self.QUA, estudos=d)
+        self.assertEqual(c["proxima"], "Topografia")
+        # prova depois de 7 dias, ou com nota, não conta
+        d2 = self.dados()
+        a.adicionar_avaliacao(d2, "Redes", "prova", "P", self.QUA + timedelta(days=8))
+        self.assertEqual(a.ciclo_de_estudo([], estudo, {}, self.QUA, estudos=d2)["proxima"], "Cálculo")
+
+    def test_ciclo_le_o_arquivo_quando_nao_recebe_estudos(self):
+        estudo = {"ciclo": [{"nome": "A", "blocos": 2}, {"nome": "B", "blocos": 2}]}
+        d = self.dados()
+        a.adicionar_avaliacao(d, "B", "prova", "P", self.QUA + timedelta(days=1))
+        a.gravar_estudos(d)
+        self.assertEqual(a.ciclo_de_estudo([], estudo, {}, self.QUA)["proxima"], "B")
+
+    def test_preencher_plano_pelo_ciclo(self):
+        d = self.dados()
+        estudo = {"ciclo": [{"nome": "Topografia", "blocos": 3}, {"nome": "Redes", "blocos": 12, "ativa": True},
+                            {"nome": "Pausada", "blocos": 4, "ativa": False}]}
+        d["plano"]["0"].append({"frente": "Meu", "inicio": "08:00", "minutos": 60})  # do usuário
+        n = a.preencher_plano_pelo_ciclo(d, estudo)
+        self.assertEqual(n, 3 + 10)  # Redes é cortada em 2 por dia útil
+        self.assertEqual(d["plano"]["0"][0], {"frente": "Meu", "inicio": "08:00", "minutos": 60})
+        self.assertEqual(d["plano"]["5"], [])
+        self.assertEqual(d["plano"]["6"], [])
+        todos = [(k, b) for k in "01234" for b in d["plano"][k]]
+        self.assertFalse(any(b["frente"] == "Pausada" for _, b in todos))
+        self.assertEqual(sum(b["frente"] == "Topografia" for _, b in todos), 3)
+        for k in "01234":
+            frentes = [b["frente"] for b in d["plano"][k]]
+            self.assertLessEqual(frentes.count("Redes"), 2)
+            self.assertLessEqual(frentes.count("Topografia"), 2)
+            horas = [(a.minutos_de(b["inicio"]), a.minutos_de(b["inicio"]) + b["minutos"]) for b in d["plano"][k]]
+            for (_, fim), (ini, _) in zip(horas, horas[1:]):  # em sequência, sem sobrepor
+                self.assertGreaterEqual(ini, fim)
+        self.assertEqual(d["plano"]["0"][1]["inicio"], "09:00")  # depois do bloco do usuário
+        self.assertEqual(a.preencher_plano_pelo_ciclo(d, estudo), 0)  # idempotente
+
+    def test_preencher_plano_com_inicio_e_minutos_e_entrada_ruim(self):
+        d = self.dados()
+        self.assertEqual(a.preencher_plano_pelo_ciclo(d, {"ciclo": [{"nome": "A", "blocos": 1}]}, inicio="19:30", minutos=45), 1)
+        self.assertEqual(d["plano"]["0"], [{"frente": "A", "inicio": "19:30", "minutos": 45}])
+        for ruim in ({}, {"ciclo": None}, {"ciclo": [None, {"blocos": 2}, {"nome": "X", "blocos": "a"}, {"nome": "Y", "blocos": 0}]}):
+            self.assertEqual(a.preencher_plano_pelo_ciclo(self.dados(), ruim), 0)
+        with self.assertRaises(ValueError):
+            a.preencher_plano_pelo_ciclo(self.dados(), {"ciclo": []}, inicio="99:99")
+
+    def test_plano_blocos_adicionar_e_remover(self):
+        d = self.dados()
+        self.assertTrue(a.adicionar_bloco(d, 2, "Topografia", "14:00", 50))
+        self.assertTrue(a.adicionar_bloco(d, 2, "Redes", "08:00", 30))
+        self.assertEqual([b["frente"] for b in d["plano"]["2"]], ["Redes", "Topografia"])  # por horário
+        for ruim in ((7, "A", "08:00", 50), (-1, "A", "08:00", 50), ("x", "A", "08:00", 50), (1, "", "08:00", 50),
+                     (1, "A", "8h", 50), (1, "A", "08:00", 0), (1, "A", "08:00", 2000), (1, "A", "08:00", "a")):
+            self.assertFalse(a.adicionar_bloco(d, *ruim), ruim)
+        self.assertTrue(a.remover_bloco(d, 2, 0))
+        self.assertFalse(a.remover_bloco(d, 2, 5))
+        self.assertEqual([b["frente"] for b in d["plano"]["2"]], ["Topografia"])
+
+    def test_gerar_tarefas_da_semana_e_idempotente(self):
+        d = self.dados()
+        a.adicionar_bloco(d, 0, "Topografia", "08:00", 50)  # segunda: já passou
+        a.adicionar_bloco(d, 2, "Topografia", "08:00", 50)  # hoje
+        a.adicionar_bloco(d, 4, "Redes", "14:00", 50)
+        a.adicionar_bloco(d, 6, "Redes", "09:00", 50)
+        a.gravar_estudos(d)
+        a.salvar([])
+        self.assertEqual(a.gerar_tarefas_da_semana(self.QUA), 3)
+        ev = a.carregar()
+        self.assertEqual(sorted((e["data"], e["hora"], e["titulo"]) for e in ev),
+                         [("2026-12-16", "08:00", "Topografia: bloco de estudo"), ("2026-12-18", "14:00", "Redes: bloco de estudo"),
+                          ("2026-12-20", "09:00", "Redes: bloco de estudo")])
+        self.assertTrue(all(a.tipo_de(e) == "tarefa" and not e.get("repete") for e in ev))
+        self.assertEqual(len({e["id"] for e in ev}), 3)
+        self.assertEqual(a.gerar_tarefas_da_semana(self.QUA), 0)
+        self.assertEqual(len(a.carregar()), 3)
+        a.adicionar_bloco(a.carregar_estudos(), 3, "X", "10:00", 20)  # não grava: só confere que nada quebra
+        d2 = a.carregar_estudos()
+        a.adicionar_bloco(d2, 3, "Redes", "10:00", 20)
+        a.gravar_estudos(d2)
+        self.assertEqual(a.gerar_tarefas_da_semana(self.QUA), 1)
+
+    def test_gerar_tarefas_sem_plano_nao_cria_nada(self):
+        a.salvar([])
+        self.assertEqual(a.gerar_tarefas_da_semana(self.QUA), 0)
+        self.assertEqual(a.carregar(), [])
+
+    def test_estudar_revisar_e_desfazer(self):
+        d = self.dados()
+        t = a.adicionar_topico(d, "A", "Poligonal")
+        self.assertEqual((t["estudado_em"], t["revisoes"], t["proxima"]), (None, 0, None))
+        a.marcar_estudado(t, self.QUA)
+        self.assertEqual((t["estudado_em"], t["revisoes"], t["proxima"]), ("2026-12-16", 0, "2026-12-17"))
+        quinta = self.QUA + timedelta(days=1)
+        esperados = [(1, 3), (2, 7), (3, 21), (4, 45), (5, 45), (6, 45)]
+        dia_ = quinta
+        for revisoes, dias in esperados:
+            a.revisar_topico(t, dia_)
+            self.assertEqual((t["revisoes"], t["proxima"]), (revisoes, (dia_ + timedelta(days=dias)).isoformat()))
+            dia_ += timedelta(days=dias)
+        a.desfazer_topico(t)  # volta ao estado antes da última revisão
+        self.assertEqual(t["revisoes"], 5)
+        livre = a.adicionar_topico(d, "A", "Outro")
+        a.marcar_estudado(livre, self.QUA)
+        a.desfazer_topico(livre)
+        self.assertEqual((livre["estudado_em"], livre["revisoes"], livre["proxima"]), (None, 0, None))
+        a.desfazer_topico(livre)  # sem nada a desfazer: não quebra
+        self.assertIsNone(livre["estudado_em"])
+
+    def test_revisar_topico_nunca_estudado_conta_como_estudar(self):
+        t = a.adicionar_topico(self.dados(), "A", "X")
+        a.revisar_topico(t, self.QUA)
+        self.assertEqual((t["revisoes"], t["proxima"]), (0, "2026-12-17"))
+
+    def test_topicos_a_revisar_ordena_pela_mais_atrasada(self):
+        d = self.dados()
+        x = a.adicionar_topico(d, "A", "x")
+        y = a.adicionar_topico(d, "B", "y")
+        z = a.adicionar_topico(d, "B", "z")
+        w = a.adicionar_topico(d, "B", "w")  # nunca estudado: não vence
+        a.marcar_estudado(x, self.QUA - timedelta(days=1))  # vence hoje
+        a.marcar_estudado(y, self.QUA - timedelta(days=5))  # 4 dias de atraso
+        a.marcar_estudado(z, self.QUA)  # amanhã
+        v = a.topicos_a_revisar(d, self.QUA)
+        self.assertEqual([(i["disciplina"], i["nome"], i["atraso"]) for i in v], [("B", "y", 4), ("A", "x", 0)])
+        self.assertEqual(a.topicos_a_revisar(None, self.QUA), [])
+
+    def test_criar_tarefas_de_revisao_e_idempotente(self):
+        d = self.dados()
+        x = a.adicionar_topico(d, "Topografia", "Poligonal")
+        a.marcar_estudado(x, self.QUA - timedelta(days=2))
+        a.gravar_estudos(d)
+        a.salvar([])
+        self.assertEqual(a.criar_tarefas_de_revisao(self.QUA), 1)
+        ev = a.carregar()
+        self.assertEqual([(e["titulo"], e["data"], a.tipo_de(e)) for e in ev], [("Topografia: revisar Poligonal", "2026-12-16", "tarefa")])
+        self.assertEqual(a.criar_tarefas_de_revisao(self.QUA), 0)
+        self.assertEqual(len(a.carregar()), 1)
+
+    def test_concluir_tarefa_de_revisao_avanca_e_desmarcar_desfaz(self):
+        d = self.dados()
+        x = a.adicionar_topico(d, "Topografia", "Poligonal")
+        a.marcar_estudado(x, self.QUA - timedelta(days=2))
+        a.gravar_estudos(d)
+        a.salvar([])
+        a.criar_tarefas_de_revisao(self.QUA)
+        ev = a.carregar()
+        antes = dict(a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0])
+        a.marcar_estado(ev[0], self.QUA, "feito")
+        self.assertTrue(a.acertar_tarefas_de_estudo(ev))
+        t = a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0]
+        self.assertEqual((t["revisoes"], t["proxima"]), (1, "2026-12-19"))
+        self.assertFalse(a.acertar_tarefas_de_estudo(ev))  # chamar de novo não avança outra vez
+        self.assertEqual(a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0]["revisoes"], 1)
+        a.marcar_estado(ev[0], self.QUA, "feito")  # desmarcou
+        self.assertTrue(a.acertar_tarefas_de_estudo(ev))
+        t = a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0]
+        self.assertEqual((t["estudado_em"], t["revisoes"], t["proxima"]), (antes["estudado_em"], antes["revisoes"], antes["proxima"]))
+        self.assertFalse(a.acertar_tarefas_de_estudo(ev))
+
+    def test_concluir_tarefa_de_estudar_marca_estudado(self):
+        d = self.dados()
+        a.adicionar_topico(d, "Topografia", "Poligonal")
+        a.gravar_estudos(d)
+        e = {"id": "k", "data": self.QUA.isoformat(), "titulo": "topografia: estudar poligonal", "tipo": "tarefa", "repete": "",
+             "estados": {self.QUA.isoformat(): "feito"}}
+        self.assertTrue(a.acertar_tarefas_de_estudo([e]))
+        t = a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0]
+        self.assertEqual((t["estudado_em"], t["revisoes"], t["proxima"]), ("2026-12-16", 0, "2026-12-17"))
+        e["estados"] = {}
+        a.acertar_tarefas_de_estudo([e])
+        self.assertIsNone(a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0]["estudado_em"])
+
+    def test_tarefas_que_nao_sao_de_estudo_ou_topico_desconhecido_sao_ignoradas(self):
+        d = self.dados()
+        a.adicionar_topico(d, "Topografia", "Poligonal")
+        a.gravar_estudos(d)
+        feito = {self.QUA.isoformat(): "feito"}
+        for titulo in ("Comprar pão", "Topografia: revisar Outro", "Física: revisar Poligonal", "Topografia: bloco de estudo",
+                       "Topografia: revisar"):
+            e = {"id": "k", "data": self.QUA.isoformat(), "titulo": titulo, "tipo": "tarefa", "repete": "", "estados": dict(feito)}
+            self.assertFalse(a.acertar_tarefas_de_estudo([e]), titulo)
+        self.assertFalse(a.acertar_tarefas_de_estudo([]))
+        self.assertFalse(a.acertar_tarefas_de_estudo(None))
+        self.assertIsNone(a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0]["estudado_em"])
+
+    def test_cronometro_iniciar_parar(self):
+        d = self.dados()
+        t = a.adicionar_topico(d, "A", "x")
+        agora = datetime(2026, 12, 16, 8, 0)
+        with self.assertRaises(ValueError):
+            a.iniciar_cronometro(d, "", agora)
+        a.iniciar_cronometro(d, "A", agora, t["id"])
+        self.assertEqual(d["cronometro"], {"frente": "A", "topico": t["id"], "inicio": "2026-12-16T08:00:00"})
+        with self.assertRaises(ValueError):
+            a.iniciar_cronometro(d, "B", agora)  # já roda
+        s = a.parar_cronometro(d, agora + timedelta(minutes=50, seconds=40))
+        self.assertEqual((s["frente"], s["topico"], s["minutos"], s["inicio"]), ("A", t["id"], 50, "2026-12-16T08:00:00"))
+        self.assertIsNone(d["cronometro"])
+        self.assertEqual(d["sessoes"], [s])
+        self.assertIsNone(a.parar_cronometro(d, agora))  # nada rodando
+
+    def test_cronometro_descarta_menos_de_um_minuto_e_corta_em_300(self):
+        d = self.dados()
+        agora = datetime(2026, 12, 16, 8, 0)
+        a.iniciar_cronometro(d, "A", agora)
+        self.assertIsNone(a.parar_cronometro(d, agora + timedelta(seconds=59)))
+        self.assertIsNone(d["cronometro"])
+        self.assertEqual(d["sessoes"], [])
+        a.iniciar_cronometro(d, "A", agora)
+        self.assertEqual(a.parar_cronometro(d, agora + timedelta(minutes=1))["minutos"], 1)
+        a.iniciar_cronometro(d, "A", agora)
+        self.assertEqual(a.parar_cronometro(d, agora + timedelta(hours=9))["minutos"], 300)
+        a.iniciar_cronometro(d, "A", agora)
+        self.assertIsNone(a.parar_cronometro(d, agora - timedelta(minutes=5)))  # relógio voltou
+
+    def test_cronometro_torto_no_arquivo_e_descartado(self):
+        for ruim in ("x", {"frente": ""}, {"frente": "A", "inicio": "ontem"}, [1]):
+            self.assertIsNone(a.normalizar_estudos({"cronometro": ruim})["cronometro"])
+
+    def test_fase_do_pomodoro(self):
+        d = self.dados()
+        agora = datetime(2026, 12, 16, 8, 0)
+        self.assertIsNone(a.fase_do_pomodoro(d, agora))
+        a.iniciar_cronometro(d, "A", agora)
+        f = a.fase_do_pomodoro(d, agora + timedelta(minutes=10))
+        self.assertEqual((f["fase"], f["restante"], f["ciclo"]), ("foco", 15 * 60, 1))
+        f = a.fase_do_pomodoro(d, agora + timedelta(minutes=27))
+        self.assertEqual((f["fase"], f["restante"], f["ciclo"]), ("pausa", 3 * 60, 1))
+        f = a.fase_do_pomodoro(d, agora + timedelta(minutes=30))
+        self.assertEqual((f["fase"], f["restante"], f["ciclo"]), ("foco", 25 * 60, 2))
+        d["pomodoro"] = {"foco": 50, "pausa": 10}
+        self.assertEqual(a.fase_do_pomodoro(d, agora + timedelta(minutes=55))["fase"], "pausa")
+        self.assertEqual(a.fase_do_pomodoro(d, agora - timedelta(minutes=1))["fase"], "foco")  # relógio voltou: início
+
+    def test_configurar_estudos(self):
+        d = self.dados()
+        a.configurar_estudos(d, media_alvo=6.5, foco=50, pausa=10)
+        self.assertEqual((d["media_alvo"], d["pomodoro"]), (6.5, {"foco": 50, "pausa": 10}))
+        for ruim in dict(media_alvo=11), dict(media_alvo=0), dict(foco=0), dict(pausa=-1), dict(foco=999), dict(media_alvo="a"):
+            with self.assertRaises(ValueError):
+                a.configurar_estudos(d, **ruim)
+        self.assertEqual((d["media_alvo"], d["pomodoro"]), (6.5, {"foco": 50, "pausa": 10}))
+
+    def test_minutos_da_semana_contra_o_plano(self):
+        d = self.dados()
+        a.adicionar_bloco(d, 0, "Topografia", "08:00", 50)
+        a.adicionar_bloco(d, 3, "topografia", "08:00", 50)
+        a.adicionar_bloco(d, 3, "Redes", "09:00", 30)
+        d["sessoes"] = [
+            {"id": 1, "frente": "Topografia", "topico": None, "inicio": "2026-12-14T08:00:00", "minutos": 40},  # segunda
+            {"id": 2, "frente": "TOPOGRAFIA", "topico": None, "inicio": "2026-12-20T23:00:00", "minutos": 20},  # domingo
+            {"id": 3, "frente": "Topografia", "topico": None, "inicio": "2026-12-13T23:00:00", "minutos": 99},  # semana passada
+            {"id": 4, "frente": "Topografia", "topico": None, "inicio": "2026-12-21T08:00:00", "minutos": 99},  # próxima
+            {"id": 5, "frente": "Cálculo", "topico": None, "inicio": "2026-12-15T08:00:00", "minutos": 25}]
+        r = a.minutos_da_semana(d, self.QUA)
+        self.assertEqual({x["frente"]: (x["feito"], x["planejado"]) for x in r},
+                         {"Topografia": (60, 100), "Redes": (0, 30), "Cálculo": (25, 0)})
+        self.assertEqual(a.minutos_da_semana(self.dados(), self.QUA), [])
+
+    def test_iniciar_e_parar_sessao_gravam_no_arquivo(self):
+        agora = datetime(2026, 12, 16, 8, 0)
+        a.iniciar_sessao_de_estudo("Topografia", agora=agora)
+        self.assertEqual(a.carregar_estudos()["cronometro"]["frente"], "Topografia")
+        s = a.parar_sessao_de_estudo(agora + timedelta(minutes=30))
+        self.assertEqual(s["minutos"], 30)
+        d = a.carregar_estudos()
+        self.assertIsNone(d["cronometro"])
+        self.assertEqual(len(d["sessoes"]), 1)
+        self.assertEqual(a.jogo([], self.QUA)["xp"], 0)  # sem XP pelo cronômetro
+
+    def test_linhas_de_estudos_no_aviso_e_resumo(self):
+        self.assertEqual(a.linhas_de_estudos(self.QUA), [])
+        self.assertEqual(a.resumo_dos_estudos(self.QUA), "")
+        d = self.dados()
+        a.adicionar_avaliacao(d, "Topografia", "prova", "P1", self.QUA + timedelta(days=1))
+        x = a.adicionar_topico(d, "Topografia", "Poligonal")
+        a.marcar_estudado(x, self.QUA - timedelta(days=3))
+        a.gravar_estudos(d)
+        linhas = a.linhas_de_estudos(self.QUA)
+        self.assertTrue(any("Topografia" in l and "P1" in l and "amanhã" in l for l in linhas))
+        self.assertTrue(any("1 tópico" in l and "revisar" in l for l in linhas))
+        self.assertTrue(a.resumo_dos_estudos(self.QUA).startswith("Estudos: "))
+        a.salvar([])
+        manha = a.mensagem([], self.QUA, manha=True)
+        self.assertIn("P1", manha[1])
+
+    def test_insights_trazem_revisoes_e_provas_de_estudo(self):
+        d = self.dados()
+        x = a.adicionar_topico(d, "Topografia", "Poligonal")
+        a.marcar_estudado(x, self.QUA - timedelta(days=3))
+        a.adicionar_avaliacao(d, "Topografia", "prova", "P1", self.QUA + timedelta(days=2))
+        a.gravar_estudos(d)
+        j = a.jogo([], self.QUA)
+        r = a.insights(j, [], [], [], {}, {}, self.QUA)["Estudos e skills"]
+        self.assertIn(("Tópicos a revisar", 1), r["numeros"])
+        textos = [t for _, t in r["alertas"]]
+        self.assertTrue(any("1 tópico" in t for t in textos))
+        self.assertTrue(any("P1" in t for t in textos))
+
+
 if __name__ == "__main__":
     try:
         unittest.main()
