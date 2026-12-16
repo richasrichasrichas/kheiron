@@ -29,6 +29,9 @@ comigo: o que funciona é ver a coisa andar. Então o jogo só premia o que eu r
   Concluir um texto conta 1 nas metas de textos. Os cadastrados entram na fila da nota do Obsidian, depois dos textos dela: ao
   concluir a tarefa "ler o texto da fila" que consome um deles, ele passa a lido (desmarcar a tarefa o devolve). Os dados ficam em
   `~/.local/share/kheiron/biblioteca.json` (entra no backup diário); a nota do Obsidian segue só lida e `leituras.json` não mudou.
+- **A organização de estudos (Ctrl+U, área Estudos na web):** plano semanal por frente do ciclo, disciplinas com tópicos, provas e média,
+  revisões espaçadas de tópicos e uma sessão cronometrada (com pomodoro). Prova ou entrega em até 7 dias vira a próxima do ciclo, e as
+  tarefas "Frente: revisar tópico" avançam a revisão ao concluir. O cronômetro não dá XP. Dados em `estudos.json` (entra no backup diário).
 - **O dinheiro:** receitas, despesas e contas que repetem todo mês, com saldo e gastos por categoria (Ctrl+O). No app dá para importar
   o extrato do banco em OFX, CSV, Excel (.xlsx) ou PDF, lido do disco, sem rede (PDF pede o `pdftotext`).
 - **Seu jeito:** nove temas (o padrão é o Caderno, de papel claro), cor de destaque, tamanho de texto, tudo em Configurações (Ctrl+,).

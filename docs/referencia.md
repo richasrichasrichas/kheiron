@@ -62,6 +62,24 @@ quando as duas têm nível 10 ou mais. Clicar numa estrela abre a árvore da ski
 **Ciclo de estudo** (botão 🔁, `kheiron --ciclo`): conta os blocos concluídos de cada frente (tarefas que começam com o nome dela) e aponta a mais
 atrasada; quando todas batem a meta, o ciclo seguinte começa no dia seguinte. Frentes e metas: `~/.local/share/kheiron/estudo.json` (`ciclo`).
 
+**Estudos** (Ctrl+U, botão ao lado do 🔁 Ciclo; na web, a área Estudos): organiza o estudo em quatro abas, **Semana**, **Disciplinas**,
+**Revisões** e **Sessão**. Uma disciplina é uma frente do ciclo (o nome é o mesmo). Tudo fica em `~/.local/share/kheiron/estudos.json`,
+que entra no backup diário.
+- **Semana:** grade de segunda a domingo com blocos (frente, início, minutos). "Preencher pelo ciclo" distribui os blocos de cada frente ativa
+  de segunda a sexta (no máximo 2 por dia por frente, em sequência a partir das 8h) sem apagar o que você pôs. "Gerar tarefas da semana" cria,
+  de hoje até domingo, uma tarefa `<Frente>: bloco de estudo` por bloco, no dia e hora dele, sem duplicar as que já existem.
+- **Disciplinas:** tópicos (adicionar, renomear, apagar, ordenar) e avaliações (prova, entrega ou trabalho, com data, peso, nota e nota máxima).
+  Mostra a média ponderada das notas lançadas e quanto falta na próxima para a média-alvo (padrão 7, `media_alvo`). Prova ou entrega sem nota
+  em até 7 dias vira a próxima do ciclo (a mais próxima primeiro) e entra no aviso das 8h e no resumo da tela Hoje.
+- **Revisões:** marcar um tópico como estudado agenda a revisão para o dia seguinte; cada revisão empurra a próxima pelos intervalos 1, 3, 7, 21
+  e 45 dias, e desmarcar volta ao estado anterior. A lista traz as vencidas, da mais atrasada, e "Criar tarefas de revisão de hoje" gera
+  `<Frente>: revisar <tópico>`. Concluir essa tarefa avança a revisão do tópico, desmarcar desfaz, e concluir `<Frente>: estudar <tópico>` marca
+  o tópico como estudado. Limite: apagar a tarefa já concluída não desfaz a revisão. As vencidas também aparecem nos insights "Estudos e skills".
+- **Sessão:** cronômetro com frente (e tópico, se quiser). Parar grava os minutos inteiros (descarta menos de 1 min; corta em 300 min). O modo
+  pomodoro (foco e pausa configuráveis, 25/5 por padrão) só mostra a fase; o registro é o tempo total. O resumo compara os minutos da semana
+  de cada frente com os planejados. O cronômetro não dá XP nem moedas: o jogo só premia tarefa feita. Ele roda no `estudos.json`, então GTK e
+  web mostram o mesmo.
+
 **Sono** (botão 🌙, `kheiron --sono`, ou `kheiron --sono 23:30 07:00 4` para anotar a noite com a qualidade de 1 a 5): calcula a dívida da semana e a
 **carga do dia**, plena, leve (sem tarefas difíceis no 🎲) ou recuperação (só fáceis, revisão e cartões). Dormir 7 h ou mais conclui sozinha a quest
 de saúde "Dormir bem", e noite abaixo de 6 h logo depois de aprender um talento adianta a revisão dele em 1 dia. Metas: `estudo.json` (`deitar`,
