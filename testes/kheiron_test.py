@@ -3958,6 +3958,38 @@ class PainelDoSono(unittest.TestCase):
         self.assertEqual(sono, {})
 
 
+class JanelasDoSonoEDoElo(Base):
+    def setUp(self):
+        super().setUp()
+        self.w = _janela_principal()
+        if self.w is None:
+            self.skipTest("sem tela")
+
+    def test_abas_existem(self):
+        for aba in ("sono", "elo"):
+            self.assertIs(a.janela_da_aba(aba), a.JanelaAvulsa)
+
+    def test_monta_vazio_e_com_noites(self):
+        for aba in ("sono", "elo"):
+            a.JanelaAvulsa(self.w, aba).montar()
+        sono = {(HOJE - timedelta(n)).isoformat(): {"deitou": "23:00", "acordou": "07:00", "qualidade": 4} for n in range(5)}
+        a.gravar_json(a.SONO, sono)
+        j = a.JanelaAvulsa(self.w, "sono")
+        j.dia_do_sono = date.today() - timedelta(1)  # corrigir uma noite
+        j.montar()
+        a.JanelaAvulsa(self.w, "elo").montar()
+
+    def test_sono_corrompido_nao_derruba(self):
+        a.gravar_json(a.SONO, {"2026-12-10": "lixo", "x": {"deitou": 3}})
+        a.JanelaAvulsa(self.w, "sono").montar()
+        a.JanelaAvulsa(self.w, "elo").montar()
+
+    def test_brasao_aparece_so_com_classificacao(self):
+        self.w.elo_lido_em = -999
+        self.w.atualizar_brasao_do_elo()
+        self.assertFalse(self.w.brasao_do_elo.get_visible())
+
+
 class BencaoSomELimite(unittest.TestCase):
     def test_bencao_uma_por_dia(self):
         loja = {}

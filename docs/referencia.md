@@ -210,7 +210,11 @@ O calendário não tem botões em cima: voltar para hoje é um ícone pequeno en
 mostrado não é hoje (Ctrl+H vale sempre); o evento rápido abre com Ctrl+N, num balão junto do campo, e "14:30 evento" no campo
 também marca. Abaixo do calendário, em uma linha só e ocupando a largura toda, Do dia, Sono, Treino, Dieta e Corpo (os logs):
 
-- **Sono** (como antes): anota a noite e mostra a carga do dia.
+- **Sono**: abre a janela "Sono" (`JanelaAvulsa`, aba `sono`) com o formulário da noite no topo e, embaixo, os números (dívida da semana,
+  carga do dia, média de 7/14/30 noites, nota média de 7 e 30, regularidade e atraso médio ao deitar nos últimos 14 dias, melhor e pior
+  noite e noites com 7 h ou mais nos últimos 30 dias), a linha "Partida da noite" com o link "Ver elo geral", o gráfico de horas por noite
+  com a nota em pontos e o log das noites (mais recente primeiro) com corrigir e apagar. Tudo vem de `painel_do_sono(sono, hoje, estudo, elo)`,
+  uma função pura que devolve um dicionário serializável (a web usa a mesma).
 - **Treino** (Ctrl+T): tipo (musculação, corrida, caminhada, esporte, alongamento ou yoga, outro), minutos, intensidade de 1 a 5 e uma
   nota. Mostra o resumo dos últimos 7 dias e há "Desfazer o último de hoje". Fica em `~/.local/share/kheiron/treino.json`.
 - **Dieta** (Ctrl+D): contador de calorias, proteína, carboidrato, gordura e fibras do dia contra metas (padrão 2000 kcal, 120 g de
@@ -311,10 +315,20 @@ grandes, contorno, brilho e emblema de elemento, faíscas). Desbloqueio por marc
 
 ## Elo geral (comparado com a média mundial)
 
-O elo é **um só e geral**: a média dos percentis dos seus indicadores frente à população mundial. Hoje entram:
-- **Sono** (média de 14 dias, precisa de 3 noites): percentil numa curva normal de média 7,2 h e desvio 1,1 h.
-- **Atividade** (semana, padrão OMS, precisa de algum treino nos últimos 28 dias): 31,3% do mundo fica abaixo de 150 min;
+O elo é **um só e geral**: a média das notas de todos os seus indicadores de desenvolvimento pessoal. Cada indicador só entra com
+dados suficientes. Dois valem contra o mundo (percentil), os outros contra a sua meta (nota = feito ÷ alvo, no máximo 1):
+- **Sono** (mundo; média de 14 dias, precisa de 3 noites): percentil numa curva normal de média 7,2 h e desvio 1,1 h.
+- **Atividade** (mundo; semana, padrão OMS, precisa de algum treino nos últimos 28 dias): 31,3% do mundo fica abaixo de 150 min;
   acima disso o percentil sobe por um modelo exponencial (350 min já passa de 74%; 600, de 93%). É suposição de modelagem.
+- **Constância** (meta): fração dos últimos 14 dias (ou dos dias desde o primeiro registro, mínimo 3) com ao menos uma quest concluída.
+- **Hábitos** (meta): dias cumpridos dos hábitos diários nos últimos 14 (descanso não conta; precisa de 3 dias contados).
+- **Estudos** (meta): minutos de sessão da semana contra o plano semanal (`estudos.json`), por frente, sem passar do planejado;
+  sem plano, blocos do ciclo. Cada revisão vencida (tópicos do `estudos.json` e talentos) desconta 0,05, até 0,30.
+- **Leitura** (meta): média de feito ÷ alvo das metas de leitura do período (`biblioteca.json`).
+- **Relações** (meta): fração das pessoas cujo contato está dentro do prazo do laço.
+- **Alimentação** (meta): nos últimos 14 dias, metade da nota pela refeição registrada e metade pela água na meta (registro e
+  hidratação, nunca déficit calórico; precisa de 3 dias com registro).
+- **Finanças** (meta): no mês, receitas ÷ despesas (1 se as despesas cabem no que entrou); só com lançamentos no mês.
 
 O percentil vira o elo: Ferro até 20%, Bronze 40%, Prata 60%, Ouro 75%, Platina 88%, Diamante 96%, Mestre acima disso. Cada elo
 tem 4 divisões (IV a I) e o PDL é o avanço dentro da divisão. O elo sobe e desce com os seus dados recentes.
@@ -322,7 +336,12 @@ tem 4 divisões (IV a I) e o PDL é o avanço dentro da divisão. O elo sobe e d
   voltar não paga de novo (guarda o máximo).
 - **Partida da noite:** ao registrar o sono, vitória (deitou na janela do seu elo e dormiu 7 h ou mais), empate ou derrota. A
   janela aperta com o elo (Ferro 60 min ... Mestre 5) e a vitória paga mais (10 moedas no Ferro, +6 por elo).
-- Para somar um indicador novo, acrescente-o em `indicadores()` com um percentil mundial e uma fonte.
+- **Onde ver:** brasão pequeno ao lado de "Nível N" na tela principal abre a janela "Elo geral" (aba `elo`): brasão, nome e PDL,
+  percentil, cada indicador com barra, o que mais puxa para baixo (o de menor nota, com 2 indicadores ou mais), próxima posição e
+  próximo elo com a recompensa de promoção e a regra da noite. Dados em `painel_do_elo(hoje)`; o sono tem a janela própria
+  ("Sono").
+- Para somar um indicador novo, escreva uma função `_de_...` que devolva `_indicador(nome, nota, base, detalhe)` (ou None sem dados)
+  e acrescente-a à lista em `indicadores()`. `dados_do_elo(hoje)` lê do disco o que elas usam.
 
 ## Comparativo com populações de referência (Estatísticas, categoria "Comparativo")
 

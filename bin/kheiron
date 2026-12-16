@@ -103,6 +103,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import traceback
 import types
 import unicodedata
@@ -5237,6 +5238,34 @@ class Grafico(Gtk.DrawingArea):
         return True
 
 
+class GraficoDoSono(Grafico):
+    """Horas por noite em barras (30 dias) com a nota de 1 a 5 em pontos por cima."""
+    def __init__(self, noites):
+        dados = [(f"{x['dia'][8:10]}/{x['dia'][5:7]}", x["horas"] or 0) for x in noites]
+        super().__init__("Horas por noite (barras) e nota de 1 a 5 (pontos)", "barras", dados, maximo=max(10, max(v for _, v in dados)))
+        self.notas = [x["qualidade"] for x in noites]
+
+    def desenhar(self, widget, cr):
+        super().desenhar(widget, cr)
+        esquerda, topo, util, alto = self.area
+        passo, base = util / len(self.dados), topo + alto
+        cr.set_source_rgb(*self.DESTAQUE)
+        for i, q in enumerate(self.notas):
+            if q:
+                cr.arc(esquerda + i * passo + passo / 2, base - alto * (q - 1) / 4, 3.5, 0, 2 * math.pi)
+                cr.fill()
+
+    def dica(self, widget, x, y, modo, tip):
+        e, t, u, a = self.area
+        if not (e <= x <= e + u and t <= y <= t + a):
+            return False
+        i = int((x - e) // (u / len(self.dados)))
+        if not 0 <= i < len(self.dados):
+            return False
+        tip.set_text(f"{self.dados[i][0]}: " + (f"{self.dados[i][1]:g} h, nota {self.notas[i]}/5" if self.notas[i] else "sem registro"))
+        return True
+
+
 # Constelações (skills e roadmaps): estrelas de 4 pontas a tinta, nas cores do tema. A tinta é a cor do texto do
 # widget; o destaque vem da paleta dos gráficos (Grafico.DESTAQUE, já no tema e no destaque escolhidos).
 TINTA_AZUL = {"escuro": (0.58, 0.71, 0.88), "claro": (0.184, 0.310, 0.451)}  # a tinta azul dos opcionais (#2f4f73 no claro)
@@ -10177,7 +10206,6 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.balao_atividade = Gtk.Popover(relative_to=sorte, position=Gtk.PositionType.BOTTOM)
         lua = botao_de_icone("sono", "Log de sono: registrar a noite e ver a carga do dia", "Sono", tamanho=28)
         lua.connect("clicked", lambda *_: self.abrir_sono())
-        self.balao_sono = Gtk.Popover(relative_to=lua, position=Gtk.PositionType.BOTTOM)
         halter = botao_de_icone("treino", "Log de treinos (Ctrl+T)", "Treino", tamanho=28)
         halter.connect("clicked", lambda *_: self.abrir_treino())
         maca = botao_de_icone("dieta", "Log de dieta: refeições e água (Ctrl+D)", "Dieta", tamanho=28)
@@ -10249,6 +10277,13 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         linha_nivel = Gtk.Box(spacing=8)  # o andar da expedição está na dica do nível
         linha_nivel.pack_start(SinalDoTema(34), False, False, 0)
         linha_nivel.pack_start(self.nivel, True, True, 0)
+        self.posicao_do_elo = None
+        self.brasao_do_elo = Gtk.DrawingArea(width_request=22, height_request=25, valign=Gtk.Align.CENTER, no_show_all=True)
+        self.brasao_do_elo.connect("draw", lambda w, cr: desenhar_elo(cr, self.posicao_do_elo or 0, 22, 25) or False)
+        botao_elo = Gtk.Button(relief=Gtk.ReliefStyle.NONE, tooltip_text="Elo geral: todos os seus indicadores de desenvolvimento pessoal")
+        botao_elo.add(self.brasao_do_elo)
+        botao_elo.connect("clicked", lambda *_: self.abrir_elo())
+        linha_nivel.pack_start(botao_elo, False, False, 0)
         linha_ganhos = Gtk.Box(spacing=8)
         linha_ganhos.pack_start(self.vida, False, False, 0)  # a vida onde ficavam as moedas
         linha_ganhos.pack_start(self.ganho, True, True, 0)
@@ -10426,6 +10461,21 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         caixa.get_style_context().add_class("placa")
         pai.pack_start(caixa, expandir, expandir, 0)
         return caixa
+
+    def atualizar_brasao_do_elo(self):
+        """O brasão pequeno ao lado do nível; relê o disco no máximo a cada 30 s (o elo olha muitos arquivos)."""
+        agora = time.monotonic()
+        if agora - getattr(self, "elo_lido_em", -999) >= 30:
+            self.elo_lido_em = agora
+            try:
+                hoje = date.today()
+                g = elo_geral(ler_json(SONO, {}), ler_json(TREINO, {}), hoje, dados_do_elo(hoje))
+            except Exception:  # um arquivo estragado não pode derrubar a tela principal
+                g = None
+            self.posicao_do_elo = g["posicao"] if g else None
+            self.brasao_do_elo.set_visible(bool(g))
+            self.brasao_do_elo.set_tooltip_text(f"{g['nome']} · {g['pdl']} PDL" if g else None)
+            self.brasao_do_elo.queue_draw()
 
     def rolagem(self, filho):
         s = Gtk.ScrolledWindow()
@@ -10663,6 +10713,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.atualizar_passe()
         self.atualizar_pet(j)
         self.nivel.set_text(f"Nível {j['nivel']} · {com_titulo(j)}")
+        self.atualizar_brasao_do_elo()
         self.barra_xp.set_fraction(j["no_nivel"] / j["do_nivel"])
         self.barra_xp.set_tooltip_text(f"{j['no_nivel']}/{j['do_nivel']} XP para o próximo nível · {j['xp']} no total")
         self.sequencia.set_text(f"{{moeda}} {j['moedas']} · {{cristal}} {j['cristais']}")
@@ -11060,54 +11111,12 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.balao_ciclo.popup()
 
     def abrir_sono(self):
-        for filho in self.balao_sono.get_children():
-            self.balao_sono.remove(filho)
-        estudo, hoje = carregar_estudo(), date.today()
-        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10, width_request=360)
-        linhas_, fila = resumo_do_elo(ler_json(SONO, {}), ler_json(TREINO, {}), hoje, estudo["deitar"])
-        topo = Gtk.Box(spacing=10)
-        brasao = Gtk.DrawingArea(width_request=48, height_request=54)
-        brasao.connect("draw", lambda w, cr: desenhar_elo(cr, fila["posicao"] if fila else 0, 48, 54) or False)
-        topo.pack_start(brasao, False, False, 0)
-        textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        textos.pack_start(rotulo(linhas_[0], "hora", wrap=True, max_width_chars=36), False, False, 0)
-        for linha_ in linhas_[1:]:
-            textos.pack_start(rotulo(linha_, "apagado", wrap=True, max_width_chars=36), False, False, 0)
-        topo.pack_start(textos, True, True, 0)
-        caixa.pack_start(topo, False, False, 0)
-        for linha_ in resumo_do_sono(hoje):
-            caixa.pack_start(rotulo(linha_, "apagado", wrap=True, max_width_chars=44), False, False, 0)
-        caixa.pack_start(rotulo("Anotar a noite que passou", "hora"), False, False, 4)
-        campos = Gtk.Box(spacing=6)
-        deitou = Gtk.Entry(text=estudo["deitar"], width_chars=6, tooltip_text="Hora em que deitou")
-        acordou = Gtk.Entry(text=estudo["acordar"], width_chars=6, tooltip_text="Hora em que acordou")
-        nota = Gtk.SpinButton.new_with_range(1, 5, 1)
-        nota.set_value(3)
-        nota.set_tooltip_text("Qualidade do sono, de 1 a 5")
-        for w in (rotulo("deitou", "apagado"), deitou, rotulo("acordou", "apagado"), acordou, rotulo("nota", "apagado"), nota):
-            campos.pack_start(w, False, False, 0)
-        caixa.pack_start(campos, False, False, 0)
-        recado_ = rotulo("", "apagado", wrap=True, max_width_chars=44)
+        """Sono: estatísticas, log e o formulário da noite (janela própria)."""
+        self.abrir_ficha("sono")
 
-        def registrar(*_):
-            try:
-                texto = anotar_sono(hoje, deitou.get_text().strip(), acordou.get_text().strip(), nota.get_value_as_int())
-            except ValueError as erro:
-                dizer_erro(recado_, str(erro))
-                return
-            self.eventos = carregar()
-            self.atualizar()
-            self.abrir_sono()
-            self.balao_sono.get_children()[0].pack_start(rotulo(texto, "hora"), False, False, 0)
-            self.balao_sono.show_all()
-
-        botao = botao_primario("Registrar")
-        botao.connect("clicked", registrar)
-        caixa.pack_start(botao, False, False, 0)
-        caixa.pack_start(recado_, False, False, 0)
-        self.balao_sono.add(caixa)
-        caixa.show_all()
-        self.balao_sono.popup()
+    def abrir_elo(self):
+        """Elo geral: o conjunto de todos os indicadores de desenvolvimento pessoal (janela própria)."""
+        self.abrir_ficha("elo")
 
     def abrir_treino(self):
         """Treino: aeróbico e força, com a leitura da semana (janela própria)."""
@@ -14600,8 +14609,9 @@ class JanelaAvulsa(Ficha):
     TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas", "loja": "Loja",
                "configuracoes": "Configurações", "estatisticas": "Estatísticas",
                "passe": "Passe e sorte", "treino": "Treino", "corpo": "Corpo", "financas": "Finanças", "leituras": "Leituras",
-               "organizar": "Estudos"}
+               "organizar": "Estudos", "sono": "Sono", "elo": "Elo geral"}
 
+    dia_do_sono = None  # a noite que o formulário da aba Sono anota (None = hoje); "corrigir" troca
     aba_de_estudos, disciplina_de_estudos, recado_de_estudos = "semana", "", ""  # a janela Estudos lembra onde você estava
     tique_de_estudos, rolagens_de_estudos = None, {}
 
@@ -15614,6 +15624,172 @@ class JanelaAvulsa(Ficha):
     def avisar(self, texto):
         if texto:
             subprocess.Popen(["notify-send", "-a", "Agenda", "-i", "x-office-calendar", "Missão resgatada", texto])
+
+    def pagina_sono(self):
+        """Sono: o formulário da noite no topo e, embaixo, números, partida da noite, gráfico de 30 noites e o log."""
+        hoje, estudo, sono = date.today(), carregar_estudo(), ler_json(SONO, {})
+        sono = sono if isinstance(sono, dict) else {}
+        dia = self.dia_do_sono or hoje
+        g = elo_geral(sono, ler_json(TREINO, {}), hoje, dados_do_elo(hoje))
+        painel = painel_do_sono(sono, hoje, estudo, g["elo"] if g else 0)
+        n, atual = painel["numeros"], sono.get(dia.isoformat()) if isinstance(sono.get(dia.isoformat()), dict) else {}
+        miolo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=10)
+
+        def refazer():
+            self.dona.eventos = carregar()
+            self.dona.atualizar()
+            GLib.idle_add(lambda: self.montar() and False)
+
+        # ---- formulário
+        form = self.coluna("Anotar a noite que passou" if dia == hoje else f"Corrigir a noite de {dia:%d/%m/%Y}")
+        campos = Gtk.Box(spacing=6)
+        deitou = Gtk.Entry(text=atual.get("deitou", estudo["deitar"]), width_chars=6, tooltip_text="Hora em que deitou")
+        acordou = Gtk.Entry(text=atual.get("acordou", estudo["acordar"]), width_chars=6, tooltip_text="Hora em que acordou")
+        nota = Gtk.SpinButton.new_with_range(1, 5, 1)
+        nota.set_value(atual.get("qualidade", 3) if isinstance(atual.get("qualidade", 3), int) else 3)
+        nota.set_tooltip_text("Qualidade do sono, de 1 a 5")
+        for w in (rotulo("deitou", "apagado"), deitou, rotulo("acordou", "apagado"), acordou, rotulo("nota", "apagado"), nota):
+            campos.pack_start(w, False, False, 0)
+        recado_ = rotulo(getattr(self, "mensagem_do_sono", ""), "hora", wrap=True, max_width_chars=70)
+        self.mensagem_do_sono = ""
+
+        def registrar(*_):
+            try:
+                texto = anotar_sono(dia, deitou.get_text().strip(), acordou.get_text().strip(), nota.get_value_as_int())
+            except ValueError as erro:
+                dizer_erro(recado_, str(erro))
+                return
+            self.mensagem_do_sono, self.dia_do_sono = texto, None
+            refazer()
+
+        botao = botao_primario("Registrar")
+        botao.connect("clicked", registrar)
+        campos.pack_end(botao, False, False, 0)
+        if dia != hoje:
+            voltar = Gtk.Button(label="Anotar a de hoje", relief=Gtk.ReliefStyle.NONE)
+            voltar.connect("clicked", lambda *_: (setattr(self, "dia_do_sono", None), refazer()))
+            campos.pack_end(voltar, False, False, 0)
+        form.pack_start(campos, False, False, 0)
+        form.pack_start(recado_, False, False, 0)
+        miolo.pack_start(form, False, False, 0)
+
+        # ---- números
+        def h(v):
+            return "sem dados" if v is None else f"{v:.1f} h"
+
+        def nt(v):
+            return "sem dados" if v is None else f"{v:.1f}/5"
+
+        num = self.coluna("Números")
+        for nome, valor in (
+                ("Dívida da semana", f"{n['divida']:.1f} h"), ("Carga de hoje", n["carga"]),
+                ("Média de 7 / 14 / 30 noites", " · ".join(h(n["media"][k]) for k in ("7", "14", "30"))),
+                ("Nota média de 7 / 30 noites", " · ".join(nt(n["nota_media"][k]) for k in ("7", "30"))),
+                ("Regularidade ao deitar (14 noites)", "sem dados" if n["regularidade"] is None else f"desvio de {n['regularidade']:.0f} min"),
+                ("Atraso médio contra a meta", "sem dados" if n["atraso_medio"] is None else
+                 f"{n['atraso_medio']:+.0f} min ({'depois' if n['atraso_medio'] > 0 else 'antes'} das {estudo['deitar']})"),
+                ("Melhor noite (30 dias)", "sem dados" if not n["melhor"] else f"{n['melhor']['horas']:.1f} h em {n['melhor']['dia'][8:10]}/{n['melhor']['dia'][5:7]}"),
+                ("Pior noite (30 dias)", "sem dados" if not n["pior"] else f"{n['pior']['horas']:.1f} h em {n['pior']['dia'][8:10]}/{n['pior']['dia'][5:7]}"),
+                ("Noites com 7 h ou mais (30 dias)", str(n["noites_7h"]))):
+            num.pack_start(self.par(nome, valor), False, False, 0)
+        num.pack_start(rotulo(n["dica"], "apagado", wrap=True, max_width_chars=70), False, False, 2)
+        miolo.pack_start(num, False, False, 0)
+
+        # ---- partida da noite
+        simbolo = {"vitoria": "V", "empate": "E", "derrota": "D"}
+        linha_p = Gtk.Box(spacing=8)
+        texto_p = " ".join(simbolo[x["resultado"]] for x in painel["partidas"]) or "sem noites ainda"
+        linha_p.pack_start(rotulo(f"Partida da noite (mais recente primeiro): {texto_p}", wrap=True, max_width_chars=60), True, True, 0)
+        ver = Gtk.Button(label="Ver elo geral", relief=Gtk.ReliefStyle.NONE)
+        ver.connect("clicked", lambda *_: self.dona.abrir_ficha("elo"))
+        linha_p.pack_end(ver, False, False, 0)
+        miolo.pack_start(linha_p, False, False, 0)
+
+        # ---- gráfico
+        if any(x["horas"] is not None for x in painel["grafico"]):
+            miolo.pack_start(GraficoDoSono(painel["grafico"]), False, False, 0)
+
+        # ---- log
+        log = self.coluna("Log das noites")
+        if not painel["log"]:
+            log.pack_start(rotulo("Nenhuma noite anotada ainda.", "apagado"), False, False, 0)
+        for r in painel["log"]:
+            d = date.fromisoformat(r["dia"])
+            linha_ = Gtk.Box(spacing=8)
+            linha_.pack_start(rotulo(f"{d:%d/%m}", "hora", width_chars=6), False, False, 0)
+            linha_.pack_start(rotulo(f"{r['deitou']} → {r['acordou']} · {r['horas']:.1f} h · nota {r['qualidade']}/5"), True, True, 0)
+            corrigir = Gtk.Button(label="corrigir", relief=Gtk.ReliefStyle.NONE)
+            corrigir.connect("clicked", lambda _, d=d: (setattr(self, "dia_do_sono", d), refazer()))
+            apagar = Gtk.Button(label="apagar", relief=Gtk.ReliefStyle.NONE)
+
+            def apagar_noite_(_, d=d):
+                dialogo = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
+                                            buttons=Gtk.ButtonsType.OK_CANCEL, text=f"Apagar a noite de {d:%d/%m/%Y}?")
+                sim = dialogo.run() == Gtk.ResponseType.OK
+                dialogo.destroy()
+                if sim:
+                    atuais = ler_json(SONO, {})
+                    if apagar_noite(atuais, d):
+                        gravar_json(SONO, atuais)
+                    refazer()
+
+            apagar.connect("clicked", apagar_noite_)
+            linha_.pack_end(apagar, False, False, 0)
+            linha_.pack_end(corrigir, False, False, 0)
+            log.pack_start(linha_, False, False, 0)
+        miolo.pack_start(log, False, False, 0)
+        return self.dona.rolagem(miolo)
+
+    def pagina_elo(self):
+        """Elo geral: o brasão, o percentil, cada indicador com a sua barra, o que puxa para baixo e o próximo elo."""
+        hoje = date.today()
+        p = painel_do_elo(hoje)
+        miolo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=12)
+        if not p["classificado"]:
+            miolo.pack_start(rotulo(p["texto"], wrap=True, max_width_chars=60), False, False, 0)
+            return self.dona.rolagem(miolo)
+        topo = Gtk.Box(spacing=14)
+        brasao = Gtk.DrawingArea(width_request=64, height_request=72)
+        brasao.connect("draw", lambda w, cr: desenhar_elo(cr, p["posicao"], 64, 72) or False)
+        topo.pack_start(brasao, False, False, 0)
+        textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        textos.pack_start(rotulo(f"{p['nome']} · {p['pdl']} PDL", "titulo"), False, False, 0)
+        textos.pack_start(rotulo(f"Acima de {p['percentil'] * 100:.0f}% da população mundial, somando todos os indicadores.",
+                                 "apagado", wrap=True, max_width_chars=50), False, False, 0)
+        topo.pack_start(textos, True, True, 0)
+        miolo.pack_start(topo, False, False, 0)
+        ind = self.coluna("Indicadores")
+        for i in p["indicadores"]:
+            linha_ = Gtk.Box(spacing=8)
+            linha_.pack_start(rotulo(i["nome"], width_chars=12), False, False, 0)
+            barra = Gtk.ProgressBar(fraction=i["nota"], valign=Gtk.Align.CENTER, hexpand=True)
+            linha_.pack_start(barra, True, True, 0)
+            linha_.pack_start(rotulo(f"{i['nota'] * 100:.0f}%", width_chars=5), False, False, 0)
+            ind.pack_start(linha_, False, False, 0)
+            base = "contra o mundo" if i["base"] == "mundo" else "contra a sua meta"
+            ind.pack_start(rotulo(f"{base} · {i['detalhe']}", "apagado", wrap=True, max_width_chars=60, margin_start=4), False, False, 0)
+        miolo.pack_start(ind, False, False, 0)
+        if p["mais_fraco"]:
+            miolo.pack_start(rotulo(f"O que mais puxa para baixo: {p['mais_fraco']['nome']} ({p['mais_fraco']['nota'] * 100:.0f}%).",
+                                    "hora", wrap=True, max_width_chars=60), False, False, 0)
+        prox = self.coluna("Próximo elo")
+        if p["proximo"]:
+            prox.pack_start(rotulo(f"Próxima posição: {p['proximo']['nome']}, a partir de {p['proximo']['percentil'] * 100:.0f}% do mundo.",
+                                   wrap=True, max_width_chars=60), False, False, 0)
+            r = p["recompensa"]
+            prox.pack_start(rotulo(f"Promoção paga {r['cristais']} cristais" + (f" e {r['fichas']} ficha(s)" if r["fichas"] else "") + ".",
+                                   "apagado"), False, False, 0)
+            if p["proximo_elo"] and not p["proximo"]["nome"].startswith(p["proximo_elo"]["nome"]):
+                prox.pack_start(rotulo(f"Próximo elo: {p['proximo_elo']['nome']}, a partir de {p['proximo_elo']['percentil'] * 100:.0f}%.",
+                                       "apagado"), False, False, 0)
+        else:
+            prox.pack_start(rotulo("Você está no topo: Mestre.", "apagado"), False, False, 0)
+        prox.pack_start(rotulo(p["regra_da_noite"], "apagado", wrap=True, max_width_chars=60), False, False, 0)
+        simbolo = {"vitoria": "V", "empate": "E", "derrota": "D"}
+        prox.pack_start(rotulo("Últimas partidas da noite: " + (" ".join(simbolo[x["resultado"]] for x in p["partidas"]) or "nenhuma"),
+                               "apagado"), False, False, 0)
+        miolo.pack_start(prox, False, False, 0)
+        return self.dona.rolagem(miolo)
 
     def pagina_treino(self):
         """Treino em duas frentes: a leitura da semana e os recordes à esquerda; à direita, o aeróbico e a força, cada um com o
@@ -16812,6 +16988,10 @@ class JanelaAvulsa(Ficha):
             pagina = self.pagina_treino()
         elif self.aba == "corpo":
             pagina = self.pagina_corpo()
+        elif self.aba == "sono":
+            pagina = self.pagina_sono()
+        elif self.aba == "elo":
+            pagina = self.pagina_elo()
         else:
             pagina = self.pagina_habitos() if self.aba == "habitos" else self.pagina_pessoas()
         self.raiz.pack_start(pagina, True, True, 0)
