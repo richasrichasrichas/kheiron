@@ -73,7 +73,7 @@ def registrar(k, rota):
                 nomes.append(n)
         disciplinas = []
         for n in nomes:
-            chave = k._disciplina(d, n)
+            chave = k.disciplina_de_estudos(d, n)
             disc = d["disciplinas"].get(chave) if chave else {"topicos": [], "avaliacoes": []}
             m = k.media_da_disciplina(d, chave or n)
             prox = m["proxima"]
@@ -106,7 +106,7 @@ def registrar(k, rota):
         return texto(corpo, "disciplina", maximo=80)
 
     def achar_topico(d, c):
-        return k._topico(d, disciplina(c), inteiro(c, "id"))
+        return k.topico_de_estudos(d, disciplina(c), inteiro(c, "id"))
 
     @rota("GET", "/api/estudos")
     def ver(pedido):
@@ -221,7 +221,7 @@ def registrar(k, rota):
         if not campos:
             return {"erro": "Nada para mudar."}, 400
         nome, ident = disciplina(c), inteiro(c, "id")
-        chave = k._disciplina(d, nome)
+        chave = k.disciplina_de_estudos(d, nome)
         if not chave or not any(v["id"] == ident for v in d["disciplinas"][chave]["avaliacoes"]):
             return {"erro": "Avaliação não encontrada."}, 404
         if not k.editar_avaliacao(d, nome, ident, **campos):

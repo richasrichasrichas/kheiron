@@ -4617,6 +4617,82 @@ class Estudos(Base):
         self.assertFalse(a.acertar_tarefas_de_estudo(None))
         self.assertIsNone(a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0]["estudado_em"])
 
+    def _topico_com_duas_revisoes(self):
+        """Tópico estudado dia 16 e duas tarefas de revisão concluídas (17 e 20): devolve (eventos, x1, x2)."""
+        d = self.dados()
+        t = a.adicionar_topico(d, "Topografia", "Poligonal")
+        a.marcar_estudado(t, self.QUA)
+        a.gravar_estudos(d)
+        x1, x2 = [{"id": i, "data": q, "titulo": "Topografia: revisar Poligonal", "tipo": "tarefa", "repete": "",
+                   "estados": {q: "feito"}} for i, q in (("x1", "2026-12-17"), ("x2", "2026-12-20"))]
+        a.acertar_tarefas_de_estudo([x1, x2])
+        return [x1, x2], x1, x2
+
+    def _t(self):
+        return a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0]
+
+    def test_desmarcar_revisao_antiga_nao_apaga_as_posteriores(self):
+        ev, x1, x2 = self._topico_com_duas_revisoes()
+        self.assertEqual(self._t()["revisoes"], 2)
+        x1["estados"] = {}
+        a.acertar_tarefas_de_estudo(ev)
+        t = self._t()
+        self.assertEqual((t["revisoes"], t["proxima"]), (1, "2026-12-23"))  # a de 20/12 vira a primeira revisão
+        x2["estados"] = {}
+        a.acertar_tarefas_de_estudo(ev)
+        t = self._t()
+        self.assertEqual((t["revisoes"], t["proxima"]), (0, "2026-12-17"))
+
+    def test_desmarcar_a_ultima_restaura_o_estado_anterior(self):
+        ev, x1, x2 = self._topico_com_duas_revisoes()
+        x2["estados"] = {}
+        a.acertar_tarefas_de_estudo(ev)
+        self.assertEqual((self._t()["revisoes"], self._t()["proxima"]), (1, "2026-12-20"))
+
+    def test_desmarcar_com_revisao_manual_depois_nao_a_perde(self):
+        ev, x1, x2 = self._topico_com_duas_revisoes()
+        d = a.carregar_estudos()
+        a.revisar_topico(d["disciplinas"]["Topografia"]["topicos"][0], date(2026, 12, 27))  # pela janela
+        a.gravar_estudos(d)
+        x2["estados"] = {}
+        a.acertar_tarefas_de_estudo(ev)
+        self.assertEqual(self._t()["revisoes"], 2)  # 3 menos a desmarcada
+
+    def test_desmarcar_depois_de_renomear_a_tarefa_ainda_desfaz(self):
+        ev, x1, x2 = self._topico_com_duas_revisoes()
+        for e in ev:
+            e["titulo"] = "Comprar pão"
+            e["estados"] = {}
+        self.assertTrue(a.acertar_tarefas_de_estudo(ev))
+        self.assertEqual(self._t()["revisoes"], 0)
+
+    def test_disciplina_com_dois_pontos_casa_a_tarefa(self):
+        d = self.dados()
+        t = a.adicionar_topico(d, "Inglês: listening", "Unit 1")
+        a.marcar_estudado(t, self.QUA - timedelta(days=2))
+        a.gravar_estudos(d)
+        a.salvar([])
+        self.assertEqual(a.criar_tarefas_de_revisao(self.QUA), 1)
+        ev = a.carregar()
+        a.marcar_estado(ev[0], self.QUA, "feito")
+        self.assertTrue(a.acertar_tarefas_de_estudo(ev))
+        t = a.carregar_estudos()["disciplinas"]["Inglês: listening"]["topicos"][0]
+        self.assertEqual((t["revisoes"], t["proxima"]), (1, "2026-12-19"))
+        self.assertEqual(a.criar_tarefas_de_revisao(self.QUA), 0)
+
+    def test_cronometro_com_fuso_nao_trava(self):
+        for inicio in ("2026-12-16T08:00:00-03:00", "2026-12-16T11:00:00Z", "2026-12-16T08:00:00+00:00"):
+            d = a.normalizar_estudos({"cronometro": {"frente": "A", "inicio": inicio},
+                                      "sessoes": [{"id": 1, "frente": "A", "inicio": inicio, "minutos": 5}]})
+            self.assertIsNone(datetime.fromisoformat(d["cronometro"]["inicio"]).tzinfo)
+            self.assertIsNone(datetime.fromisoformat(d["sessoes"][0]["inicio"]).tzinfo)
+            self.assertIsNotNone(a.fase_do_pomodoro(d, datetime(2026, 12, 17, 8, 0)))
+            self.assertIsNotNone(a.parar_cronometro(d, datetime(2026, 12, 17, 8, 0)))
+            self.assertTrue(a.minutos_da_semana(d, self.QUA) is not None)
+        d = self.dados()
+        a.iniciar_cronometro(d, "A", datetime.fromisoformat("2026-12-16T08:00:00+00:00"))
+        self.assertIsNone(datetime.fromisoformat(d["cronometro"]["inicio"]).tzinfo)
+
     def test_cronometro_iniciar_parar(self):
         d = self.dados()
         t = a.adicionar_topico(d, "A", "x")

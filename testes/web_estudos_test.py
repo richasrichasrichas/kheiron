@@ -137,6 +137,18 @@ class EstudosWeb(unittest.TestCase):
         self.assertEqual(self.ok("/api/estudos/revisoes/tarefas")["criadas"], 0)
         self.assertTrue(any(x["titulo"] == "Topografia: revisar Poligonal" for x in a.carregar()))
 
+    def test_concluir_e_desmarcar_tarefa_de_revisao_pela_web_avanca_e_desfaz(self):
+        d = a.carregar_estudos()
+        t = a.adicionar_topico(d, "Topografia", "Poligonal")
+        t["estudado_em"], t["proxima"] = (HOJE - timedelta(days=4)).isoformat(), (HOJE - timedelta(days=2)).isoformat()
+        a.gravar_estudos(d)
+        self.ok("/api/estudos/revisoes/tarefas")
+        ident = next(x["id"] for x in a.carregar() if x["titulo"] == "Topografia: revisar Poligonal")
+        self.ok("/api/estado", {"id": ident, "estado": "feito", "dia": HOJE.isoformat()})
+        self.assertEqual(a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0]["revisoes"], 1)
+        self.ok("/api/estado", {"id": ident, "estado": "feito", "dia": HOJE.isoformat()})  # desmarca
+        self.assertEqual(a.carregar_estudos()["disciplinas"]["Topografia"]["topicos"][0]["revisoes"], 0)
+
     def test_cronometro(self):
         self.erro("/api/estudos/sessao/parar", {}, 409)
         self.erro("/api/estudos/sessao/iniciar", {"frente": ""})

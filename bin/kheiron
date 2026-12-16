@@ -8259,8 +8259,7 @@ def _dia_valido(v):
 
 def _momento_valido(v):
     try:
-        datetime.fromisoformat(v)
-        return isinstance(v, str)
+        return isinstance(v, str) and bool(datetime.fromisoformat(v))
     except (TypeError, ValueError):
         return False
 
@@ -8323,13 +8322,13 @@ def normalizar_estudos(bruto):
         if (_inteiro(s.get("id")) and isinstance(s.get("frente"), str) and s["frente"].strip() and _momento_valido(s.get("inicio"))
                 and _inteiro(s.get("minutos")) and 0 < s["minutos"] <= LIMITES_DE_ESTUDOS["sessao"]):
             sessoes.append({"id": s["id"], "frente": s["frente"].strip(), "topico": s["topico"] if _inteiro(s.get("topico")) else None,
-                            "inicio": s["inicio"], "minutos": s["minutos"]})
+                            "inicio": _instante(s["inicio"]), "minutos": s["minutos"]})
             ids.append(s["id"])
 
     c = bruto.get("cronometro")
     cronometro = None
     if isinstance(c, dict) and isinstance(c.get("frente"), str) and c["frente"].strip() and _momento_valido(c.get("inicio")):
-        cronometro = {"frente": c["frente"].strip(), "topico": c["topico"] if _inteiro(c.get("topico")) else None, "inicio": c["inicio"]}
+        cronometro = {"frente": c["frente"].strip(), "topico": c["topico"] if _inteiro(c.get("topico")) else None, "inicio": _instante(c["inicio"])}
 
     p = bruto.get("pomodoro") if isinstance(bruto.get("pomodoro"), dict) else {}
     pomodoro = {"foco": p["foco"] if _inteiro(p.get("foco")) and 0 < p["foco"] <= LIMITES_DE_ESTUDOS["foco"] else 25,
@@ -8354,7 +8353,7 @@ def _novo_id(d):
     return d["proximo_id"] - 1
 
 
-def _disciplina(d, nome, criar=False):
+def disciplina_de_estudos(d, nome, criar=False):
     """A chave da disciplina no arquivo (compara sem acento nem caixa); com `criar`, abre uma nova. None se não há."""
     nome = " ".join(str(nome).split())[:LIMITES_DE_ESTUDOS["nome"]]
     if not nome:
@@ -8368,20 +8367,20 @@ def _disciplina(d, nome, criar=False):
     return None
 
 
-def _topico(d, disciplina, ident):
-    k = _disciplina(d, disciplina)
+def topico_de_estudos(d, disciplina, ident):
+    k = disciplina_de_estudos(d, disciplina)
     return next((t for t in d["disciplinas"][k]["topicos"] if t["id"] == ident), None) if k else None
 
 
 def adicionar_topico(d, disciplina, nome):
     """Põe o tópico no fim da lista da disciplina (que nasce se ainda não existe). None se o nome é vazio ou já existe."""
     nome = " ".join(str(nome).split())[:LIMITES_DE_ESTUDOS["nome"]]
-    k = _disciplina(d, disciplina)
+    k = disciplina_de_estudos(d, disciplina)
     if not nome or not " ".join(str(disciplina).split()):
         return None
     if k and any(chave_de_nome(t["nome"]) == chave_de_nome(nome) for t in d["disciplinas"][k]["topicos"]):
         return None
-    k = _disciplina(d, disciplina, criar=True)
+    k = disciplina_de_estudos(d, disciplina, criar=True)
     t = {"id": _novo_id(d), "nome": nome, "estudado_em": None, "revisoes": 0, "proxima": None}
     d["disciplinas"][k]["topicos"].append(t)
     return t
@@ -8389,10 +8388,10 @@ def adicionar_topico(d, disciplina, nome):
 
 def renomear_topico(d, disciplina, ident, nome):
     nome = " ".join(str(nome).split())[:LIMITES_DE_ESTUDOS["nome"]]
-    t = _topico(d, disciplina, ident)
+    t = topico_de_estudos(d, disciplina, ident)
     if not t or not nome:
         return False
-    outros = d["disciplinas"][_disciplina(d, disciplina)]["topicos"]
+    outros = d["disciplinas"][disciplina_de_estudos(d, disciplina)]["topicos"]
     if any(o is not t and chave_de_nome(o["nome"]) == chave_de_nome(nome) for o in outros) or t["nome"] == nome:
         return False
     t["nome"] = nome
@@ -8400,8 +8399,8 @@ def renomear_topico(d, disciplina, ident, nome):
 
 
 def apagar_topico(d, disciplina, ident):
-    k = _disciplina(d, disciplina)
-    if not k or not _topico(d, disciplina, ident):
+    k = disciplina_de_estudos(d, disciplina)
+    if not k or not topico_de_estudos(d, disciplina, ident):
         return False
     d["disciplinas"][k]["topicos"] = [t for t in d["disciplinas"][k]["topicos"] if t["id"] != ident]
     return True
@@ -8409,7 +8408,7 @@ def apagar_topico(d, disciplina, ident):
 
 def mover_topico(d, disciplina, ident, delta):
     """Sobe (delta < 0) ou desce o tópico na lista; False se não há para onde ir."""
-    k = _disciplina(d, disciplina)
+    k = disciplina_de_estudos(d, disciplina)
     lista = d["disciplinas"][k]["topicos"] if k else []
     pos = next((n for n, t in enumerate(lista) if t["id"] == ident), None)
     if pos is None or not _inteiro(delta) or not 0 <= pos + delta < len(lista) or not delta:
@@ -8457,13 +8456,13 @@ def adicionar_avaliacao(d, disciplina, tipo, titulo, dia_, peso=1, nota_max=10):
         return None
     av = {"id": 0, **campos, "nota": None}
     av["id"] = _novo_id(d)
-    d["disciplinas"][_disciplina(d, disciplina, criar=True)]["avaliacoes"].append(av)
+    d["disciplinas"][disciplina_de_estudos(d, disciplina, criar=True)]["avaliacoes"].append(av)
     return av
 
 
 def editar_avaliacao(d, disciplina, ident, **campos):
     """Muda tipo, titulo, dia, peso, nota (None tira a nota) ou nota_max. False se não achou ou algum valor não serve."""
-    k = _disciplina(d, disciplina)
+    k = disciplina_de_estudos(d, disciplina)
     av = next((v for v in d["disciplinas"][k]["avaliacoes"] if v["id"] == ident), None) if k else None
     novos = _avaliacao_valida(campos) if av and set(campos) <= {"tipo", "titulo", "dia", "peso", "nota", "nota_max"} else None
     if novos is None:
@@ -8476,7 +8475,7 @@ def editar_avaliacao(d, disciplina, ident, **campos):
 
 
 def apagar_avaliacao(d, disciplina, ident):
-    k = _disciplina(d, disciplina)
+    k = disciplina_de_estudos(d, disciplina)
     if not k or not any(v["id"] == ident for v in d["disciplinas"][k]["avaliacoes"]):
         return False
     d["disciplinas"][k]["avaliacoes"] = [v for v in d["disciplinas"][k]["avaliacoes"] if v["id"] != ident]
@@ -8491,7 +8490,7 @@ def media_da_disciplina(d, disciplina):
     """{"media": média ponderada das notas (escala 0-10) ou None, "alvo", "proxima": a próxima avaliação sem nota, "falta":
     quanto tirar nela (na escala dela) para fechar a média-alvo, 0 se já garantida, None sem próxima, "texto"}."""
     alvo = d["media_alvo"]
-    k = _disciplina(d, disciplina)
+    k = disciplina_de_estudos(d, disciplina)
     avs = d["disciplinas"][k]["avaliacoes"] if k else []
     com_nota = [v for v in avs if v["nota"] is not None]
     peso_feito = sum(v["peso"] for v in com_nota)
@@ -8695,48 +8694,77 @@ def criar_tarefas_de_revisao(hoje):
     return criadas
 
 
-_TAREFA_DE_ESTUDO = re.compile(r"^(?P<frente>[^:]+?) ?: (?P<acao>revisar|estudar) (?P<topico>.+)$")
-
-
 def _topico_da_tarefa(d, titulo):
-    """(ação, nome da disciplina, tópico) se o título é "<Frente>: revisar|estudar <tópico>" de um tópico cadastrado."""
-    m = _TAREFA_DE_ESTUDO.match(chave_de_nome(titulo))
-    if not m:
-        return None
-    for nome, disc in d["disciplinas"].items():
-        if chave_de_nome(nome) == m["frente"]:
-            for t in disc["topicos"]:
-                if chave_de_nome(t["nome"]) == m["topico"]:
-                    return m["acao"], nome, t
+    """(ação, nome da disciplina, tópico) se o título é "<Frente>: revisar|estudar <tópico>" de um tópico cadastrado.
+    Casa contra as disciplinas cadastradas (a frente pode ter ":" no nome); vale a de nome mais longo."""
+    chave = chave_de_nome(titulo)
+    for nome in sorted(d["disciplinas"], key=len, reverse=True):
+        for acao in ("revisar", "estudar"):
+            prefixo = f"{chave_de_nome(nome)}: {acao} "
+            if chave.startswith(prefixo):
+                for t in d["disciplinas"][nome]["topicos"]:
+                    if chave_de_nome(t["nome"]) == chave[len(prefixo):]:
+                        return acao, nome, t
     return None
+
+
+_CAMPOS_DE_REVISAO = ("estudado_em", "revisoes", "proxima", "anterior")
+
+
+def _aplicar_tarefa_de_estudo(t, acao, quando):
+    """Aplica a ação no dia; devolve (estado antes, estado depois) do tópico."""
+    antes = {k: t.get(k) for k in _CAMPOS_DE_REVISAO}
+    (revisar_topico if acao == "revisar" else marcar_estudado)(t, quando)
+    return antes, {k: t.get(k) for k in _CAMPOS_DE_REVISAO}
+
+
+def _desfazer_tarefa_de_estudo(d, chave):
+    """Tira do registro a conclusão `chave` e refaz o tópico: se ninguém mexeu nele depois da última conclusão, volta ao
+    estado de antes dessa e reaplica as posteriores em ordem de dia; se houve revisão manual, só desconta uma revisão."""
+    registro = d["tarefas"]
+    r = registro.pop(chave)
+    t = topico_de_estudos(d, r.get("disciplina", ""), r.get("topico"))
+    if not t:
+        return
+    ordem = sorted((k for k, v in registro.items() if v.get("disciplina") == r.get("disciplina") and v.get("topico") == r.get("topico")),
+                   key=lambda k: k.rsplit("|", 1)[1])
+    ultima = max([chave] + ordem, key=lambda k: k.rsplit("|", 1)[1])
+    estado_final = r.get("depois") if ultima == chave else registro[ultima].get("depois")
+    atual = {k: t.get(k) for k in _CAMPOS_DE_REVISAO}
+    if estado_final is None or atual != estado_final or not isinstance(r.get("anterior"), dict):
+        if r.get("acao") == "revisar" and t["revisoes"] > 0:
+            t["revisoes"] -= 1
+        elif r.get("acao") == "estudar":
+            t.update(estudado_em=None, revisoes=0, proxima=None)
+        return
+    t.update(r["anterior"])
+    for k in [k for k in ordem if k.rsplit("|", 1)[1] > chave.rsplit("|", 1)[1]]:
+        v = registro[k]
+        v["anterior"], v["depois"] = _aplicar_tarefa_de_estudo(t, v["acao"], date.fromisoformat(k.rsplit("|", 1)[1]))
 
 
 def acertar_tarefas_de_estudo(eventos):
     """Gancho das tarefas "<Frente>: revisar|estudar <tópico>": concluída, avança a revisão (ou marca o tópico como estudado)
-    no dia dela; desmarcada, desfaz. Cada dia concluído conta uma vez só. True se mexeu no arquivo."""
-    if not isinstance(eventos, list) or not any(isinstance(e, dict) and _TAREFA_DE_ESTUDO.match(chave_de_nome(e.get("titulo", ""))) for e in eventos):
+    no dia dela; desmarcada (ou renomeada e desmarcada), desfaz sem perder as outras. Cada dia concluído conta uma vez só.
+    True se mexeu no arquivo."""
+    if not isinstance(eventos, list):
         return False
     d, mexeu = carregar_estudos(), False
-    registro = d["tarefas"]
     por_id = {e["id"]: e for e in eventos if isinstance(e, dict) and "id" in e}
-    for chave in list(registro):
+    for chave in sorted(d["tarefas"], key=lambda k: k.rsplit("|", 1)[1]):
         ident, quando = chave.rsplit("|", 1)
-        if ident in por_id and por_id[ident].get("estados", {}).get(quando) != "feito":
-            r = registro.pop(chave)
-            t = _topico(d, r.get("disciplina", ""), r.get("topico"))
-            if t and isinstance(r.get("anterior"), dict):
-                t.update(r["anterior"])
+        if chave in d["tarefas"] and ident in por_id and por_id[ident].get("estados", {}).get(quando) != "feito":
+            _desfazer_tarefa_de_estudo(d, chave)
             mexeu = True
-    for e in por_id.values():
+    novas = sorted((quando, e["id"], e) for e in por_id.values() for quando, s in e.get("estados", {}).items()
+                   if s == "feito" and _dia_valido(quando) and f"{e['id']}|{quando}" not in d["tarefas"])
+    for quando, ident, e in novas:
         achado = _topico_da_tarefa(d, e.get("titulo", ""))
-        for quando, s in e.get("estados", {}).items():
-            chave = f"{e['id']}|{quando}"
-            if not achado or s != "feito" or chave in registro or not _dia_valido(quando):
-                continue
+        if achado:
             acao, disciplina, t = achado
-            antes = {k: t.get(k) for k in ("estudado_em", "revisoes", "proxima", "anterior")}
-            (revisar_topico if acao == "revisar" else marcar_estudado)(t, date.fromisoformat(quando))
-            registro[chave] = {"acao": acao, "disciplina": disciplina, "topico": t["id"], "anterior": antes}
+            antes, depois = _aplicar_tarefa_de_estudo(t, acao, date.fromisoformat(quando))
+            d["tarefas"][f"{ident}|{quando}"] = {"acao": acao, "disciplina": disciplina, "topico": t["id"], "anterior": antes,
+                                                 "depois": depois}
             mexeu = True
     if mexeu:
         gravar_estudos(d)
@@ -8744,8 +8772,17 @@ def acertar_tarefas_de_estudo(eventos):
 
 
 # --- sessão cronometrada
+def _sem_fuso(momento):
+    """O instante em hora local sem fuso (o que o arquivo guarda); aceita datetime ou texto ISO ("...-03:00", "Z")."""
+    if isinstance(momento, str):
+        momento = datetime.fromisoformat(momento)
+    if momento.tzinfo:
+        momento = momento.astimezone().replace(tzinfo=None)
+    return momento
+
+
 def _instante(agora):
-    return agora.replace(microsecond=0).isoformat()
+    return _sem_fuso(agora).replace(microsecond=0).isoformat()
 
 
 def iniciar_cronometro(d, frente, agora, topico=None):
@@ -17015,6 +17052,8 @@ class PedidoWeb(BaseHTTPRequestHandler):
                 resposta, codigo = apagar_pela_web(eventos, str(corpo.get("id", "")))
             else:
                 resposta, codigo = {"erro": "Não existe."}, 404
+            if codigo == 200:
+                acertar_tarefas_de_estudo(eventos)  # concluir ou desmarcar "<Frente>: revisar <tópico>" mexe na revisão
         self.responder(codigo, resposta)
 
 
