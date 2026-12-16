@@ -154,6 +154,17 @@ class Regras(Base):
         for titulo in ("Reunião às 14:30", "ligar para a Ana", "Anki:", "https://exemplo.com"):
             self.assertEqual(a.separar_grupo(titulo), ("", "", titulo))
 
+    def test_barra_mostra_uma_tarefa_so(self):
+        seg, qua = date(2026, 12, 14), date(2026, 12, 16)
+        velha = {"id": "v", "data": seg.isoformat(), "titulo": "Anki: revisar", "tipo": "tarefa", "repete": ""}
+        hoje = {**velha, "id": "h", "data": qua.isoformat(), "titulo": "lavar a louça"}
+        urgente = {**hoje, "id": "u", "titulo": "pagar <boleto> & taxa de um nome bem comprido", "prioridade": True}
+        self.assertEqual(a.barra([], qua)["class"], "livre")
+        self.assertEqual(a.barra([velha, hoje], qua)["class"], "atrasada")  # a atrasada vem antes da comum de hoje
+        b = a.barra([velha, hoje, urgente], qua)  # a prioridade de hoje vem antes de tudo
+        self.assertEqual((b["class"], b["text"]), ("pendente", "\U000F00ED pagar &lt;boleto&gt; &amp; taxa…"))
+        self.assertNotIn("3", b["text"])
+
     def test_projeto_tem_prazo_corrente(self):
         seg = date(2026, 12, 14)
         e = {"id": "p", "data": seg.isoformat(), "titulo": "IPAM: slides", "tipo": "tarefa", "repete": ""}

@@ -8485,13 +8485,25 @@ def decidir(agora, memoria, eventos, travado, externos=()):
     return aviso, abrir, m
 
 
-def barra(eventos, hoje):
-    de_hoje, atrasadas = abertas(eventos, hoje)
-    total = len(de_hoje) + len(atrasadas)
-    dica = ["Agenda (Super+A)"] + [f"• {t}" for t in de_hoje] + [f"• {t} (atrasada)" for t in atrasadas]
-    return {"text": f"\U000F00ED {total}" if total else "\U000F00ED",
-            "tooltip": GLib.markup_escape_text("\n".join(dica[:12])),
-            "class": "atrasada" if atrasadas else "pendente" if total else "livre"}
+def proxima_tarefa(eventos, hoje):
+    """A única tarefa que a barra mostra: a prioridade de hoje, senão a atrasada mais antiga, senão a primeira de hoje."""
+    do_hoje = [e for e in do_dia(eventos, hoje) if tipo_de(e) == "tarefa" and not estado(e, hoje)]
+    atrasadas = [e for _, e in pendentes(eventos, hoje)]
+    for e in [e for e in do_hoje if e.get("prioridade")] + atrasadas + do_hoje:
+        return e["titulo"], e in atrasadas
+    return None, False
+
+
+def barra(eventos, hoje, largura=24):
+    """Na barra, uma tarefa só, sem a contagem: a lista inteira paralisa; uma coisa por vez, não."""
+    titulo, atrasada = proxima_tarefa(eventos, hoje)
+    if not titulo:
+        return {"text": "\U000F00ED", "tooltip": "Agenda (Super+A)\nNada por fazer hoje", "class": "livre"}
+    curto = titulo if len(titulo) <= largura else titulo[:largura].rsplit(" ", 1)[0] + "…"  # corta na palavra
+    dica = f"Agora, só isto: {titulo}{' (atrasada)' if atrasada else ''}\nO resto espera. Clique para abrir a agenda (Super+A)"
+    return {"text": GLib.markup_escape_text(f"\U000F00ED {curto}"),
+            "tooltip": GLib.markup_escape_text(dica),
+            "class": "atrasada" if atrasada else "pendente"}
 
 
 def solto(*comando):
