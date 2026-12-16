@@ -27,7 +27,7 @@
     return ui.cartao('Seu elo',
       el('div', { class: 'elo-topo' }, brasao(p),
         el('div', null, el('p', { class: 'elo-nome', texto: `${p.nome} · ${p.pdl} PDL` }),
-          el('p', { class: 'meta', texto: `Você está acima de ${pct(p.percentil)} da população mundial.` }))),
+          el('p', { class: 'meta', texto: p.texto_geral || `Nota geral ${pct(p.percentil)}.` }))),
       el('p', { class: 'dica', texto: p.regra_da_noite }));
   }
 
@@ -51,7 +51,7 @@
     const falta = Math.max(0, p.proximo.percentil - p.percentil);
     return ui.cartao('Próximo elo',
       el('p', { class: 'elo-nome', texto: p.proximo.nome }),
-      el('p', { class: 'meta', texto: `Precisa de ${pct(p.proximo.percentil)} da população; faltam ${fmt(falta * 100, 1)} pontos percentuais.` }),
+      el('p', { class: 'meta', texto: `A partir de ${pct(p.proximo.percentil)} de nota geral; faltam ${fmt(falta * 100, 1)} pontos.` }),
       r ? el('p', { texto: `Recompensa ao subir: ${r.cristais} cristais e ${r.fichas} fichas.` }) : null,
       p.proximo_elo ? el('p', { class: 'meta', texto: `Próxima liga: ${p.proximo_elo.nome}, a partir de ${pct(p.proximo_elo.percentil)}.` }) : null);
   }
