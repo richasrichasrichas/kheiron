@@ -930,6 +930,8 @@ LINHAS_DOS_PROXIMOS = 5  # o painel cresce até aqui; com mais, rola
 SINAIS_DA_LISTA = (("•", "tarefa"), ("×", "feita (Espaço)"), (">", "migrada (>)"), ("<s> • </s>", "cancelada (x)"),
                    ("{estrela}", "prioridade (*)"), ("○", "evento"), ("–", "nota"), ("{coracao}", "aniversário"),
                    ("{bandeira}", "feriado"), ("◇", "do Google"))
+ORDEM_DA_LISTA = ("Eventos com hora ficam no topo; as tarefas vêm por impacto (prioridade, dificuldade, projeto) e prazo "
+                  "(atrasada, hora perto). Passe o mouse na tarefa para ver o porquê.")
 REPETE = (("", "uma vez"), ("dia", "todo dia"), ("semana", "toda semana"), ("mes", "todo mês"), ("ano", "todo ano"))
 
 CSS = b"""
@@ -2058,6 +2060,61 @@ def lembretes_do_dia(eventos, hoje):
 
 def do_dia(eventos, dia):
     return sorted((e for e in eventos if acontece(e, dia)), key=lambda e: (not e.get("prioridade"), e.get("hora", ""), e["titulo"]))
+
+
+def dias_de_atraso(e, dia, por_id=None):
+    """Quantos dias a tarefa aberta já passou do prazo, vistos de `dia`. A migrada conta da data da original, se achada
+    (senão, 1); a corrente de projeto, do dia em que começou; a avulsa, da própria data. Repetição não atrasa."""
+    if e.get("repete"):
+        return 0
+    inicio = date.fromisoformat(e["data"])
+    if e.get("migrada_de"):
+        original = (por_id or {}).get(e["migrada_de"])
+        if original:
+            inicio = min(inicio, date.fromisoformat(original["data"]))
+        elif inicio >= dia:
+            return 1
+    return max((dia - inicio).days, 0)
+
+
+def pontuacao_da_tarefa(e, dia, hoje, agora=None, por_id=None):
+    """(pontos, motivo) que ordenam a lista: impacto (prioridade 4, dificuldade 0-3, projeto 1) mais prazo (atraso
+    3 + até 4 dias; hora que já passou hoje 2; hora nas próximas 2 h 1)."""
+    impacto = 4 * bool(e.get("prioridade")) + list(DIFICULDADES).index(e.get("dificuldade", "facil") if e.get("dificuldade") in DIFICULDADES else "facil")
+    impacto += separar_grupo(e.get("titulo", ""))[0] == "projeto"
+    pontos, motivo = impacto, [f"impacto {impacto}"]
+    atraso = dias_de_atraso(e, dia, por_id)
+    if atraso:
+        pontos += 3 + min(atraso, 4)
+        motivo.append(f"atrasada {atraso} dia" + ("s" if atraso > 1 else ""))
+    elif e.get("hora") and dia == hoje and e["data"] == dia.isoformat():
+        agora = agora or datetime.now()
+        quando = datetime.combine(dia, datetime.strptime(e["hora"], "%H:%M").time())
+        if quando < agora:
+            pontos += 2
+            motivo.append("hora passada")
+        elif quando <= agora + timedelta(hours=2):
+            pontos += 1
+            motivo.append("hora próxima")
+    return pontos, " · ".join(motivo)
+
+
+def ordenar_por_prioridade(eventos, dia, hoje, agora=None, por_id=None):
+    """A ordem em que a lista do dia aparece: eventos com hora (por hora), tarefas abertas pela pontuação, o resto
+    (notas, eventos sem hora) e, no fim, as feitas e canceladas pela mesma pontuação. Não muda `do_dia`."""
+    def chave(e):
+        hora, tipo = e.get("hora", ""), tipo_de(e)
+        if tipo == "evento" and hora:
+            return 0, 0, False, hora, e["titulo"]
+        if tipo != "tarefa":
+            return 2, 0, not hora, hora, e["titulo"]
+        pontos = pontuacao_da_tarefa(e, dia, hoje, agora, por_id)[0]
+        return (3 if estado(e, dia) else 1), -pontos, not hora, hora, e["titulo"]
+    return sorted(eventos, key=chave)
+
+
+def por_id_de(eventos):
+    return {e["id"]: e for e in eventos if e.get("id")}
 
 
 def separar(texto):
@@ -9170,13 +9227,16 @@ def decidir(agora, memoria, eventos, travado, externos=()):
     return aviso, abrir, m
 
 
-def proxima_tarefa(eventos, hoje):
-    """A única tarefa que a barra mostra: a prioridade de hoje, senão a atrasada mais antiga, senão a primeira de hoje."""
+def proxima_tarefa(eventos, hoje, agora=None):
+    """A única tarefa que a barra mostra: a de maior pontuação (impacto + prazo) entre as abertas de hoje e as atrasadas."""
     do_hoje = [e for e in do_dia(eventos, hoje) if tipo_de(e) == "tarefa" and not estado(e, hoje)]
     atrasadas = [e for _, e in pendentes(eventos, hoje)]
-    for e in [e for e in do_hoje if e.get("prioridade")] + atrasadas + do_hoje:
-        return e["titulo"], e in atrasadas
-    return None, False
+    por_id = por_id_de(eventos)
+    candidatas = do_hoje + atrasadas
+    if not candidatas:
+        return None, False
+    e = min(candidatas, key=lambda e: (-pontuacao_da_tarefa(e, hoje, hoje, agora, por_id)[0], not e.get("hora"), e.get("hora", ""), e["titulo"]))
+    return e["titulo"], e in atrasadas
 
 
 def barra(eventos, hoje, largura=24):
@@ -9726,7 +9786,7 @@ def com_nome_embaixo(botao, nome):
     return botao
 
 
-def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, projetos=None, leitura=None):
+def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, projetos=None, leitura=None, motivo=""):
     """`programas` e `ao_abrir`: a tarefa que cita um atalho pelo nome ganha um botão com o ícone dele, que o abre."""
     situacao, estrela = estado(evento, dia), None
     caixa = Gtk.Box(spacing=8)
@@ -9781,6 +9841,8 @@ def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, 
     if mais:
         titulo.set_tooltip_text(mais if ao_clicar else f"{evento['titulo']}\n{mais}")
         caixa.pack_start(rotulo(mais, "apagado", ellipsize=Pango.EllipsizeMode.END, max_width_chars=30), False, False, 0)
+    if motivo:  # por que a tarefa está nesta posição
+        titulo.set_tooltip_text("\n".join(x for x in (mais, motivo) if x))
     if evento.get("repete"):
         caixa.pack_end(rotulo("↻", "apagado"), False, False, 0)
     if leitura and leitura["url"].startswith(("http://", "https://")):
@@ -10328,9 +10390,14 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         projetos = projetos_de(carregar_historico_como_tarefas() + self.todos())
         leituras = leituras_do_dia(self.eventos, dia)
         acertar_tarefas_de_estudo(self.eventos)
-        for e in do_dia(self.todos(), dia):
+        todos_ = self.todos()
+        por_id = por_id_de(todos_)
+        for e in ordenar_por_prioridade(do_dia(todos_, dia), dia, date.today(), por_id=por_id):
+            motivo = (pontuacao_da_tarefa(e, dia, date.today(), por_id=por_id)[1]
+                      if tipo_de(e) == "tarefa" and not estado(e, dia) else "")
             self.lista.add(linha(e, dia, ao_clicar=lambda ev: self.mudar(ev, "feito"), programas=programas,
-                                 ao_abrir=self.abrir_programa_com_recado, projetos=projetos, leitura=leituras.get(e["id"])))
+                                 ao_abrir=self.abrir_programa_com_recado, projetos=projetos, leitura=leituras.get(e["id"]),
+                                 motivo=motivo))
         estrelas = [r.estrela for r in self.lista.get_children() if getattr(r, "estrela", None)]
         for n, estrela in enumerate(estrelas):  # a linha vai da primeira à última
             estrela.primeira, estrela.ultima = n == 0, n == len(estrelas) - 1
@@ -10561,7 +10628,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.parar_foco("Sem problema. Quando der, tente de novo.")
             return
         linha_ = self.lista.get_selected_row()
-        nome = linha_.evento["titulo"] if linha_ is not None else "qualquer tarefa"
+        nome = linha_.evento["titulo"] if linha_ is not None else (proxima_tarefa(self.todos(), date.today())[0] or "qualquer tarefa")
         self.foco_fim = datetime.now() + timedelta(minutes=5)
         self.foco_nome = nome
         self.foco.set_label("Parar")
@@ -11335,7 +11402,7 @@ def textos_de_ajuda():
                  ("/li 20 Dom Casmurro · /falei Ana ligação · /presente Ana: livro", "leitura e pessoas"),
                  ("/feito relatório · /adiar relatório para sexta", "conclui ou adia a tarefa que bate"),
                  ("/", "lista os comandos")])),
-            ("Sinais da lista", "Os mesmos do balão ⋯ ao lado do campo, onde ficam também a skill e a repetição.", (
+            ("Sinais da lista", "Os mesmos do balão ⋯ ao lado do campo, onde ficam também a skill e a repetição. " + ORDEM_DA_LISTA, (
                 ("Sinal", "Quer dizer"),
                 [(sinal.replace("<s> • </s>", "• riscado"), nome) for sinal, nome in SINAIS_DA_LISTA])),
             ("Teclas na lista", "", (
@@ -16862,9 +16929,10 @@ def painel_da_web(eventos, externos, dia, hoje):
     abertas = [t for t in (tarefa_para_web(e, dia) for e in do_dia(todos, dia)) if t["tipo"] == "tarefa" and not t["rotina"]]
     leituras = leituras_do_dia(eventos, dia)
     acertar_tarefas_de_estudo(eventos)
+    ordenada = ordenar_por_prioridade(do_dia(todos, dia), dia, hoje, por_id=por_id_de(todos))
     return {"dia": dia.isoformat(), "hoje": hoje.isoformat(), "titulo": nome_do_dia(dia),
             "tarefas": [{**tarefa_para_web(e, dia, projetos_de(carregar_historico_como_tarefas() + todos)),
-                         "leitura": leituras.get(e["id"])} for e in do_dia(todos, dia)],
+                         "leitura": leituras.get(e["id"])} for e in ordenada],
             "resumo": {"feitas": sum(t["estado"] == "feito" for t in abertas), "total": len(abertas)},
             "leitura": resumo_das_leituras(hoje),
             "estudos": resumo_dos_estudos(hoje),

@@ -37,6 +37,19 @@ class HojeWeb(unittest.TestCase):
     def achar(self, ident):
         return next((e for e in a.carregar() if e["id"] == ident), None)
 
+    def test_lista_do_dia_vem_por_impacto_e_prazo(self):
+        self.tarefa("leve")
+        self.tarefa("forte", prioridade=True, dificuldade="epica")
+        _, r = self.web.get(f"/api/dia?d={iso()}")
+        self.assertEqual([t["titulo"] for t in r["tarefas"]], ["forte", "leve"])
+
+    def test_lista_com_atrasada_da_frente(self):
+        self.tarefa("PROJ: etapa", dia=-3)
+        self.tarefa("leve")
+        self.tarefa("forte", prioridade=True)
+        _, r = self.web.get(f"/api/dia?d={iso()}")
+        self.assertEqual([t["titulo"] for t in r["tarefas"]], ["PROJ: etapa", "forte", "leve"])
+
     # ---------- extras ----------
     def test_extras_traz_pendencias_proximos_e_listas(self):
         velha = self.tarefa("atrasada", -3)

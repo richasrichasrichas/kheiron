@@ -36,6 +36,7 @@ O campo também aceita o prazo escrito. A tarefa vai para esse dia e a expressã
 "Próxima" e "que vem" são a primeira ocorrência depois de hoje; os demais aceitam o próprio dia. Expressões que também são
 palavras comuns (hoje, amanhã, datas, dia solto) só valem no começo ou no fim do texto, ou depois de "até", "para" e "pra";
 depois de "de", ficam no título ("a comida de amanhã"). A legenda dos sinais também está na Ajuda (Agenda → Sinais da lista).
+A lista do dia e a tarefa da barra seguem impacto e prazo: eventos com hora no topo; tarefas por pontos (prioridade +4, dificuldade 0 a 3, projeto +1, atrasada +3 e mais até 4 pelos dias, hora já passada +2, hora nas próximas 2 h +1), feitas e canceladas no fim. A dica da linha diz o porquê ("impacto 5 · atrasada 2 dias"); "Começar" sem linha selecionada usa a de maior pontuação.
 O botão 🎲 (Ctrl+G) sugere tarefas prontas: a fraqueza do chefe, uma skill parada e uma nunca treinada.
 Aprender um talento custa **pontos de talento**: cada nível de skill alcançado dá 2 para a árvore dela, e o custo vai de 1 a 3 conforme a profundidade (opcionais custam 1; esquecer devolve). Estudar e praticar são livres; sem ponto o talento fica "pronto" (tracejado) até você poder pagar.
 Para cada skill sorteada, o 🎲 também pode propor uma etapa da árvore de talentos: **Estudar** (30 min e resumo, com a leitura do nível quando há),

@@ -50,6 +50,70 @@ class Base(unittest.TestCase):
         a.atualizar_historico(e, quando)
 
 
+class Prioridade(unittest.TestCase):
+    AGORA = datetime(2026, 12, 11, 10, 0)
+
+    def t(self, titulo, atras=0, **extra):
+        e = {"id": titulo, "data": dia(atras).isoformat(), "titulo": titulo, "tipo": "tarefa", "repete": "",
+             "dificuldade": "facil", "estados": {}, **extra}
+        return e
+
+    def pts(self, e, d=HOJE, **kw):
+        return a.pontuacao_da_tarefa(e, d, HOJE, agora=self.AGORA, **kw)
+
+    def test_impacto(self):
+        self.assertEqual(self.pts(self.t("x"))[0], 0)
+        self.assertEqual(self.pts(self.t("x", prioridade=True, dificuldade="epica"))[0], 7)
+        self.assertEqual(self.pts(self.t("x", dificuldade="media"))[0], 1)
+        self.assertEqual(self.pts(self.t("PROJ: etapa", dificuldade="dificil"))[0], 3)
+
+    def test_atraso_com_teto(self):
+        self.assertEqual(self.pts(self.t("x", 2))[0], 5)
+        self.assertEqual(self.pts(self.t("x", 9))[0], 7)
+
+    def test_corrente_de_projeto_aberta_ha_dias(self):
+        self.assertEqual(self.pts(self.t("PROJ: etapa", 3))[0], 1 + 3 + 3)
+
+    def test_migrada_usa_a_data_da_original(self):
+        orig = self.t("orig", 3)
+        mig = self.t("x", migrada_de="orig")
+        self.assertEqual(self.pts(mig, por_id={"orig": orig})[0], 6)
+        self.assertEqual(self.pts(mig)[0], 4)  # original não achada: ao menos 1 dia
+
+    def test_hora(self):
+        self.assertEqual(self.pts(self.t("x", hora="09:00"))[0], 2)
+        self.assertEqual(self.pts(self.t("x", hora="11:30"))[0], 1)
+        self.assertEqual(self.pts(self.t("x", hora="15:00"))[0], 0)
+        self.assertEqual(self.pts(self.t("x", 1, hora="09:00"), HOJE)[0], 3 + 1)  # atrasada; hora de outro dia não conta
+
+    def test_motivo(self):
+        self.assertEqual(self.pts(self.t("x", 2, prioridade=True, dificuldade="media"))[1], "impacto 5 · atrasada 2 dias")
+        self.assertEqual(self.pts(self.t("x", 1))[1], "impacto 0 · atrasada 1 dia")
+
+    def test_ordem(self):
+        ev = {"id": "ev", "data": HOJE.isoformat(), "titulo": "dentista", "tipo": "evento", "hora": "14:00", "repete": ""}
+        nota = {"id": "n", "data": HOJE.isoformat(), "titulo": "nota", "tipo": "nota", "repete": ""}
+        feita = self.t("feita", prioridade=True, estados={HOJE.isoformat(): "feito"})
+        leve, forte, atras = self.t("leve"), self.t("forte", prioridade=True), self.t("atras", 2)
+        cancel = self.t("cancel", estados={HOJE.isoformat(): "cancelado"})
+        ordem = a.ordenar_por_prioridade([feita, nota, leve, cancel, forte, ev, atras], HOJE, HOJE, agora=self.AGORA)
+        self.assertEqual([e["id"] for e in ordem], ["ev", "atras", "forte", "leve", "n", "feita", "cancel"])
+
+    def test_empate_por_hora_e_titulo(self):
+        ordem = a.ordenar_por_prioridade([self.t("b"), self.t("a"), self.t("c", hora="20:00")], HOJE, HOJE, agora=self.AGORA)
+        self.assertEqual([e["id"] for e in ordem], ["c", "a", "b"])
+
+    def test_proxima_tarefa_pelo_maior_impacto(self):
+        antiga = self.t("antiga", 1)
+        epica = self.t("epica", dificuldade="epica", prioridade=True)
+        leve = self.t("leve")
+        self.assertEqual(a.proxima_tarefa([leve, antiga, epica], HOJE, agora=self.AGORA), ("epica", False))
+        self.assertEqual(a.proxima_tarefa([leve, antiga], HOJE, agora=self.AGORA), ("antiga", True))
+        antiga6 = self.t("antiga6", 6)
+        self.assertEqual(a.proxima_tarefa([antiga6, epica], HOJE, agora=self.AGORA), ("antiga6", True))
+        self.assertEqual(a.proxima_tarefa([], HOJE, agora=self.AGORA), (None, False))
+
+
 class Historico(Base):
     def test_apagar_e_editar_nao_mudam_o_passado(self):
         e = quest("correr", feita=False, skill="esportes", repete="dia", data=dia(1).isoformat())
@@ -158,10 +222,10 @@ class Regras(Base):
         seg, qua = date(2026, 12, 14), date(2026, 12, 16)
         velha = {"id": "v", "data": seg.isoformat(), "titulo": "Anki: revisar", "tipo": "tarefa", "repete": ""}
         hoje = {**velha, "id": "h", "data": qua.isoformat(), "titulo": "lavar a louça"}
-        urgente = {**hoje, "id": "u", "titulo": "pagar <boleto> & taxa de um nome bem comprido", "prioridade": True}
+        urgente = {**hoje, "id": "u", "titulo": "pagar <boleto> & taxa de um nome bem comprido", "prioridade": True, "dificuldade": "epica"}
         self.assertEqual(a.barra([], qua)["class"], "livre")
         self.assertEqual(a.barra([velha, hoje], qua)["class"], "atrasada")  # a atrasada vem antes da comum de hoje
-        b = a.barra([velha, hoje, urgente], qua)  # a prioridade de hoje vem antes de tudo
+        b = a.barra([velha, hoje, urgente], qua)  # impacto 7 vence a atrasada (5)
         self.assertEqual((b["class"], b["text"]), ("pendente", "\U000F00ED pagar &lt;boleto&gt; &amp; taxa…"))
         self.assertNotIn("3", b["text"])
 
