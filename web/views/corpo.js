@@ -449,56 +449,91 @@
     }
 
     /* ---- leitura ---- */
-    function cartaoHoje(e) {
-      const hoje = e.noites[e.noites.length - 1];
-      return ui.cartao('Hoje', ui.pares([
-        ['Noite de hoje', hoje.horas == null ? 'sem registro' : `${fmt(hoje.horas)} h`], ['Estado', NOME_ESTADO[e.estado]], ['Carga do dia', NOME_CARGA[e.carga]],
-        ['Dívida de 7 dias', `${fmt(e.divida)} h`]]), el('p', { class: 'dica', texto: e.dica }));
+    const horasTxt = (v) => (v == null ? 'sem dados' : `${fmt(v)} h`);
+    const min = (v) => `${fmt(Math.abs(v), 0)} min`;
+    const NOME_RESULTADO = { vitoria: 'vitória', empate: 'empate', derrota: 'derrota' };
+
+    function cartaoNumeros(p) {
+      const n = p.numeros;
+      const nota = (v) => (v == null ? 'sem dados' : `${fmt(v)} de 5`);
+      const noite = (x) => (x ? `${fmt(x.horas)} h (${datas.br(x.dia)})` : 'sem dados');
+      let atraso = 'sem dados';
+      if (n.atraso_medio != null) atraso = Math.abs(n.atraso_medio) < 1 ? 'na hora da meta' : `${min(n.atraso_medio)} ${n.atraso_medio > 0 ? 'depois' : 'antes'} da meta de ${p.meta.deitar}`;
+      return ui.cartao('Números do sono',
+        el('p', { class: 'corpo-estado', texto: `Hoje: ${NOME_ESTADO[n.estado]} · carga ${NOME_CARGA[n.carga]}` }),
+        ui.pares([
+          ['Dívida de sono (7 dias)', `${fmt(n.divida)} h`],
+          ['Média de 7 noites', horasTxt(n.media['7'])], ['Média de 14 noites', horasTxt(n.media['14'])], ['Média de 30 noites', horasTxt(n.media['30'])],
+          ['Nota média, 7 noites', nota(n.nota_media['7'])], ['Nota média, 30 noites', nota(n.nota_media['30'])],
+          ['Regularidade de deitar (14 noites)', n.regularidade == null ? 'sem dados' : `desvio de ${min(n.regularidade)}`],
+          ['Atraso médio para deitar', atraso],
+          ['Melhor noite do mês', noite(n.melhor)], ['Pior noite do mês', noite(n.pior)],
+          ['Noites com 7 h ou mais (30 dias)', String(n.noites_7h)]]),
+        el('p', { class: 'dica', texto: n.dica }));
     }
 
-    function brasao(posicao) {
-      const s = sv('svg', { viewBox: '0 0 48 54', width: 48, height: 54, 'aria-hidden': 'true', class: 'corpo-brasao' },
-        sv('path', { d: 'M24 3 L42 9 L40 33 C38 46 30 50 24 52 C18 50 10 46 8 33 L6 9 Z' }),
-        txt(24, 31, posicao >= 24 ? 'M' : ['IV', 'III', 'II', 'I'][posicao % 4], { 'text-anchor': 'middle' }));
-      return s;
+    function cartaoPartidas(p) {
+      return ui.cartao('Partida da noite',
+        p.partidas.length ? el('ul', { class: 'corpo-partidas' }, p.partidas.map((x) => el('li', { class: 'corpo-partida corpo-partida--' + x.resultado },
+          el('span', { class: 'corpo-partida__dia', texto: curto(x.dia) }), el('span', { texto: NOME_RESULTADO[x.resultado] || x.resultado })))) : ui.vazio('Anote uma noite para ver a primeira partida.'),
+        el('p', { class: 'dica', texto: `Vitória: dormir ${fmt(ctl.estado.horas_para_vencer, 0)} h ou mais e deitar perto da meta.` }),
+        el('a', { class: 'corpo-link', href: '#/jogo/elo', texto: 'Ver elo geral' }));
     }
 
-    function cartaoElo(e) {
-      if (!e.elo) return ui.cartao('Elo geral', el('p', { texto: e.linhas_do_elo[0] }));
-      const el_ = e.elo;
-      return ui.cartao('Elo geral',
-        el('div', { class: 'corpo-elo' }, brasao(el_.posicao), el('div', null, el('p', { class: 'corpo-elo__nome', texto: `${el_.nome} · ${el_.pdl} PDL` }),
-          el('p', { class: 'meta', texto: `Você está acima de ${fmt(el_.percentil * 100, 0)}% da população mundial.` }))),
-        el('ul', { class: 'corpo-lista' }, el_.indicadores.map((i) => el('li', { texto: `${i.nome}: acima de ${fmt(i.percentil * 100, 0)}% do mundo (${i.detalhe})` }))),
-        el('p', { class: 'dica', texto: e.linhas_do_elo[e.linhas_do_elo.length - 1] }));
+    // horas por noite em barras, nota (1 a 5) em pontos sobre cada barra, escala da nota à direita
+    function cartaoGrafico(p) {
+      const dias = p.grafico, com = dias.filter((n) => n.horas != null);
+      if (!com.length) return ui.cartao('Horas e nota por noite', ui.vazio('Anote algumas noites para ver o gráfico.'));
+      const alvo = p.meta.alvo_horas;
+      const aria = 'Horas dormidas e nota nos últimos 30 dias, meta de ' + fmt(alvo) + ' horas. ' + com.map((n) => `${curto(n.dia)}, ${fmt(n.horas)} h, nota ${n.qualidade}`).join('; ') + '.';
+      const grafico = responsivo((w) => {
+        const H = 220, ml = 34, mr = 26, mt = 16, mb = 28;
+        const pw = w - ml - mr, ph = H - mt - mb;
+        const topo = Math.max(10, redondo(Math.max(...com.map((n) => n.horas), alvo)));
+        const y = (v) => mt + ph - (v / topo) * ph, yn = (q) => mt + ph - ((q - 0.5) / 5) * ph;
+        const banda = pw / dias.length, largura = Math.max(2, Math.min(banda * 0.7, 22));
+        const passo = Math.max(1, Math.ceil(44 / banda));
+        const s = sv('svg', { viewBox: `0 0 ${w} ${H}`, width: w, height: H, role: 'img', 'aria-label': aria, class: 'corpo-svg' });
+        for (const v of [0, topo / 2, topo]) s.append(sv('line', { x1: ml, x2: w - mr, y1: y(v), y2: y(v), class: 'corpo-svg__grade' }), txt(ml - 6, y(v) + 4, fmt(v), { 'text-anchor': 'end' }));
+        for (const q of [1, 3, 5]) s.append(txt(w - mr + 6, yn(q) + 4, String(q), { 'text-anchor': 'start', class: 'corpo-svg__nota' }));
+        const pontos = [];
+        dias.forEach((n, i) => {
+          const cx = ml + banda * i + banda / 2;
+          if (n.horas != null) {
+            s.append(sv('rect', { x: cx - largura / 2, y: y(n.horas), width: largura, height: Math.max(1, (n.horas / topo) * ph), rx: 2, class: n.horas < 7 ? 'corpo-cor-curta' : 'corpo-cor-aerobico' }));
+            pontos.push([cx, yn(n.qualidade)]);
+          }
+          if (i === dias.length - 1 || (i % passo === 0 && dias.length - 1 - i >= passo)) s.append(txt(cx, H - 8, curto(n.dia), { 'text-anchor': 'middle' }));
+        });
+        s.append(sv('line', { x1: ml, x2: w - mr, y1: y(alvo), y2: y(alvo), class: 'corpo-svg__meta' }));
+        s.append(sv('polyline', { points: pontos.map((q) => q.join(',')).join(' '), class: 'corpo-linha-nota', fill: 'none' }));
+        pontos.forEach(([cx, cy]) => s.append(sv('circle', { cx, cy, r: 3.5, class: 'corpo-linha-nota-ponto' })));
+        return s;
+      }, limpezas);
+      return ui.cartao('Horas e nota por noite', grafico,
+        legenda([['corpo-cor-aerobico', '7 h ou mais'], ['corpo-cor-curta', 'menos de 7 h'], ['corpo-cor-nota', 'nota de 1 a 5 (escala à direita)'], ['corpo-cor-meta', `meta de ${fmt(alvo)} h (tracejada)`]]),
+        tabelaEquivalente('Horas e nota por noite', ['Dia', 'Deitou', 'Acordou', 'Horas', 'Nota'], p.log.filter((n) => dias.some((d) => d.dia === n.dia)).map((n) => [datas.br(n.dia), n.deitou, n.acordou, fmt(n.horas), `${n.qualidade}/5`])));
     }
 
-    function cartaoGrafico(e) {
-      const ultimas = e.noites.slice(-e.noites_no_grafico);
-      const alvo = e.meta.alvo_horas;
-      const itens = ultimas.map((n) => ({ rotulo: curto(n.dia), partes: [{ valor: n.horas || 0, classe: n.horas != null && n.horas < 7 ? 'corpo-cor-curta' : 'corpo-cor-aerobico' }] }));
-      const com = ultimas.filter((n) => n.horas != null);
-      if (!com.length) return ui.cartao('Horas dormidas', ui.vazio('Anote algumas noites para ver o gráfico.'));
-      const media = com.reduce((s, n) => s + n.horas, 0) / com.length;
-      const aria = `Horas dormidas nas últimas ${ultimas.length} noites, meta de ${fmt(alvo)} horas. ` + com.map((n) => `${curto(n.dia)}, ${fmt(n.horas)} h`).join('; ') + `. Média de ${fmt(media)} horas.`;
-      return ui.cartao('Horas dormidas', barras({ itens, aria, linhaMeta: alvo, max: Math.max(10, redondo(Math.max(...com.map((n) => n.horas)))) }, limpezas),
-        legenda([['corpo-cor-aerobico', '7 h ou mais'], ['corpo-cor-curta', 'menos de 7 h'], ['corpo-cor-meta', `meta de ${fmt(alvo)} h (linha tracejada)`]]),
-        el('p', { class: 'dica', texto: `Média das noites anotadas: ${fmt(media)} h.` }),
-        tabelaEquivalente('Horas dormidas por noite', ['Dia', 'Deitou', 'Acordou', 'Horas', 'Qualidade'], com.map((n) => [datas.br(n.dia), n.deitou, n.acordou, fmt(n.horas), `${n.qualidade}/5`])));
-    }
-
-    function cartaoNoites(e) {
-      const lista = e.noites.filter((n) => n.horas != null).reverse().slice(0, 14);
-      return ui.cartao('Noites recentes', lista.length ? el('ul', { class: 'corpo-sessoes' }, lista.map((n) => el('li', { class: 'corpo-sessao' },
-        el('div', { class: 'corpo-sessao__texto' }, el('p', { texto: `${datas.br(n.dia)} · ${fmt(n.horas)} h` }), el('p', { class: 'meta', texto: `${n.deitou} às ${n.acordou} · qualidade ${n.qualidade}/5` })),
-        ui.botao('Editar', { pequeno: true, aria: `Editar a noite de ${datas.br(n.dia)}`, onclick: () => { dia.input.value = n.dia; preencher(); form.scrollIntoView({ block: 'center' }); deitou.input.focus(); } }))))
-        : ui.vazio('Nenhuma noite anotada ainda.'));
+    function cartaoLog(p) {
+      return ui.cartao('Log de noites', p.log.length ? el('ul', { class: 'corpo-sessoes' }, p.log.map((n) => el('li', { class: 'corpo-sessao' },
+        el('div', { class: 'corpo-sessao__texto' }, el('p', { texto: `${datas.br(n.dia)} · ${fmt(n.horas)} h · nota ${n.qualidade}/5` }), el('p', { class: 'meta', texto: `deitou às ${n.deitou}, acordou às ${n.acordou}` })),
+        ui.linha(
+          ui.botao('Corrigir', { pequeno: true, aria: `Corrigir a noite de ${datas.br(n.dia)}`, onclick: () => { dia.input.value = n.dia; preencher(); form.scrollIntoView({ block: 'center' }); deitou.input.focus(); } }),
+          ui.confirmar('Apagar', 'Apagar mesmo?', async () => {
+            const d = await pedir('/api/corpo/sono/apagar', { dia: n.dia });
+            if (!d) return;
+            avisar(d.mensagem);
+            ctl.estado = d.estado;
+            pintar();
+            preencher();
+          }, { aria: `Apagar a noite de ${datas.br(n.dia)}` }))))) : ui.vazio('Nenhuma noite anotada ainda.'));
     }
 
     const zona = el('div');
     function pintar() {
       const e = ctl.estado;
-      zona.replaceChildren(ui.grade(cartaoHoje(e), cartaoElo(e), cartaoGrafico(e), cartaoNoites(e), cartaoMetas()));
+      zona.replaceChildren(ui.grade(cartaoNumeros(e.painel), cartaoPartidas(e.painel), cartaoGrafico(e.painel), cartaoLog(e.painel), cartaoMetas()));
     }
     pintar();
     preencher();
