@@ -4732,6 +4732,84 @@ class Estudos(Base):
         self.assertTrue(any("P1" in t for t in textos))
 
 
+class EstudosNaJanela(Base):
+    """A janela Estudos (GTK): o que é lógica fica em funções puras; a janela precisa ao menos abrir."""
+
+    def test_relogio_do_cronometro(self):
+        self.assertEqual(a.relogio_de_estudo(0), "00:00")
+        self.assertEqual(a.relogio_de_estudo(65), "01:05")
+        self.assertEqual(a.relogio_de_estudo(3725), "1:02:05")
+        self.assertEqual(a.relogio_de_estudo(-5), "00:00")
+
+    def test_texto_da_fase_do_pomodoro(self):
+        self.assertEqual(a.texto_da_fase({"fase": "foco", "restante": 90, "ciclo": 2}), "Foco 2 · faltam 01:30")
+        self.assertEqual(a.texto_da_fase({"fase": "pausa", "restante": 5, "ciclo": 1}), "Pausa 1 · faltam 00:05")
+        self.assertEqual(a.texto_da_fase(None), "")
+
+    def test_disciplinas_do_ciclo_mais_as_ja_cadastradas(self):
+        d = a.normalizar_estudos({"disciplinas": {"Cálculo": {"topicos": [], "avaliacoes": []}}})
+        estudo = {"ciclo": [{"nome": "Topografia", "blocos": 3, "ativa": True}, {"nome": "calculo", "blocos": 2, "ativa": True},
+                            {"nome": "Inativa", "blocos": 1, "ativa": False}]}
+        self.assertEqual(a.disciplinas_de_estudo(d, estudo), ["Topografia", "Cálculo"])
+        self.assertEqual(a.disciplinas_de_estudo(d, {"ciclo": "lixo"}), ["Cálculo"])
+        self.assertEqual(a.disciplinas_de_estudo(d, None), ["Cálculo"])
+
+    def test_numero_digitado_com_virgula(self):
+        self.assertEqual(a.numero_digitado("7,5"), 7.5)
+        self.assertEqual(a.numero_digitado(" 2 "), 2)
+        self.assertIsNone(a.numero_digitado(""))
+        with self.assertRaises(ValueError):
+            a.numero_digitado("abc")
+        with self.assertRaises(ValueError):
+            a.numero_digitado("nan")
+
+    def test_data_digitada(self):
+        self.assertEqual(a.data_digitada("20/12/2026"), date(2026, 12, 20))
+        with self.assertRaises(ValueError):
+            a.data_digitada("2026-12-20")
+
+    def test_a_aba_nova_tem_janela_avulsa_e_atalho(self):
+        self.assertIn("organizar", a.JanelaAvulsa.TITULOS)
+        self.assertEqual(a.JanelaAvulsa.TITULOS["organizar"], "Estudos")
+        self.assertIs(a.janela_da_aba("organizar"), a.JanelaAvulsa)
+        self.assertTrue(os.path.isfile(os.path.join(a.PASTA_DE_ICONES, "estudos.svg")))
+        with open(a.__file__, encoding="utf-8") as f:
+            fonte = f.read()
+        self.assertIn('Gdk.KEY_u:\n            self.abrir_ficha("organizar")', fonte)
+        self.assertIn("Ctrl+U", fonte.split('"""', 2)[1])
+
+    def test_a_janela_abre_com_dados_e_sem_dados(self):
+        try:
+            from gi.repository import Gtk
+            if not Gtk.init_check()[0]:
+                self.skipTest("sem tela para abrir a janela")
+        except Exception:
+            self.skipTest("sem GTK")
+        class Dona(a.Gtk.Window):
+            eventos = []
+
+            def rolagem(self, filho):
+                r = a.Gtk.ScrolledWindow()
+                r.add(filho)
+                return r
+
+        dona = Dona()
+        for com_dados in (False, True):
+            if com_dados:
+                d = a.carregar_estudos()
+                a.adicionar_topico(d, "Topografia", "Poligonal")
+                a.adicionar_avaliacao(d, "Topografia", "prova", "P1", date.today() + timedelta(days=3))
+                a.adicionar_bloco(d, 0, "Topografia", "08:00", 50)
+                a.iniciar_cronometro(d, "Topografia", datetime.now())
+                a.gravar_estudos(d)
+            janela = a.JanelaAvulsa(dona, "organizar")
+            for aba in ("semana", "disciplinas", "revisoes", "sessao"):
+                janela.aba_de_estudos = aba
+                janela.montar()
+            janela.destroy()
+        dona.destroy()
+
+
 if __name__ == "__main__":
     try:
         unittest.main()

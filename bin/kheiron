@@ -44,6 +44,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   Ctrl+N             marcar evento rápido (confraternização, compromisso…)
   Ctrl+K             estatísticas (botão ao lado da engrenagem das configurações)
   Ctrl+Y             leituras: fila de livros e artigos, metas por período e sessões (botão sob o nível)
+  Ctrl+U             estudos: plano da semana, disciplinas e provas, revisões e sessão cronometrada (botão ao lado do Ciclo)
   Ctrl+T / Ctrl+D    log de treinos / log de dieta (botões ao lado do calendário, junto com Sono)
   Ctrl+J             planejar o dia (abre sozinho a partir das 6h) ou, depois das 20h, o balanço do dia
   Ctrl+,             configurações (inclui a Ajuda)
@@ -8814,6 +8815,52 @@ def minutos_da_semana(d, hoje):
     return [{"frente": nomes[k], "feito": feito.get(k, 0), "planejado": plano.get(k, 0)} for k in sorted(nomes)]
 
 
+# --- apoio da janela Estudos (GTK): textos e conversões sem tela
+def relogio_de_estudo(segundos):
+    """O cronômetro como "mm:ss" (ou "h:mm:ss" a partir de 1 h); negativo conta como zero."""
+    segundos = max(0, int(segundos))
+    h, resto = divmod(segundos, 3600)
+    return f"{h}:{resto // 60:02d}:{resto % 60:02d}" if h else f"{resto // 60:02d}:{resto % 60:02d}"
+
+
+def texto_da_fase(fase):
+    """"Foco 2 · faltam 01:30" a partir de fase_do_pomodoro; vazio sem cronômetro."""
+    if not fase:
+        return ""
+    return f"{fase['fase'].capitalize()} {fase['ciclo']} · faltam {relogio_de_estudo(fase['restante'])}"
+
+
+def disciplinas_de_estudo(d, estudo):
+    """Os nomes que a janela oferece: as frentes ativas do ciclo e, depois, as disciplinas que já têm dados no arquivo."""
+    nomes, vistos = [], set()
+    frentes = estudo.get("ciclo") if isinstance(estudo, dict) else None
+    ativas = ([f["nome"] for f in frentes if isinstance(f, dict) and isinstance(f.get("nome"), str) and f.get("ativa", True)]
+              if isinstance(frentes, list) else [])
+    gravadas = {chave_de_nome(k): k for k in d["disciplinas"]}  # a grafia do arquivo vale
+    for nome in ativas + list(d["disciplinas"]):
+        chave = chave_de_nome(nome)
+        if chave and chave not in vistos:
+            vistos.add(chave)
+            nomes.append(gravadas.get(chave, " ".join(nome.split())))
+    return nomes
+
+
+def numero_digitado(texto):
+    """Número de um campo (aceita vírgula); vazio dá None; ValueError se não é número finito."""
+    texto = str(texto).strip().replace(",", ".")
+    if not texto:
+        return None
+    valor = float(texto)  # ValueError se não é número
+    if not math.isfinite(valor):
+        raise ValueError("Número inválido.")
+    return int(valor) if valor == int(valor) else valor
+
+
+def data_digitada(texto):
+    """dd/mm/aaaa dos campos da janela; ValueError se não vale."""
+    return datetime.strptime(str(texto).strip(), "%d/%m/%Y").date()
+
+
 SUGESTOES_DE_PROGRAMA = (("Anki", "anki"), ("Obsidian", "obsidian"), ("Zotero", "zotero"), ("Okular", "okular"),
                          ("LibreOffice", "libreoffice"), ("Calibre", "calibre"), ("Firefox", "firefox"), ("VS Code", "code"),
                          ("Terminal", "kitty"), ("Spotify", "spotify"))
@@ -9914,6 +9961,9 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         ciclo = botao_de_icone("ciclo", "Ciclo de estudo: o que falta em cada frente", "Ciclo")
         ciclo.connect("clicked", lambda *_: self.abrir_ciclo())
         cabeca.pack_end(ciclo, False, False, 0)
+        estudos_ = botao_de_icone("estudos", "Estudos: plano da semana, disciplinas e provas, revisões e sessão (Ctrl+U)", "Estudos")
+        estudos_.connect("clicked", lambda *_: self.abrir_ficha("organizar"))
+        cabeca.pack_end(estudos_, False, False, 0)
         self.balao_ciclo = Gtk.Popover(relative_to=ciclo, position=Gtk.PositionType.BOTTOM)
         programas = botao_de_icone("programas", "Programas: abrir o Anki e outros atalhos seus", "Programas")
         programas.connect("clicked", lambda *_: self.abrir_programas())
@@ -11178,6 +11228,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.abrir_ficha("financas")
         elif ctrl and ev.keyval == Gdk.KEY_y:
             self.abrir_ficha("leituras")
+        elif ctrl and ev.keyval == Gdk.KEY_u:
+            self.abrir_ficha("organizar")
         elif ctrl and ev.keyval == Gdk.KEY_comma:
             self.abrir_ficha("configuracoes")
         elif ctrl and ev.keyval == Gdk.KEY_g:
@@ -14202,11 +14254,16 @@ class JanelaAvulsa(Ficha):
     """Expedição, Hábitos e Pessoas, cada uma na sua janela, fora da ficha."""
     TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas", "loja": "Loja",
                "configuracoes": "Configurações", "estatisticas": "Estatísticas",
-               "passe": "Passe e sorte", "treino": "Treino", "corpo": "Corpo", "financas": "Finanças", "leituras": "Leituras"}
+               "passe": "Passe e sorte", "treino": "Treino", "corpo": "Corpo", "financas": "Finanças", "leituras": "Leituras",
+               "organizar": "Estudos"}
+
+    aba_de_estudos, disciplina_de_estudos, recado_de_estudos = "semana", "", ""  # a janela Estudos lembra onde você estava
+    tique_de_estudos, rolagens_de_estudos = None, {}
 
     def __init__(self, dona, qual):
         super().__init__(dona, qual)
         self.set_title(self.TITULOS[qual])
+        self.connect("destroy", lambda *_: self.parar_tique_de_estudos())
         self.connect("delete-event", lambda *_: self.salvar_perfil() and False)
 
     def pagina_financas(self):
@@ -14628,6 +14685,492 @@ class JanelaAvulsa(Ficha):
         dialogo.destroy()
         if sim:
             apagar()
+
+    # ---- janela Estudos: semana, disciplinas, revisões e sessão (dados em estudos.json; a web também mexe nele) ----
+    def pagina_estudos(self):
+        """Quatro abas sobre estudos.json. Cada ação relê o arquivo, muda, grava e redesenha tudo."""
+        hoje = date.today()
+        self.parar_tique_de_estudos()
+        guardadas = {}  # a rolagem de cada aba, para voltar ao mesmo ponto depois de redesenhar
+
+        def redesenhar():
+            self.aba_de_estudos = pilha.get_visible_child_name() or self.aba_de_estudos
+            self.rolagens_de_estudos = {n: r.get_vadjustment().get_value() for n, r in guardadas.items()}
+            GLib.idle_add(lambda: self.montar() and False)
+
+        def agir(funcao, aviso_):
+            """Lê o arquivo de novo, aplica `funcao(d)` e grava. ValueError ou False vira texto no aviso e nada muda."""
+            novo = carregar_estudos()
+            try:
+                if funcao(novo) is False:
+                    aviso_.set_text("Não deu: confira os dados.")
+                    return False
+            except ValueError as erro:
+                aviso_.set_text(str(erro))
+                return False
+            gravar_estudos(novo)
+            redesenhar()
+            return True
+
+        def da_agenda(funcao, aviso_):
+            """Ações que mexem na agenda: depois, a janela principal relê as tarefas."""
+            try:
+                n = funcao()
+            except ValueError as erro:
+                aviso_.set_text(str(erro))
+                return
+            if n and hasattr(self.dona, "atualizar"):
+                self.dona.eventos = carregar()
+                self.dona.atualizar()
+            aviso_.set_text(f"{n} tarefa(s) criada(s) na agenda." if n else "Nada novo: as tarefas já estão na agenda.")
+
+        def texto(conteudo, classe=None, **opcoes):  # texto do usuário não passa por {icone}
+            r = Gtk.Label(label=conteudo, xalign=0, **opcoes)
+            if classe:
+                r.get_style_context().add_class(classe)
+            return r
+
+        def pequeno(nome, dica, ao_clicar, ativo=True):
+            botao = Gtk.Button(label=nome, tooltip_text=dica, sensitive=ativo)
+            botao.get_style_context().add_class("discreto")
+            botao.connect("clicked", lambda *_: ao_clicar())
+            return botao
+
+        def seletor(opcoes, ativo=None):
+            caixa = Gtk.ComboBoxText()
+            for chave, nome in opcoes:
+                caixa.append(str(chave), nome)
+            if opcoes:
+                caixa.set_active_id(str(ativo if ativo is not None else opcoes[0][0]))
+            return caixa
+
+        def folha():
+            return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=4)
+
+        def rolavel(nome, miolo):
+            rola = self.dona.rolagem(miolo)
+            guardadas[nome] = rola
+            GLib.idle_add(lambda: rola.get_vadjustment().set_value(getattr(self, "rolagens_de_estudos", {}).get(nome, 0)) and False)
+            return rola
+
+        d = carregar_estudos()
+        disciplinas = disciplinas_de_estudo(d, carregar_estudo())
+
+        # ================= Semana =================
+        semana = folha()
+        aviso_s = rotulo("", "erro", wrap=True)
+        semana.pack_start(rotulo("Plano da semana", "titulo"), False, False, 0)
+        grade = Gtk.Box(spacing=6, homogeneous=True)
+        for n, nome_dia in enumerate(DIAS):
+            coluna_ = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.START)
+            coluna_.get_style_context().add_class("placa")
+            coluna_.pack_start(rotulo(nome_dia.capitalize() + (" ◀" if n == hoje.weekday() else ""), "hora"), False, False, 2)
+            for pos, b in enumerate(d["plano"][str(n)]):
+                bloco = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+                bloco.pack_start(texto(f"{b['inicio']} · {b['minutos']} min", "hora"), False, False, 0)
+                bloco.pack_start(texto(b["frente"], wrap=True, max_width_chars=14, tooltip_text=b["frente"]), False, False, 0)
+                bloco.pack_start(pequeno("Tirar", "Tira o bloco do plano",
+                                         lambda n=n, pos=pos: agir(lambda x: remover_bloco(x, n, pos), aviso_s)), False, False, 0)
+                coluna_.pack_start(bloco, False, False, 3)
+            if not d["plano"][str(n)]:
+                coluna_.pack_start(rotulo("livre", "apagado"), False, False, 0)
+            grade.pack_start(coluna_, True, True, 0)
+        semana.pack_start(grade, False, False, 0)
+
+        semana.pack_start(rotulo("Adicionar bloco", "titulo"), False, False, 6)
+        if disciplinas:
+            dia_b = seletor(list(enumerate(DIAS)), hoje.weekday())
+            frente_b = seletor([(n, nome) for n, nome in enumerate(disciplinas)])
+            inicio_b = Gtk.Entry(text="08:00", width_chars=6, tooltip_text="Início (HH:MM)")
+            minutos_b = Gtk.Entry(text="50", width_chars=5, tooltip_text="Minutos do bloco")
+
+            def por_bloco(*_):
+                try:
+                    minutos = numero_digitado(minutos_b.get_text())
+                except ValueError:
+                    minutos = None
+                frente = disciplinas[int(frente_b.get_active_id() or 0)]
+                agir(lambda x: adicionar_bloco(x, int(dia_b.get_active_id()), frente, inicio_b.get_text().strip(), minutos), aviso_s)
+
+            linha_b = Gtk.Box(spacing=6)
+            for peca in (dia_b, frente_b, inicio_b, minutos_b):
+                linha_b.pack_start(peca, False, False, 0)
+            for campo in (inicio_b, minutos_b):
+                campo.connect("activate", por_bloco)
+            botao_b = Gtk.Button(label="Adicionar bloco")
+            botao_b.connect("clicked", por_bloco)
+            linha_b.pack_start(botao_b, False, False, 0)
+            semana.pack_start(linha_b, False, False, 0)
+        else:
+            semana.pack_start(rotulo("Cadastre frentes no ciclo de estudo (botão Ciclo) para montar o plano.", "apagado"), False, False, 0)
+
+        semana.pack_start(rotulo("Atalhos", "titulo"), False, False, 6)
+        inicio_p = Gtk.Entry(text="08:00", width_chars=6, tooltip_text="Hora do primeiro bloco de cada dia")
+        minutos_p = Gtk.Entry(text="50", width_chars=5, tooltip_text="Minutos de cada bloco")
+
+        def preencher(*_):
+            try:
+                minutos = numero_digitado(minutos_p.get_text())
+            except ValueError:
+                minutos = None
+            resultado = {}
+
+            def faz(x):
+                resultado["n"] = preencher_plano_pelo_ciclo(x, carregar_estudo(), inicio_p.get_text().strip(), minutos)
+
+            if agir(faz, aviso_s):
+                self.recado_de_estudos = f"{resultado['n']} bloco(s) posto(s) no plano." if resultado["n"] else "O plano já tem os blocos do ciclo."
+
+        preencher_b = Gtk.Button(label="Preencher pelo ciclo", tooltip_text="Distribui os blocos de cada frente ativa de segunda a sexta, "
+                                                                          "sem apagar o que você pôs")
+        preencher_b.connect("clicked", preencher)
+        gerar_b = Gtk.Button(label="Gerar tarefas da semana", tooltip_text="Cria na agenda uma tarefa por bloco, de hoje até domingo "
+                                                                          "(não repete as que já existem)")
+        gerar_b.connect("clicked", lambda *_: da_agenda(lambda: gerar_tarefas_da_semana(hoje), aviso_s))
+        linha_a = Gtk.Box(spacing=6)
+        for peca in (rotulo("Começa às"), inicio_p, rotulo("blocos de"), minutos_p, rotulo("min"), preencher_b, gerar_b):
+            linha_a.pack_start(peca, False, False, 0)
+        semana.pack_start(linha_a, False, False, 0)
+        if getattr(self, "recado_de_estudos", ""):
+            aviso_s.set_text(self.recado_de_estudos)
+            self.recado_de_estudos = ""
+        semana.pack_start(aviso_s, False, False, 0)
+
+        semana.pack_start(rotulo("Feito × planejado nesta semana (segunda a domingo)", "titulo"), False, False, 6)
+        for m in minutos_da_semana(d, hoje):
+            linha_m = Gtk.Box(spacing=8)
+            linha_m.pack_start(texto(m["frente"], width_chars=22, ellipsize=Pango.EllipsizeMode.END), False, False, 0)
+            barra = Gtk.ProgressBar(valign=Gtk.Align.CENTER, hexpand=True)
+            barra.set_fraction(min(1.0, m["feito"] / m["planejado"]) if m["planejado"] else (1.0 if m["feito"] else 0.0))
+            barra_a_tinta(barra, "xp", f"Minutos de {m['frente']}")
+            linha_m.pack_start(barra, True, True, 0)
+            linha_m.pack_start(texto(f"{m['feito']} de {m['planejado']} min", "hora", width_chars=16), False, False, 0)
+            semana.pack_start(linha_m, False, False, 0)
+        if not minutos_da_semana(d, hoje):
+            semana.pack_start(rotulo("Nada planejado nem cronometrado ainda.", "apagado"), False, False, 0)
+
+        # ================= Disciplinas =================
+        disc = folha()
+        aviso_d = rotulo("", "erro", wrap=True)
+        atual = next((x for x in disciplinas if chave_de_nome(x) == chave_de_nome(getattr(self, "disciplina_de_estudos", ""))), None)
+        atual = atual or (disciplinas[0] if disciplinas else None)
+        if atual is None:
+            disc.pack_start(rotulo("Cadastre frentes no ciclo de estudo (botão Ciclo): cada frente vira uma disciplina aqui.", "apagado",
+                                   wrap=True), False, False, 0)
+        else:
+            self.disciplina_de_estudos = atual
+            escolha = seletor([(n, nome) for n, nome in enumerate(disciplinas)], disciplinas.index(atual))
+
+            def trocar(*_):
+                self.disciplina_de_estudos = disciplinas[int(escolha.get_active_id())]
+                redesenhar()
+
+            escolha.connect("changed", trocar)
+            topo_d = Gtk.Box(spacing=8)
+            topo_d.pack_start(rotulo("Disciplina", "titulo"), False, False, 0)
+            topo_d.pack_start(escolha, False, False, 0)
+            disc.pack_start(topo_d, False, False, 0)
+            chave_d = next((k for k in d["disciplinas"] if chave_de_nome(k) == chave_de_nome(atual)), None)
+            dados_d = d["disciplinas"].get(chave_d, {"topicos": [], "avaliacoes": []})
+
+            disc.pack_start(rotulo("Tópicos", "titulo"), False, False, 6)
+            for pos, t in enumerate(dados_d["topicos"]):
+                linha_t = Gtk.Box(spacing=4)
+                linha_t.pack_start(pequeno("↑", "Sobe na lista", lambda i=t["id"]: agir(lambda x: mover_topico(x, atual, i, -1), aviso_d), pos > 0),
+                                   False, False, 0)
+                linha_t.pack_start(pequeno("↓", "Desce na lista", lambda i=t["id"]: agir(lambda x: mover_topico(x, atual, i, 1), aviso_d),
+                                           pos < len(dados_d["topicos"]) - 1), False, False, 0)
+                if t["estudado_em"]:
+                    situacao = (f"estudado em {date.fromisoformat(t['estudado_em']):%d/%m}, {t['revisoes']} revisão(ões), "
+                                f"próxima {date.fromisoformat(t['proxima']):%d/%m}" if t["proxima"] else f"estudado em {date.fromisoformat(t['estudado_em']):%d/%m}")
+                else:
+                    situacao = "ainda não estudado"
+                caixa_t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                caixa_t.pack_start(texto(t["nome"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=1, tooltip_text=t["nome"]), False, False, 0)
+                caixa_t.pack_start(texto(situacao, "hora"), False, False, 0)
+                linha_t.pack_start(caixa_t, True, True, 4)
+
+                def mexer(i, quem):
+                    def f(x):
+                        alvo = next(o for o in x["disciplinas"][chave_d]["topicos"] if o["id"] == i)
+                        quem(alvo, date.today())
+                    return lambda: agir(f, aviso_d)
+
+                acoes = [("Estudei", "Marca como estudado hoje: a primeira revisão é amanhã", mexer(t["id"], marcar_estudado))]
+                if t["estudado_em"]:
+                    acoes.append(("Revisei", "Conta uma revisão hoje e marca a próxima", mexer(t["id"], revisar_topico)))
+                if t.get("anterior"):
+                    acoes.append(("Desfazer", "Volta ao estado de antes do último estudar ou revisar",
+                                  mexer(t["id"], lambda alvo, _dia: desfazer_topico(alvo))))
+                acoes.append(("Renomear", "Muda o nome do tópico", lambda t=t: self.renomear_topico_de_estudos(atual, t, redesenhar)))
+                acoes.append(("Apagar", "Apaga o tópico", lambda i=t["id"]: agir(lambda x: apagar_topico(x, atual, i), aviso_d)))
+                for nome_, dica, ao_clicar in reversed(acoes):
+                    linha_t.pack_end(pequeno(nome_, dica, ao_clicar), False, False, 0)
+                disc.pack_start(linha_t, False, False, 2)
+            if not dados_d["topicos"]:
+                disc.pack_start(rotulo("Nenhum tópico ainda.", "apagado"), False, False, 0)
+            novo_t = Gtk.Entry(placeholder_text="novo tópico", width_chars=30, hexpand=True, max_length=LIMITES_DE_ESTUDOS["nome"])
+
+            def por_topico(*_):
+                agir(lambda x: adicionar_topico(x, atual, novo_t.get_text()) or False, aviso_d)
+
+            novo_t.connect("activate", por_topico)
+            botao_t = Gtk.Button(label="Adicionar tópico")
+            botao_t.connect("clicked", por_topico)
+            linha_nt = Gtk.Box(spacing=6)
+            linha_nt.pack_start(novo_t, True, True, 0)
+            linha_nt.pack_start(botao_t, False, False, 0)
+            disc.pack_start(linha_nt, False, False, 0)
+
+            disc.pack_start(rotulo("Provas, entregas e trabalhos", "titulo"), False, False, 6)
+            media = media_da_disciplina(d, atual)
+            disc.pack_start(rotulo(media["texto"] or "Sem notas ainda.", "hora", wrap=True), False, False, 0)
+            for v in sorted(dados_d["avaliacoes"], key=lambda v: (v["dia"], v["id"])):
+                linha_v = Gtk.Box(spacing=6)
+                peso_ = _virgula(v["peso"])
+                resumo_v = f"{date.fromisoformat(v['dia']):%d/%m/%Y} · {v['tipo']} {v['titulo']} · peso {peso_}"
+                linha_v.pack_start(texto(resumo_v, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1, tooltip_text=resumo_v), True, True, 0)
+                nota_v = Gtk.Entry(text="" if v["nota"] is None else _virgula(v["nota"]), width_chars=5, placeholder_text="nota",
+                                   tooltip_text="Nota tirada (vazio tira a nota)")
+                max_v = Gtk.Entry(text=_virgula(v["nota_max"]), width_chars=5, tooltip_text="Nota máxima")
+
+                def salvar_nota(*_, i=v["id"], nota_v=nota_v, max_v=max_v):
+                    try:
+                        nota, teto = numero_digitado(nota_v.get_text()), numero_digitado(max_v.get_text())
+                    except ValueError:
+                        aviso_d.set_text("Nota inválida: use um número, como 7,5.")
+                        return
+                    if teto is None:
+                        aviso_d.set_text("Diga a nota máxima (10, por exemplo).")
+                        return
+                    agir(lambda x: editar_avaliacao(x, atual, i, nota=nota, nota_max=teto), aviso_d)
+
+                nota_v.connect("activate", salvar_nota)
+                max_v.connect("activate", salvar_nota)
+                linha_v.pack_start(nota_v, False, False, 0)
+                linha_v.pack_start(rotulo("de"), False, False, 0)
+                linha_v.pack_start(max_v, False, False, 0)
+                linha_v.pack_start(pequeno("Salvar nota", "Grava a nota e a nota máxima", salvar_nota), False, False, 0)
+                linha_v.pack_start(pequeno("Apagar", "Apaga a avaliação",
+                                           lambda i=v["id"]: agir(lambda x: apagar_avaliacao(x, atual, i), aviso_d)), False, False, 0)
+                disc.pack_start(linha_v, False, False, 2)
+            if not dados_d["avaliacoes"]:
+                disc.pack_start(rotulo("Nenhuma avaliação marcada.", "apagado"), False, False, 0)
+            tipo_v = seletor([(t, t) for t in TIPOS_DE_AVALIACAO])
+            titulo_v = Gtk.Entry(placeholder_text="título (P1)", width_chars=14, max_length=LIMITES_DE_ESTUDOS["nome"])
+            quando_v = Gtk.Entry(text=(hoje + timedelta(days=7)).strftime("%d/%m/%Y"), width_chars=11, tooltip_text="Dia (dd/mm/aaaa)")
+            peso_v = Gtk.Entry(text="1", width_chars=4, tooltip_text="Peso na média")
+            teto_v = Gtk.Entry(text="10", width_chars=4, tooltip_text="Nota máxima")
+
+            def por_avaliacao(*_):
+                try:
+                    dia_ = data_digitada(quando_v.get_text())
+                    peso, teto = numero_digitado(peso_v.get_text()), numero_digitado(teto_v.get_text())
+                except ValueError:
+                    aviso_d.set_text("Dado inválido: use dia 20/12/2026 e números como 2 ou 7,5.")
+                    return
+                if peso is None or teto is None:
+                    aviso_d.set_text("Diga o peso e a nota máxima.")
+                    return
+                agir(lambda x: adicionar_avaliacao(x, atual, tipo_v.get_active_id(), titulo_v.get_text(), dia_, peso, teto) or False, aviso_d)
+
+            linha_av = Gtk.Box(spacing=6)
+            for peca in (tipo_v, titulo_v, quando_v, rotulo("peso"), peso_v, rotulo("máx."), teto_v):
+                linha_av.pack_start(peca, False, False, 0)
+            for campo in (titulo_v, quando_v, peso_v, teto_v):
+                campo.connect("activate", por_avaliacao)
+            botao_av = Gtk.Button(label="Marcar avaliação")
+            botao_av.connect("clicked", por_avaliacao)
+            linha_av.pack_start(botao_av, False, False, 0)
+            disc.pack_start(linha_av, False, False, 4)
+            alvo_m = Gtk.Entry(text=_virgula(d["media_alvo"]), width_chars=5, tooltip_text="Média que você quer fechar (0 a 10)")
+
+            def salvar_alvo(*_):
+                try:
+                    valor = numero_digitado(alvo_m.get_text())
+                except ValueError:
+                    aviso_d.set_text("A média-alvo vai de 0 a 10.")
+                    return
+                agir(lambda x: configurar_estudos(x, media_alvo=valor), aviso_d)
+
+            alvo_m.connect("activate", salvar_alvo)
+            linha_mm = Gtk.Box(spacing=6)
+            for peca in (rotulo("Média-alvo"), alvo_m, pequeno("Salvar", "Grava a média-alvo", salvar_alvo)):
+                linha_mm.pack_start(peca, False, False, 0)
+            disc.pack_start(linha_mm, False, False, 2)
+        disc.pack_start(aviso_d, False, False, 0)
+
+        # ================= Revisões =================
+        rev = folha()
+        aviso_r = rotulo("", "erro", wrap=True)
+        vencidas = topicos_a_revisar(d, hoje)
+        rev.pack_start(rotulo(f"Revisões vencidas ({len(vencidas)})", "titulo"), False, False, 0)
+        for v in vencidas:
+            linha_r = Gtk.Box(spacing=6)
+            atraso = "hoje" if v["atraso"] == 0 else f"{v['atraso']} dia(s) de atraso"
+            nome_r = f"{v['disciplina']}: {v['nome']} · {atraso}"
+            linha_r.pack_start(texto(nome_r, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1, tooltip_text=nome_r), True, True, 0)
+
+            def revisar(v=v):
+                def f(x):
+                    t = next(o for o in x["disciplinas"][next(k for k in x["disciplinas"] if chave_de_nome(k) == chave_de_nome(v["disciplina"]))]
+                             ["topicos"] if o["id"] == v["id"])
+                    revisar_topico(t, date.today())
+                agir(f, aviso_r)
+
+            linha_r.pack_end(pequeno("Revisei", "Conta a revisão hoje e marca a próxima", revisar), False, False, 0)
+            rev.pack_start(linha_r, False, False, 2)
+        if not vencidas:
+            rev.pack_start(rotulo("Nada vencido para revisar agora.", "apagado"), False, False, 0)
+        criar_r = botao_primario("Criar tarefas de revisão de hoje")
+        criar_r.set_sensitive(bool(vencidas))
+        criar_r.connect("clicked", lambda *_: da_agenda(lambda: criar_tarefas_de_revisao(hoje), aviso_r))
+        rev.pack_start(criar_r, False, False, 6)
+        rev.pack_start(rotulo("Concluir uma tarefa \"<Frente>: revisar <tópico>\" na agenda avança a revisão; "
+                              "concluir \"<Frente>: estudar <tópico>\" marca o tópico como estudado.", "apagado", wrap=True,
+                              max_width_chars=70), False, False, 0)
+        rev.pack_start(aviso_r, False, False, 0)
+
+        # ================= Sessão =================
+        ses = folha()
+        aviso_c = rotulo("", "erro", wrap=True)
+        rodando = d["cronometro"]
+        ses.pack_start(rotulo("Sessão cronometrada", "titulo"), False, False, 0)
+        if rodando:
+            nome_t = ""
+            if rodando["topico"] is not None:
+                nome_t = next((t["nome"] for dd in d["disciplinas"].values() for t in dd["topicos"] if t["id"] == rodando["topico"]), "")
+            ses.pack_start(texto(rodando["frente"] + (f" · {nome_t}" if nome_t else ""), "hora"), False, False, 0)
+            relogio = Gtk.Label(xalign=0)
+            relogio.get_style_context().add_class("nivel")
+            fase_ = texto("", "apagado")
+            ses.pack_start(relogio, False, False, 0)
+            ses.pack_start(fase_, False, False, 0)
+
+            def tique():
+                if not relogio.get_mapped() and relogio.get_parent() is None:
+                    return False
+                agora = datetime.now()
+                relogio.set_text(relogio_de_estudo((agora - datetime.fromisoformat(rodando["inicio"])).total_seconds()))
+                fase_.set_text(texto_da_fase(fase_do_pomodoro(d, agora)))
+                return True
+
+            tique()
+            self.tique_de_estudos = GLib.timeout_add(1000, tique)
+            parar_b = botao_primario("Parar e gravar")
+
+            def parar(*_):
+                novo = carregar_estudos()
+                s = parar_cronometro(novo, datetime.now())
+                gravar_estudos(novo)
+                self.recado_de_estudos = f"Sessão gravada: {s['minutos']} min." if s else "Menos de 1 minuto: a sessão foi descartada."
+                redesenhar()
+
+            parar_b.connect("clicked", parar)
+            ses.pack_start(parar_b, False, False, 6)
+        elif disciplinas:
+            frente_c = seletor([(n, nome) for n, nome in enumerate(disciplinas)])
+            topico_c = Gtk.ComboBoxText()
+
+            def topicos_da_frente(*_):
+                topico_c.remove_all()
+                topico_c.append("", "(sem tópico)")
+                nome = disciplinas[int(frente_c.get_active_id() or 0)]
+                k = next((k for k in d["disciplinas"] if chave_de_nome(k) == chave_de_nome(nome)), None)
+                for t in d["disciplinas"][k]["topicos"] if k else []:
+                    topico_c.append(str(t["id"]), t["nome"])
+                topico_c.set_active_id("")
+
+            frente_c.connect("changed", topicos_da_frente)
+            topicos_da_frente()
+
+            def iniciar(*_):
+                novo = carregar_estudos()
+                try:
+                    iniciar_cronometro(novo, disciplinas[int(frente_c.get_active_id() or 0)], datetime.now(),
+                                       int(topico_c.get_active_id()) if topico_c.get_active_id() else None)
+                except ValueError as erro:
+                    aviso_c.set_text(str(erro))
+                    return
+                gravar_estudos(novo)
+                redesenhar()
+
+            linha_i = Gtk.Box(spacing=6)
+            linha_i.pack_start(frente_c, False, False, 0)
+            linha_i.pack_start(topico_c, True, True, 0)
+            iniciar_b = botao_primario("Iniciar")
+            iniciar_b.connect("clicked", iniciar)
+            linha_i.pack_start(iniciar_b, False, False, 0)
+            ses.pack_start(linha_i, False, False, 0)
+            ses.pack_start(rotulo("Sem XP nem moedas pelo cronômetro: o jogo só premia tarefa feita.", "apagado"), False, False, 0)
+        else:
+            ses.pack_start(rotulo("Cadastre frentes no ciclo de estudo (botão Ciclo) para cronometrar.", "apagado"), False, False, 0)
+        if getattr(self, "recado_de_estudos", "") and not rodando:
+            aviso_c.set_text(self.recado_de_estudos)
+            self.recado_de_estudos = ""
+        ses.pack_start(aviso_c, False, False, 0)
+
+        ses.pack_start(rotulo("Pomodoro e média", "titulo"), False, False, 6)
+        foco_c = Gtk.Entry(text=str(d["pomodoro"]["foco"]), width_chars=4, tooltip_text="Minutos de foco")
+        pausa_c = Gtk.Entry(text=str(d["pomodoro"]["pausa"]), width_chars=4, tooltip_text="Minutos de pausa")
+        aviso_p = rotulo("", "erro", wrap=True)
+
+        def salvar_ritmo(*_):
+            try:
+                foco, pausa = numero_digitado(foco_c.get_text()), numero_digitado(pausa_c.get_text())
+            except ValueError:
+                aviso_p.set_text("Foco e pausa são minutos inteiros.")
+                return
+            agir(lambda x: configurar_estudos(x, foco=foco, pausa=pausa), aviso_p)
+
+        for campo in (foco_c, pausa_c):
+            campo.connect("activate", salvar_ritmo)
+        linha_p = Gtk.Box(spacing=6)
+        for peca in (rotulo("Foco"), foco_c, rotulo("min · pausa"), pausa_c, rotulo("min"), pequeno("Salvar", "Grava o ritmo", salvar_ritmo)):
+            linha_p.pack_start(peca, False, False, 0)
+        ses.pack_start(linha_p, False, False, 0)
+        ses.pack_start(rotulo("A fase só aparece enquanto a sessão roda; o que fica gravado é o tempo total.", "apagado"), False, False, 0)
+        ses.pack_start(aviso_p, False, False, 0)
+        ses.pack_start(rotulo("Últimas sessões", "titulo"), False, False, 6)
+        for s in reversed(d["sessoes"][-8:]):
+            ses.pack_start(rotulo(f"{datetime.fromisoformat(s['inicio']):%d/%m %H:%M} · {s['frente']} · {s['minutos']} min", "hora"),
+                           False, False, 0)
+        if not d["sessoes"]:
+            ses.pack_start(rotulo("Nenhuma sessão gravada.", "apagado"), False, False, 0)
+
+        pilha = Gtk.Stack()
+        for chave, nome, miolo in (("semana", "Semana", semana), ("disciplinas", "Disciplinas", disc), ("revisoes", "Revisões", rev),
+                                   ("sessao", "Sessão", ses)):
+            pilha.add_titled(rolavel(chave, miolo), chave, nome)
+        pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        trocador = Gtk.StackSwitcher(stack=pilha, halign=Gtk.Align.CENTER)
+        trocador.set_homogeneous(False)
+        trocador.get_style_context().add_class("assuntos")
+        pagina.pack_start(trocador, False, False, 0)
+        pagina.pack_start(pilha, True, True, 0)
+        GLib.idle_add(lambda: pilha.set_visible_child_name(self.aba_de_estudos) and False)
+        return pagina
+
+    def parar_tique_de_estudos(self):
+        if getattr(self, "tique_de_estudos", None):
+            GLib.source_remove(self.tique_de_estudos)
+            self.tique_de_estudos = None
+
+    def renomear_topico_de_estudos(self, disciplina, topico, redesenhar):
+        dialogo = Gtk.Dialog(title="Renomear tópico", transient_for=self, modal=True)
+        dialogo.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Renomear", Gtk.ResponseType.OK)
+        campo = Gtk.Entry(text=topico["nome"], width_chars=34, max_length=LIMITES_DE_ESTUDOS["nome"], activates_default=True)
+        dialogo.set_default_response(Gtk.ResponseType.OK)
+        dialogo.get_content_area().pack_start(campo, True, True, 8)
+        dialogo.get_content_area().show_all()
+        if dialogo.run() == Gtk.ResponseType.OK:
+            novo = carregar_estudos()
+            if renomear_topico(novo, disciplina, topico["id"], campo.get_text()):
+                gravar_estudos(novo)
+                dialogo.destroy()
+                redesenhar()
+                return
+        dialogo.destroy()
 
     def pagina_passe(self):
         """Temporada do mês (degraus de recompensa), missões e o saldo de fichas."""
@@ -15918,6 +16461,8 @@ class JanelaAvulsa(Ficha):
             pagina = self.pagina_financas()
         elif self.aba == "leituras":
             pagina = self.pagina_leituras()
+        elif self.aba == "organizar":
+            pagina = self.pagina_estudos()
         elif self.aba == "treino":
             pagina = self.pagina_treino()
         elif self.aba == "corpo":
