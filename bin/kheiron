@@ -9887,19 +9887,28 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         # a tarefa sorteada mora ao lado do Começar; no lugar dela, na grade, ficam as leituras
         self.botao_leitura = botao_de_icone("leituras", "Leituras: fila, metas e sessões (Ctrl+Y)", "Leituras", tamanho=28)
         self.botao_leitura.connect("clicked", lambda *_: self.abrir_ficha("leituras"))
-        da_vida = [(self.botao_leitura, "Leituras"), (lua, "Sono"), (halter, "Treino"), (maca, "Dieta"), (silhueta, "Corpo")]
+        estudos_ = botao_de_icone("estudos", "Estudos: plano da semana, disciplinas e provas, revisões e sessão (Ctrl+U)", "Estudos",
+                                  tamanho=28)
+        estudos_.connect("clicked", lambda *_: self.abrir_ficha("organizar"))
+        ciclo = botao_de_icone("ciclo", "Ciclo de estudo: o que falta em cada frente", "Ciclo", tamanho=28)
+        ciclo.connect("clicked", lambda *_: self.abrir_ciclo())
+        self.balao_ciclo = Gtk.Popover(relative_to=ciclo, position=Gtk.PositionType.BOTTOM)
+        outros = []
         for nome_, aba, dica in (("Hábitos", "habitos", "Hábitos (Ctrl+B)"), ("Pessoas", "pessoas", "Pessoas (Ctrl+R)"),
                                  ("Finanças", "financas", "Controle financeiro (Ctrl+O)")):
             botao_ = botao_de_icone(aba, dica, nome_, tamanho=28)
             botao_.connect("clicked", lambda _, a=aba: self.abrir_ficha(a))
-            da_vida.append((botao_, nome_))
+            outros.append((botao_, nome_))
+        # fileira da saúde (com os hábitos) e fileira dos estudos (com pessoas e finanças), cinco por fileira
+        da_vida = [(lua, "Sono"), (halter, "Treino"), (maca, "Dieta"), (silhueta, "Corpo"), outros[0],
+                   (self.botao_leitura, "Leituras"), (estudos_, "Estudos"), (ciclo, "Ciclo"), outros[1], outros[2]]
         placa.pack_start(no_calendario, False, False, 0)
-        # sob o calendário fica a vida (o jogo mora no cartão do nível): duas fileiras de quatro, na largura toda
+        # sob o calendário fica a vida (o jogo mora no cartão do nível): duas fileiras de cinco, na largura toda
         self.botoes_da_vida = Gtk.Grid(column_homogeneous=True, column_spacing=6, row_spacing=6)
         for n, (botao_, nome_) in enumerate(da_vida):
             com_nome_embaixo(botao_, nome_).set_size_request(-1, 44)
             botao_.set_hexpand(True)
-            self.botoes_da_vida.attach(botao_, n % 4, n // 4, 1, 1)
+            self.botoes_da_vida.attach(botao_, n % 5, n // 5, 1, 1)
         placa.pack_start(self.botoes_da_vida, False, False, 6)
 
         placar = self.placa(esquerda)
@@ -9995,13 +10004,6 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         gerar.connect("clicked", lambda *_: self.abrir_gerador())
         cabeca.pack_end(gerar, False, False, 0)
         self.balao = Gtk.Popover(relative_to=gerar, position=Gtk.PositionType.BOTTOM)
-        ciclo = botao_de_icone("ciclo", "Ciclo de estudo: o que falta em cada frente", "Ciclo")
-        ciclo.connect("clicked", lambda *_: self.abrir_ciclo())
-        cabeca.pack_end(ciclo, False, False, 0)
-        estudos_ = botao_de_icone("estudos", "Estudos: plano da semana, disciplinas e provas, revisões e sessão (Ctrl+U)", "Estudos")
-        estudos_.connect("clicked", lambda *_: self.abrir_ficha("organizar"))
-        cabeca.pack_end(estudos_, False, False, 0)
-        self.balao_ciclo = Gtk.Popover(relative_to=ciclo, position=Gtk.PositionType.BOTTOM)
         programas = botao_de_icone("programas", "Programas: abrir o Anki e outros atalhos seus", "Programas")
         programas.connect("clicked", lambda *_: self.abrir_programas())
         cabeca.pack_end(programas, False, False, 0)
