@@ -68,6 +68,16 @@ class HojeWeb(unittest.TestCase):
         e = a.carregar()[0]
         self.assertEqual((e["titulo"], e["dificuldade"], e["subeixo"], e["repete"]), ("treinar", "media", "musica", "semana"))
 
+    def test_nova_com_comando_registra_e_conclui(self):
+        cod, d = self.web.post("/api/hoje/nova", {"dia": iso(), "texto": "/agua 3"})
+        self.assertEqual((cod, d["recado"][:9]), (200, "Água: 3 d"))
+        self.assertEqual(a.carregar(), [])  # comando não vira tarefa
+        self.web.post("/api/hoje/nova", {"dia": iso(), "texto": "entregar relatório"})
+        cod, d = self.web.post("/api/hoje/nova", {"dia": iso(), "texto": "/feito relatorio"})
+        self.assertEqual(cod, 200)
+        self.assertEqual(a.estado(a.carregar()[0], date.today()), "feito")
+        self.assertEqual(self.web.post("/api/hoje/nova", {"dia": iso(), "texto": "/feito nada disso"})[0], 400)
+
     def test_nova_recusas(self):
         for corpo in ({"texto": "   "}, {"texto": "x", "skill": "naoexiste"}, {"texto": "x", "repete": "quinzena"},
                       {"texto": "!media"}, {"texto": "x", "dia": "amanhã"}):

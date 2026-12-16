@@ -9,7 +9,11 @@ Escrever (Enter adiciona):
   o festa            ○ evento
   - senha trocada    – nota
   * entregar lab     prioridade (vale com qualquer um)
-  > Ana: vai mudar   comentário na pessoa (ou na leitura) sem abrir a aba dela
+  > Ana: vai mudar   comentário na pessoa, na leitura ou no projeto (> IPAM: ...) sem abrir a aba dela
+  > ir ao oftalmo    anotação para organizar depois (bandeira ao lado do campo)
+  /comando           registra sem abrir aba: /sono 23:30 07:00 4 · /agua 2 · /peso 82,4 · /treino corrida 30 5km
+                     /comi almoço arroz · /gasto 35 almoço #comida · /ganho 1200 salário · /li 20 Dom Casmurro
+                     /falei Ana ligação · /presente Ana: livro · /feito relatório · /adiar relatório para sexta
 
 No item selecionado (↓ sai do campo):
   Espaço conclui ×   > migra para amanhã (ou hoje, se atrasado)   x cancela
@@ -40,6 +44,7 @@ Jogo (modelo do Dungeons and Habits): cada tarefa é uma quest.
   Ctrl+N             marcar evento rápido (confraternização, compromisso…)
   Ctrl+K             estatísticas (botão ao lado da engrenagem das configurações)
   Ctrl+Y             leituras: fila de livros e artigos, metas por período e sessões (botão sob o nível)
+  Ctrl+U             estudos: plano da semana, disciplinas e provas, revisões e sessão cronometrada (botão ao lado do Ciclo)
   Ctrl+T / Ctrl+D    log de treinos / log de dieta (botões ao lado do calendário, junto com Sono)
   Ctrl+J             planejar o dia (abre sozinho a partir das 6h) ou, depois das 20h, o balanço do dia
   Ctrl+,             configurações (inclui a Ajuda)
@@ -1839,7 +1844,7 @@ def fazer_backup(hoje):
     provisorio = destino + ".tmp"
     shutil.rmtree(provisorio, ignore_errors=True)
     os.makedirs(provisorio, mode=0o700)
-    for caminho in (ARQUIVO, LOJA, EXPEDICAO, PESSOAS, PROGRESSO, FINANCAS, BIBLIOTECA):
+    for caminho in (ARQUIVO, LOJA, EXPEDICAO, PESSOAS, PROGRESSO, FINANCAS, BIBLIOTECA, ESTUDOS_JSON):
         if os.path.exists(caminho):
             shutil.copy2(caminho, provisorio)
     origem, copia = abrir_banco(), sqlite3.connect(os.path.join(provisorio, "agenda.db"))
@@ -3392,16 +3397,51 @@ def atualizar_perfil(pessoa, campos):
 
 
 # Comentário rápido pelo campo da agenda: "> Ana: está procurando emprego" anota na pessoa (ou na leitura com esse
-# título) sem abrir a aba dela. O alvo vale pelo nome inteiro, pelo primeiro nome ou pelo começo do título, sem acento.
+# título, ou no projeto) sem abrir a aba dela. O alvo vale pelo nome inteiro, pelo primeiro nome ou pelo começo do
+# título, sem acento; projeto só pelo nome inteiro. Sem alvo conhecido ("> preciso ir no oftalmologista") vira
+# anotação geral, guardada para organizar depois (bandeira ao lado do campo).
 _COMENTARIO = re.compile(r"^\s*>\s*(?P<alvo>[^:]{1,80}?)\s*:\s*(?P<texto>\S.*)$")
+_ANOTACAO = re.compile(r"^\s*>\s*(?P<texto>\S.*)$")
+ANOTACOES = os.path.expanduser("~/.local/share/kheiron/anotacoes.json")  # [{id, dia, texto, projeto?}]
+
+
+def carregar_anotacoes():
+    bruto = ler_json(ANOTACOES, [])
+    return [a for a in bruto if isinstance(a, dict) and a.get("id") and isinstance(a.get("texto"), str)
+            and isinstance(a.get("dia"), str)] if isinstance(bruto, list) else []
+
+
+def gravar_anotacoes(lista):
+    gravar_json(ANOTACOES, lista)
+
+
+def apagar_anotacao(lista, ident):
+    """Tira a anotação da lista e a devolve (None se não existe)."""
+    achada = next((a for a in lista if a["id"] == ident), None)
+    if achada:
+        lista.remove(achada)
+    return achada
+
+
+def nomes_de_projetos(eventos):
+    """{nome sem acento: nome como foi escrito (em maiúsculas)} dos projetos nos títulos."""
+    nomes = {}
+    for e in eventos:
+        tipo, nome, _ = separar_grupo(e.get("titulo", ""))
+        if tipo == "projeto":
+            nomes.setdefault(" ".join(sem_acento(nome).split()), nome)
+    return nomes
 COMENTARIOS_NO_CARTAO = 3
 LIMITE_DO_COMENTARIO = 500
 
 
 def separar_comentario(texto):
-    """(alvo, comentário) se o texto é um comentário ("> alvo: texto"); senão None."""
+    """(alvo, comentário) se o texto é um comentário ("> alvo: texto"); (None, texto) se é só "> texto"; senão None."""
     m = _COMENTARIO.match(texto)
-    return (m["alvo"].strip(), m["texto"].strip()[:LIMITE_DO_COMENTARIO]) if m else None
+    if m:
+        return m["alvo"].strip(), m["texto"].strip()[:LIMITE_DO_COMENTARIO]
+    m = _ANOTACAO.match(texto)
+    return (None, m["texto"].strip()[:LIMITE_DO_COMENTARIO]) if m else None
 
 
 def achar_alvo(alvo, pessoas, textos):
@@ -3431,19 +3471,32 @@ def ultimos_comentarios(objeto, n=COMENTARIOS_NO_CARTAO):
     return saida
 
 
-def anotar_comentario(texto, hoje):
+def anotar_comentario(texto, hoje, eventos=None):
     """Grava o comentário digitado na agenda e devolve a mensagem. None se o texto não é comentário;
-    ValueError (com a mensagem para a tela) se o alvo não existe ou é ambíguo."""
+    ValueError (com a mensagem para a tela) se o alvo é ambíguo. Alvo que não é pessoa, leitura nem projeto
+    (ou nenhum alvo) vira anotação geral com o texto inteiro."""
     achado = separar_comentario(texto)
     if not achado:
         return None
     alvo, comentario = achado
     pessoas, biblioteca = carregar_pessoas(), carregar_biblioteca()
-    alvos = achar_alvo(alvo, pessoas, biblioteca["itens"])
-    if not alvos:
-        raise ValueError(f"Não achei “{alvo}” nas pessoas nem nas leituras. Use o nome como está cadastrado.")
+    alvos = achar_alvo(alvo, pessoas, biblioteca["itens"]) if alvo else []
+    if alvo:
+        if eventos is None:
+            eventos = carregar_historico_como_tarefas() + carregar()
+        projeto = nomes_de_projetos(eventos).get(" ".join(sem_acento(alvo).split()))
+        alvos += [("projeto", {"nome": projeto})] if projeto else []
+    if not alvos or alvos[0][0] == "projeto" and len(alvos) == 1:
+        anotacoes = carregar_anotacoes()
+        nova = {"id": uuid.uuid4().hex, "dia": hoje.isoformat(),
+                "texto": comentario if alvos or not alvo else f"{alvo}: {comentario}"[:LIMITE_DO_COMENTARIO]}
+        if alvos:
+            nova["projeto"] = alvos[0][1]["nome"]
+        gravar_anotacoes(anotacoes + [nova])
+        return (f"Comentário anotado no projeto {nova['projeto']}." if alvos
+                else "Anotado para organizar depois (bandeira ao lado do campo).")
     if len(alvos) > 1:
-        nomes = ", ".join(o["nome"] if t == "pessoa" else o["titulo"] for t, o in alvos[:5])
+        nomes = ", ".join(o["titulo"] if t == "leitura" else o["nome"] for t, o in alvos[:5])
         raise ValueError(f"“{alvo}” bate com mais de um: {nomes}. Escreva o nome inteiro.")
     tipo, objeto = alvos[0]
     comentar(objeto, comentario, hoje)
@@ -3452,6 +3505,231 @@ def anotar_comentario(texto, hoje):
         return f"Comentário anotado em {objeto['nome']}."
     gravar_biblioteca(biblioteca)
     return f"Comentário anotado na leitura {objeto['titulo']}."
+
+
+# Comandos rápidos pelo campo da agenda: "/agua 2", "/gasto 35 almoço #comida", "/feito relatório"... Cada um só chama
+# a regra que a aba dele já usa e grava do mesmo jeito; a resposta vira o recado acima do campo.
+ALIASES_DE_TREINO = {"musculacao": "musculacao", "academia": "musculacao", "calistenia": "calistenia",
+                     "corrida": "corrida", "correr": "corrida", "caminhada": "caminhada", "caminhar": "caminhada",
+                     "ciclismo": "ciclismo", "bike": "ciclismo", "bicicleta": "ciclismo", "natacao": "natacao",
+                     "nadar": "natacao", "esporte": "esporte", "futebol": "esporte", "mobilidade": "mobilidade",
+                     "alongamento": "mobilidade", "yoga": "mobilidade", "outro": "outro"}
+ALIASES_DE_REFEICAO = {"cafe": "cafe", "cafe da manha": "cafe", "almoco": "almoco", "lanche": "lanche",
+                       "jantar": "jantar", "janta": "jantar", "ceia": "ceia"}
+ALIASES_DE_CATEGORIA = {"comida": "Alimentação", "mercado": "Alimentação", "restaurante": "Alimentação",
+                        "uber": "Transporte", "onibus": "Transporte", "gasolina": "Transporte", "aluguel": "Moradia",
+                        "luz": "Moradia", "farmacia": "Saúde", "remedio": "Saúde", "curso": "Estudos", "livro": "Estudos"}
+
+
+def _refeicao_da_hora(agora):
+    h = agora.hour
+    return "cafe" if h < 10 else "almoco" if h < 15 else "lanche" if h < 18 else "jantar" if h < 22 else "ceia"
+
+
+def _categoria_de(tipo, palavra):
+    chave = sem_acento(palavra)
+    if tipo == "despesa" and chave in ALIASES_DE_CATEGORIA:
+        return ALIASES_DE_CATEGORIA[chave]
+    return next((c for c in CATEGORIAS_DE_DINHEIRO[tipo] if sem_acento(c).startswith(chave)), "Outros")
+
+
+def _um_so(achados, nome, alvo, descrever):
+    """O único achado, ou ValueError dizendo que não achou ou que há mais de um."""
+    if not achados:
+        raise ValueError(f"Não achei {nome} “{alvo}”.")
+    if len(achados) > 1:
+        raise ValueError(f"“{alvo}” bate com mais de um: {', '.join(descrever(x) for x in achados[:5])}. Escreva mais.")
+    return achados[0]
+
+
+def _tarefas_que_batem(candidatas, texto):
+    """(evento, dia) cujo título bate com o texto (sem acento): o igual vence o que só contém."""
+    chave = " ".join(sem_acento(texto).split())
+    iguais = [(e, d) for e, d in candidatas if " ".join(sem_acento(e["titulo"]).split()) == chave]
+    return iguais or [(e, d) for e, d in candidatas if chave in sem_acento(e["titulo"])]
+
+
+def _cmd_sono(args, hoje, eventos):
+    partes = args.split()
+    if len(partes) < 2 or hora_valida(partes[0]) in (None, "") or hora_valida(partes[1]) in (None, ""):
+        raise ValueError("Use /sono 23:30 07:00 4 (deitou, acordou e a nota de 1 a 5, opcional).")
+    nota = partes[2] if len(partes) > 2 and partes[2].isdigit() else 3
+    return {"mensagem": anotar_sono(hoje, hora_valida(partes[0]), hora_valida(partes[1]), int(nota))}
+
+
+def _cmd_agua(args, hoje, eventos):
+    texto = args.strip() or "1"
+    if not re.fullmatch(r"[+-]?\d{1,2}", texto):
+        raise ValueError("Use /agua 2 (copos a somar; /agua -1 tira um).")
+    dieta = ler_json(DIETA, {})
+    total = registrar_agua(dieta, hoje, int(texto))
+    gravar_json(DIETA, dieta)
+    return {"mensagem": f"Água: {total} de {meta_de_agua()} copos hoje."}
+
+
+def _cmd_peso(args, hoje, eventos):
+    corpo = carregar_corpo()
+    antes = (corpo.get("registros") or {}).get(hoje.isoformat(), {})
+    extras = {k: v for k, v in antes.items() if k not in ("peso", "gordura", "cintura")}
+    registro = registrar_corpo(corpo, hoje, args.strip(), antes.get("gordura"), antes.get("cintura"), extras)
+    gravar_json(CORPO, corpo)
+    return {"mensagem": f"Peso de hoje: {registro['peso']:g} kg."}
+
+
+def _cmd_treino(args, hoje, eventos):
+    m = re.fullmatch(r"\s*(?P<tipo>\S+)\s+(?P<min>\d{1,3})\s*(?:min)?\s*(?P<resto>.*)", args)
+    tipo = ALIASES_DE_TREINO.get(sem_acento(m["tipo"])) if m else None
+    if not tipo:
+        raise ValueError("Use /treino corrida 30 5km, /treino musculação 50 supino 80kg 8x3; agachamento 10x4, "
+                         "ou /treino yoga 20.")
+    treinos, resto = ler_json(TREINO, {}), m["resto"].strip()
+    if tipo in AEROBICOS:
+        km = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*(?:km)?", resto)
+        if not km:
+            raise ValueError("Diga a distância: /treino corrida 30 5km.")
+        sessao = registrar_aerobico(treinos, hoje, tipo, m["min"], km[1])
+    elif tipo in FORCA and resto:
+        sessao, _ = registrar_forca(treinos, hoje, int(m["min"]), 3, resto, tipo=tipo)
+    else:
+        sessao = registrar_treino(treinos, hoje, tipo, m["min"], 3, resto)
+    gravar_json(TREINO, treinos)
+    return {"mensagem": f"Treino anotado: {descricao_da_sessao(sessao)}."}
+
+
+def _cmd_comi(args, hoje, eventos):
+    texto, refeicao = args.strip(), None
+    for nome in sorted(ALIASES_DE_REFEICAO, key=len, reverse=True):  # "café da manhã" antes de "café"
+        m = re.match(re.escape(nome) + r"\b[\s:,-]*", sem_acento(texto))
+        if m:
+            refeicao, texto = ALIASES_DE_REFEICAO[nome], texto[m.end():]
+            break
+    if not texto.strip():
+        raise ValueError("Use /comi almoço arroz, feijão e salada.")
+    refeicao = refeicao or _refeicao_da_hora(datetime.now())
+    dieta = ler_json(DIETA, {})
+    registrar_refeicao(dieta, hoje, refeicao, texto.strip())
+    gravar_json(DIETA, dieta)
+    return {"mensagem": f"{REFEICOES[refeicao]} anotado: {texto.strip()}."}
+
+
+def _lancar(tipo, args, hoje):
+    m = re.fullmatch(r"\s*(?P<valor>\d[\d.]*(?:,\d{1,2})?)\s+(?P<desc>.+?)(?:\s+#(?P<cat>\S+))?\s*", args)
+    if not m:
+        raise ValueError(f"Use /{'gasto' if tipo == 'despesa' else 'ganho'} 35,90 descrição #categoria (categoria opcional).")
+    novo = lancamento(tipo, m["valor"], m["desc"], _categoria_de(tipo, m["cat"]) if m["cat"] else "Outros", hoje)
+    salvar_financas(carregar_financas() + [novo])
+    valor = f"{novo['valor'] / 100:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return {"mensagem": f"{TIPOS_DE_LANCAMENTO[tipo]} de R$ {valor} anotada em {novo['categoria']}."}
+
+
+def _cmd_gasto(args, hoje, eventos):
+    return _lancar("despesa", args, hoje)
+
+
+def _cmd_ganho(args, hoje, eventos):
+    return _lancar("receita", args, hoje)
+
+
+def _cmd_li(args, hoje, eventos):
+    m = re.fullmatch(r"\s*(?P<pag>\d{1,4})\s*(?:p(?:ag(?:inas?)?)?\.?)?\s+(?P<titulo>.+?)\s*", args)
+    if not m:
+        raise ValueError("Use /li 20 Dom Casmurro (páginas lidas e o título, ou o começo dele).")
+    b = carregar_biblioteca()
+    abertos = [i for i in b["itens"] if i["estado"] != "lido"]
+    _, item = _um_so(achar_alvo(m["titulo"], [], abertos), "leitura aberta", m["titulo"], lambda x: x[1]["titulo"])
+    registrar_sessao(b, item["id"], hoje, m["pag"], hoje=hoje)
+    gravar_biblioteca(b)
+    item = achar_texto(b, item["id"])
+    return {"mensagem": f"{m['pag']} página(s) de {item['titulo']}" + (" e texto concluído!" if item["estado"] == "lido" else ".")}
+
+
+def _acao_do_contato(palavra):
+    chave = sem_acento(palavra)
+    return next((k for k, (nome, _, _) in ACOES.items() if chave in (k, sem_acento(nome), sem_acento(nome).split()[0])), None)
+
+
+def _cmd_falei(args, hoje, eventos):
+    palavras = args.split()
+    acao = _acao_do_contato(palavras[-1]) if len(palavras) > 1 else None
+    nome = " ".join(palavras[:-1] if acao else palavras)
+    if not nome:
+        raise ValueError("Use /falei Ana (ou /falei Ana ligação, junto, ajuda, presente).")
+    pessoas = carregar_pessoas()
+    _, p = _um_so(achar_alvo(nome, pessoas, []), "a pessoa", nome, lambda x: x[1]["nome"])
+    acao = acao or "mensagem"
+    if acao not in dict(acoes_de(p)):
+        raise ValueError(f"Essa ação não vale para {p['nome']}.")
+    if not registrar_contato(p, acao, hoje):
+        raise ValueError(f"{dict(acoes_de(p))[acao]} com {p['nome']} já está marcado hoje.")
+    salvar_pessoas(pessoas)
+    return {"mensagem": f"{dict(acoes_de(p))[acao]} com {p['nome']} anotado."}
+
+
+def _cmd_presente(args, hoje, eventos):
+    m = re.fullmatch(r"\s*(?P<nome>[^:]+?)\s*:\s*(?P<ideia>\S.*?)\s*", args)
+    if not m:
+        raise ValueError("Use /presente Ana: livro de receitas.")
+    pessoas = carregar_pessoas()
+    _, p = _um_so(achar_alvo(m["nome"], pessoas, []), "a pessoa", m["nome"], lambda x: x[1]["nome"])
+    ideia, link = (m["ideia"], "") if not re.match(r"https?://", m["ideia"]) else ("", m["ideia"])
+    if not adicionar_presente(p, ideia[:120], link):
+        raise ValueError("Escreva a ideia ou cole um link.")
+    salvar_pessoas(pessoas)
+    return {"mensagem": f"Ideia de presente para {p['nome']} anotada."}
+
+
+def _abertas_de(eventos, hoje):
+    """(evento, dia) das tarefas ainda abertas: as de hoje e as que ficaram para trás."""
+    return [(e, hoje) for e in do_dia(eventos, hoje) if tipo_de(e) == "tarefa" and not estado(e, hoje)
+            and not e.get("externo")] + [(e, d) for d, e in pendentes(eventos, hoje)]
+
+
+def _cmd_feito(args, hoje, eventos):
+    if not args.strip():
+        raise ValueError("Use /feito parte do título da tarefa.")
+    e, dia = _um_so(_tarefas_que_batem(_abertas_de(eventos, hoje), args), "tarefa aberta com", args.strip(),
+                    lambda x: x[0]["titulo"])
+    return {"concluir": (e["id"], dia.isoformat()), "mensagem": f"Concluída: {e['titulo']}."}
+
+
+def _cmd_adiar(args, hoje, eventos):
+    destino, texto = separar_prazo(args, hoje)
+    destino = destino or hoje + timedelta(days=1)
+    if not texto.strip():
+        raise ValueError("Use /adiar parte do título sexta (sem dia, vai para amanhã).")
+    e, dia = _um_so(_tarefas_que_batem(_abertas_de(eventos, hoje), texto), "tarefa aberta com", texto.strip(),
+                    lambda x: x[0]["titulo"])
+    if destino <= dia:
+        raise ValueError("Escolha um dia depois do dia da tarefa.")
+    migrar(eventos, e, dia, destino)
+    return {"agenda": True, "mensagem": f"{e['titulo']} foi para {DIAS[destino.weekday()][:3]} {destino:%d/%m}."}
+
+
+COMANDOS = {  # nome: (função, uso)
+    "sono": (_cmd_sono, "/sono 23:30 07:00 4"), "agua": (_cmd_agua, "/agua 2"), "peso": (_cmd_peso, "/peso 82,4"),
+    "treino": (_cmd_treino, "/treino corrida 30 5km"), "comi": (_cmd_comi, "/comi almoço arroz e feijão"),
+    "gasto": (_cmd_gasto, "/gasto 35 almoço #comida"), "ganho": (_cmd_ganho, "/ganho 1200 salário"),
+    "li": (_cmd_li, "/li 20 Dom Casmurro"), "falei": (_cmd_falei, "/falei Ana ligação"),
+    "presente": (_cmd_presente, "/presente Ana: livro"), "feito": (_cmd_feito, "/feito relatório"),
+    "adiar": (_cmd_adiar, "/adiar relatório sexta"),
+}
+
+
+def lista_de_comandos():
+    return "Comandos: " + " · ".join(uso for _, uso in COMANDOS.values())
+
+
+def executar_comando(texto, hoje, eventos):
+    """Roda o "/comando" do campo. None se o texto não é comando; senão {"mensagem", e "concluir": (id, dia) para o
+    chamador concluir a tarefa como o clique faz, ou "agenda": True se mexeu em `eventos` (o chamador salva)}.
+    ValueError com a frase para a tela quando não dá."""
+    m = re.match(r"^\s*/(?P<nome>[^\s/]*)\s*(?P<args>.*)$", texto)
+    if not m:
+        return None
+    comando = COMANDOS.get(sem_acento(m["nome"]))
+    if not comando:
+        raise ValueError(lista_de_comandos())
+    return comando[0](m["args"].strip(), hoje, eventos)
 
 
 def adicionar_presente(pessoa, ideia, link=""):
@@ -4605,7 +4883,7 @@ def _pilar_de(subeixo):
     return next((nome for nome, skills in PILARES.items() if subeixo in skills), "Sem skill")
 
 
-def insights(j, historico, eventos, pessoas, sono, progresso, hoje, estudo=None, ciclo=None):
+def insights(j, historico, eventos, pessoas, sono, progresso, hoje, estudo=None, ciclo=None, estudos=None):
     """O que os números dizem sobre as áreas que mais pesam na vida:
     {área: {"numeros": [(rótulo, valor)], "leituras": [texto], "alertas": [(peso, texto)], "graficos": [...]}}.
     Leitura só sai com dados suficientes; senão a área diz quanto falta."""
@@ -4784,11 +5062,20 @@ def insights(j, historico, eventos, pessoas, sono, progresso, hoje, estudo=None,
     if vencidas:
         lei.append(f"{vencidas} revisão(ões) espaçada(s) vencida(s): revisar agora fixa o que você aprendeu antes de esquecer.")
         ale.append((2, f"Estudos: {vencidas} revisão(ões) vencida(s)."))
-    c = ciclo_de_estudo(historico, estudo, ciclo if ciclo is not None else ler_json(CICLO, {}), hoje)
+    estudos = estudos if estudos is not None else carregar_estudos()
+    a_revisar = len(topicos_a_revisar(estudos, hoje))
+    num.append(("Tópicos a revisar", a_revisar))
+    if a_revisar:
+        lei.append(f"{a_revisar} tópico(s) com revisão vencida nas disciplinas: revisar a tempo é o que mais rende na memória.")
+        ale.append((2, f"Estudos: {a_revisar} tópico(s) para revisar."))
+    for dias, disciplina, v in _avaliacoes_proximas(estudos, hoje):
+        ale.append((3 if dias <= 2 else 2, f"Estudos: {disciplina}, {v['tipo']} {v['titulo']} {_quando(dias)}."))
+    c = ciclo_de_estudo(historico, estudo, ciclo if ciclo is not None else ler_json(CICLO, {}), hoje, estudos)
     for f in c["frentes"]:
         num.append((f"Ciclo {c['numero']} · {f['nome']}", f"{min(f['feitos'], f['meta'])}/{f['meta']} blocos"))
     if c["proxima"]:
-        lei.append(f"Próxima frente do ciclo de estudo: {c['proxima']}, a mais atrasada em relação à meta.")
+        lei.append(f"Próxima frente do ciclo de estudo: {c['proxima']}, "
+                   + (f"por causa de {c['motivo']}." if c["motivo"] else "a mais atrasada em relação à meta."))
     if not (ferrugem or vencidas):
         lei.append("Nenhuma skill enferrujando e nenhuma revisão vencida.")
     out["Estudos e skills"] = {"numeros": num, "leituras": lei, "alertas": ale, "graficos": [
@@ -7919,8 +8206,10 @@ def anotar_sono(hoje, deitou, acordou, qualidade=3):
             + (" " + texto_do_elo(pagamento, geral) if pagamento["noite"] or pagamento["promocoes"] or geral else ""))
 
 
-def ciclo_de_estudo(historico, estudo, estado_do_ciclo, hoje):
-    """Progresso do ciclo atual: quantos blocos de cada frente já foram feitos desde o início dele."""
+def ciclo_de_estudo(historico, estudo, estado_do_ciclo, hoje, estudos=None):
+    """Progresso do ciclo atual: quantos blocos de cada frente já foram feitos desde o início dele. A frente pendente com
+    prova ou entrega (sem nota) nos próximos 7 dias passa na frente (a mais próxima primeiro; `motivo` diz qual); `estudos`
+    é o dicionário de normalizar_estudos (sem ele, vem do arquivo)."""
     inicio = estado_do_ciclo.get("inicio") or hoje.isoformat()
     frentes = []
     for f in estudo["ciclo"]:
@@ -7932,8 +8221,681 @@ def ciclo_de_estudo(historico, estudo, estado_do_ciclo, hoje):
     completo = bool(frentes) and all(f["feitos"] >= f["meta"] for f in frentes)
     pendentes_ = [f for f in frentes if f["feitos"] < f["meta"]]
     proxima = min(pendentes_, key=lambda f: f["feitos"] / f["meta"])["nome"] if pendentes_ else None
+    motivo = ""
+    if pendentes_:
+        proximas = _avaliacoes_proximas(estudos if isinstance(estudos, dict) else carregar_estudos(), hoje, ("prova", "entrega"))
+        nomes = {chave_de_nome(f["nome"]): f["nome"] for f in pendentes_}
+        for dias, disciplina, v in proximas:
+            if chave_de_nome(disciplina) in nomes:
+                proxima, motivo = nomes[chave_de_nome(disciplina)], f"{v['tipo']} {v['titulo']} {_quando(dias)}"
+                break
     return {"numero": estado_do_ciclo.get("numero", 1), "inicio": inicio, "frentes": frentes, "completo": completo,
-            "proxima": proxima}
+            "proxima": proxima, "motivo": motivo}
+
+
+# ---- organização de estudos: disciplinas e provas, plano semanal, revisão de tópicos e sessão cronometrada ----
+# Disciplina = frente do ciclo (pelo nome, sem acento nem caixa). Tudo mora em estudos.json; as funções que recebem `d`
+# (o dicionário de normalizar_estudos) são puras, e as de ação de alto nível leem e gravam os arquivos (sem GTK).
+ESTUDOS_JSON = os.path.expanduser("~/.local/share/kheiron/estudos.json")  # (ESTUDOS já é o dicionário das constelações)
+TIPOS_DE_AVALIACAO = {"prova": "prova", "entrega": "entrega", "trabalho": "trabalho"}
+LIMITES_DE_ESTUDOS = {"sessao": 300, "bloco": 1440, "foco": 180, "pausa": 60, "nome": 80, "por_frente": 10, "aviso": 7}
+
+
+def _e_numero(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _inteiro(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _dia_valido(v):
+    try:
+        date.fromisoformat(v)
+        return isinstance(v, str)
+    except (TypeError, ValueError):
+        return False
+
+
+def _momento_valido(v):
+    try:
+        return isinstance(v, str) and bool(datetime.fromisoformat(v))
+    except (TypeError, ValueError):
+        return False
+
+
+def _hora_valida(v):
+    try:
+        minutos_de(v)
+        return isinstance(v, str)
+    except (AttributeError, ValueError):
+        return False
+
+
+def normalizar_estudos(bruto):
+    """O estudos.json como o app usa, com todos os campos; o que não tem a forma certa some (arquivo torto vira vazio)."""
+    bruto = bruto if isinstance(bruto, dict) else {}
+    ids = [bruto["proximo_id"] - 1] if _inteiro(bruto.get("proximo_id")) else []
+
+    def lista(v):
+        return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+    disciplinas = {}
+    for nome, disc in (bruto.get("disciplinas") if isinstance(bruto.get("disciplinas"), dict) else {}).items():
+        if not isinstance(nome, str) or not nome.strip() or not isinstance(disc, dict):
+            continue
+        topicos, avaliacoes = [], []
+        for t in lista(disc.get("topicos")):
+            if not _inteiro(t.get("id")) or not isinstance(t.get("nome"), str) or not t["nome"].strip():
+                continue
+            ok = lambda k: t[k] if _dia_valido(t.get(k)) else None
+            topico = {"id": t["id"], "nome": t["nome"].strip(), "estudado_em": ok("estudado_em"),
+                      "revisoes": t["revisoes"] if _inteiro(t.get("revisoes")) and t["revisoes"] >= 0 else 0,
+                      "proxima": ok("proxima")}
+            if isinstance(t.get("anterior"), dict):
+                topico["anterior"] = t["anterior"]
+            topicos.append(topico)
+            ids.append(t["id"])
+        for v in lista(disc.get("avaliacoes")):
+            nota_max = v.get("nota_max") if _e_numero(v.get("nota_max")) and v["nota_max"] > 0 else 10
+            if (not _inteiro(v.get("id")) or v.get("tipo") not in TIPOS_DE_AVALIACAO or not isinstance(v.get("titulo"), str)
+                    or not v["titulo"].strip() or not _dia_valido(v.get("dia"))):
+                continue
+            nota = v.get("nota")
+            avaliacoes.append({"id": v["id"], "tipo": v["tipo"], "titulo": v["titulo"].strip(), "dia": v["dia"],
+                               "peso": v["peso"] if _e_numero(v.get("peso")) and v["peso"] > 0 else 1,
+                               "nota": nota if _e_numero(nota) and 0 <= nota <= nota_max else None, "nota_max": nota_max})
+            ids.append(v["id"])
+        disciplinas[nome.strip()] = {"topicos": topicos, "avaliacoes": avaliacoes}
+
+    plano = {str(n): [] for n in range(7)}
+    bruto_do_plano = bruto.get("plano") if isinstance(bruto.get("plano"), dict) else {}
+    for k in plano:
+        for b in lista(bruto_do_plano.get(k)):
+            if (isinstance(b.get("frente"), str) and b["frente"].strip() and _hora_valida(b.get("inicio"))
+                    and _inteiro(b.get("minutos")) and 0 < b["minutos"] <= LIMITES_DE_ESTUDOS["bloco"]):
+                plano[k].append({"frente": b["frente"].strip(), "inicio": b["inicio"], "minutos": b["minutos"]})
+        plano[k].sort(key=lambda b: b["inicio"])
+
+    sessoes = []
+    for s in lista(bruto.get("sessoes")):
+        if (_inteiro(s.get("id")) and isinstance(s.get("frente"), str) and s["frente"].strip() and _momento_valido(s.get("inicio"))
+                and _inteiro(s.get("minutos")) and 0 < s["minutos"] <= LIMITES_DE_ESTUDOS["sessao"]):
+            sessoes.append({"id": s["id"], "frente": s["frente"].strip(), "topico": s["topico"] if _inteiro(s.get("topico")) else None,
+                            "inicio": _instante(s["inicio"]), "minutos": s["minutos"]})
+            ids.append(s["id"])
+
+    c = bruto.get("cronometro")
+    cronometro = None
+    if isinstance(c, dict) and isinstance(c.get("frente"), str) and c["frente"].strip() and _momento_valido(c.get("inicio")):
+        cronometro = {"frente": c["frente"].strip(), "topico": c["topico"] if _inteiro(c.get("topico")) else None, "inicio": _instante(c["inicio"])}
+
+    p = bruto.get("pomodoro") if isinstance(bruto.get("pomodoro"), dict) else {}
+    pomodoro = {"foco": p["foco"] if _inteiro(p.get("foco")) and 0 < p["foco"] <= LIMITES_DE_ESTUDOS["foco"] else 25,
+                "pausa": p["pausa"] if _inteiro(p.get("pausa")) and 0 < p["pausa"] <= LIMITES_DE_ESTUDOS["pausa"] else 5}
+    registro = bruto.get("tarefas") if isinstance(bruto.get("tarefas"), dict) else {}
+    return {"disciplinas": disciplinas, "plano": plano, "sessoes": sessoes, "cronometro": cronometro, "pomodoro": pomodoro,
+            "media_alvo": bruto["media_alvo"] if _e_numero(bruto.get("media_alvo")) and 0 < bruto["media_alvo"] <= 10 else 7,
+            "tarefas": {k: v for k, v in registro.items() if isinstance(k, str) and "|" in k and isinstance(v, dict)},
+            "proximo_id": max(ids, default=0) + 1}
+
+
+def carregar_estudos():
+    return normalizar_estudos(ler_json(ESTUDOS_JSON, {}))
+
+
+def gravar_estudos(d):
+    gravar_json(ESTUDOS_JSON, d)
+
+
+def _novo_id(d):
+    d["proximo_id"] = d.get("proximo_id", 1) + 1
+    return d["proximo_id"] - 1
+
+
+def disciplina_de_estudos(d, nome, criar=False):
+    """A chave da disciplina no arquivo (compara sem acento nem caixa); com `criar`, abre uma nova. None se não há."""
+    nome = " ".join(str(nome).split())[:LIMITES_DE_ESTUDOS["nome"]]
+    if not nome:
+        return None
+    for k in d["disciplinas"]:
+        if chave_de_nome(k) == chave_de_nome(nome):
+            return k
+    if criar:
+        d["disciplinas"][nome] = {"topicos": [], "avaliacoes": []}
+        return nome
+    return None
+
+
+def topico_de_estudos(d, disciplina, ident):
+    k = disciplina_de_estudos(d, disciplina)
+    return next((t for t in d["disciplinas"][k]["topicos"] if t["id"] == ident), None) if k else None
+
+
+def adicionar_topico(d, disciplina, nome):
+    """Põe o tópico no fim da lista da disciplina (que nasce se ainda não existe). None se o nome é vazio ou já existe."""
+    nome = " ".join(str(nome).split())[:LIMITES_DE_ESTUDOS["nome"]]
+    k = disciplina_de_estudos(d, disciplina)
+    if not nome or not " ".join(str(disciplina).split()):
+        return None
+    if k and any(chave_de_nome(t["nome"]) == chave_de_nome(nome) for t in d["disciplinas"][k]["topicos"]):
+        return None
+    k = disciplina_de_estudos(d, disciplina, criar=True)
+    t = {"id": _novo_id(d), "nome": nome, "estudado_em": None, "revisoes": 0, "proxima": None}
+    d["disciplinas"][k]["topicos"].append(t)
+    return t
+
+
+def renomear_topico(d, disciplina, ident, nome):
+    nome = " ".join(str(nome).split())[:LIMITES_DE_ESTUDOS["nome"]]
+    t = topico_de_estudos(d, disciplina, ident)
+    if not t or not nome:
+        return False
+    outros = d["disciplinas"][disciplina_de_estudos(d, disciplina)]["topicos"]
+    if any(o is not t and chave_de_nome(o["nome"]) == chave_de_nome(nome) for o in outros) or t["nome"] == nome:
+        return False
+    t["nome"] = nome
+    return True
+
+
+def apagar_topico(d, disciplina, ident):
+    k = disciplina_de_estudos(d, disciplina)
+    if not k or not topico_de_estudos(d, disciplina, ident):
+        return False
+    d["disciplinas"][k]["topicos"] = [t for t in d["disciplinas"][k]["topicos"] if t["id"] != ident]
+    return True
+
+
+def mover_topico(d, disciplina, ident, delta):
+    """Sobe (delta < 0) ou desce o tópico na lista; False se não há para onde ir."""
+    k = disciplina_de_estudos(d, disciplina)
+    lista = d["disciplinas"][k]["topicos"] if k else []
+    pos = next((n for n, t in enumerate(lista) if t["id"] == ident), None)
+    if pos is None or not _inteiro(delta) or not 0 <= pos + delta < len(lista) or not delta:
+        return False
+    lista.insert(pos + delta, lista.pop(pos))
+    return True
+
+
+def _avaliacao_valida(c):
+    """Confere os campos de uma avaliação (os que vierem); devolve os normalizados ou None se algum não serve."""
+    saida = {}
+    if "tipo" in c:
+        if c["tipo"] not in TIPOS_DE_AVALIACAO:
+            return None
+        saida["tipo"] = c["tipo"]
+    if "titulo" in c:
+        titulo = " ".join(str(c["titulo"]).split())[:LIMITES_DE_ESTUDOS["nome"]]
+        if not titulo:
+            return None
+        saida["titulo"] = titulo
+    if "dia" in c:
+        dia_ = c["dia"].isoformat() if isinstance(c["dia"], date) else c["dia"]
+        if not _dia_valido(dia_):
+            return None
+        saida["dia"] = dia_
+    if "peso" in c:
+        if not _e_numero(c["peso"]) or not 0 < c["peso"] <= 1000:
+            return None
+        saida["peso"] = c["peso"]
+    if "nota_max" in c:
+        if not _e_numero(c["nota_max"]) or not 0 < c["nota_max"] <= 1000:
+            return None
+        saida["nota_max"] = c["nota_max"]
+    if "nota" in c:
+        if c["nota"] is not None and not _e_numero(c["nota"]):
+            return None
+        saida["nota"] = c["nota"]
+    return saida
+
+
+def adicionar_avaliacao(d, disciplina, tipo, titulo, dia_, peso=1, nota_max=10):
+    """Marca uma prova, entrega ou trabalho; None se algum dado não serve."""
+    campos = _avaliacao_valida({"tipo": tipo, "titulo": titulo, "dia": dia_, "peso": peso, "nota_max": nota_max})
+    if not campos or not " ".join(str(disciplina).split()):
+        return None
+    av = {"id": 0, **campos, "nota": None}
+    av["id"] = _novo_id(d)
+    d["disciplinas"][disciplina_de_estudos(d, disciplina, criar=True)]["avaliacoes"].append(av)
+    return av
+
+
+def editar_avaliacao(d, disciplina, ident, **campos):
+    """Muda tipo, titulo, dia, peso, nota (None tira a nota) ou nota_max. False se não achou ou algum valor não serve."""
+    k = disciplina_de_estudos(d, disciplina)
+    av = next((v for v in d["disciplinas"][k]["avaliacoes"] if v["id"] == ident), None) if k else None
+    novos = _avaliacao_valida(campos) if av and set(campos) <= {"tipo", "titulo", "dia", "peso", "nota", "nota_max"} else None
+    if novos is None:
+        return False
+    nota, teto = novos.get("nota", av["nota"]), novos.get("nota_max", av["nota_max"])
+    if nota is not None and not 0 <= nota <= teto:
+        return False
+    av.update(novos)
+    return True
+
+
+def apagar_avaliacao(d, disciplina, ident):
+    k = disciplina_de_estudos(d, disciplina)
+    if not k or not any(v["id"] == ident for v in d["disciplinas"][k]["avaliacoes"]):
+        return False
+    d["disciplinas"][k]["avaliacoes"] = [v for v in d["disciplinas"][k]["avaliacoes"] if v["id"] != ident]
+    return True
+
+
+def _virgula(x):
+    return f"{x:.1f}".replace(".", ",").removesuffix(",0")
+
+
+def media_da_disciplina(d, disciplina):
+    """{"media": média ponderada das notas (escala 0-10) ou None, "alvo", "proxima": a próxima avaliação sem nota, "falta":
+    quanto tirar nela (na escala dela) para fechar a média-alvo, 0 se já garantida, None sem próxima, "texto"}."""
+    alvo = d["media_alvo"]
+    k = disciplina_de_estudos(d, disciplina)
+    avs = d["disciplinas"][k]["avaliacoes"] if k else []
+    com_nota = [v for v in avs if v["nota"] is not None]
+    peso_feito = sum(v["peso"] for v in com_nota)
+    soma = sum(v["nota"] / v["nota_max"] * 10 * v["peso"] for v in com_nota)
+    media = soma / peso_feito if peso_feito else None
+    proxima = min((v for v in avs if v["nota"] is None), key=lambda v: (v["dia"], v["id"]), default=None)
+    falta, texto = None, ""
+    if media is not None:
+        texto = f"Média {_virgula(media)}"
+    if proxima:
+        precisa = (alvo * (peso_feito + proxima["peso"]) - soma) / proxima["peso"]  # na escala 0-10
+        falta = max(0, precisa) * proxima["nota_max"] / 10
+        nome = proxima["titulo"]
+        if precisa <= 0:
+            frase = f"média {_virgula(alvo)} já garantida"
+        elif precisa > 10:
+            frase = f"não dá para chegar a {_virgula(alvo)} de média nem com nota máxima na {nome}"
+        else:
+            frase = f"falta {_virgula(falta)} na {nome} para média {_virgula(alvo)}"
+        texto = f"{texto}; {frase}" if texto else frase[0].upper() + frase[1:]
+    return {"media": media, "alvo": alvo, "proxima": proxima, "falta": falta, "texto": texto}
+
+
+def _quando(dias):
+    return "hoje" if dias == 0 else "amanhã" if dias == 1 else f"em {dias} dias"
+
+
+def _avaliacoes_proximas(d, hoje, tipos=None):
+    """[(dias, disciplina, avaliação)] sem nota, de hoje a 7 dias, a mais próxima primeiro."""
+    achadas = []
+    for nome, disc in (d["disciplinas"].items() if isinstance(d, dict) else []):
+        for v in disc["avaliacoes"]:
+            dias = (date.fromisoformat(v["dia"]) - hoje).days
+            if v["nota"] is None and 0 <= dias <= LIMITES_DE_ESTUDOS["aviso"] and (tipos is None or v["tipo"] in tipos):
+                achadas.append((dias, nome, v))
+    return sorted(achadas, key=lambda x: (x[0], x[1], x[2]["id"]))
+
+
+def alertas_de_estudo(d, hoje):
+    """As avaliações sem nota que chegam em até 7 dias, como frases curtas (aviso das 8h e tela Hoje)."""
+    return [f"{nome}: {v['tipo']} {v['titulo']} {_quando(dias)}." for dias, nome, v in _avaliacoes_proximas(d, hoje)]
+
+
+def marcar_estudado(t, dia_):
+    """Estudou o tópico em `dia_`: a primeira revisão é no dia seguinte."""
+    t["anterior"] = {k: t.get(k) for k in ("estudado_em", "revisoes", "proxima")}
+    t.update(estudado_em=dia_.isoformat(), revisoes=0, proxima=(dia_ + timedelta(days=INTERVALOS_DE_REVISAO[0])).isoformat())
+
+
+def revisar_topico(t, dia_):
+    """Revisou o tópico em `dia_`: o intervalo cresce a cada revisão. Tópico nunca estudado conta como estudado."""
+    if not t.get("estudado_em"):
+        return marcar_estudado(t, dia_)
+    t["anterior"] = {k: t.get(k) for k in ("estudado_em", "revisoes", "proxima")}
+    t["revisoes"] += 1
+    t["proxima"] = (dia_ + timedelta(days=INTERVALOS_DE_REVISAO[min(t["revisoes"], len(INTERVALOS_DE_REVISAO) - 1)])).isoformat()
+
+
+def desfazer_topico(t):
+    """Volta o tópico ao estado de antes do último estudar/revisar (uma vez só)."""
+    anterior = t.get("anterior")
+    if isinstance(anterior, dict):
+        t.update({k: anterior.get(k) for k in ("estudado_em", "proxima")}, revisoes=anterior.get("revisoes") or 0)
+        t["anterior"] = None
+
+
+def topicos_a_revisar(d, hoje):
+    """Os tópicos com revisão vencida (proxima <= hoje) de todas as disciplinas, a mais atrasada primeiro."""
+    achados = [{"disciplina": nome, "id": t["id"], "nome": t["nome"], "proxima": t["proxima"], "revisoes": t["revisoes"],
+                "atraso": (hoje - date.fromisoformat(t["proxima"])).days}
+               for nome, disc in (d["disciplinas"].items() if isinstance(d, dict) else []) for t in disc["topicos"]
+               if t["proxima"] and date.fromisoformat(t["proxima"]) <= hoje]
+    return sorted(achados, key=lambda x: (x["proxima"], x["disciplina"], x["id"]))
+
+
+def linhas_de_estudos(hoje):
+    """As linhas do aviso das 8h e da tela Hoje: avaliações chegando e tópicos para revisar. Sem nada, lista vazia."""
+    d = carregar_estudos()
+    linhas = alertas_de_estudo(d, hoje)
+    n = len(topicos_a_revisar(d, hoje))
+    if n:
+        linhas.append(f"Estudos: {n} tópico{'s' if n > 1 else ''} para revisar.")
+    return linhas
+
+
+def resumo_dos_estudos(hoje):
+    """A frase curta da tela Hoje ("Estudos: Topografia: prova P1 amanhã · 2 tópicos para revisar"); sem nada, vazia."""
+    linhas = [l.removeprefix("Estudos: ").rstrip(".") for l in linhas_de_estudos(hoje)]
+    mais = f" · +{len(linhas) - 3}" if len(linhas) > 3 else ""
+    return "Estudos: " + " · ".join(linhas[:3]) + mais if linhas else ""
+
+
+def configurar_estudos(d, media_alvo=None, foco=None, pausa=None):
+    """Muda a média-alvo (0-10) e os minutos do pomodoro; ValueError em português se algum não servir (nada muda)."""
+    if media_alvo is not None and not (_e_numero(media_alvo) and 0 < media_alvo <= 10):
+        raise ValueError("A média-alvo vai de 0 a 10.")
+    for valor, nome, teto in ((foco, "foco", LIMITES_DE_ESTUDOS["foco"]), (pausa, "pausa", LIMITES_DE_ESTUDOS["pausa"])):
+        if valor is not None and not (_inteiro(valor) and 0 < valor <= teto):
+            raise ValueError(f"O tempo de {nome} vai de 1 a {teto} minutos.")
+    if media_alvo is not None:
+        d["media_alvo"] = media_alvo
+    if foco is not None:
+        d["pomodoro"]["foco"] = foco
+    if pausa is not None:
+        d["pomodoro"]["pausa"] = pausa
+
+
+# --- plano semanal
+def adicionar_bloco(d, dia_da_semana, frente, inicio, minutos):
+    """Põe um bloco (frente, HH:MM, minutos) no dia da semana (0 = segunda), na ordem do horário. False se algo não serve."""
+    frente = " ".join(str(frente).split())
+    if (not _inteiro(dia_da_semana) or not 0 <= dia_da_semana <= 6 or not frente or not _hora_valida(inicio)
+            or not _inteiro(minutos) or not 0 < minutos <= LIMITES_DE_ESTUDOS["bloco"]):
+        return False
+    lista = d["plano"][str(dia_da_semana)]
+    lista.append({"frente": frente, "inicio": inicio, "minutos": minutos})
+    lista.sort(key=lambda b: b["inicio"])
+    return True
+
+
+def remover_bloco(d, dia_da_semana, posicao):
+    lista = d["plano"].get(str(dia_da_semana)) if _inteiro(dia_da_semana) else None
+    if lista is None or not _inteiro(posicao) or not 0 <= posicao < len(lista):
+        return False
+    del lista[posicao]
+    return True
+
+
+def preencher_plano_pelo_ciclo(d, estudo, inicio="08:00", minutos=50):
+    """Distribui os blocos de cada frente ativa do ciclo por seg-sex (no máximo 2 por dia e 10 por frente), em sequência a
+    partir de `inicio`, depois do que já está no dia. Não apaga nem repete o que já há; devolve quantos blocos pôs."""
+    comeco = minutos_de(inicio)  # ValueError se a hora não existe
+    if not _inteiro(minutos) or not 0 < minutos <= LIMITES_DE_ESTUDOS["bloco"]:
+        raise ValueError("Os minutos do bloco vão de 1 a 1440.")
+    frentes = estudo.get("ciclo") if isinstance(estudo, dict) else None
+    posto, deslocamento = 0, 0
+    for f in frentes if isinstance(frentes, list) else []:
+        if (not isinstance(f, dict) or not isinstance(f.get("nome"), str) or not f["nome"].strip() or not _inteiro(f.get("blocos"))
+                or f["blocos"] <= 0 or not f.get("ativa", True)):
+            continue
+        nome, total = f["nome"].strip(), min(f["blocos"], LIMITES_DE_ESTUDOS["por_frente"])
+        ja = sum(chave_de_nome(b["frente"]) == chave_de_nome(nome) for lista in d["plano"].values() for b in lista)
+        for k in range(max(0, total - ja)):
+            for passo in range(5):
+                dia_ = str((deslocamento + k + passo) % 5)
+                lista = d["plano"][dia_]
+                livre = max([comeco] + [minutos_de(b["inicio"]) + b["minutos"] for b in lista])
+                if sum(chave_de_nome(b["frente"]) == chave_de_nome(nome) for b in lista) < 2 and livre + minutos <= 1440:
+                    lista.append({"frente": nome, "inicio": f"{livre // 60:02d}:{livre % 60:02d}", "minutos": minutos})
+                    lista.sort(key=lambda b: b["inicio"])
+                    posto += 1
+                    break
+        deslocamento += total
+    return posto
+
+
+def _tarefa_de_estudo(eventos, titulo, dia_, hora=""):
+    """A tarefa nova na agenda, com a skill lembrada ou adivinhada como o app faz ao digitar."""
+    e = {"id": uuid.uuid4().hex, "data": dia_.isoformat(), "hora": hora, "titulo": titulo, "tipo": "tarefa", "prioridade": False,
+         "repete": "", **lembrar(eventos, titulo)}
+    if "subeixo" not in e and adivinhar(titulo):
+        e["subeixo"] = adivinhar(titulo)
+    return e
+
+
+def _ja_tem_tarefa(eventos, titulo, dia_, hora):
+    return any(e.get("titulo") == titulo and e.get("data") == dia_.isoformat() and e.get("hora", "") == hora and not e.get("repete")
+               for e in eventos)
+
+
+def gerar_tarefas_da_semana(hoje):
+    """Cria na agenda, de hoje até domingo, uma tarefa "<Frente>: bloco de estudo" por bloco do plano, no dia e hora dele.
+    Não repete a que já existe. Devolve quantas criou."""
+    d, eventos, criadas = carregar_estudos(), carregar(), 0
+    for dia_da_semana in range(hoje.weekday(), 7):
+        quando = hoje + timedelta(days=dia_da_semana - hoje.weekday())
+        for b in d["plano"][str(dia_da_semana)]:
+            titulo = f"{b['frente']}: bloco de estudo"
+            if not _ja_tem_tarefa(eventos, titulo, quando, b["inicio"]):
+                eventos.append(_tarefa_de_estudo(eventos, titulo, quando, b["inicio"]))
+                criadas += 1
+    if criadas:
+        salvar(eventos)
+    return criadas
+
+
+# --- revisão de tópicos: as tarefas "<Frente>: revisar <tópico>" e "<Frente>: estudar <tópico>"
+def criar_tarefas_de_revisao(hoje):
+    """Cria hoje uma tarefa "<Frente>: revisar <tópico>" para cada revisão vencida. Não repete a que já está na agenda
+    (hoje ou ainda aberta de antes). Devolve quantas criou."""
+    vencidas, eventos, criadas = topicos_a_revisar(carregar_estudos(), hoje), carregar(), 0
+    for v in vencidas:
+        titulo = f"{v['disciplina']}: revisar {v['nome']}"
+        aberta = any(chave_de_nome(e.get("titulo", "")) == chave_de_nome(titulo) and not e.get("repete") and e.get("data", "9") <= hoje.isoformat()
+                     and not any(e.get("estados", {}).values()) for e in eventos)
+        if not aberta and not _ja_tem_tarefa(eventos, titulo, hoje, ""):
+            eventos.append(_tarefa_de_estudo(eventos, titulo, hoje))
+            criadas += 1
+    if criadas:
+        salvar(eventos)
+    return criadas
+
+
+def _topico_da_tarefa(d, titulo):
+    """(ação, nome da disciplina, tópico) se o título é "<Frente>: revisar|estudar <tópico>" de um tópico cadastrado.
+    Casa contra as disciplinas cadastradas (a frente pode ter ":" no nome); vale a de nome mais longo."""
+    chave = chave_de_nome(titulo)
+    for nome in sorted(d["disciplinas"], key=len, reverse=True):
+        for acao in ("revisar", "estudar"):
+            prefixo = f"{chave_de_nome(nome)}: {acao} "
+            if chave.startswith(prefixo):
+                for t in d["disciplinas"][nome]["topicos"]:
+                    if chave_de_nome(t["nome"]) == chave[len(prefixo):]:
+                        return acao, nome, t
+    return None
+
+
+_CAMPOS_DE_REVISAO = ("estudado_em", "revisoes", "proxima", "anterior")
+
+
+def _aplicar_tarefa_de_estudo(t, acao, quando):
+    """Aplica a ação no dia; devolve (estado antes, estado depois) do tópico."""
+    antes = {k: t.get(k) for k in _CAMPOS_DE_REVISAO}
+    (revisar_topico if acao == "revisar" else marcar_estudado)(t, quando)
+    return antes, {k: t.get(k) for k in _CAMPOS_DE_REVISAO}
+
+
+def _desfazer_tarefa_de_estudo(d, chave):
+    """Tira do registro a conclusão `chave` e refaz o tópico: se ninguém mexeu nele depois da última conclusão, volta ao
+    estado de antes dessa e reaplica as posteriores em ordem de dia; se houve revisão manual, só desconta uma revisão."""
+    registro = d["tarefas"]
+    r = registro.pop(chave)
+    t = topico_de_estudos(d, r.get("disciplina", ""), r.get("topico"))
+    if not t:
+        return
+    ordem = sorted((k for k, v in registro.items() if v.get("disciplina") == r.get("disciplina") and v.get("topico") == r.get("topico")),
+                   key=lambda k: k.rsplit("|", 1)[1])
+    ultima = max([chave] + ordem, key=lambda k: k.rsplit("|", 1)[1])
+    estado_final = r.get("depois") if ultima == chave else registro[ultima].get("depois")
+    atual = {k: t.get(k) for k in _CAMPOS_DE_REVISAO}
+    if estado_final is None or atual != estado_final or not isinstance(r.get("anterior"), dict):
+        if r.get("acao") == "revisar" and t["revisoes"] > 0:
+            t["revisoes"] -= 1
+        elif r.get("acao") == "estudar":
+            t.update(estudado_em=None, revisoes=0, proxima=None)
+        return
+    t.update(r["anterior"])
+    for k in [k for k in ordem if k.rsplit("|", 1)[1] > chave.rsplit("|", 1)[1]]:
+        v = registro[k]
+        v["anterior"], v["depois"] = _aplicar_tarefa_de_estudo(t, v["acao"], date.fromisoformat(k.rsplit("|", 1)[1]))
+
+
+def acertar_tarefas_de_estudo(eventos):
+    """Gancho das tarefas "<Frente>: revisar|estudar <tópico>": concluída, avança a revisão (ou marca o tópico como estudado)
+    no dia dela; desmarcada (ou renomeada e desmarcada), desfaz sem perder as outras. Cada dia concluído conta uma vez só.
+    True se mexeu no arquivo."""
+    if not isinstance(eventos, list):
+        return False
+    d, mexeu = carregar_estudos(), False
+    por_id = {e["id"]: e for e in eventos if isinstance(e, dict) and "id" in e}
+    for chave in sorted(d["tarefas"], key=lambda k: k.rsplit("|", 1)[1]):
+        ident, quando = chave.rsplit("|", 1)
+        if chave in d["tarefas"] and ident in por_id and por_id[ident].get("estados", {}).get(quando) != "feito":
+            _desfazer_tarefa_de_estudo(d, chave)
+            mexeu = True
+    novas = sorted((quando, e["id"], e) for e in por_id.values() for quando, s in e.get("estados", {}).items()
+                   if s == "feito" and _dia_valido(quando) and f"{e['id']}|{quando}" not in d["tarefas"])
+    for quando, ident, e in novas:
+        achado = _topico_da_tarefa(d, e.get("titulo", ""))
+        if achado:
+            acao, disciplina, t = achado
+            antes, depois = _aplicar_tarefa_de_estudo(t, acao, date.fromisoformat(quando))
+            d["tarefas"][f"{ident}|{quando}"] = {"acao": acao, "disciplina": disciplina, "topico": t["id"], "anterior": antes,
+                                                 "depois": depois}
+            mexeu = True
+    if mexeu:
+        gravar_estudos(d)
+    return mexeu
+
+
+# --- sessão cronometrada
+def _sem_fuso(momento):
+    """O instante em hora local sem fuso (o que o arquivo guarda); aceita datetime ou texto ISO ("...-03:00", "Z")."""
+    if isinstance(momento, str):
+        momento = datetime.fromisoformat(momento)
+    if momento.tzinfo:
+        momento = momento.astimezone().replace(tzinfo=None)
+    return momento
+
+
+def _instante(agora):
+    return _sem_fuso(agora).replace(microsecond=0).isoformat()
+
+
+def iniciar_cronometro(d, frente, agora, topico=None):
+    """Começa a contar o tempo da frente (e do tópico, se houver). ValueError se falta a frente ou já há um rodando."""
+    frente = " ".join(str(frente).split())
+    if not frente:
+        raise ValueError("Escolha a frente que você vai estudar.")
+    if d["cronometro"]:
+        raise ValueError("Já há uma sessão em andamento.")
+    d["cronometro"] = {"frente": frente, "topico": topico if _inteiro(topico) else None, "inicio": _instante(agora)}
+    return d["cronometro"]
+
+
+def parar_cronometro(d, agora):
+    """Para o cronômetro e grava a sessão em minutos inteiros (máx. 300). Menos de 1 min é descartado (devolve None)."""
+    c, d["cronometro"] = d["cronometro"], None
+    if not c:
+        return None
+    minutos = min(LIMITES_DE_ESTUDOS["sessao"], int((agora - datetime.fromisoformat(c["inicio"])).total_seconds() // 60))
+    if minutos < 1:
+        return None
+    sessao = {"id": _novo_id(d), "frente": c["frente"], "topico": c["topico"], "inicio": c["inicio"], "minutos": minutos}
+    d["sessoes"].append(sessao)
+    return sessao
+
+
+def fase_do_pomodoro(d, agora):
+    """{"fase": "foco"|"pausa", "restante": segundos, "ciclo": n} do cronômetro que roda, ou None. Só mostra: o que vale é o tempo total."""
+    if not d["cronometro"]:
+        return None
+    foco, pausa = d["pomodoro"]["foco"] * 60, d["pomodoro"]["pausa"] * 60
+    passou = max(0, int((agora - datetime.fromisoformat(d["cronometro"]["inicio"])).total_seconds()))
+    ciclo, pos = divmod(passou, foco + pausa)
+    if pos < foco:
+        return {"fase": "foco", "restante": foco - pos, "ciclo": ciclo + 1}
+    return {"fase": "pausa", "restante": foco + pausa - pos, "ciclo": ciclo + 1}
+
+
+def iniciar_sessao_de_estudo(frente, topico=None, agora=None):
+    d = carregar_estudos()
+    c = iniciar_cronometro(d, frente, agora or datetime.now(), topico)
+    gravar_estudos(d)
+    return c
+
+
+def parar_sessao_de_estudo(agora=None):
+    d = carregar_estudos()
+    s = parar_cronometro(d, agora or datetime.now())
+    gravar_estudos(d)
+    return s
+
+
+def minutos_da_semana(d, hoje):
+    """[{"frente", "feito", "planejado"}] em minutos na semana de `hoje` (seg-dom): o cronometrado contra o plano."""
+    segunda = hoje - timedelta(days=hoje.weekday())
+    nomes, feito, plano = {}, {}, {}
+    for lista in d["plano"].values():
+        for b in lista:
+            k = chave_de_nome(b["frente"])
+            nomes.setdefault(k, b["frente"])
+            plano[k] = plano.get(k, 0) + b["minutos"]
+    for s in d["sessoes"]:
+        if 0 <= (datetime.fromisoformat(s["inicio"]).date() - segunda).days <= 6:
+            k = chave_de_nome(s["frente"])
+            nomes.setdefault(k, s["frente"])
+            feito[k] = feito.get(k, 0) + s["minutos"]
+    return [{"frente": nomes[k], "feito": feito.get(k, 0), "planejado": plano.get(k, 0)} for k in sorted(nomes)]
+
+
+# --- apoio da janela Estudos (GTK): textos e conversões sem tela
+def relogio_de_estudo(segundos):
+    """O cronômetro como "mm:ss" (ou "h:mm:ss" a partir de 1 h); negativo conta como zero."""
+    segundos = max(0, int(segundos))
+    h, resto = divmod(segundos, 3600)
+    return f"{h}:{resto // 60:02d}:{resto % 60:02d}" if h else f"{resto // 60:02d}:{resto % 60:02d}"
+
+
+def texto_da_fase(fase):
+    """"Foco 2 · faltam 01:30" a partir de fase_do_pomodoro; vazio sem cronômetro."""
+    if not fase:
+        return ""
+    return f"{fase['fase'].capitalize()} {fase['ciclo']} · faltam {relogio_de_estudo(fase['restante'])}"
+
+
+def disciplinas_de_estudo(d, estudo):
+    """Os nomes que a janela oferece: as frentes ativas do ciclo e, depois, as disciplinas que já têm dados no arquivo."""
+    nomes, vistos = [], set()
+    frentes = estudo.get("ciclo") if isinstance(estudo, dict) else None
+    ativas = ([f["nome"] for f in frentes if isinstance(f, dict) and isinstance(f.get("nome"), str) and f.get("ativa", True)]
+              if isinstance(frentes, list) else [])
+    gravadas = {chave_de_nome(k): k for k in d["disciplinas"]}  # a grafia do arquivo vale
+    for nome in ativas + list(d["disciplinas"]):
+        chave = chave_de_nome(nome)
+        if chave and chave not in vistos:
+            vistos.add(chave)
+            nomes.append(gravadas.get(chave, " ".join(nome.split())))
+    return nomes
+
+
+def numero_digitado(texto):
+    """Número de um campo (aceita vírgula); vazio dá None; ValueError se não é número finito."""
+    texto = str(texto).strip().replace(",", ".")
+    if not texto:
+        return None
+    valor = float(texto)  # ValueError se não é número
+    if not math.isfinite(valor):
+        raise ValueError("Número inválido.")
+    return int(valor) if valor == int(valor) else valor
+
+
+def data_digitada(texto):
+    """dd/mm/aaaa dos campos da janela; ValueError se não vale."""
+    return datetime.strptime(str(texto).strip(), "%d/%m/%Y").date()
 
 
 SUGESTOES_DE_PROGRAMA = (("Anki", "anki"), ("Obsidian", "obsidian"), ("Zotero", "zotero"), ("Okular", "okular"),
@@ -8163,7 +9125,7 @@ def mensagem(eventos, hoje, externos=(), manha=False, noite=False):
         extras.append("Porta de hoje: {}. {}".format(*SALAS[porta_do_dia(hoje)]))
         extras.append("Atividade do dia: " + atividade_do_dia(hoje)["titulo"])
         extras += resumo_de_ontem(eventos, hoje)
-        for resumo in (resumo_do_ciclo, resumo_do_sono):
+        for resumo in (resumo_do_ciclo, resumo_do_sono, linhas_de_estudos):
             try:
                 extras += resumo(hoje)
             except (OSError, ValueError, KeyError, sqlite3.Error):
@@ -8208,13 +9170,25 @@ def decidir(agora, memoria, eventos, travado, externos=()):
     return aviso, abrir, m
 
 
-def barra(eventos, hoje):
-    de_hoje, atrasadas = abertas(eventos, hoje)
-    total = len(de_hoje) + len(atrasadas)
-    dica = ["Agenda (Super+A)"] + [f"• {t}" for t in de_hoje] + [f"• {t} (atrasada)" for t in atrasadas]
-    return {"text": f"\U000F00ED {total}" if total else "\U000F00ED",
-            "tooltip": GLib.markup_escape_text("\n".join(dica[:12])),
-            "class": "atrasada" if atrasadas else "pendente" if total else "livre"}
+def proxima_tarefa(eventos, hoje):
+    """A única tarefa que a barra mostra: a prioridade de hoje, senão a atrasada mais antiga, senão a primeira de hoje."""
+    do_hoje = [e for e in do_dia(eventos, hoje) if tipo_de(e) == "tarefa" and not estado(e, hoje)]
+    atrasadas = [e for _, e in pendentes(eventos, hoje)]
+    for e in [e for e in do_hoje if e.get("prioridade")] + atrasadas + do_hoje:
+        return e["titulo"], e in atrasadas
+    return None, False
+
+
+def barra(eventos, hoje, largura=24):
+    """Na barra, uma tarefa só, sem a contagem: a lista inteira paralisa; uma coisa por vez, não."""
+    titulo, atrasada = proxima_tarefa(eventos, hoje)
+    if not titulo:
+        return {"text": "\U000F00ED", "tooltip": "Agenda (Super+A)\nNada por fazer hoje", "class": "livre"}
+    curto = titulo if len(titulo) <= largura else titulo[:largura].rsplit(" ", 1)[0] + "…"  # corta na palavra
+    dica = f"Agora, só isto: {titulo}{' (atrasada)' if atrasada else ''}\nO resto espera. Clique para abrir a agenda (Super+A)"
+    return {"text": GLib.markup_escape_text(f"\U000F00ED {curto}"),
+            "tooltip": GLib.markup_escape_text(dica),
+            "class": "atrasada" if atrasada else "pendente"}
 
 
 def solto(*comando):
@@ -9024,6 +9998,9 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         ciclo = botao_de_icone("ciclo", "Ciclo de estudo: o que falta em cada frente", "Ciclo")
         ciclo.connect("clicked", lambda *_: self.abrir_ciclo())
         cabeca.pack_end(ciclo, False, False, 0)
+        estudos_ = botao_de_icone("estudos", "Estudos: plano da semana, disciplinas e provas, revisões e sessão (Ctrl+U)", "Estudos")
+        estudos_.connect("clicked", lambda *_: self.abrir_ficha("organizar"))
+        cabeca.pack_end(estudos_, False, False, 0)
         self.balao_ciclo = Gtk.Popover(relative_to=ciclo, position=Gtk.PositionType.BOTTOM)
         programas = botao_de_icone("programas", "Programas: abrir o Anki e outros atalhos seus", "Programas")
         programas.connect("clicked", lambda *_: self.abrir_programas())
@@ -9070,7 +10047,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         opcoes.pack_start(escolhas, False, False, 0)
         opcoes.pack_start(rotulo("Como escrever", "secao", margin_top=4), False, False, 0)
         sintaxe = rotulo("14:30 evento · - nota · * urgente · !m !d !e dificuldade · #skill · F2 edita · "
-                         "Ctrl+N evento · Ctrl+G sugere", "apagado", wrap=True, max_width_chars=44)
+                         "Ctrl+N evento · Ctrl+G sugere · > Ana: comentário · / sozinho lista os comandos "
+                         "(/agua 2, /gasto 35 almoço, /feito relatório...)", "apagado", wrap=True, max_width_chars=44)
         sintaxe.get_style_context().add_class("mini")
         opcoes.pack_start(sintaxe, False, False, 0)
         opcoes.pack_start(rotulo("Sinais", "secao", margin_top=4), False, False, 0)
@@ -9080,8 +10058,14 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         for seletor in (self.skill, self.repete):
             seletor.connect("changed", lambda *_: self.atualizar_opcoes())
         self.atualizar_opcoes()
+        self.botao_anotacoes, self.ponto_anotacoes = botao_com_selo(imagem_do_icone("bandeira", 18),
+                                                                    "Anotações para organizar depois (> texto no campo)")
+        self.botao_anotacoes.connect("clicked", lambda *_: self.abrir_anotacoes())
+        self.balao_anotacoes = Gtk.Popover(relative_to=self.botao_anotacoes, position=Gtk.PositionType.TOP)
         novo.pack_start(self.campo, True, True, 0)
+        novo.pack_start(self.botao_anotacoes, False, False, 0)
         novo.pack_start(self.botao_opcoes, False, False, 0)
+        self.atualizar_anotacoes()
         # avisos curtos (recado) aparecem logo acima do campo e somem
         self.aviso_do_campo = rotulo("", "apagado", wrap=True, max_width_chars=60, no_show_all=True)
         self.aviso_do_campo.get_style_context().add_class("mini")
@@ -9341,6 +10325,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         programas = carregar_programas()
         projetos = projetos_de(carregar_historico_como_tarefas() + self.todos())
         leituras = leituras_do_dia(self.eventos, dia)
+        acertar_tarefas_de_estudo(self.eventos)
         for e in do_dia(self.todos(), dia):
             self.lista.add(linha(e, dia, ao_clicar=lambda ev: self.mudar(ev, "feito"), programas=programas,
                                  ao_abrir=self.abrir_programa_com_recado, projetos=projetos, leitura=leituras.get(e["id"])))
@@ -9395,7 +10380,10 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.rival.set_text(texto_do_rival)
         self.linha_vida.set_visible(bool(texto_do_rival))
         resumo_da_leitura = resumo_das_leituras(date.today())
-        self.botao_leitura.set_tooltip_text((resumo_da_leitura + "\n" if resumo_da_leitura else "") + "Leituras: fila, metas e sessões (Ctrl+Y)")
+        resumo_dos_estudos_ = resumo_dos_estudos(date.today())
+        self.botao_leitura.set_tooltip_text((resumo_da_leitura + "\n" if resumo_da_leitura else "")
+                                            + (resumo_dos_estudos_ + "\n" if resumo_dos_estudos_ else "")
+                                            + "Leituras: fila, metas e sessões (Ctrl+Y)")
         nome, efeito = SALAS[porta_do_dia(date.today())]
         quem = f"\n{r['nome']}, fraco contra {SUBEIXOS[r['skill']]}" if r else ""
         self.rival.set_tooltip_text(f"Porta de hoje: {nome}. {efeito}{quem}\nCtrl+E expedição e chefe")
@@ -9607,6 +10595,57 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.dizer_no_foco("")
             self.mostrar_linha_do_foco()
         return False
+
+    def atualizar_anotacoes(self):
+        """O selo da bandeira conta as anotações guardadas."""
+        n = len(carregar_anotacoes())
+        self.ponto_anotacoes.set_text(str(n) if n else "")
+        self.ponto_anotacoes.set_visible(bool(n))
+
+    def abrir_anotacoes(self):
+        """O balão da bandeira: as anotações gerais e as de projeto, cada uma volta para o campo (vira tarefa) ou sai."""
+        for filho in self.balao_anotacoes.get_children():
+            self.balao_anotacoes.remove(filho)
+        lista = carregar_anotacoes()
+        caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=12, width_request=380)
+        if not lista:
+            caixa.pack_start(rotulo("Nada anotado. Escreva “> texto” no campo para guardar algo para depois, ou "
+                                    "“> PROJETO: texto” para comentar um projeto.", "apagado", wrap=True, max_width_chars=48),
+                             False, False, 0)
+        grupos = {}
+        for a in lista:
+            grupos.setdefault(a.get("projeto") or "", []).append(a)
+        for projeto in sorted(grupos, key=lambda p: (p != "", p)):
+            caixa.pack_start(rotulo(f"Projeto {projeto}" if projeto else "Para organizar", "secao", margin_top=4), False, False, 0)
+            for a in grupos[projeto]:
+                linha_ = Gtk.Box(spacing=6)
+                quando = f"{date.fromisoformat(a['dia']):%d/%m}" if re.fullmatch(r"\d{4}-\d{2}-\d{2}", a["dia"]) else ""
+                texto_ = Gtk.Label(label=f"{quando}  {a['texto']}".strip(), xalign=0, wrap=True, max_width_chars=40)
+                linha_.pack_start(texto_, True, True, 0)
+                for nome_, dica, campo_ in (("Tarefa", "Leva o texto para o campo, para virar tarefa", True),
+                                            ("Apagar", "Tira a anotação", False)):
+                    b = Gtk.Button(label=nome_, tooltip_text=dica)
+                    b.connect("clicked", lambda _, i=a["id"], c=campo_: self.usar_anotacao(i, c))
+                    linha_.pack_end(b, False, False, 0)
+                caixa.pack_start(linha_, False, False, 0)
+        caixa.show_all()
+        self.balao_anotacoes.add(caixa)
+        self.balao_anotacoes.popup()
+
+    def usar_anotacao(self, ident, para_o_campo):
+        lista = carregar_anotacoes()
+        a = apagar_anotacao(lista, ident)
+        gravar_anotacoes(lista)
+        if a and para_o_campo:
+            self.balao_anotacoes.popdown()
+            self.campo.set_text(f"{a['projeto']}: {a['texto']}" if a.get("projeto") else a["texto"])
+            self.campo.grab_focus()
+            self.campo.set_position(-1)
+        elif lista:
+            self.abrir_anotacoes()
+        else:
+            self.balao_anotacoes.popdown()
+        self.atualizar_anotacoes()
 
     def recado(self, texto):
         """Mostra um aviso curto logo acima do campo, por 5 segundos; depois a linha some."""
@@ -10045,6 +11084,25 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
     def adicionar(self):
         if not self.editando:
             try:
+                comando = executar_comando(self.campo.get_text(), date.today(), self.eventos)
+            except ValueError as erro:
+                self.recado(str(erro))
+                return
+            if comando:
+                self.campo.set_text("")
+                if comando.get("concluir"):
+                    ident, dia = comando["concluir"]
+                    evento = next(e for e in self.eventos if e["id"] == ident)
+                    self.mudar(evento, "feito", quando=date.fromisoformat(dia))
+                    return
+                if comando.get("agenda"):
+                    salvar(self.eventos)
+                else:  # o comando gravou por conta própria (o sono, por exemplo, marca a quest de saúde)
+                    self.eventos = carregar()
+                self.atualizar()
+                self.recado(comando["mensagem"])
+                return
+            try:
                 anotado = anotar_comentario(self.campo.get_text(), date.today())
             except ValueError as erro:
                 self.recado(str(erro))
@@ -10052,6 +11110,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             if anotado:
                 self.campo.set_text("")
                 self.recado(anotado)
+                self.atualizar_anotacoes()
                 return
         escolha = self.skill.get_active_id()
         anteriores = carregar_historico_como_tarefas() + self.eventos
@@ -10206,6 +11265,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
             self.abrir_ficha("financas")
         elif ctrl and ev.keyval == Gdk.KEY_y:
             self.abrir_ficha("leituras")
+        elif ctrl and ev.keyval == Gdk.KEY_u:
+            self.abrir_ficha("organizar")
         elif ctrl and ev.keyval == Gdk.KEY_comma:
             self.abrir_ficha("configuracoes")
         elif ctrl and ev.keyval == Gdk.KEY_g:
@@ -10264,7 +11325,14 @@ def textos_de_ajuda():
                  ("14:30 dentista  (ou 1430)", "evento com horário"), ("- ideia para o projeto", "nota"),
                  ("o feriado", "evento sem horário"), ("* entregar relatório", "prioridade"),
                  ("ler @sab", "força o atributo Sabedoria"),
-                 ("> Ana: começou no emprego novo", "comentário na pessoa ou na leitura com esse nome")])),
+                 ("> Ana: começou no emprego novo", "comentário na pessoa, leitura ou projeto com esse nome"),
+                 ("> preciso ir no oftalmologista", "anotação para organizar depois (bandeira ao lado do campo)"),
+                 ("/agua 2 · /peso 82,4 · /sono 23:30 07:00 4", "registra no corpo sem abrir a aba"),
+                 ("/treino corrida 30 5km · /comi almoço arroz", "treino e refeição de hoje"),
+                 ("/gasto 35 almoço #comida · /ganho 1200 salário", "lançamento nas finanças"),
+                 ("/li 20 Dom Casmurro · /falei Ana ligação · /presente Ana: livro", "leitura e pessoas"),
+                 ("/feito relatório · /adiar relatório para sexta", "conclui ou adia a tarefa que bate"),
+                 ("/", "lista os comandos")])),
             ("Sinais da lista", "Os mesmos do balão ⋯ ao lado do campo, onde ficam também a skill e a repetição.", (
                 ("Sinal", "Quer dizer"),
                 [(sinal.replace("<s> • </s>", "• riscado"), nome) for sinal, nome in SINAIS_DA_LISTA])),
@@ -13223,11 +14291,16 @@ class JanelaAvulsa(Ficha):
     """Expedição, Hábitos e Pessoas, cada uma na sua janela, fora da ficha."""
     TITULOS = {"expedicao": "Expedição", "habitos": "Hábitos", "pessoas": "Pessoas", "loja": "Loja",
                "configuracoes": "Configurações", "estatisticas": "Estatísticas",
-               "passe": "Passe e sorte", "treino": "Treino", "corpo": "Corpo", "financas": "Finanças", "leituras": "Leituras"}
+               "passe": "Passe e sorte", "treino": "Treino", "corpo": "Corpo", "financas": "Finanças", "leituras": "Leituras",
+               "organizar": "Estudos"}
+
+    aba_de_estudos, disciplina_de_estudos, recado_de_estudos = "semana", "", ""  # a janela Estudos lembra onde você estava
+    tique_de_estudos, rolagens_de_estudos = None, {}
 
     def __init__(self, dona, qual):
         super().__init__(dona, qual)
         self.set_title(self.TITULOS[qual])
+        self.connect("destroy", lambda *_: self.parar_tique_de_estudos())
         self.connect("delete-event", lambda *_: self.salvar_perfil() and False)
 
     def pagina_financas(self):
@@ -13649,6 +14722,492 @@ class JanelaAvulsa(Ficha):
         dialogo.destroy()
         if sim:
             apagar()
+
+    # ---- janela Estudos: semana, disciplinas, revisões e sessão (dados em estudos.json; a web também mexe nele) ----
+    def pagina_estudos(self):
+        """Quatro abas sobre estudos.json. Cada ação relê o arquivo, muda, grava e redesenha tudo."""
+        hoje = date.today()
+        self.parar_tique_de_estudos()
+        guardadas = {}  # a rolagem de cada aba, para voltar ao mesmo ponto depois de redesenhar
+
+        def redesenhar():
+            self.aba_de_estudos = pilha.get_visible_child_name() or self.aba_de_estudos
+            self.rolagens_de_estudos = {n: r.get_vadjustment().get_value() for n, r in guardadas.items()}
+            GLib.idle_add(lambda: self.montar() and False)
+
+        def agir(funcao, aviso_):
+            """Lê o arquivo de novo, aplica `funcao(d)` e grava. ValueError ou False vira texto no aviso e nada muda."""
+            novo = carregar_estudos()
+            try:
+                if funcao(novo) is False:
+                    aviso_.set_text("Não deu: confira os dados.")
+                    return False
+            except ValueError as erro:
+                aviso_.set_text(str(erro))
+                return False
+            gravar_estudos(novo)
+            redesenhar()
+            return True
+
+        def da_agenda(funcao, aviso_):
+            """Ações que mexem na agenda: depois, a janela principal relê as tarefas."""
+            try:
+                n = funcao()
+            except ValueError as erro:
+                aviso_.set_text(str(erro))
+                return
+            if n and hasattr(self.dona, "atualizar"):
+                self.dona.eventos = carregar()
+                self.dona.atualizar()
+            aviso_.set_text(f"{n} tarefa(s) criada(s) na agenda." if n else "Nada novo: as tarefas já estão na agenda.")
+
+        def texto(conteudo, classe=None, **opcoes):  # texto do usuário não passa por {icone}
+            r = Gtk.Label(label=conteudo, xalign=0, **opcoes)
+            if classe:
+                r.get_style_context().add_class(classe)
+            return r
+
+        def pequeno(nome, dica, ao_clicar, ativo=True):
+            botao = Gtk.Button(label=nome, tooltip_text=dica, sensitive=ativo)
+            botao.get_style_context().add_class("discreto")
+            botao.connect("clicked", lambda *_: ao_clicar())
+            return botao
+
+        def seletor(opcoes, ativo=None):
+            caixa = Gtk.ComboBoxText()
+            for chave, nome in opcoes:
+                caixa.append(str(chave), nome)
+            if opcoes:
+                caixa.set_active_id(str(ativo if ativo is not None else opcoes[0][0]))
+            return caixa
+
+        def folha():
+            return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=4)
+
+        def rolavel(nome, miolo):
+            rola = self.dona.rolagem(miolo)
+            guardadas[nome] = rola
+            GLib.idle_add(lambda: rola.get_vadjustment().set_value(getattr(self, "rolagens_de_estudos", {}).get(nome, 0)) and False)
+            return rola
+
+        d = carregar_estudos()
+        disciplinas = disciplinas_de_estudo(d, carregar_estudo())
+
+        # ================= Semana =================
+        semana = folha()
+        aviso_s = rotulo("", "erro", wrap=True)
+        semana.pack_start(rotulo("Plano da semana", "titulo"), False, False, 0)
+        grade = Gtk.Box(spacing=6, homogeneous=True)
+        for n, nome_dia in enumerate(DIAS):
+            coluna_ = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.START)
+            coluna_.get_style_context().add_class("placa")
+            coluna_.pack_start(rotulo(nome_dia.capitalize() + (" ◀" if n == hoje.weekday() else ""), "hora"), False, False, 2)
+            for pos, b in enumerate(d["plano"][str(n)]):
+                bloco = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+                bloco.pack_start(texto(f"{b['inicio']} · {b['minutos']} min", "hora"), False, False, 0)
+                bloco.pack_start(texto(b["frente"], wrap=True, max_width_chars=14, tooltip_text=b["frente"]), False, False, 0)
+                bloco.pack_start(pequeno("Tirar", "Tira o bloco do plano",
+                                         lambda n=n, pos=pos: agir(lambda x: remover_bloco(x, n, pos), aviso_s)), False, False, 0)
+                coluna_.pack_start(bloco, False, False, 3)
+            if not d["plano"][str(n)]:
+                coluna_.pack_start(rotulo("livre", "apagado"), False, False, 0)
+            grade.pack_start(coluna_, True, True, 0)
+        semana.pack_start(grade, False, False, 0)
+
+        semana.pack_start(rotulo("Adicionar bloco", "titulo"), False, False, 6)
+        if disciplinas:
+            dia_b = seletor(list(enumerate(DIAS)), hoje.weekday())
+            frente_b = seletor([(n, nome) for n, nome in enumerate(disciplinas)])
+            inicio_b = Gtk.Entry(text="08:00", width_chars=6, tooltip_text="Início (HH:MM)")
+            minutos_b = Gtk.Entry(text="50", width_chars=5, tooltip_text="Minutos do bloco")
+
+            def por_bloco(*_):
+                try:
+                    minutos = numero_digitado(minutos_b.get_text())
+                except ValueError:
+                    minutos = None
+                frente = disciplinas[int(frente_b.get_active_id() or 0)]
+                agir(lambda x: adicionar_bloco(x, int(dia_b.get_active_id()), frente, inicio_b.get_text().strip(), minutos), aviso_s)
+
+            linha_b = Gtk.Box(spacing=6)
+            for peca in (dia_b, frente_b, inicio_b, minutos_b):
+                linha_b.pack_start(peca, False, False, 0)
+            for campo in (inicio_b, minutos_b):
+                campo.connect("activate", por_bloco)
+            botao_b = Gtk.Button(label="Adicionar bloco")
+            botao_b.connect("clicked", por_bloco)
+            linha_b.pack_start(botao_b, False, False, 0)
+            semana.pack_start(linha_b, False, False, 0)
+        else:
+            semana.pack_start(rotulo("Cadastre frentes no ciclo de estudo (botão Ciclo) para montar o plano.", "apagado"), False, False, 0)
+
+        semana.pack_start(rotulo("Atalhos", "titulo"), False, False, 6)
+        inicio_p = Gtk.Entry(text="08:00", width_chars=6, tooltip_text="Hora do primeiro bloco de cada dia")
+        minutos_p = Gtk.Entry(text="50", width_chars=5, tooltip_text="Minutos de cada bloco")
+
+        def preencher(*_):
+            try:
+                minutos = numero_digitado(minutos_p.get_text())
+            except ValueError:
+                minutos = None
+            resultado = {}
+
+            def faz(x):
+                resultado["n"] = preencher_plano_pelo_ciclo(x, carregar_estudo(), inicio_p.get_text().strip(), minutos)
+
+            if agir(faz, aviso_s):
+                self.recado_de_estudos = f"{resultado['n']} bloco(s) posto(s) no plano." if resultado["n"] else "O plano já tem os blocos do ciclo."
+
+        preencher_b = Gtk.Button(label="Preencher pelo ciclo", tooltip_text="Distribui os blocos de cada frente ativa de segunda a sexta, "
+                                                                          "sem apagar o que você pôs")
+        preencher_b.connect("clicked", preencher)
+        gerar_b = Gtk.Button(label="Gerar tarefas da semana", tooltip_text="Cria na agenda uma tarefa por bloco, de hoje até domingo "
+                                                                          "(não repete as que já existem)")
+        gerar_b.connect("clicked", lambda *_: da_agenda(lambda: gerar_tarefas_da_semana(hoje), aviso_s))
+        linha_a = Gtk.Box(spacing=6)
+        for peca in (rotulo("Começa às"), inicio_p, rotulo("blocos de"), minutos_p, rotulo("min"), preencher_b, gerar_b):
+            linha_a.pack_start(peca, False, False, 0)
+        semana.pack_start(linha_a, False, False, 0)
+        if getattr(self, "recado_de_estudos", ""):
+            aviso_s.set_text(self.recado_de_estudos)
+            self.recado_de_estudos = ""
+        semana.pack_start(aviso_s, False, False, 0)
+
+        semana.pack_start(rotulo("Feito × planejado nesta semana (segunda a domingo)", "titulo"), False, False, 6)
+        for m in minutos_da_semana(d, hoje):
+            linha_m = Gtk.Box(spacing=8)
+            linha_m.pack_start(texto(m["frente"], width_chars=22, ellipsize=Pango.EllipsizeMode.END), False, False, 0)
+            barra = Gtk.ProgressBar(valign=Gtk.Align.CENTER, hexpand=True)
+            barra.set_fraction(min(1.0, m["feito"] / m["planejado"]) if m["planejado"] else (1.0 if m["feito"] else 0.0))
+            barra_a_tinta(barra, "xp", f"Minutos de {m['frente']}")
+            linha_m.pack_start(barra, True, True, 0)
+            linha_m.pack_start(texto(f"{m['feito']} de {m['planejado']} min", "hora", width_chars=16), False, False, 0)
+            semana.pack_start(linha_m, False, False, 0)
+        if not minutos_da_semana(d, hoje):
+            semana.pack_start(rotulo("Nada planejado nem cronometrado ainda.", "apagado"), False, False, 0)
+
+        # ================= Disciplinas =================
+        disc = folha()
+        aviso_d = rotulo("", "erro", wrap=True)
+        atual = next((x for x in disciplinas if chave_de_nome(x) == chave_de_nome(getattr(self, "disciplina_de_estudos", ""))), None)
+        atual = atual or (disciplinas[0] if disciplinas else None)
+        if atual is None:
+            disc.pack_start(rotulo("Cadastre frentes no ciclo de estudo (botão Ciclo): cada frente vira uma disciplina aqui.", "apagado",
+                                   wrap=True), False, False, 0)
+        else:
+            self.disciplina_de_estudos = atual
+            escolha = seletor([(n, nome) for n, nome in enumerate(disciplinas)], disciplinas.index(atual))
+
+            def trocar(*_):
+                self.disciplina_de_estudos = disciplinas[int(escolha.get_active_id())]
+                redesenhar()
+
+            escolha.connect("changed", trocar)
+            topo_d = Gtk.Box(spacing=8)
+            topo_d.pack_start(rotulo("Disciplina", "titulo"), False, False, 0)
+            topo_d.pack_start(escolha, False, False, 0)
+            disc.pack_start(topo_d, False, False, 0)
+            chave_d = next((k for k in d["disciplinas"] if chave_de_nome(k) == chave_de_nome(atual)), None)
+            dados_d = d["disciplinas"].get(chave_d, {"topicos": [], "avaliacoes": []})
+
+            disc.pack_start(rotulo("Tópicos", "titulo"), False, False, 6)
+            for pos, t in enumerate(dados_d["topicos"]):
+                linha_t = Gtk.Box(spacing=4)
+                linha_t.pack_start(pequeno("↑", "Sobe na lista", lambda i=t["id"]: agir(lambda x: mover_topico(x, atual, i, -1), aviso_d), pos > 0),
+                                   False, False, 0)
+                linha_t.pack_start(pequeno("↓", "Desce na lista", lambda i=t["id"]: agir(lambda x: mover_topico(x, atual, i, 1), aviso_d),
+                                           pos < len(dados_d["topicos"]) - 1), False, False, 0)
+                if t["estudado_em"]:
+                    situacao = (f"estudado em {date.fromisoformat(t['estudado_em']):%d/%m}, {t['revisoes']} revisão(ões), "
+                                f"próxima {date.fromisoformat(t['proxima']):%d/%m}" if t["proxima"] else f"estudado em {date.fromisoformat(t['estudado_em']):%d/%m}")
+                else:
+                    situacao = "ainda não estudado"
+                caixa_t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                caixa_t.pack_start(texto(t["nome"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=1, tooltip_text=t["nome"]), False, False, 0)
+                caixa_t.pack_start(texto(situacao, "hora"), False, False, 0)
+                linha_t.pack_start(caixa_t, True, True, 4)
+
+                def mexer(i, quem):
+                    def f(x):
+                        alvo = next(o for o in x["disciplinas"][chave_d]["topicos"] if o["id"] == i)
+                        quem(alvo, date.today())
+                    return lambda: agir(f, aviso_d)
+
+                acoes = [("Estudei", "Marca como estudado hoje: a primeira revisão é amanhã", mexer(t["id"], marcar_estudado))]
+                if t["estudado_em"]:
+                    acoes.append(("Revisei", "Conta uma revisão hoje e marca a próxima", mexer(t["id"], revisar_topico)))
+                if t.get("anterior"):
+                    acoes.append(("Desfazer", "Volta ao estado de antes do último estudar ou revisar",
+                                  mexer(t["id"], lambda alvo, _dia: desfazer_topico(alvo))))
+                acoes.append(("Renomear", "Muda o nome do tópico", lambda t=t: self.renomear_topico_de_estudos(atual, t, redesenhar)))
+                acoes.append(("Apagar", "Apaga o tópico", lambda i=t["id"]: agir(lambda x: apagar_topico(x, atual, i), aviso_d)))
+                for nome_, dica, ao_clicar in reversed(acoes):
+                    linha_t.pack_end(pequeno(nome_, dica, ao_clicar), False, False, 0)
+                disc.pack_start(linha_t, False, False, 2)
+            if not dados_d["topicos"]:
+                disc.pack_start(rotulo("Nenhum tópico ainda.", "apagado"), False, False, 0)
+            novo_t = Gtk.Entry(placeholder_text="novo tópico", width_chars=30, hexpand=True, max_length=LIMITES_DE_ESTUDOS["nome"])
+
+            def por_topico(*_):
+                agir(lambda x: adicionar_topico(x, atual, novo_t.get_text()) or False, aviso_d)
+
+            novo_t.connect("activate", por_topico)
+            botao_t = Gtk.Button(label="Adicionar tópico")
+            botao_t.connect("clicked", por_topico)
+            linha_nt = Gtk.Box(spacing=6)
+            linha_nt.pack_start(novo_t, True, True, 0)
+            linha_nt.pack_start(botao_t, False, False, 0)
+            disc.pack_start(linha_nt, False, False, 0)
+
+            disc.pack_start(rotulo("Provas, entregas e trabalhos", "titulo"), False, False, 6)
+            media = media_da_disciplina(d, atual)
+            disc.pack_start(rotulo(media["texto"] or "Sem notas ainda.", "hora", wrap=True), False, False, 0)
+            for v in sorted(dados_d["avaliacoes"], key=lambda v: (v["dia"], v["id"])):
+                linha_v = Gtk.Box(spacing=6)
+                peso_ = _virgula(v["peso"])
+                resumo_v = f"{date.fromisoformat(v['dia']):%d/%m/%Y} · {v['tipo']} {v['titulo']} · peso {peso_}"
+                linha_v.pack_start(texto(resumo_v, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1, tooltip_text=resumo_v), True, True, 0)
+                nota_v = Gtk.Entry(text="" if v["nota"] is None else _virgula(v["nota"]), width_chars=5, placeholder_text="nota",
+                                   tooltip_text="Nota tirada (vazio tira a nota)")
+                max_v = Gtk.Entry(text=_virgula(v["nota_max"]), width_chars=5, tooltip_text="Nota máxima")
+
+                def salvar_nota(*_, i=v["id"], nota_v=nota_v, max_v=max_v):
+                    try:
+                        nota, teto = numero_digitado(nota_v.get_text()), numero_digitado(max_v.get_text())
+                    except ValueError:
+                        aviso_d.set_text("Nota inválida: use um número, como 7,5.")
+                        return
+                    if teto is None:
+                        aviso_d.set_text("Diga a nota máxima (10, por exemplo).")
+                        return
+                    agir(lambda x: editar_avaliacao(x, atual, i, nota=nota, nota_max=teto), aviso_d)
+
+                nota_v.connect("activate", salvar_nota)
+                max_v.connect("activate", salvar_nota)
+                linha_v.pack_start(nota_v, False, False, 0)
+                linha_v.pack_start(rotulo("de"), False, False, 0)
+                linha_v.pack_start(max_v, False, False, 0)
+                linha_v.pack_start(pequeno("Salvar nota", "Grava a nota e a nota máxima", salvar_nota), False, False, 0)
+                linha_v.pack_start(pequeno("Apagar", "Apaga a avaliação",
+                                           lambda i=v["id"]: agir(lambda x: apagar_avaliacao(x, atual, i), aviso_d)), False, False, 0)
+                disc.pack_start(linha_v, False, False, 2)
+            if not dados_d["avaliacoes"]:
+                disc.pack_start(rotulo("Nenhuma avaliação marcada.", "apagado"), False, False, 0)
+            tipo_v = seletor([(t, t) for t in TIPOS_DE_AVALIACAO])
+            titulo_v = Gtk.Entry(placeholder_text="título (P1)", width_chars=14, max_length=LIMITES_DE_ESTUDOS["nome"])
+            quando_v = Gtk.Entry(text=(hoje + timedelta(days=7)).strftime("%d/%m/%Y"), width_chars=11, tooltip_text="Dia (dd/mm/aaaa)")
+            peso_v = Gtk.Entry(text="1", width_chars=4, tooltip_text="Peso na média")
+            teto_v = Gtk.Entry(text="10", width_chars=4, tooltip_text="Nota máxima")
+
+            def por_avaliacao(*_):
+                try:
+                    dia_ = data_digitada(quando_v.get_text())
+                    peso, teto = numero_digitado(peso_v.get_text()), numero_digitado(teto_v.get_text())
+                except ValueError:
+                    aviso_d.set_text("Dado inválido: use dia 20/12/2026 e números como 2 ou 7,5.")
+                    return
+                if peso is None or teto is None:
+                    aviso_d.set_text("Diga o peso e a nota máxima.")
+                    return
+                agir(lambda x: adicionar_avaliacao(x, atual, tipo_v.get_active_id(), titulo_v.get_text(), dia_, peso, teto) or False, aviso_d)
+
+            linha_av = Gtk.Box(spacing=6)
+            for peca in (tipo_v, titulo_v, quando_v, rotulo("peso"), peso_v, rotulo("máx."), teto_v):
+                linha_av.pack_start(peca, False, False, 0)
+            for campo in (titulo_v, quando_v, peso_v, teto_v):
+                campo.connect("activate", por_avaliacao)
+            botao_av = Gtk.Button(label="Marcar avaliação")
+            botao_av.connect("clicked", por_avaliacao)
+            linha_av.pack_start(botao_av, False, False, 0)
+            disc.pack_start(linha_av, False, False, 4)
+            alvo_m = Gtk.Entry(text=_virgula(d["media_alvo"]), width_chars=5, tooltip_text="Média que você quer fechar (0 a 10)")
+
+            def salvar_alvo(*_):
+                try:
+                    valor = numero_digitado(alvo_m.get_text())
+                except ValueError:
+                    aviso_d.set_text("A média-alvo vai de 0 a 10.")
+                    return
+                agir(lambda x: configurar_estudos(x, media_alvo=valor), aviso_d)
+
+            alvo_m.connect("activate", salvar_alvo)
+            linha_mm = Gtk.Box(spacing=6)
+            for peca in (rotulo("Média-alvo"), alvo_m, pequeno("Salvar", "Grava a média-alvo", salvar_alvo)):
+                linha_mm.pack_start(peca, False, False, 0)
+            disc.pack_start(linha_mm, False, False, 2)
+        disc.pack_start(aviso_d, False, False, 0)
+
+        # ================= Revisões =================
+        rev = folha()
+        aviso_r = rotulo("", "erro", wrap=True)
+        vencidas = topicos_a_revisar(d, hoje)
+        rev.pack_start(rotulo(f"Revisões vencidas ({len(vencidas)})", "titulo"), False, False, 0)
+        for v in vencidas:
+            linha_r = Gtk.Box(spacing=6)
+            atraso = "hoje" if v["atraso"] == 0 else f"{v['atraso']} dia(s) de atraso"
+            nome_r = f"{v['disciplina']}: {v['nome']} · {atraso}"
+            linha_r.pack_start(texto(nome_r, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1, tooltip_text=nome_r), True, True, 0)
+
+            def revisar(v=v):
+                def f(x):
+                    t = next(o for o in x["disciplinas"][next(k for k in x["disciplinas"] if chave_de_nome(k) == chave_de_nome(v["disciplina"]))]
+                             ["topicos"] if o["id"] == v["id"])
+                    revisar_topico(t, date.today())
+                agir(f, aviso_r)
+
+            linha_r.pack_end(pequeno("Revisei", "Conta a revisão hoje e marca a próxima", revisar), False, False, 0)
+            rev.pack_start(linha_r, False, False, 2)
+        if not vencidas:
+            rev.pack_start(rotulo("Nada vencido para revisar agora.", "apagado"), False, False, 0)
+        criar_r = botao_primario("Criar tarefas de revisão de hoje")
+        criar_r.set_sensitive(bool(vencidas))
+        criar_r.connect("clicked", lambda *_: da_agenda(lambda: criar_tarefas_de_revisao(hoje), aviso_r))
+        rev.pack_start(criar_r, False, False, 6)
+        rev.pack_start(rotulo("Concluir uma tarefa \"<Frente>: revisar <tópico>\" na agenda avança a revisão; "
+                              "concluir \"<Frente>: estudar <tópico>\" marca o tópico como estudado.", "apagado", wrap=True,
+                              max_width_chars=70), False, False, 0)
+        rev.pack_start(aviso_r, False, False, 0)
+
+        # ================= Sessão =================
+        ses = folha()
+        aviso_c = rotulo("", "erro", wrap=True)
+        rodando = d["cronometro"]
+        ses.pack_start(rotulo("Sessão cronometrada", "titulo"), False, False, 0)
+        if rodando:
+            nome_t = ""
+            if rodando["topico"] is not None:
+                nome_t = next((t["nome"] for dd in d["disciplinas"].values() for t in dd["topicos"] if t["id"] == rodando["topico"]), "")
+            ses.pack_start(texto(rodando["frente"] + (f" · {nome_t}" if nome_t else ""), "hora"), False, False, 0)
+            relogio = Gtk.Label(xalign=0)
+            relogio.get_style_context().add_class("nivel")
+            fase_ = texto("", "apagado")
+            ses.pack_start(relogio, False, False, 0)
+            ses.pack_start(fase_, False, False, 0)
+
+            def tique():
+                if not relogio.get_mapped() and relogio.get_parent() is None:
+                    return False
+                agora = datetime.now()
+                relogio.set_text(relogio_de_estudo((agora - datetime.fromisoformat(rodando["inicio"])).total_seconds()))
+                fase_.set_text(texto_da_fase(fase_do_pomodoro(d, agora)))
+                return True
+
+            tique()
+            self.tique_de_estudos = GLib.timeout_add(1000, tique)
+            parar_b = botao_primario("Parar e gravar")
+
+            def parar(*_):
+                novo = carregar_estudos()
+                s = parar_cronometro(novo, datetime.now())
+                gravar_estudos(novo)
+                self.recado_de_estudos = f"Sessão gravada: {s['minutos']} min." if s else "Menos de 1 minuto: a sessão foi descartada."
+                redesenhar()
+
+            parar_b.connect("clicked", parar)
+            ses.pack_start(parar_b, False, False, 6)
+        elif disciplinas:
+            frente_c = seletor([(n, nome) for n, nome in enumerate(disciplinas)])
+            topico_c = Gtk.ComboBoxText()
+
+            def topicos_da_frente(*_):
+                topico_c.remove_all()
+                topico_c.append("", "(sem tópico)")
+                nome = disciplinas[int(frente_c.get_active_id() or 0)]
+                k = next((k for k in d["disciplinas"] if chave_de_nome(k) == chave_de_nome(nome)), None)
+                for t in d["disciplinas"][k]["topicos"] if k else []:
+                    topico_c.append(str(t["id"]), t["nome"])
+                topico_c.set_active_id("")
+
+            frente_c.connect("changed", topicos_da_frente)
+            topicos_da_frente()
+
+            def iniciar(*_):
+                novo = carregar_estudos()
+                try:
+                    iniciar_cronometro(novo, disciplinas[int(frente_c.get_active_id() or 0)], datetime.now(),
+                                       int(topico_c.get_active_id()) if topico_c.get_active_id() else None)
+                except ValueError as erro:
+                    aviso_c.set_text(str(erro))
+                    return
+                gravar_estudos(novo)
+                redesenhar()
+
+            linha_i = Gtk.Box(spacing=6)
+            linha_i.pack_start(frente_c, False, False, 0)
+            linha_i.pack_start(topico_c, True, True, 0)
+            iniciar_b = botao_primario("Iniciar")
+            iniciar_b.connect("clicked", iniciar)
+            linha_i.pack_start(iniciar_b, False, False, 0)
+            ses.pack_start(linha_i, False, False, 0)
+            ses.pack_start(rotulo("Sem XP nem moedas pelo cronômetro: o jogo só premia tarefa feita.", "apagado"), False, False, 0)
+        else:
+            ses.pack_start(rotulo("Cadastre frentes no ciclo de estudo (botão Ciclo) para cronometrar.", "apagado"), False, False, 0)
+        if getattr(self, "recado_de_estudos", "") and not rodando:
+            aviso_c.set_text(self.recado_de_estudos)
+            self.recado_de_estudos = ""
+        ses.pack_start(aviso_c, False, False, 0)
+
+        ses.pack_start(rotulo("Pomodoro e média", "titulo"), False, False, 6)
+        foco_c = Gtk.Entry(text=str(d["pomodoro"]["foco"]), width_chars=4, tooltip_text="Minutos de foco")
+        pausa_c = Gtk.Entry(text=str(d["pomodoro"]["pausa"]), width_chars=4, tooltip_text="Minutos de pausa")
+        aviso_p = rotulo("", "erro", wrap=True)
+
+        def salvar_ritmo(*_):
+            try:
+                foco, pausa = numero_digitado(foco_c.get_text()), numero_digitado(pausa_c.get_text())
+            except ValueError:
+                aviso_p.set_text("Foco e pausa são minutos inteiros.")
+                return
+            agir(lambda x: configurar_estudos(x, foco=foco, pausa=pausa), aviso_p)
+
+        for campo in (foco_c, pausa_c):
+            campo.connect("activate", salvar_ritmo)
+        linha_p = Gtk.Box(spacing=6)
+        for peca in (rotulo("Foco"), foco_c, rotulo("min · pausa"), pausa_c, rotulo("min"), pequeno("Salvar", "Grava o ritmo", salvar_ritmo)):
+            linha_p.pack_start(peca, False, False, 0)
+        ses.pack_start(linha_p, False, False, 0)
+        ses.pack_start(rotulo("A fase só aparece enquanto a sessão roda; o que fica gravado é o tempo total.", "apagado"), False, False, 0)
+        ses.pack_start(aviso_p, False, False, 0)
+        ses.pack_start(rotulo("Últimas sessões", "titulo"), False, False, 6)
+        for s in reversed(d["sessoes"][-8:]):
+            ses.pack_start(rotulo(f"{datetime.fromisoformat(s['inicio']):%d/%m %H:%M} · {s['frente']} · {s['minutos']} min", "hora"),
+                           False, False, 0)
+        if not d["sessoes"]:
+            ses.pack_start(rotulo("Nenhuma sessão gravada.", "apagado"), False, False, 0)
+
+        pilha = Gtk.Stack()
+        for chave, nome, miolo in (("semana", "Semana", semana), ("disciplinas", "Disciplinas", disc), ("revisoes", "Revisões", rev),
+                                   ("sessao", "Sessão", ses)):
+            pilha.add_titled(rolavel(chave, miolo), chave, nome)
+        pagina = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        trocador = Gtk.StackSwitcher(stack=pilha, halign=Gtk.Align.CENTER)
+        trocador.set_homogeneous(False)
+        trocador.get_style_context().add_class("assuntos")
+        pagina.pack_start(trocador, False, False, 0)
+        pagina.pack_start(pilha, True, True, 0)
+        GLib.idle_add(lambda: pilha.set_visible_child_name(self.aba_de_estudos) and False)
+        return pagina
+
+    def parar_tique_de_estudos(self):
+        if getattr(self, "tique_de_estudos", None):
+            GLib.source_remove(self.tique_de_estudos)
+            self.tique_de_estudos = None
+
+    def renomear_topico_de_estudos(self, disciplina, topico, redesenhar):
+        dialogo = Gtk.Dialog(title="Renomear tópico", transient_for=self, modal=True)
+        dialogo.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Renomear", Gtk.ResponseType.OK)
+        campo = Gtk.Entry(text=topico["nome"], width_chars=34, max_length=LIMITES_DE_ESTUDOS["nome"], activates_default=True)
+        dialogo.set_default_response(Gtk.ResponseType.OK)
+        dialogo.get_content_area().pack_start(campo, True, True, 8)
+        dialogo.get_content_area().show_all()
+        if dialogo.run() == Gtk.ResponseType.OK:
+            novo = carregar_estudos()
+            if renomear_topico(novo, disciplina, topico["id"], campo.get_text()):
+                gravar_estudos(novo)
+                dialogo.destroy()
+                redesenhar()
+                return
+        dialogo.destroy()
 
     def pagina_passe(self):
         """Temporada do mês (degraus de recompensa), missões e o saldo de fichas."""
@@ -14939,6 +16498,8 @@ class JanelaAvulsa(Ficha):
             pagina = self.pagina_financas()
         elif self.aba == "leituras":
             pagina = self.pagina_leituras()
+        elif self.aba == "organizar":
+            pagina = self.pagina_estudos()
         elif self.aba == "treino":
             pagina = self.pagina_treino()
         elif self.aba == "corpo":
@@ -15298,11 +16859,13 @@ def painel_da_web(eventos, externos, dia, hoje):
     c = ciclo_de_estudo(carregar_historico(), carregar_estudo(), ler_json(CICLO, {}), hoje)
     abertas = [t for t in (tarefa_para_web(e, dia) for e in do_dia(todos, dia)) if t["tipo"] == "tarefa" and not t["rotina"]]
     leituras = leituras_do_dia(eventos, dia)
+    acertar_tarefas_de_estudo(eventos)
     return {"dia": dia.isoformat(), "hoje": hoje.isoformat(), "titulo": nome_do_dia(dia),
             "tarefas": [{**tarefa_para_web(e, dia, projetos_de(carregar_historico_como_tarefas() + todos)),
                          "leitura": leituras.get(e["id"])} for e in do_dia(todos, dia)],
             "resumo": {"feitas": sum(t["estado"] == "feito" for t in abertas), "total": len(abertas)},
             "leitura": resumo_das_leituras(hoje),
+            "estudos": resumo_dos_estudos(hoje),
             "jogador": jogador_da_web(eventos, hoje),
             "ciclo": {"numero": c["numero"], "completo": c["completo"], "proxima": c["proxima"], "frentes": c["frentes"]},
             "mes": mes}
@@ -15489,6 +17052,8 @@ class PedidoWeb(BaseHTTPRequestHandler):
                 resposta, codigo = apagar_pela_web(eventos, str(corpo.get("id", "")))
             else:
                 resposta, codigo = {"erro": "Não existe."}, 404
+            if codigo == 200:
+                acertar_tarefas_de_estudo(eventos)  # concluir ou desmarcar "<Frente>: revisar <tópico>" mexe na revisão
         self.responder(codigo, resposta)
 
 
