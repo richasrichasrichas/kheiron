@@ -1,0 +1,30 @@
+/* Kheiron web: área estudos (estilos só desta área; use os tokens de app.css). */
+.estudos { display: grid; gap: var(--gap); min-width: 0; }
+.estudos-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--s-4); }
+.estudos-campos .campo { width: 100%; }
+.estudos-lista { list-style: none; margin: 0; padding: 0; display: grid; }
+.estudos-detalhe { font-size: var(--t-rotulo); font-weight: 500; color: var(--muda); overflow-wrap: anywhere; }
+.estudos-media { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.estudos-semana { list-style: none; margin: 0 0 var(--s-4); padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--s-3); }
+.estudos-dia { border: 1px solid var(--linha); border-radius: var(--r-md); padding: var(--s-3); display: grid; gap: var(--s-2); align-content: start; min-width: 0; }
+.estudos-dia--hoje { border-color: var(--acento); }
+.estudos-dia__nome { font-size: var(--t-rotulo); font-weight: 600; text-transform: capitalize; }
+.estudos-bloco { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) 0; border-bottom: 1px solid var(--linha); }
+.estudos-bloco:last-child { border-bottom: 0; }
+.estudos-bloco__texto { flex: 1 1 14ch; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.estudos-resumo { display: grid; gap: var(--s-2); padding: var(--s-3) 0; }
+.estudos-resumo__texto { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.estudos-topico, .estudos-avaliacao { display: grid; gap: var(--s-3); padding: var(--s-4) 0; border-bottom: 1px solid var(--linha); }
+.estudos-topico:last-child, .estudos-avaliacao:last-child { border-bottom: 0; }
+.estudos-topico__texto { display: grid; gap: var(--s-1); min-width: 0; }
+.estudos-topico__nome { font-weight: 600; overflow-wrap: anywhere; }
+.estudos-acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.estudos-renomear, .estudos-nota, .estudos-linha-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
+.estudos-renomear[hidden] { display: none; }
+
+.estudos-tempo { font-size: 3rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.estudos-fase { font-weight: 600; color: var(--ok); font-variant-numeric: tabular-nums; }
+.estudos-fase--pausa { color: var(--aviso); }
+@media (max-width: 480px) { .estudos-tempo { font-size: 2.5rem; } }
