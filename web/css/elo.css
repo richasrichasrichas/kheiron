@@ -1,0 +1,22 @@
+/* Kheiron web: aba Elo da área Jogo (classes elo-*; tokens de app.css). */
+.elo-pilha { display: grid; gap: var(--gap); min-width: 0; }
+.elo-topo { display: flex; align-items: center; gap: var(--s-4); margin-bottom: var(--s-4); }
+.elo-nome { font-size: 1.25rem; font-weight: 600; }
+.elo-lista { display: grid; gap: var(--s-4); }
+.elo-indicador { display: grid; gap: var(--s-1); }
+.elo-indicador__linha { display: flex; justify-content: space-between; gap: var(--s-3); }
+.elo-indicador__nome { font-weight: 500; }
+.elo-indicador .meta { margin: 0; }
+.elo-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--acento); }
+.elo-link:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* brasão: a cor é o metal do elo (mesma ordem do app: ferro, bronze, prata, ouro, platina, diamante, mestre) */
+.elo-brasao { flex: none; stroke-linejoin: round; --metal: #8b8680; }
+.elo-brasao--1 { --metal: #b0743c; }
+.elo-brasao--2 { --metal: #aeb4ba; }
+.elo-brasao--3 { --metal: #d4a72c; }
+.elo-brasao--4 { --metal: #5fb0a8; }
+.elo-brasao--5 { --metal: #6aa4d8; }
+.elo-brasao--6 { --metal: #b9605a; }
+.elo-brasao path { fill: var(--metal); stroke: var(--tinta); stroke-width: 2; }
+.elo-brasao text { fill: #20160f; font-size: 18px; font-weight: 700; font-family: inherit; }
