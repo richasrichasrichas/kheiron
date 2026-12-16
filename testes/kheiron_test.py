@@ -4204,9 +4204,10 @@ class TelaPrincipalEnxuta(unittest.TestCase):
         jogo_ = self.w.botao_passe.get_parent().get_children()
         self.assertEqual([nome_de(b) for b in jogo_], ["Ficha", "Skills", "Expedição", "Loja", "Passe"])
         grade = self.w.botoes_da_vida
-        vida = [grade.get_child_at(n % 4, n // 4) for n in range(8)]
+        vida = [grade.get_child_at(n % 5, n // 5) for n in range(10)]
         self.assertEqual([b.get_label() for b in vida],
-                         ["Leituras", "Sono", "Treino", "Dieta", "Corpo", "Hábitos", "Pessoas", "Finanças"])
+                         ["Sono", "Treino", "Dieta", "Corpo", "Hábitos", "Leituras", "Estudos", "Ciclo", "Pessoas", "Finanças"])
+        self.assertIs(self.w.balao_ciclo.get_relative_to(), vida[7])
         for botao in jogo_ + vida:
             self.assertTrue(botao.get_tooltip_text())
             self.assertTrue(botao.get_accessible().get_name())
