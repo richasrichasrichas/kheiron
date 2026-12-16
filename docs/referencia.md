@@ -322,9 +322,11 @@ dados suficientes. Dois valem contra o mundo (percentil), os outros contra a sua
   acima disso o percentil sobe por um modelo exponencial (350 min já passa de 74%; 600, de 93%). É suposição de modelagem.
 - **Constância** (meta): fração dos últimos 14 dias (ou dos dias desde o primeiro registro, mínimo 3) com ao menos uma quest concluída.
 - **Hábitos** (meta): dias cumpridos dos hábitos diários nos últimos 14 (descanso não conta; precisa de 3 dias contados).
-- **Estudos** (meta): minutos de sessão da semana contra o plano semanal (`estudos.json`), por frente, sem passar do planejado;
-  sem plano, blocos do ciclo. Cada revisão vencida (tópicos do `estudos.json` e talentos) desconta 0,05, até 0,30.
-- **Leitura** (meta): média de feito ÷ alvo das metas de leitura do período (`biblioteca.json`).
+- **Estudos** (meta): com plano semanal, minutos de sessão na semana ÷ minutos planejados até hoje (por frente, sem passar do
+  planejado); sem plano, blocos do ciclo nos últimos 7 dias ÷ a soma das metas de blocos (tratada como meta semanal). Cada revisão
+  vencida (tópicos do `estudos.json` e talentos) desconta 0,05, até 0,30.
+- **Leitura** (meta): média, entre as metas, de min(1, feito ÷ alvo) do último período completo (dia: média dos 7 dias completos
+  anteriores; semana e mês: o anterior). Sem período completo com dados, vale o atual com o alvo na proporção do tempo decorrido.
 - **Relações** (meta): fração das pessoas cujo contato está dentro do prazo do laço.
 - **Alimentação** (meta): nos últimos 14 dias, metade da nota pela refeição registrada e metade pela água na meta (registro e
   hidratação, nunca déficit calórico; precisa de 3 dias com registro).
@@ -337,8 +339,8 @@ tem 4 divisões (IV a I) e o PDL é o avanço dentro da divisão. O elo sobe e d
 - **Partida da noite:** ao registrar o sono, vitória (deitou na janela do seu elo e dormiu 7 h ou mais), empate ou derrota. A
   janela aperta com o elo (Ferro 60 min ... Mestre 5) e a vitória paga mais (10 moedas no Ferro, +6 por elo).
 - **Onde ver:** brasão pequeno ao lado de "Nível N" na tela principal abre a janela "Elo geral" (aba `elo`): brasão, nome e PDL,
-  percentil, cada indicador com barra, o que mais puxa para baixo (o de menor nota, com 2 indicadores ou mais), próxima posição e
-  próximo elo com a recompensa de promoção e a regra da noite. Dados em `painel_do_elo(hoje)`; o sono tem a janela própria
+  frase geral ("Acima de X% da população mundial" só quando todos os indicadores são contra o mundo; com metas
+  misturadas, "Nota geral X% · N contra o mundo, M contra a sua meta", chave `texto_geral`), cada indicador com barra, o que mais puxa para baixo (o de menor nota, com 2 indicadores ou mais), próxima posição (e o próximo elo, numa linha só quando coincidem) com a recompensa de promoção e a regra da noite. Dados em `painel_do_elo(hoje)`; o sono tem a janela própria
   ("Sono").
 - Para somar um indicador novo, escreva uma função `_de_...` que devolva `_indicador(nome, nota, base, detalhe)` (ou None sem dados)
   e acrescente-a à lista em `indicadores()`. `dados_do_elo(hoje)` lê do disco o que elas usam.

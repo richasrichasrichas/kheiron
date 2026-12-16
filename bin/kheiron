@@ -7477,10 +7477,17 @@ def _de_habitos(hoje, d):
 
 
 def _de_estudos(hoje, d):
+    """Com plano semanal: minutos feitos na semana ÷ minutos planejados até hoje. Sem plano: blocos do ciclo nos últimos
+    7 dias ÷ a soma das metas de blocos (tratada como meta semanal). Revisões vencidas descontam 0,05 cada, até 0,30."""
     estudos = d.get("estudos")
     if not isinstance(estudos, dict):
         return None
-    plano = [f for f in minutos_da_semana(estudos, hoje) if f["planejado"] > 0]
+    ate_hoje = {}
+    for dia_, blocos in estudos["plano"].items():
+        if int(dia_) <= hoje.weekday():
+            for b in blocos:
+                ate_hoje[chave_de_nome(b["frente"])] = ate_hoje.get(chave_de_nome(b["frente"]), 0) + b["minutos"]
+    feitos = {chave_de_nome(f["frente"]): f["feito"] for f in minutos_da_semana(estudos, hoje)}
     vencidas = sum(1 for disc in estudos["disciplinas"].values() for t in disc["topicos"]
                    if t.get("proxima") and t["proxima"] < hoje.isoformat())
     progresso = d.get("progresso")
@@ -7488,29 +7495,46 @@ def _de_estudos(hoje, d):
         vencidas += sum(len(revisoes_vencidas(progresso, k, hoje)) for k in progresso if isinstance(progresso[k], dict))
     desconto = min(0.3, 0.05 * vencidas)
     sufixo = f"; {vencidas} revisão(ões) vencida(s)" if vencidas else ""
-    if plano:
-        total = sum(f["planejado"] for f in plano)
-        feito = sum(min(f["feito"], f["planejado"]) for f in plano)
-        return _indicador("Estudos", feito / total - desconto, "meta", f"{feito} de {total} min planejados na semana{sufixo}")
+    if sum(ate_hoje.values()) > 0:
+        total = sum(ate_hoje.values())
+        feito = sum(min(feitos.get(k, 0), m) for k, m in ate_hoje.items())
+        return _indicador("Estudos", feito / total - desconto, "meta", f"{feito} de {total} min planejados até hoje na semana{sufixo}")
     estudo, historico = d.get("estudo"), d.get("historico")
-    if isinstance(estudo, dict) and historico:
-        frentes = ciclo_de_estudo(historico, estudo, d.get("ciclo") or {}, hoje, estudos)["frentes"]
-        if frentes:
-            nota = sum(min(1, f["feitos"] / f["meta"]) for f in frentes) / len(frentes)
-            return _indicador("Estudos", nota - desconto, "meta", f"blocos do ciclo: {sum(f['feitos'] for f in frentes)} de "
-                                                                  f"{sum(f['meta'] for f in frentes)}{sufixo}")
+    frentes = [f for f in (estudo.get("ciclo") if isinstance(estudo, dict) else None) or [] if f.get("ativa", True)]
+    if frentes and historico:
+        feitos_ = sum(min(f["blocos"], sum(1 for r in historico if 0 <= (hoje - date.fromisoformat(r["dia"])).days < 7
+                                             and sem_acento(r["titulo"]).lower().startswith(sem_acento(f["nome"]).lower())))
+                      for f in frentes)
+        meta = sum(f["blocos"] for f in frentes)
+        return _indicador("Estudos", feitos_ / meta - desconto, "meta", f"{feitos_} de {meta} blocos do ciclo nos últimos 7 dias{sufixo}")
     return None
+
+
+def _nota_da_meta_de_leitura(b, m, hoje):
+    """(nota 0..1, completo?) da meta: o último período completo com dados (dia: média dos 7 dias completos; semana e mês:
+    o anterior); sem ele, o período atual com o alvo na proporção do tempo decorrido."""
+    if m["periodo"] == "dia":
+        dias = [feito_na_meta(b, m, hoje - timedelta(days=n)) for n in range(1, 8)]
+        if any(dias):
+            return sum(min(1, f / m["alvo"]) for f in dias) / 7, True
+        return min(1, feito_na_meta(b, m, hoje) / m["alvo"]), False
+    anterior = hoje - timedelta(days=7) if m["periodo"] == "semana" else hoje.replace(day=1) - timedelta(days=1)
+    antes = feito_na_meta(b, m, anterior)
+    if antes:
+        return min(1, antes / m["alvo"]), True
+    inicio, fim = periodo_da_meta(m["periodo"], hoje)
+    fracao = ((hoje - inicio).days + 1) / ((fim - inicio).days + 1)
+    return min(1, feito_na_meta(b, m, hoje) / (m["alvo"] * fracao)), False
 
 
 def _de_leitura(hoje, d):
     b = d.get("biblioteca")
     if not isinstance(b, dict) or not b.get("metas"):
         return None
-    metas = progresso_das_metas({"itens": b.get("itens") or [], "sessoes": b.get("sessoes") or [], "metas": b["metas"]}, hoje)
-    if not metas:
-        return None
-    nota = sum(min(1, m["feito"] / m["alvo"]) for m in metas) / len(metas)
-    return _indicador("Leitura", nota, "meta", f"{sum(m['completa'] for m in metas)} de {len(metas)} metas batidas")
+    b = {"itens": b.get("itens") or [], "sessoes": b.get("sessoes") or [], "metas": b["metas"]}
+    notas = [_nota_da_meta_de_leitura(b, m, hoje)[0] for m in b["metas"]]
+    return _indicador("Leitura", sum(notas) / len(notas), "meta",
+                      f"{len(notas)} meta(s), medidas pelo último período completo (ou pelo atual, na proporção do tempo)")
 
 
 def _de_relacoes(hoje, d):
@@ -7676,7 +7700,7 @@ def resumo_do_elo(sono, treinos, hoje, deitar_meta, dados=None):
     g = elo_geral(sono, treinos, hoje, dados)
     if not g:
         return ["Elo geral: sem classificação ainda. Registre 3 noites de sono ou um treino para entrar na fila."], None
-    linhas = [f"Elo geral: {g['nome']} · {g['pdl']} PDL", f"Você está acima de {g['percentil'] * 100:.0f}% da população mundial."]
+    linhas = [f"Elo geral: {g['nome']} · {g['pdl']} PDL", texto_geral_do_elo(g["lista"], g["percentil"])]
     for i in g["lista"]:
         linhas.append(f"{i['nome']}: acima de {i['nota'] * 100:.0f}% do mundo ({i['detalhe']})" if i["base"] == "mundo"
                       else f"{i['nome']}: {i['nota'] * 100:.0f}% da sua meta ({i['detalhe']})")
@@ -7688,6 +7712,30 @@ def resumo_do_elo(sono, treinos, hoje, deitar_meta, dados=None):
         linhas.append(f"Próximo elo ({ELOS[g['elo'] + 1]}) a partir de {proximo * 100:.0f}% do mundo.")
     linhas.append(f"Para a noite valer vitória: deitar até {g['janela']} min depois das {deitar_meta} e dormir {HORAS_PARA_VENCER:g} h ou mais.")
     return linhas, g
+
+
+def texto_geral_do_elo(lista, percentil):
+    """A frase do elo: com tudo contra o mundo, o percentil mundial; com metas misturadas, a nota geral e as bases."""
+    mundo = sum(i["base"] == "mundo" for i in lista)
+    if mundo == len(lista):
+        return f"Acima de {percentil * 100:.0f}% da população mundial."
+    partes = [f"{n} contra {nome}" for n, nome in ((mundo, "o mundo"), (len(lista) - mundo, "a sua meta")) if n]
+    return f"Nota geral {percentil * 100:.0f}% · " + ", ".join(partes)
+
+
+def linhas_do_proximo(p):
+    """As linhas de "Próximo elo" do painel; uma só quando a próxima posição já é a entrada do próximo elo."""
+    if not p.get("proximo"):
+        return ["Você está no topo: Mestre."]
+    prox, elo = p["proximo"], p.get("proximo_elo")
+    r = p["recompensa"]
+    paga = f"Promoção paga {r['cristais']} cristais" + (f" e {r['fichas']} ficha(s)" if r["fichas"] else "") + "."
+    if elo and prox["nome"].startswith(elo["nome"]):
+        return [f"Próximo elo: {prox['nome']}, a partir de {prox['percentil'] * 100:.0f}% do mundo.", paga]
+    linhas = [f"Próxima posição: {prox['nome']}, a partir de {prox['percentil'] * 100:.0f}% do mundo.", paga]
+    if elo:
+        linhas.append(f"Próximo elo: {elo['nome']}, a partir de {elo['percentil'] * 100:.0f}% do mundo.")
+    return linhas
 
 
 def indicador_mais_fraco(lista):
@@ -7715,7 +7763,7 @@ def painel_do_elo(hoje, sono=None, treinos=None, dados=None, deitar_meta=None):
              f"{HORAS_PARA_VENCER:g} h ou mais.")
     if not g:
         return {"classificado": False, "indicadores": [], "mais_fraco": None, "proximo": None, "proximo_elo": None,
-                "recompensa": None, "regra_da_noite": regra,
+                "recompensa": None, "regra_da_noite": regra, "texto_geral": "Sem classificação ainda.",
                 "texto": "Sem classificação ainda. Registre 3 noites de sono ou um treino para entrar na fila."}
     pos = g["posicao"]
     mestre = pos >= POSICAO_MESTRE
@@ -7724,6 +7772,7 @@ def painel_do_elo(hoje, sono=None, treinos=None, dados=None, deitar_meta=None):
     proximo_elo = None if g["elo"] + 1 >= len(ELOS) else {"nome": ELOS[g["elo"] + 1], "percentil": LIMITES_DOS_ELOS[g["elo"] + 1]}
     return {"classificado": True, "nome": g["nome"], "pdl": g["pdl"], "percentil": g["percentil"], "posicao": pos,
             "elo": g["elo"], "janela": g["janela"], "indicadores": [dict(i) for i in g["lista"]],
+            "texto_geral": texto_geral_do_elo(g["lista"], g["percentil"]),
             "mais_fraco": dict(fraco) if fraco else None, "proximo": proximo, "proximo_elo": proximo_elo,
             "recompensa": None if mestre else premio_da_promocao(pos + 1),
             "regra_da_noite": regra.replace("a janela do seu elo", f"{g['janela']} min"),
@@ -15754,8 +15803,7 @@ class JanelaAvulsa(Ficha):
         topo.pack_start(brasao, False, False, 0)
         textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
         textos.pack_start(rotulo(f"{p['nome']} · {p['pdl']} PDL", "titulo"), False, False, 0)
-        textos.pack_start(rotulo(f"Acima de {p['percentil'] * 100:.0f}% da população mundial, somando todos os indicadores.",
-                                 "apagado", wrap=True, max_width_chars=50), False, False, 0)
+        textos.pack_start(rotulo(p["texto_geral"], "apagado", wrap=True, max_width_chars=50), False, False, 0)
         topo.pack_start(textos, True, True, 0)
         miolo.pack_start(topo, False, False, 0)
         ind = self.coluna("Indicadores")
@@ -15773,17 +15821,8 @@ class JanelaAvulsa(Ficha):
             miolo.pack_start(rotulo(f"O que mais puxa para baixo: {p['mais_fraco']['nome']} ({p['mais_fraco']['nota'] * 100:.0f}%).",
                                     "hora", wrap=True, max_width_chars=60), False, False, 0)
         prox = self.coluna("Próximo elo")
-        if p["proximo"]:
-            prox.pack_start(rotulo(f"Próxima posição: {p['proximo']['nome']}, a partir de {p['proximo']['percentil'] * 100:.0f}% do mundo.",
-                                   wrap=True, max_width_chars=60), False, False, 0)
-            r = p["recompensa"]
-            prox.pack_start(rotulo(f"Promoção paga {r['cristais']} cristais" + (f" e {r['fichas']} ficha(s)" if r["fichas"] else "") + ".",
-                                   "apagado"), False, False, 0)
-            if p["proximo_elo"] and not p["proximo"]["nome"].startswith(p["proximo_elo"]["nome"]):
-                prox.pack_start(rotulo(f"Próximo elo: {p['proximo_elo']['nome']}, a partir de {p['proximo_elo']['percentil'] * 100:.0f}%.",
-                                       "apagado"), False, False, 0)
-        else:
-            prox.pack_start(rotulo("Você está no topo: Mestre.", "apagado"), False, False, 0)
+        for linha_ in linhas_do_proximo(p):
+            prox.pack_start(rotulo(linha_, wrap=True, max_width_chars=60), False, False, 0)
         prox.pack_start(rotulo(p["regra_da_noite"], "apagado", wrap=True, max_width_chars=60), False, False, 0)
         simbolo = {"vitoria": "V", "empate": "E", "derrota": "D"}
         prox.pack_start(rotulo("Últimas partidas da noite: " + (" ".join(simbolo[x["resultado"]] for x in p["partidas"]) or "nenhuma"),

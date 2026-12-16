@@ -3885,6 +3885,67 @@ class EloGeralCompleto(unittest.TestCase):
         d = self.por_nome(a.indicadores({}, {}, h, dados))
         self.assertLess(d["Estudos"]["nota"], 0.5)
 
+    def dados_vazios(self, **extra):
+        return {"historico": [], "eventos": [], "descanso": set(), "pessoas": [], "estudos": None, "estudo": None,
+                "biblioteca": {"itens": [], "metas": [], "sessoes": []}, "dieta": {}, "financas": [], "progresso": {}, **extra}
+
+    def test_leitura_usa_o_ultimo_periodo_completo(self):
+        h = self.HOJE  # sábado 10/01/2026; semana passada = 29/12 a 04/01
+        metas = [{"id": "d", "periodo": "dia", "unidade": "paginas", "alvo": 10},
+                 {"id": "s", "periodo": "semana", "unidade": "paginas", "alvo": 100}]
+        sessoes = [{"id": f"s{n}", "dia": (h - timedelta(n)).isoformat(), "item": "i", "paginas": 10} for n in range(1, 8)]
+        sessoes.append({"id": "sem", "dia": "2026-01-01", "item": "i", "paginas": 30})
+        d = self.dados_vazios(biblioteca={"itens": [], "metas": metas, "sessoes": sessoes})
+        i = self.por_nome(a.indicadores({}, {}, h, d))["Leitura"]
+        self.assertAlmostEqual(i["nota"], (1.0 + 0.5) / 2)  # dia: 7 dias completos cheios; semana passada: 50 de 100
+
+    def test_leitura_sem_periodo_completo_prorrateia_o_atual(self):
+        h = self.HOJE  # sábado: 6 dos 7 dias da semana
+        metas = [{"id": "s", "periodo": "semana", "unidade": "paginas", "alvo": 70}]
+        d = self.dados_vazios(biblioteca={"itens": [], "metas": metas, "sessoes": [{"id": "a", "dia": h.isoformat(), "item": "i", "paginas": 60}]})
+        i = self.por_nome(a.indicadores({}, {}, h, d))["Leitura"]
+        self.assertAlmostEqual(i["nota"], 1.0)  # 60 de 70 * 6/7 = 60
+        d["biblioteca"]["sessoes"][0]["paginas"] = 30
+        i = self.por_nome(a.indicadores({}, {}, h, d))["Leitura"]
+        self.assertAlmostEqual(i["nota"], 0.5)
+
+    def test_estudos_proporcional_ao_tempo_ate_hoje(self):
+        h = date(2026, 1, 7)  # quarta
+        estudos = a.normalizar_estudos({"plano": {"0": [{"frente": "TCC", "inicio": "08:00", "minutos": 60}],
+                                                  "2": [{"frente": "TCC", "inicio": "08:00", "minutos": 60}],
+                                                  "5": [{"frente": "TCC", "inicio": "08:00", "minutos": 600}]},
+                                        "sessoes": [{"id": 1, "frente": "TCC", "inicio": "2026-01-05T08:00:00", "minutos": 60}]})
+        i = self.por_nome(a.indicadores({}, {}, h, self.dados_vazios(estudos=estudos)))["Estudos"]
+        self.assertAlmostEqual(i["nota"], 0.5)  # 60 feitos de 120 planejados até quarta, e não de 720
+
+    def test_estudos_sem_plano_usa_blocos_dos_ultimos_7_dias(self):
+        h = self.HOJE
+        estudo = {"ciclo": [{"nome": "TCC", "blocos": 4}, {"nome": "Topografia", "blocos": 4}]}
+        historico = [{"dia": (h - timedelta(n)).isoformat(), "id": f"i{n}", "titulo": "TCC bloco"} for n in (1, 2)]
+        historico.append({"dia": (h - timedelta(30)).isoformat(), "id": "velho", "titulo": "TCC antigo"})
+        estudos = a.normalizar_estudos({})
+        i = self.por_nome(a.indicadores({}, {}, h, self.dados_vazios(estudos=estudos, estudo=estudo, historico=historico, ciclo={"inicio": h.isoformat()})))["Estudos"]
+        self.assertAlmostEqual(i["nota"], 2 / 8)
+
+    def test_texto_geral_mistura_bases(self):
+        h = self.HOJE
+        misto = a.painel_do_elo(h, self.sono(), {}, self.dados_vazios(historico=[{"dia": (h - timedelta(n)).isoformat(), "id": "x"} for n in range(5)]), "23:00")
+        self.assertIn("Nota geral", misto["texto_geral"])
+        self.assertIn("1 contra o mundo", misto["texto_geral"])
+        self.assertIn("1 contra a sua meta", misto["texto_geral"])
+        self.assertNotIn("população mundial", misto["texto_geral"])
+        so_mundo = a.painel_do_elo(h, self.sono(), {}, None, "23:00")
+        self.assertIn("população mundial", so_mundo["texto_geral"])
+        self.assertIn("texto_geral", a.painel_do_elo(h, {}, {}, None, "23:00"))
+
+    def test_linhas_do_proximo_sem_repeticao(self):
+        p = {"proximo": {"nome": "Platina IV", "percentil": 0.75}, "proximo_elo": {"nome": "Platina", "percentil": 0.75},
+             "recompensa": {"cristais": 10, "fichas": 0}}
+        self.assertEqual(len([l for l in a.linhas_do_proximo(p) if "Próxim" in l]), 1)
+        p["proximo"] = {"nome": "Ouro II", "percentil": 0.5}
+        self.assertEqual(len([l for l in a.linhas_do_proximo(p) if "Próxim" in l]), 2)
+        self.assertEqual(len(a.linhas_do_proximo({"proximo": None, "proximo_elo": None, "recompensa": None})), 1)
+
     def test_dados_tortos_nao_quebram(self):
         dados = {"historico": None, "eventos": None, "descanso": None, "pessoas": "x", "estudos": 3, "estudo": [],
                  "biblioteca": None, "dieta": [], "financas": {}, "progresso": None}
