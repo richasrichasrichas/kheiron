@@ -186,6 +186,15 @@ class Regras(Base):
         self.assertLess(px[2][3], px[1][3])
         self.assertEqual(px[3][3], 0)  # o transparente continua transparente
 
+    def test_pets_com_ilustracao(self):
+        for ident in a.ARTE_DOS_PETS:
+            self.assertIn(ident, a.PETS)
+            arte = a.pixbuf_da_arte(ident, 56)
+            self.assertIsNotNone(arte, ident)
+            self.assertEqual(arte.get_height(), 56)
+            self.assertTrue(arte.get_has_alpha())
+        self.assertIsNone(a.pixbuf_da_arte("gato", 56))  # sem ilustração: segue desenhado à mão
+
     def test_barra_enxuga_a_tarefa(self):
         qua = date(2026, 12, 16)
         e = {"id": "d", "data": qua.isoformat(), "titulo": "Dormir bem (7h ou mais)", "tipo": "tarefa", "repete": ""}

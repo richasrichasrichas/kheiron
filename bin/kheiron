@@ -13922,11 +13922,33 @@ def _sigilo(cr, elemento, r, cor, t):
     cr.restore()
 
 
+# Ilustrações dos pets (arte/<arquivo>.png, fundo já recortado por arte/recortar.py). Quem não está aqui é desenhado
+# à mão em PetDeMesa.desenhar; as ilustrações entram aos poucos.
+ARTE_DOS_PETS = {"raposa": "kitsu", "kaien": "kaien", "selene": "selene"}
+_ARTES = {}
+
+
+def pixbuf_da_arte(ident, altura):
+    """A ilustração do pet na altura pedida (guardada); None se ele não tem ou o arquivo falta."""
+    chave = (ident, altura)
+    if chave not in _ARTES:
+        arquivo = ARTE_DOS_PETS.get(ident)
+        caminho = os.path.join(RAIZ, "arte", f"{arquivo}.png") if arquivo else None
+        try:
+            original = GdkPixbuf.Pixbuf.new_from_file(caminho) if caminho and os.path.isfile(caminho) else None
+        except GLib.Error:
+            original = None
+        _ARTES[chave] = original and original.scale_simple(
+            max(1, round(original.get_width() * altura / original.get_height())), altura, GdkPixbuf.InterpType.HYPER)
+    return _ARTES[chave]
+
+
 class PetDeMesa(Gtk.DrawingArea):
     """O companheiro: anda de um lado a outro, pisca, dorme de madrugada, pula quando você ganha algo e responde ao clique."""
 
     ALTURA = 76
     LARGURA = 200
+    ALTURA_DA_ARTE = 56
 
     def __init__(self, ao_clicar):
         super().__init__(halign=Gtk.Align.START)  # só a faixa onde ele anda, no canto: não ocupa a largura da coluna
@@ -14011,6 +14033,32 @@ class PetDeMesa(Gtk.DrawingArea):
         self.queue_draw()
         return True
 
+    def desenhar_extras(self, cr, chao, pulo, pairar, elem):
+        """Faíscas em volta, o "z" de quem dorme e o coração do pulo, por cima do pet (coordenadas do widget)."""
+        for k in range(3):  # faíscas orbitando
+            a = self.t / 14 + k * 2.1
+            fx, fy = self.x + math.cos(a) * 30, chao - pulo - pairar - 30 + math.sin(a) * 14
+            tam = 2 + 1.6 * math.sin(self.t / 5 + k)
+            cr.set_source_rgba(*elem, 0.85)
+            for ponto in ((0, -tam * 1.6), (tam * 0.4, -tam * 0.4), (tam * 1.6, 0), (tam * 0.4, tam * 0.4),
+                          (0, tam * 1.6), (-tam * 0.4, tam * 0.4), (-tam * 1.6, 0), (-tam * 0.4, -tam * 0.4)):
+                cr.line_to(fx + ponto[0], fy + ponto[1])
+            cr.close_path()
+            cr.fill()
+        cr.select_font_face("sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        if self.dormindo:
+            cr.set_font_size(13)
+            cr.set_source_rgba(0.80, 0.66, 0.45, 0.5 + 0.5 * math.sin(self.t / 6))
+            cr.move_to(self.x + 14, chao - 44 - (self.t % 20) / 3)
+            cr.show_text("z")
+        if self.coracao:
+            cr.set_source_rgba(0.90, 0.35, 0.40, min(1, self.coracao / 6))
+            cx, cy = self.x + 18, chao - pulo - pairar - 56 - (14 - self.coracao)
+            cr.move_to(cx, cy + 6)
+            cr.curve_to(cx - 10, cy - 2, cx - 4, cy - 10, cx, cy - 3)
+            cr.curve_to(cx + 4, cy - 10, cx + 10, cy - 2, cx, cy + 6)
+            cr.fill()
+
     def desenhar(self, _, cr):
         nome, _, _, corpo, elem, forma, elemento, flutua, *resto = PETS[self.ident]
         chao = self.ALTURA - 8
@@ -14075,6 +14123,19 @@ class PetDeMesa(Gtk.DrawingArea):
         cr.set_source(brilho)
         cr.arc(0, -24, 34, 0, 2 * math.pi)
         cr.fill()
+
+        arte = pixbuf_da_arte(self.ident, self.ALTURA_DA_ARTE)
+        if arte is not None:  # o pet tem ilustração (arte/<nome>.png): ela substitui o desenho à mão
+            cr.save()
+            if self.dormindo:
+                cr.scale(1, 0.96)
+            Gdk.cairo_set_source_pixbuf(cr, arte, -arte.get_width() / 2, -arte.get_height())
+            cr.paint_with_alpha(0.8 if self.dormindo else 1)
+            cr.restore()
+            sobre_a_cabeca(-arte.get_height() - 8)
+            cr.identity_matrix()
+            self.desenhar_extras(cr, chao, pulo, pairar, elem)
+            return False
 
         cabeca_y = -28
         if forma == "humano":
@@ -14366,29 +14427,7 @@ class PetDeMesa(Gtk.DrawingArea):
         if True:
             sobre_a_cabeca(-64 if forma in ("cervo", "bangboo") else -60 if forma == "humano" else -58)
         cr.identity_matrix()
-        for k in range(3):  # faíscas orbitando
-            a = self.t / 14 + k * 2.1
-            fx, fy = self.x + math.cos(a) * 30, chao - pulo - pairar - 30 + math.sin(a) * 14
-            tam = 2 + 1.6 * math.sin(self.t / 5 + k)
-            cr.set_source_rgba(*elem, 0.85)
-            for ponto in ((0, -tam * 1.6), (tam * 0.4, -tam * 0.4), (tam * 1.6, 0), (tam * 0.4, tam * 0.4),
-                          (0, tam * 1.6), (-tam * 0.4, tam * 0.4), (-tam * 1.6, 0), (-tam * 0.4, -tam * 0.4)):
-                cr.line_to(fx + ponto[0], fy + ponto[1])
-            cr.close_path()
-            cr.fill()
-        cr.select_font_face("sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        if self.dormindo:
-            cr.set_font_size(13)
-            cr.set_source_rgba(0.80, 0.66, 0.45, 0.5 + 0.5 * math.sin(self.t / 6))
-            cr.move_to(self.x + 14, chao - 44 - (self.t % 20) / 3)
-            cr.show_text("z")
-        if self.coracao:
-            cr.set_source_rgba(0.90, 0.35, 0.40, min(1, self.coracao / 6))
-            cx, cy = self.x + 18, chao - pulo - pairar - 56 - (14 - self.coracao)
-            cr.move_to(cx, cy + 6)
-            cr.curve_to(cx - 10, cy - 2, cx - 4, cy - 10, cx, cy - 3)
-            cr.curve_to(cx + 4, cy - 10, cx + 10, cy - 2, cx, cy + 6)
-            cr.fill()
+        self.desenhar_extras(cr, chao, pulo, pairar, elem)
         return False
 
 
