@@ -14083,7 +14083,7 @@ class PetDeMesa(Gtk.DrawingArea):
         arte = pixbuf_da_arte(self.ident, self.ALTURA_DA_ARTE)
         meia = arte.get_width() / 2 if arte is not None else 24
         # os emissores ficam rentes ao contorno do desenho, um pouco para dentro (a ilustração tem margem)
-        cx, cy, rx, ry = self.x, chao - alto * 0.46, meia * 0.8, alto * 0.42
+        cx, cy, rx, ry = self.x, chao - alto * 0.46, meia * 0.8 - 1, alto * 0.42 - 1
         paralaxe = (self.x - centro) * (-0.10 if camada == 0 else 0.10)
         tamanho, opaco = (9, 0.55) if camada == 0 else (13, 0.95)
 
