@@ -195,11 +195,12 @@ class Regras(Base):
             self.assertTrue(arte.get_has_alpha())
         self.assertIsNone(a.pixbuf_da_arte("gato", 56))  # sem ilustração: segue desenhado à mão
 
-    def test_efeitos_ilustrados_do_pet(self):
-        kitsu = a.efeitos_da_arte("raposa")
-        self.assertTrue(kitsu["brasa"] and kitsu["brilho"])
-        self.assertEqual(a.efeitos_da_arte("gato"), {"brasa": [], "brilho": []})
-        self.assertEqual({p[0] for p in a.PARTICULAS}, {0, 1})  # duas camadas: atrás e na frente
+    def test_aura_ilustrada_por_elemento(self):
+        for elemento in ("fogo", "raio", "gelo"):  # tirados das ilustrações da Kitsu, do Kaien e da Selene
+            pedacos = a.efeitos_do_elemento(elemento)
+            self.assertTrue(pedacos["forma"] and pedacos["brilho"], elemento)
+        self.assertEqual(a.efeitos_do_elemento("chip"), {"forma": [], "brilho": []})  # sem ilustração: faíscas desenhadas
+        self.assertEqual(len(a.PARTICULAS), 12)
         self.assertTrue(a.normalizar_config({})["efeitos_do_pet"])
         self.assertFalse(a.normalizar_config({"efeitos_do_pet": 0})["efeitos_do_pet"])
 

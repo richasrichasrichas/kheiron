@@ -13929,33 +13929,34 @@ ARTE_DOS_PETS = {"raposa": "kitsu", "kaien": "kaien", "selene": "selene"}
 _ARTES = {}
 
 
-def efeitos_da_arte(ident):
-    """Os pedaços ilustrados do pet (arte/efeitos/<arquivo>-brasa-N.png e -brilho-N.png): {"brasa": [...], "brilho": [...]}.
-    Guardados; listas vazias se o pet não tem."""
-    if ("efeitos", ident) not in _ARTES:
-        arquivo, achados = ARTE_DOS_PETS.get(ident), {"brasa": [], "brilho": []}
+def efeitos_do_elemento(elemento):
+    """Os pedaços ilustrados do elemento (arte/efeitos/<elemento>-forma-N.png e -brilho-N.png), tirados das
+    ilustrações: {"forma": [...], "brilho": [...]}. A forma é a do elemento (brasa, raio, floco); o brilho é a faísca de
+    4 pontas na cor dele. Guardados; listas vazias para elemento sem ilustração."""
+    if ("efeitos", elemento) not in _ARTES:
+        achados = {"forma": [], "brilho": []}
         pasta = os.path.join(RAIZ, "arte", "efeitos")
-        if arquivo and os.path.isdir(pasta):
+        if os.path.isdir(pasta):
             for nome in sorted(os.listdir(pasta)):
-                m = re.fullmatch(re.escape(arquivo) + r"-(brasa|brilho)-\d+\.png", nome)
+                m = re.fullmatch(re.escape(elemento) + r"-(forma|brilho)-\d+\.png", nome)
                 if m:
                     try:
                         achados[m.group(1)].append(GdkPixbuf.Pixbuf.new_from_file(os.path.join(pasta, nome)))
                     except GLib.Error:
                         pass
-        _ARTES[("efeitos", ident)] = achados
-    return _ARTES[("efeitos", ident)]
+        _ARTES[("efeitos", elemento)] = achados
+    return _ARTES[("efeitos", elemento)]
 
 
-def particulas_do_pet(quantas=10, semente=7):
-    """Partículas fixas por semente: (camada, tipo, índice, x relativo, fase, velocidade). Camada 0 fica atrás do pet,
-    menor, mais apagada e lenta; camada 1 na frente. A posição sai do tempo, sem estado a guardar."""
+def particulas_da_aura(quantas=12, semente=7):
+    """Partículas fixas por semente: (tipo, índice, ângulo inicial, velocidade, raio relativo). Giram em volta do pet;
+    a posição sai do tempo, sem estado a guardar."""
     sorte = random.Random(semente)
-    return [(k % 2, "brasa" if k % 3 else "brilho", sorte.randrange(100), sorte.uniform(-40, 40), sorte.random(),
-             sorte.uniform(0.6, 1.1)) for k in range(quantas)]
+    return [("forma" if k % 3 else "brilho", sorte.randrange(100), k * 2 * math.pi / quantas + sorte.uniform(-0.2, 0.2),
+             sorte.uniform(0.7, 1.2) * (1 if k % 2 else -1), sorte.uniform(0.85, 1.15)) for k in range(quantas)]
 
 
-PARTICULAS = particulas_do_pet()
+PARTICULAS = particulas_da_aura()
 
 
 def pixbuf_da_arte(ident, altura):
@@ -14064,35 +14065,52 @@ class PetDeMesa(Gtk.DrawingArea):
         self.queue_draw()
         return True
 
-    def desenhar_particulas(self, cr, chao, pedacos, camada):
-        """Brasas que sobem e brilhos que piscam, em duas camadas com paralaxe: ao andar, a de trás desliza menos
-        que o pet e a da frente, mais, o que dá profundidade. Coordenadas do widget."""
+    def desenhar_aura(self, cr, chao, alto, elemento, camada):
+        """A aura do elemento: os pedaços ilustrados girando numa elipse em volta do pet. A metade de trás da órbita
+        (camada 0) é desenhada antes do pet, menor e mais apagada; a da frente (camada 1), depois. Ao andar, a de trás
+        desliza menos e a da frente mais (paralaxe). Cada elemento se mexe do seu jeito. Devolve False se o elemento
+        não tem ilustração. Coordenadas do widget; a matriz de quem chama é preservada."""
+        pedacos = efeitos_do_elemento(elemento)
+        if not (pedacos["forma"] or pedacos["brilho"]):
+            return False
+        cr.save()
         cr.identity_matrix()
         centro = max(self.get_allocated_width(), 120) / 2
-        desvio = (self.x - centro) * (-0.18 if camada == 0 else 0.14)
-        escala, alfa = (0.11, 0.55) if camada == 0 else (0.18, 0.95)
-        for c, tipo, indice, rel_x, fase, vel in PARTICULAS:
-            lista = pedacos[tipo] or pedacos["brasa"] or pedacos["brilho"]
-            if c != camada or not lista:
+        cx, cy = self.x, chao - alto / 2
+        rx, ry = 34, alto * 0.55
+        for tipo, indice, angulo, vel, raio in PARTICULAS:
+            lista = pedacos[tipo] or pedacos["forma"] or pedacos["brilho"]
+            a = angulo + self.t * vel / 45
+            profundidade = math.sin(a)  # -1 atrás, +1 na frente
+            if (profundidade >= 0) != bool(camada):
                 continue
             sprite = lista[indice % len(lista)]
-            if tipo == "brasa":  # sobe do chão até acima da cabeça, balançando e sumindo
-                ciclo = (fase + self.t * vel / 60) % 1
-                x = self.x + rel_x + desvio + math.sin(self.t / 9 + fase * 6) * 4
-                y = chao - 4 - ciclo * 62
-                forca = alfa * math.sin(ciclo * math.pi)
-            else:  # brilha parado perto do pet, aparecendo e sumindo
-                x = self.x + rel_x + desvio
-                y = chao - 18 - fase * 40
-                forca = alfa * max(0.0, math.sin(self.t * vel / 8 + fase * 6))
+            x = cx + math.cos(a) * rx * raio + (self.x - centro) * 0.12 * profundidade
+            y = cy + profundidade * ry * 0.35 * raio - math.cos(a * 2) * ry * 0.5 * raio
+            escala = (12 + 4 * profundidade) / max(sprite.get_width(), sprite.get_height())
+            forca = 0.6 + 0.35 * profundidade
+            giro = 0.0
+            if tipo == "brilho":
+                forca *= max(0.0, math.sin(self.t / 7 + indice))
+            elif elemento == "fogo":  # a brasa sobe um pouco e tremula, como chama
+                y -= ((self.t / 25 + indice / 7) % 1) * 8
+                forca *= 0.75 + 0.25 * math.sin(self.t / 2 + indice)
+            elif elemento == "raio":  # o raio estala: aparece e some de repente, em ângulos variados
+                forca *= 1.0 if (self.t // 4 + indice) % 3 else 0.0
+                giro = ((self.t // 4 + indice) % 5 - 2) * 0.5
+            elif elemento == "gelo":  # o floco gira devagar
+                giro = self.t / 30 + indice
             if forca <= 0.02:
                 continue
             cr.save()
             cr.translate(x, y)
+            cr.rotate(giro)
             cr.scale(escala, escala)
             Gdk.cairo_set_source_pixbuf(cr, sprite, -sprite.get_width() / 2, -sprite.get_height() / 2)
             cr.paint_with_alpha(forca)
             cr.restore()
+        cr.restore()
+        return True
 
     def desenhar_extras(self, cr, chao, pulo, pairar, elem, faiscas=True):
         """Faíscas em volta, o "z" de quem dorme e o coração do pulo, por cima do pet (coordenadas do widget)."""
@@ -14172,10 +14190,24 @@ class PetDeMesa(Gtk.DrawingArea):
                 cr.fill()
 
         def sobre_a_cabeca(y):
+            """O emblema do elemento: a maior forma ilustrada dele (brasa, raio, floco), ou o sigilo desenhado."""
+            formas = efeitos_do_elemento(elemento)["forma"]
             cr.save()
-            cr.translate(0, y + math.sin(self.t / 6) * 2)
-            _sigilo(cr, elemento, 5.5, elem, self.t)
+            if formas:
+                maior = max(formas, key=lambda p: p.get_width() * p.get_height())
+                escala = 13 / max(maior.get_width(), maior.get_height())
+                cr.translate(0, max(y, -chao + 8) + math.sin(self.t / 6) * 1.5)  # cabe na faixa de 76 px
+                cr.scale(escala * self.sentido, escala)  # desfaz o espelho do sentido
+                Gdk.cairo_set_source_pixbuf(cr, maior, -maior.get_width() / 2, -maior.get_height() / 2)
+                cr.paint()
+            else:
+                cr.translate(0, y + math.sin(self.t / 6) * 2)
+                _sigilo(cr, elemento, 5.5, elem, self.t)
             cr.restore()
+
+        arte = pixbuf_da_arte(self.ident, self.ALTURA_DA_ARTE)
+        alto = (arte.get_height() if arte is not None else 52) + pulo + pairar
+        aura = self.efeitos and not self.dormindo and self.desenhar_aura(cr, chao, alto, elemento, 0)
 
         # aura do elemento, pulsando de leve
         brilho = cairo.RadialGradient(0, -24, 4, 0, -24, 34)
@@ -14185,36 +14217,18 @@ class PetDeMesa(Gtk.DrawingArea):
         cr.arc(0, -24, 34, 0, 2 * math.pi)
         cr.fill()
 
-        arte = pixbuf_da_arte(self.ident, self.ALTURA_DA_ARTE)
         if arte is not None:  # o pet tem ilustração (arte/<nome>.png): ela substitui o desenho à mão
-            pedacos = efeitos_da_arte(self.ident)
-            matriz = cr.get_matrix()
-            if self.efeitos and not self.dormindo:
-                self.desenhar_particulas(cr, chao, pedacos, 0)
-            cr.set_matrix(matriz)
             cr.save()
             if self.dormindo:
                 cr.scale(1, 0.96)
             Gdk.cairo_set_source_pixbuf(cr, arte, -arte.get_width() / 2, -arte.get_height())
             cr.paint_with_alpha(0.8 if self.dormindo else 1)
             cr.restore()
-            if pedacos["brasa"]:  # no lugar do emblema do elemento, a brasa ilustrada, flutuando sobre a cabeça
-                maior = max(pedacos["brasa"], key=lambda p: p.get_height())
-                escala = 13 / maior.get_height()
-                cr.save()
-                cr.translate(0, -arte.get_height() - 2 + math.sin(self.t / 6) * 1.5)  # cabe na faixa de 76 px
-                cr.scale(escala * self.sentido, escala)  # desfaz o espelho do sentido: a chama não vira
-                Gdk.cairo_set_source_pixbuf(cr, maior, -maior.get_width() / 2, -maior.get_height() / 2)
-                cr.paint()
-                cr.restore()
-            else:
-                sobre_a_cabeca(-arte.get_height() - 8)
+            sobre_a_cabeca(-arte.get_height() - 2)
+            if aura:
+                self.desenhar_aura(cr, chao, alto, elemento, 1)
             cr.identity_matrix()
-            if self.efeitos and not self.dormindo and (pedacos["brasa"] or pedacos["brilho"]):
-                self.desenhar_particulas(cr, chao, pedacos, 1)
-                self.desenhar_extras(cr, chao, pulo, pairar, elem, faiscas=False)
-            else:
-                self.desenhar_extras(cr, chao, pulo, pairar, elem, faiscas=self.efeitos)
+            self.desenhar_extras(cr, chao, pulo, pairar, elem, faiscas=self.efeitos and not aura)
             return False
 
         cabeca_y = -28
@@ -14506,8 +14520,10 @@ class PetDeMesa(Gtk.DrawingArea):
         # ---- o emblema do elemento e as faíscas ----
         if True:
             sobre_a_cabeca(-64 if forma in ("cervo", "bangboo") else -60 if forma == "humano" else -58)
+        if aura:
+            self.desenhar_aura(cr, chao, alto, elemento, 1)
         cr.identity_matrix()
-        self.desenhar_extras(cr, chao, pulo, pairar, elem)
+        self.desenhar_extras(cr, chao, pulo, pairar, elem, faiscas=self.efeitos and not aura)
         return False
 
 
@@ -16129,7 +16145,7 @@ class JanelaAvulsa(Ficha):
             self.dona.pet.set_visible(b.get_active())
 
         pet.connect("toggled", mudar_pet)
-        efeitos = Gtk.CheckButton(label="Efeitos do companheiro (brasas e brilhos em camadas)", active=config["efeitos_do_pet"])
+        efeitos = Gtk.CheckButton(label="Aura do companheiro (efeitos do elemento em volta dele)", active=config["efeitos_do_pet"])
 
         def mudar_efeitos(b):
             guardar(efeitos_do_pet=b.get_active())
