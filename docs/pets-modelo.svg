@@ -1,0 +1,221 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1500" height="1040" viewBox="0 0 1500 1040" font-family="Inter, sans-serif">
+  <!-- Folha-modelo dos companheiros do Kheiron: bases chibi de animal, menino (husbando) e menina (waifu).
+       Estilo: cabeção de 2 cabeças de altura, contorno de tinta, cor chapada com uma sombra e um brilho, olhos grandes.
+       Personagens originais: nenhuma roupa, penteado ou marca de personagem existente. -->
+  <defs>
+    <style>
+      .tinta { stroke: #2e2118; stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
+      .guia { stroke: #8f2227; stroke-width: 1; stroke-dasharray: 6 6; opacity: .45; fill: none; }
+      .variante { stroke: #2e2118; stroke-width: 2; stroke-dasharray: 5 5; fill: none; opacity: .55; }
+      .titulo { font-family: Fraunces, Georgia, serif; font-weight: 700; fill: #2e2118; }
+      .rotulo { font-size: 15px; fill: #2e2118; font-weight: 600; }
+      .nota { font-size: 13px; fill: #5b4a3c; }
+      .cota { font-size: 12px; fill: #8f2227; }
+      .pele { fill: #fde3cf; }
+      .brilho { fill: none; stroke: #ffffff; stroke-width: 6; stroke-linecap: round; opacity: .55; }
+      .bochecha { fill: #f39aa0; opacity: .55; }
+    </style>
+    <!-- olho base: a íris usa currentColor (troque com color="…" no use) -->
+    <g id="olho">
+      <ellipse cx="0" cy="0" rx="15" ry="20" fill="#fff" class="tinta" style="stroke-width:2.5"/>
+      <ellipse cx="0" cy="3" rx="12.5" ry="17" fill="currentColor"/>
+      <ellipse cx="0" cy="8" rx="12.5" ry="9" fill="#000" opacity=".18"/>
+      <ellipse cx="0" cy="4" rx="6" ry="9" fill="#2e2118"/>
+      <circle cx="-4.5" cy="-6" r="5" fill="#fff"/>
+      <circle cx="5" cy="9" r="2.5" fill="#fff"/>
+      <path d="M-17,-13 Q0,-27 17,-13" fill="none" class="tinta" style="stroke-width:5"/>
+    </g>
+    <g id="olho-cilios">
+      <use href="#olho"/>
+      <path d="M15,-15 L23,-20 M16,-9 L24,-11" fill="none" class="tinta" style="stroke-width:3"/>
+    </g>
+    <path id="faisca" d="M0,-12 Q2,-2 12,0 Q2,2 0,12 Q-2,2 -12,0 Q-2,-2 0,-12Z" fill="#fff" stroke="#2e2118" style="stroke-width:1.5"/>
+  </defs>
+
+  <rect width="1500" height="1040" fill="#f3ead6"/>
+  <text x="40" y="52" class="titulo" font-size="30">Kheiron · Companheiros — folha-modelo chibi</text>
+  <text x="40" y="76" class="nota">Bases para criar pets: animais, meninos (husbandos) e meninas (waifus). Desenhe por cima; as linhas tracejadas em tinta são variantes trocáveis.</text>
+
+  <!-- Bases -->
+  <rect x="30" y="96" width="1440" height="500" rx="18" fill="#fbf6ea" stroke="#2e2118" stroke-opacity=".25"/>
+  <!-- linhas de proporção: topo, queixo (1 cabeça), pés (2 cabeças) -->
+  <g>
+    <line x1="50" y1="146" x2="1450" y2="146" class="guia"/>
+    <line x1="50" y1="306" x2="1450" y2="306" class="guia"/>
+    <line x1="50" y1="452" x2="1450" y2="452" class="guia"/>
+    <text x="54" y="140" class="cota">topo</text>
+    <text x="54" y="300" class="cota">queixo · 1 cabeça</text>
+    <text x="54" y="446" class="cota">pés · 2 cabeças</text>
+  </g>
+
+  <!-- Animal -->
+  <g id="animal">
+    <path d="M298,408 C352,412 376,360 356,318 C348,346 332,372 296,384 Z" fill="#f4a261" class="tinta"/>
+    <path d="M356,318 C350,336 342,350 330,362 C346,356 356,340 356,318 Z" fill="#fff" opacity=".7"/>
+    <path d="M190,182 L170,106 L234,160 Z" fill="#f4a261" class="tinta"/>
+    <path d="M330,182 L350,106 L286,160 Z" fill="#f4a261" class="tinta"/>
+    <path d="M196,168 L184,124 L220,158 Z" fill="#f39aa0"/>
+    <path d="M324,168 L336,124 L300,158 Z" fill="#f39aa0"/>
+    <circle cx="190" cy="160" r="28" class="variante"/>
+    <circle cx="330" cy="160" r="28" class="variante"/>
+    <ellipse cx="260" cy="378" rx="62" ry="58" fill="#f4a261" class="tinta"/>
+    <ellipse cx="260" cy="392" rx="34" ry="36" fill="#fff4e4"/>
+    <ellipse cx="231" cy="432" rx="19" ry="12" fill="#f4a261" class="tinta"/>
+    <ellipse cx="289" cy="432" rx="19" ry="12" fill="#f4a261" class="tinta"/>
+    <path d="M226,430 v6 M236,430 v6 M284,430 v6 M294,430 v6" class="tinta" style="stroke-width:2"/>
+    <ellipse cx="260" cy="232" rx="94" ry="80" fill="#f4a261" class="tinta"/>
+    <path d="M184,278 Q260,320 336,278 Q300,306 260,308 Q220,306 184,278 Z" fill="#000" opacity=".08"/>
+    <ellipse cx="260" cy="270" rx="32" ry="21" fill="#fff4e4"/>
+    <use href="#olho" x="221" y="236" color="#e8a317"/>
+    <use href="#olho" x="299" y="236" color="#e8a317"/>
+    <ellipse cx="260" cy="259" rx="7" ry="4.5" fill="#2e2118"/>
+    <path d="M247,271 Q253,279 260,271 Q267,279 273,271" fill="none" class="tinta" style="stroke-width:2.5"/>
+    <path d="M266,274 L270,282 L274,274" fill="#fff" class="tinta" style="stroke-width:1.5"/>
+    <ellipse cx="196" cy="266" rx="14" ry="8" class="bochecha"/>
+    <ellipse cx="324" cy="266" rx="14" ry="8" class="bochecha"/>
+    <path d="M206,178 Q224,166 242,172" class="brilho"/>
+    <use href="#faisca" x="378" y="196"/>
+    <use href="#faisca" x="140" y="330" transform="scale(1)"/>
+    <use href="#faisca" x="396" y="248" opacity=".8"/>
+  </g>
+
+  <text x="260" y="486" text-anchor="middle" class="rotulo">Animal</text>
+  <text x="260" y="506" text-anchor="middle" class="nota">orelhas: pontuda | redonda (tracejado) · cauda e marcas trocáveis</text>
+  <text x="260" y="524" text-anchor="middle" class="nota">focinho e barriga claros · nariz e presinha só nos bichos</text>
+
+  <!-- Menino -->
+  <g id="menino">
+    <ellipse cx="750" cy="214" rx="100" ry="80" fill="#6b4f8f" class="tinta"/>
+    <rect x="690" y="314" width="22" height="52" rx="11" fill="#f2f4fa" class="tinta"/>
+    <rect x="788" y="314" width="22" height="52" rx="11" fill="#f2f4fa" class="tinta"/>
+    <rect x="711" y="296" width="78" height="80" rx="22" fill="#f2f4fa" class="tinta"/>
+    <path d="M732,300 L750,324 L768,300" fill="none" class="tinta" style="stroke-width:2.5"/>
+    <path d="M744,318 L750,348 L756,318 Z" fill="#4bb3a7" class="tinta" style="stroke-width:2"/>
+    <path d="M711,358 h78 v28 q0,14 -14,14 h-50 q-14,0 -14,-14 Z" fill="#3c4a6b" class="tinta"/>
+    <rect x="716" y="394" width="26" height="36" rx="10" class="pele tinta"/>
+    <rect x="758" y="394" width="26" height="36" rx="10" class="pele tinta"/>
+    <ellipse cx="728" cy="436" rx="21" ry="11" fill="#f0d36b" class="tinta"/>
+    <ellipse cx="772" cy="436" rx="21" ry="11" fill="#f0d36b" class="tinta"/>
+    <circle cx="701" cy="370" r="11" class="pele tinta"/>
+    <circle cx="799" cy="370" r="11" class="pele tinta"/>
+    <ellipse cx="750" cy="230" rx="88" ry="80" class="pele tinta"/>
+    <path d="M664,236 Q750,214 836,236 L836,206 Q750,186 664,206 Z" fill="#000" opacity=".07"/>
+    <path d="M654,226 C650,160 700,126 750,126 C800,126 850,160 846,226 L828,196 L814,234 L792,190 L774,238 L754,186 L734,238 L714,190 L694,234 L678,198 Z" fill="#6b4f8f" class="tinta"/>
+    <path d="M744,130 Q736,102 758,92 Q750,112 764,128" fill="#6b4f8f" class="tinta"/>
+    <path d="M692,166 Q706,156 720,166 Q734,156 748,166" class="brilho"/>
+    <use href="#olho" x="716" y="250" color="#4bb3a7"/>
+    <use href="#olho" x="784" y="250" color="#4bb3a7"/>
+    <path d="M741,282 Q750,291 759,282" fill="none" class="tinta" style="stroke-width:2.5"/>
+    <ellipse cx="692" cy="276" rx="13" ry="7" class="bochecha"/>
+    <ellipse cx="808" cy="276" rx="13" ry="7" class="bochecha"/>
+    <text x="750" y="486" text-anchor="middle" class="rotulo">Menino (husbando)</text>
+    <text x="750" y="506" text-anchor="middle" class="nota">sentado, joelhos para cima · franja em pontas + 1 fio solto</text>
+    <text x="750" y="524" text-anchor="middle" class="nota">estilos de cabelo do código: curta, espetado</text>
+  </g>
+
+  <!-- Menina -->
+  <g id="menina">
+    <path d="M1150,220 C1130,300 1142,372 1118,414 C1160,404 1182,364 1188,320 L1292,320 C1298,364 1320,404 1362,414 C1338,372 1350,300 1330,220 Z" fill="#e07a5f" class="tinta"/>
+    <ellipse cx="1132" cy="186" rx="30" ry="44" class="variante" transform="rotate(-25 1132 186)"/>
+    <ellipse cx="1348" cy="186" rx="30" ry="44" class="variante" transform="rotate(25 1348 186)"/>
+    <rect x="1176" y="250" width="20" height="56" rx="10" fill="#fdfbf4" class="tinta" transform="rotate(38 1186 300)"/>
+    <circle cx="1150" cy="262" r="10" class="pele tinta"/>
+    <rect x="1274" y="304" width="20" height="50" rx="10" fill="#fdfbf4" class="tinta" transform="rotate(-24 1284 306)"/>
+    <circle cx="1302" cy="350" r="10" class="pele tinta"/>
+    <rect x="1220" y="384" width="17" height="44" rx="8.5" class="pele tinta"/>
+    <rect x="1246" y="384" width="17" height="44" rx="8.5" class="pele tinta" transform="rotate(-38 1254 388)"/>
+    <ellipse cx="1226" cy="432" rx="17" ry="10" fill="#7a4e8f" class="tinta"/>
+    <ellipse cx="1288" cy="420" rx="17" ry="10" fill="#7a4e8f" class="tinta" transform="rotate(-38 1288 420)"/>
+    <path d="M1212,298 h56 l24,86 q2,10 -8,10 h-88 q-10,0 -8,-10 Z" fill="#fdfbf4" class="tinta"/>
+    <path d="M1200,352 h80 l12,32 q2,10 -8,10 h-88 q-10,0 -8,-10 Z" fill="#7a4e8f" class="tinta"/>
+    <path d="M1240,310 l-16,-9 v18 Z M1240,310 l16,-9 v18 Z" fill="#f2c14e" class="tinta" style="stroke-width:2"/>
+    <circle cx="1240" cy="310" r="4" fill="#f2c14e" class="tinta" style="stroke-width:2"/>
+    <ellipse cx="1240" cy="230" rx="88" ry="80" class="pele tinta"/>
+    <path d="M1152,236 Q1240,214 1328,236 L1328,206 Q1240,186 1152,206 Z" fill="#000" opacity=".07"/>
+    <path d="M1146,232 C1140,160 1190,126 1240,126 C1290,126 1340,160 1334,232 L1318,200 L1302,242 L1276,184 L1260,238 L1240,176 L1222,238 L1204,186 L1180,242 L1164,202 Z" fill="#e07a5f" class="tinta"/>
+    <path d="M1150,216 C1144,268 1148,300 1160,322 L1174,300 C1168,270 1170,242 1172,220 Z" fill="#e07a5f" class="tinta"/>
+    <path d="M1330,216 C1336,268 1332,300 1320,322 L1306,300 C1312,270 1310,242 1308,220 Z" fill="#e07a5f" class="tinta"/>
+    <path d="M1180,164 Q1194,154 1208,164 Q1222,154 1236,164" class="brilho"/>
+    <use href="#olho-cilios" x="1206" y="250" color="#5b8def"/>
+    <use href="#olho-cilios" transform="translate(1274 250) scale(-1 1)" color="#5b8def"/>
+    <path d="M1231,278 Q1240,296 1249,278 Z" fill="#b8464b" class="tinta" style="stroke-width:2.5"/>
+    <ellipse cx="1182" cy="276" rx="13" ry="7" class="bochecha"/>
+    <ellipse cx="1298" cy="276" rx="13" ry="7" class="bochecha"/>
+    <text x="1240" y="486" text-anchor="middle" class="rotulo">Menina (waifu)</text>
+    <text x="1240" y="506" text-anchor="middle" class="nota">pulando, um braço para cima · franja aberta + mechas laterais</text>
+    <text x="1240" y="524" text-anchor="middle" class="nota">estilos: longa, rabo, maria (tracejado = maria-chiquinha)</text>
+  </g>
+  <text x="750" y="572" text-anchor="middle" class="nota">Cabeça ≈ altura do corpo e ≈ 2× a largura dos ombros. Olhos na linha média da cabeça, cada um ≈ 1/5 da largura dela.</text>
+
+  <!-- Peças -->
+  <rect x="30" y="616" width="700" height="396" rx="18" fill="#fbf6ea" stroke="#2e2118" stroke-opacity=".25"/>
+  <text x="54" y="652" class="titulo" font-size="20">Olhos e bocas</text>
+  <g>
+    <use href="#olho" x="100" y="712" color="#4bb3a7"/>
+    <text x="100" y="758" text-anchor="middle" class="nota">aberto</text>
+    <use href="#olho-cilios" x="200" y="712" color="#5b8def"/>
+    <text x="200" y="758" text-anchor="middle" class="nota">com cílios</text>
+    <path d="M284,716 Q300,696 316,716" fill="none" class="tinta" style="stroke-width:5"/>
+    <text x="300" y="758" text-anchor="middle" class="nota">feliz (^)</text>
+    <path d="M384,708 Q400,726 416,708" fill="none" class="tinta" style="stroke-width:5"/>
+    <text x="400" y="758" text-anchor="middle" class="nota">dormindo</text>
+    <path d="M486,700 L514,712 L486,724" fill="none" class="tinta" style="stroke-width:5"/>
+    <text x="500" y="758" text-anchor="middle" class="nota">piscada</text>
+    <g transform="translate(600 712)">
+      <ellipse rx="15" ry="20" fill="#fff" class="tinta" style="stroke-width:2.5"/>
+      <ellipse cy="3" rx="12.5" ry="17" fill="#e8a317"/>
+      <path d="M0,-8 L3,0 L11,3 L3,6 L0,14 L-3,6 L-11,3 L-3,0 Z" fill="#fff"/>
+      <path d="M-17,-13 Q0,-27 17,-13" fill="none" class="tinta" style="stroke-width:5"/>
+    </g>
+    <text x="600" y="758" text-anchor="middle" class="nota">brilho de elemento</text>
+
+    <path d="M88,820 Q100,832 112,820" fill="none" class="tinta" style="stroke-width:3"/>
+    <text x="100" y="862" text-anchor="middle" class="nota">sorriso</text>
+    <path d="M188,814 Q200,840 212,814 Z" fill="#b8464b" class="tinta" style="stroke-width:2.5"/>
+    <text x="200" y="862" text-anchor="middle" class="nota">aberta</text>
+    <path d="M288,818 Q300,828 312,818" fill="none" class="tinta" style="stroke-width:3"/>
+    <path d="M296,823 Q300,836 306,823" fill="#f39aa0" class="tinta" style="stroke-width:2"/>
+    <text x="300" y="862" text-anchor="middle" class="nota">língua</text>
+    <path d="M386,818 Q393,826 400,818 Q407,826 414,818" fill="none" class="tinta" style="stroke-width:3"/>
+    <path d="M404,822 L408,832 L412,822" fill="#fff" class="tinta" style="stroke-width:1.5"/>
+    <text x="400" y="862" text-anchor="middle" class="nota">bicho + presa</text>
+    <path d="M490,822 Q495,816 500,822 Q505,828 510,822" fill="none" class="tinta" style="stroke-width:3"/>
+    <text x="500" y="862" text-anchor="middle" class="nota">sem graça</text>
+    <path d="M592,816 h16 l-8,12 Z" fill="#b8464b" class="tinta" style="stroke-width:2.5"/>
+    <text x="600" y="862" text-anchor="middle" class="nota">surpresa</text>
+  </g>
+  <text x="54" y="902" class="rotulo">Ordem de pintura</text>
+  <text x="54" y="924" class="nota">1. cabelo de trás e cauda  2. braços e pernas  3. corpo/roupa  4. cabeça</text>
+  <text x="54" y="942" class="nota">5. franja e orelhas  6. sombra (preto a 7–18%) sob a franja e o queixo</text>
+  <text x="54" y="960" class="nota">7. olhos, boca, bochechas  8. brilho do cabelo e faíscas</text>
+  <text x="54" y="990" class="nota">No app o pet tem ~70 px de altura: confira se a silhueta se lê assim →</text>
+  <g transform="translate(560 902) scale(.22)">
+    <use href="#animal"/>
+  </g>
+
+  <rect x="750" y="616" width="720" height="396" rx="18" fill="#fbf6ea" stroke="#2e2118" stroke-opacity=".25"/>
+  <text x="774" y="652" class="titulo" font-size="20">Regras do traço e paleta</text>
+  <g class="nota">
+    <text x="774" y="684">• Contorno em tinta #2e2118, 3,5 px, cantos e pontas redondos; o mesmo em todo o desenho.</text>
+    <text x="774" y="706">• Cor chapada + uma sombra + um brilho ondulado no cabelo (branco a 55%). Sem degradê.</text>
+    <text x="774" y="728">• Íris alta, pupila escura, 2 brilhos brancos (grande em cima à esquerda, pequeno embaixo).</text>
+    <text x="774" y="750">• Bochecha rosa #f39aa0 a 55%; boca pequena; nariz só nos animais.</text>
+    <text x="774" y="772">• Faíscas de 4 pontas em volta indicam o elemento; o brilho do olho pode virar estrela.</text>
+    <text x="774" y="794">• Originais: nada de uniforme, penteado, marca ou cor-assinatura de personagem existente.</text>
+  </g>
+  <text x="774" y="832" class="rotulo">Campos de cor (os mesmos de PETS e _humano no código)</text>
+  <g font-size="12" fill="#2e2118">
+    <rect x="774" y="848" width="44" height="44" rx="10" fill="#fde3cf" class="tinta" style="stroke-width:2"/><text x="796" y="910" text-anchor="middle">corpo/pele</text>
+    <rect x="846" y="848" width="44" height="44" rx="10" fill="#6b4f8f" class="tinta" style="stroke-width:2"/><text x="868" y="910" text-anchor="middle">cabelo</text>
+    <rect x="918" y="848" width="44" height="44" rx="10" fill="#4bb3a7" class="tinta" style="stroke-width:2"/><text x="940" y="910" text-anchor="middle">olhos</text>
+    <rect x="990" y="848" width="44" height="44" rx="10" fill="#f2f4fa" class="tinta" style="stroke-width:2"/><text x="1012" y="910" text-anchor="middle">roupa</text>
+    <rect x="1062" y="848" width="44" height="44" rx="10" fill="#f2c14e" class="tinta" style="stroke-width:2"/><text x="1084" y="910" text-anchor="middle">detalhe</text>
+    <rect x="1134" y="848" width="44" height="44" rx="10" fill="#e8a317" class="tinta" style="stroke-width:2"/><text x="1156" y="910" text-anchor="middle">elemento</text>
+    <rect x="1206" y="848" width="44" height="44" rx="10" fill="#2e2118"/><text x="1228" y="910" text-anchor="middle">tinta</text>
+  </g>
+  <g class="nota">
+    <text x="774" y="944">Elementos: fogo · água · vento · gelo · raio · luz · chip · estelar.</text>
+    <text x="774" y="966">Acessórios previstos: halo, fita, fone, flor, cachecol, óculos (desenhe na camada 5).</text>
+    <text x="774" y="988">Raridade: 4★ borda azul, 5★ borda roxa com mais faíscas.</text>
+  </g>
+</svg>
