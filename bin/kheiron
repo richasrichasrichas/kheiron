@@ -14108,9 +14108,16 @@ class PetDeMesa(Gtk.DrawingArea):
             elif elemento == "fogo":  # línguas de fogo: duas brasas por emissor, subindo em onda e diminuindo
                 for passo in range(2):
                     ciclo = (fase + passo / 2 + self.t / 28) % 1
-                    x = bx + math.sin(ciclo * 2 * math.pi + fase * 6) * 4
-                    y = by - ciclo * 20
-                    pinta(sprite, x, y, tamanho * (1.1 - 0.6 * ciclo), opaco * math.sin(ciclo * math.pi))
+                    # sobe em S: a onda abre com a altura e a ponta se inclina para fora, como uma língua de
+                    # fogo; a brasa gira acompanhando a direção da curva
+                    lado = 1 if math.cos(angulo) >= 0 else -1
+                    onda = ciclo * 3 * math.pi + fase * 6
+                    abertura = 3 + 6 * ciclo
+                    x = bx + math.sin(onda) * abertura + lado * ciclo * ciclo * 8
+                    y = by - ciclo * 24
+                    dx = math.cos(onda) * abertura * 3 * math.pi + math.sin(onda) * 6 + lado * ciclo * 16
+                    giro = math.atan2(dx, 24) * 0.8  # inclina para o lado em que a curva está indo
+                    pinta(sprite, x, y, tamanho * (1.1 - 0.6 * ciclo), opaco * math.sin(ciclo * math.pi), giro)
             elif elemento == "raio":  # estala: some e volta de repente, cada vez num ângulo
                 vez = (self.t // 5 + indice) % 4
                 if vez:
