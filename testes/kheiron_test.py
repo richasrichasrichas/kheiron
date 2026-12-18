@@ -4949,6 +4949,43 @@ class FalharTarefa(Base):
         self.assertIn("falhou", a.WEB_ESTADOS)
 
 
+class BotaoDeEstadosDaLinha(Base):
+    def test_opcoes_do_menu_marcam_o_estado_atual(self):
+        e = quest("m", feita=False)
+        ops = a.opcoes_de_estado(e, HOJE)
+        self.assertEqual([acao for _, acao, _ in ops], ["feito", "migrado", "cancelado", "falhou", "prioridade"])
+        self.assertEqual([nome for nome, _, _ in ops], ["Concluir", "Migrar", "Cancelar", "Falhar", "Prioridade"])
+        self.assertFalse(any(marcado for _, _, marcado in ops))
+        a.marcar_estado(e, HOJE, "falhou")
+        e["prioridade"] = True
+        ops = {acao: marcado for _, acao, marcado in a.opcoes_de_estado(e, HOJE)}
+        self.assertEqual(ops, {"feito": False, "migrado": False, "cancelado": False, "falhou": True, "prioridade": True})
+
+    def test_linha_so_tem_botao_nas_tarefas_clicaveis(self):
+        if not a.Gtk.init_check()[0]:
+            self.skipTest("sem tela")
+        e = quest("m", feita=False)
+        chamadas = []
+        com = a.linha(e, HOJE, ao_clicar=lambda ev: None, ao_estado=lambda ev, acao: chamadas.append(acao))
+        self.assertIsNotNone(com.botao_de_estados)
+        self.assertEqual(com.botao_de_estados.get_opacity(), 0)  # escondido, mas ocupa o lugar
+        sem = a.linha(e, HOJE, ao_clicar=lambda ev: None)
+        self.assertIsNone(sem.botao_de_estados)
+        proximos = a.linha(e, HOJE, "seg")
+        self.assertIsNone(proximos.botao_de_estados)
+        externo = a.linha({**e, "externo": True}, HOJE, ao_clicar=lambda ev: None, ao_estado=lambda *_: None)
+        self.assertIsNone(externo.botao_de_estados)
+
+    def test_menu_chama_a_acao_escolhida(self):
+        if not a.Gtk.init_check()[0]:
+            self.skipTest("sem tela")
+        e = quest("m", feita=False)
+        chamadas = []
+        r = a.linha(e, HOJE, ao_clicar=lambda ev: None, ao_estado=lambda ev, acao: chamadas.append((ev["id"], acao)))
+        r.escolher_estado("falhou")
+        self.assertEqual(chamadas, [("m", "falhou")])
+
+
 if __name__ == "__main__":
     try:
         unittest.main()

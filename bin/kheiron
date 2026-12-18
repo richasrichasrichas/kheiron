@@ -9730,8 +9730,35 @@ def com_nome_embaixo(botao, nome):
     return botao
 
 
-def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, projetos=None, leitura=None):
-    """`programas` e `ao_abrir`: a tarefa que cita um atalho pelo nome ganha um botão com o ícone dele, que o abre."""
+def opcoes_de_estado(evento, dia):
+    """O menu do botão da linha: (nome, ação, marcado). A ação é a mesma das teclas; o estado atual vem marcado."""
+    situacao = estado(evento, dia)
+    return [("Concluir", "feito", situacao == "feito"), ("Migrar", "migrado", situacao == "migrado"),
+            ("Cancelar", "cancelado", situacao == "cancelado"), ("Falhar", "falhou", situacao == "falhou"),
+            ("Prioridade", "prioridade", bool(evento.get("prioridade")))]
+
+
+def botao_de_estados(evento, dia, escolher):
+    """O botão discreto que aparece ao passar o mouse na linha. Fica invisível (opacidade 0) e não pula o layout."""
+    botao = Gtk.MenuButton(can_focus=False, valign=Gtk.Align.CENTER, tooltip_text="Marcar como…")
+    botao.get_style_context().add_class("discreto")
+    botao.add(Gtk.Image.new_from_icon_name("view-more-symbolic", Gtk.IconSize.BUTTON))
+    balao = Gtk.Popover()
+    coluna = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=4)
+    for nome, acao, marcado in opcoes_de_estado(evento, dia):
+        item = Gtk.ModelButton(text=nome, role=Gtk.ButtonRole.CHECK, active=marcado)
+        item.connect("clicked", lambda _, a=acao: (balao.popdown(), GLib.idle_add(escolher, a)))
+        coluna.pack_start(item, False, False, 0)
+    coluna.show_all()
+    balao.add(coluna)
+    botao.set_popover(balao)
+    botao.set_opacity(0)
+    return botao
+
+
+def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, projetos=None, leitura=None, ao_estado=None):
+    """`programas` e `ao_abrir`: a tarefa que cita um atalho pelo nome ganha um botão com o ícone dele, que o abre.
+    `ao_estado(evento, ação)`: a tarefa ganha, ao passar o mouse, um botão com o menu de estados."""
     situacao, estrela = estado(evento, dia), None
     caixa = Gtk.Box(spacing=8)
     sinal = ESTADO.get(situacao) or ORIGEM.get(evento.get("origem")) or MARCA[tipo_de(evento)]
@@ -9813,6 +9840,31 @@ def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, 
     r.add(caixa)
     r.evento, r.dia = evento, dia
     r.estrela = estrela
+    r.botao_de_estados = None
+    r.escolher_estado = lambda acao: ao_estado(evento, acao) and False
+    if ao_clicar and ao_estado and tipo_de(evento) == "tarefa" and not evento.get("externo"):
+        botao = r.botao_de_estados = botao_de_estados(evento, dia, r.escolher_estado)
+        caixa.pack_end(botao, False, False, 0)
+        r.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
+
+        def mostrar(_, ev):
+            botao.set_opacity(1)
+
+        def esconder(_, ev=None):
+            if ev is not None and ev.detail == Gdk.NotifyType.INFERIOR:
+                return  # só passou para um filho da linha
+            if not botao.get_popover().get_visible():
+                botao.set_opacity(0)
+
+        r.connect("enter-notify-event", mostrar)
+        r.connect("leave-notify-event", esconder)
+        def ao_fechar_o_menu(*_):
+            _, x, y = r.get_window().get_device_position(Gdk.Display.get_default().get_default_seat().get_pointer())[:3] \
+                if r.get_window() else (None, -1, -1)
+            dentro = 0 <= x < r.get_allocated_width() and 0 <= y < r.get_allocated_height()
+            botao.set_opacity(1 if dentro else 0)
+
+        botao.get_popover().connect("closed", ao_fechar_o_menu)
     return r
 
 
@@ -10336,7 +10388,8 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         acertar_tarefas_de_estudo(self.eventos)
         for e in do_dia(self.todos(), dia):
             self.lista.add(linha(e, dia, ao_clicar=lambda ev: self.mudar(ev, "feito"), programas=programas,
-                                 ao_abrir=self.abrir_programa_com_recado, projetos=projetos, leitura=leituras.get(e["id"])))
+                                 ao_abrir=self.abrir_programa_com_recado, projetos=projetos, leitura=leituras.get(e["id"]),
+                                 ao_estado=self.mudar))
         estrelas = [r.estrela for r in self.lista.get_children() if getattr(r, "estrela", None)]
         for n, estrela in enumerate(estrelas):  # a linha vai da primeira à última
             estrela.primeira, estrela.ultima = n == 0, n == len(estrelas) - 1
