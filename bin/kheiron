@@ -14215,19 +14215,12 @@ class PetDeMesa(Gtk.DrawingArea):
                 cr.fill()
 
         def sobre_a_cabeca(y):
-            """O emblema do elemento: a maior forma ilustrada dele (brasa, raio, floco), ou o sigilo desenhado."""
-            formas = efeitos_do_elemento(elemento)["forma"]
+            """O emblema desenhado do elemento. Elemento com ilustração não leva emblema: ele já aparece na aura."""
+            if efeitos_do_elemento(elemento)["forma"]:
+                return
             cr.save()
-            if formas:
-                maior = max(formas, key=lambda p: p.get_width() * p.get_height())
-                escala = 13 / max(maior.get_width(), maior.get_height())
-                cr.translate(0, max(y, -chao + 8) + math.sin(self.t / 6) * 1.5)  # cabe na faixa de 76 px
-                cr.scale(escala * self.sentido, escala)  # desfaz o espelho do sentido
-                Gdk.cairo_set_source_pixbuf(cr, maior, -maior.get_width() / 2, -maior.get_height() / 2)
-                cr.paint()
-            else:
-                cr.translate(0, y + math.sin(self.t / 6) * 2)
-                _sigilo(cr, elemento, 5.5, elem, self.t)
+            cr.translate(0, y + math.sin(self.t / 6) * 2)
+            _sigilo(cr, elemento, 5.5, elem, self.t)
             cr.restore()
 
         arte = pixbuf_da_arte(self.ident, self.ALTURA_DA_ARTE)
@@ -14249,7 +14242,7 @@ class PetDeMesa(Gtk.DrawingArea):
             Gdk.cairo_set_source_pixbuf(cr, arte, -arte.get_width() / 2, -arte.get_height())
             cr.paint_with_alpha(0.8 if self.dormindo else 1)
             cr.restore()
-            sobre_a_cabeca(-arte.get_height() - 2)
+            sobre_a_cabeca(-arte.get_height() - 8)
             if aura:
                 self.desenhar_aura(cr, chao, alto, elemento, 1)
             cr.set_matrix(self.base)
