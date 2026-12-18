@@ -9014,9 +9014,54 @@ def icone_do_programa(programa):
     return icone
 
 
+def tingir_rgba(dados, cor):
+    """Pinta pixels RGBA na cor `cor`: o escuro fica forte e o claro, apagado, para o desenho continuar legível."""
+    saida = bytearray(len(dados))
+    for i in range(0, len(dados), 4):
+        r, g, b, alfa = dados[i:i + 4]
+        claridade = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+        saida[i:i + 3] = bytes(cor)
+        saida[i + 3] = round(alfa * (0.30 + 0.70 * (1 - claridade)))
+    return bytes(saida)
+
+
+_ICONES_TINGIDOS = {}
+
+
+def pixbuf_tingido(gicon, tamanho, cor):
+    """O ícone do programa na cor do texto do tema (guardado); None se o tema de ícones não o tem."""
+    chave = (gicon.to_string(), tamanho, cor)
+    if chave not in _ICONES_TINGIDOS:
+        info = Gtk.IconTheme.get_default().lookup_by_gicon(gicon, tamanho, Gtk.IconLookupFlags.FORCE_SIZE)
+        try:
+            original = info.load_icon().add_alpha(False, 0, 0, 0) if info else None
+        except GLib.Error:
+            original = None
+        if original is None:
+            _ICONES_TINGIDOS[chave] = None
+        else:
+            largura, altura, passo = original.get_width(), original.get_height(), original.get_rowstride()
+            bruto = original.get_pixels()
+            linhas = b"".join(tingir_rgba(bruto[y * passo:y * passo + largura * 4], cor) for y in range(altura))
+            _ICONES_TINGIDOS[chave] = GdkPixbuf.Pixbuf.new_from_bytes(
+                GLib.Bytes.new(linhas), GdkPixbuf.Colorspace.RGB, True, 8, largura, altura, largura * 4)
+    return _ICONES_TINGIDOS[chave]
+
+
 def imagem_do_programa(programa, tamanho):
-    imagem = Gtk.Image.new_from_gicon(icone_do_programa(programa), Gtk.IconSize.DIALOG)
+    """O ícone do programa, tingido com a cor do texto do tema (e repintado quando o tema muda)."""
+    gicon = icone_do_programa(programa)
+    imagem = Gtk.Image.new_from_gicon(gicon, Gtk.IconSize.DIALOG)
     imagem.set_pixel_size(tamanho)
+
+    def tingir(*_):
+        c = imagem.get_style_context().get_color(Gtk.StateFlags.NORMAL)
+        pixbuf = pixbuf_tingido(gicon, tamanho, (round(c.red * 255), round(c.green * 255), round(c.blue * 255)))
+        if pixbuf:
+            imagem.set_from_pixbuf(pixbuf)
+
+    imagem.connect("style-updated", tingir)
+    imagem.connect("realize", tingir)
     return imagem
 
 

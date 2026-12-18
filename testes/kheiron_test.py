@@ -165,6 +165,15 @@ class Regras(Base):
         self.assertEqual((b["class"], b["text"]), ("pendente", "\U000F00ED pagar &lt;boleto&gt; &amp; taxa…"))
         self.assertNotIn("3", b["text"])
 
+    def test_icone_de_programa_tingido_na_tinta_do_tema(self):
+        branco, preto, azul, vazio = bytes([255, 255, 255, 255]), bytes([0, 0, 0, 255]), bytes([40, 90, 200, 255]), bytes(4)
+        r = a.tingir_rgba(branco + preto + azul + vazio, (46, 33, 24))
+        px = [r[i:i + 4] for i in range(0, 16, 4)]
+        self.assertTrue(all(p[:3] == bytes([46, 33, 24]) for p in px))  # toda a cor vira a tinta do tema
+        self.assertLess(px[0][3], px[2][3])  # o claro fica mais apagado que o escuro: o desenho continua legível
+        self.assertLess(px[2][3], px[1][3])
+        self.assertEqual(px[3][3], 0)  # o transparente continua transparente
+
     def test_barra_enxuga_a_tarefa(self):
         qua = date(2026, 12, 16)
         e = {"id": "d", "data": qua.isoformat(), "titulo": "Dormir bem (7h ou mais)", "tipo": "tarefa", "repete": ""}
