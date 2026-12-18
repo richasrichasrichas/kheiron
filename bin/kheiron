@@ -14080,7 +14080,10 @@ class PetDeMesa(Gtk.DrawingArea):
         cr.save()
         cr.set_matrix(self.base)
         centro = max(self.get_allocated_width(), 120) / 2
-        cx, cy, rx, ry = self.x, chao - alto * 0.48, 30, alto * 0.5
+        arte = pixbuf_da_arte(self.ident, self.ALTURA_DA_ARTE)
+        meia = arte.get_width() / 2 if arte is not None else 24
+        # os emissores ficam rentes ao contorno do desenho, um pouco para dentro (a ilustração tem margem)
+        cx, cy, rx, ry = self.x, chao - alto * 0.46, meia * 0.8, alto * 0.42
         paralaxe = (self.x - centro) * (-0.10 if camada == 0 else 0.10)
         tamanho, opaco = (9, 0.55) if camada == 0 else (13, 0.95)
 
@@ -14103,7 +14106,7 @@ class PetDeMesa(Gtk.DrawingArea):
             sprite = lista[indice % len(lista)]
             bx, by = cx + math.cos(angulo) * rx, cy + math.sin(angulo) * ry  # o ponto da silhueta
             if tipo == "brilho":  # a faísca de 4 pontas pisca parada, um pouco fora da silhueta
-                pinta(sprite, bx + math.cos(angulo) * 6, by + math.sin(angulo) * 6, tamanho * 0.8,
+                pinta(sprite, bx + math.cos(angulo) * 3, by + math.sin(angulo) * 3, tamanho * 0.8,
                       opaco * max(0.0, math.sin(self.t / 7 + fase * 6)))
             elif elemento == "fogo":  # línguas de fogo: duas brasas por emissor, subindo em onda e diminuindo
                 for passo in range(2):
