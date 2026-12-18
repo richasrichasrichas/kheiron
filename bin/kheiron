@@ -9184,7 +9184,8 @@ def barra(eventos, hoje, largura=24):
     titulo, atrasada = proxima_tarefa(eventos, hoje)
     if not titulo:
         return {"text": "\U000F00ED", "tooltip": "Agenda (Super+A)\nNada por fazer hoje", "class": "livre"}
-    curto = titulo if len(titulo) <= largura else titulo[:largura].rsplit(" ", 1)[0] + "…"  # corta na palavra
+    curto = re.sub(r"\s*[(\[][^)\]]*[)\]]", "", titulo).strip() or titulo  # parêntese é detalhe; vai só na dica
+    curto = curto if len(curto) <= largura else curto[:largura].rsplit(" ", 1)[0] + "…"  # corta na palavra
     dica = f"Agora, só isto: {titulo}{' (atrasada)' if atrasada else ''}\nO resto espera. Clique para abrir a agenda (Super+A)"
     return {"text": GLib.markup_escape_text(f"\U000F00ED {curto}"),
             "tooltip": GLib.markup_escape_text(dica),

@@ -165,6 +165,13 @@ class Regras(Base):
         self.assertEqual((b["class"], b["text"]), ("pendente", "\U000F00ED pagar &lt;boleto&gt; &amp; taxa…"))
         self.assertNotIn("3", b["text"])
 
+    def test_barra_enxuga_a_tarefa(self):
+        qua = date(2026, 12, 16)
+        e = {"id": "d", "data": qua.isoformat(), "titulo": "Dormir bem (7h ou mais)", "tipo": "tarefa", "repete": ""}
+        b = a.barra([e], qua)
+        self.assertEqual(b["text"], "\U000F00ED Dormir bem")  # o parêntese é detalhe: fica só na dica
+        self.assertIn("(7h ou mais)", b["tooltip"])
+
     def test_projeto_tem_prazo_corrente(self):
         seg = date(2026, 12, 14)
         e = {"id": "p", "data": seg.isoformat(), "titulo": "IPAM: slides", "tipo": "tarefa", "repete": ""}
