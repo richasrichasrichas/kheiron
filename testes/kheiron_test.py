@@ -1125,6 +1125,16 @@ class PaginaWeb(Base):
         self.assertEqual(self.json_de("/api/apagar", {"id": t["id"], "dia": hoje})[0], 200)
         self.assertFalse(any(x["id"] == t["id"] for x in self.json_de(f"/api/dia?d={hoje}")[1]["tarefas"]))
 
+    def test_servidor_aceita_falhar_e_desfazer(self):
+        hoje = date.today().isoformat()
+        self.json_de("/api/tarefas", {"dia": hoje, "texto": "tarefa que vai falhar"})
+        t = next(t for t in self.json_de(f"/api/dia?d={hoje}")[1]["tarefas"] if "falhar" in t["titulo"])
+        self.assertEqual(self.json_de("/api/estado", {"id": t["id"], "dia": hoje, "estado": "falhou"})[0], 200)
+        estado_ = lambda: next(x for x in self.json_de(f"/api/dia?d={hoje}")[1]["tarefas"] if x["id"] == t["id"])["estado"]
+        self.assertEqual(estado_(), "falhou")
+        self.json_de("/api/estado", {"id": t["id"], "dia": hoje, "estado": "falhou"})
+        self.assertEqual(estado_(), "")
+
     def test_recusas_e_entradas_ruins(self):
         amanha = (date.today() + timedelta(days=1)).isoformat()
         self.json_de("/api/tarefas", {"dia": amanha, "texto": "tarefa de amanhã"})

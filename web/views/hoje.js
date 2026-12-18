@@ -132,12 +132,13 @@
     if (t.externo) detalhes.push(el('span', { texto: 'do Google Agenda' }));
     if (t.estado === 'cancelado') detalhes.push(el('span', { texto: 'cancelada' }));
     if (t.estado === 'migrado') detalhes.push(el('span', { texto: 'migrada' }));
+    if (t.estado === 'falhou') detalhes.push(el('span', { texto: '⊗ falhada' }));
     return detalhes;
   }
 
   function linhaDaTarefa(t) {
     const feita = t.estado === 'feito';
-    const encerrada = t.estado === 'cancelado' || t.estado === 'migrado';
+    const encerrada = t.estado === 'cancelado' || t.estado === 'migrado' || t.estado === 'falhou';
     const ehTarefa = t.tipo === 'tarefa' && !t.externo;
 
     let marca;
