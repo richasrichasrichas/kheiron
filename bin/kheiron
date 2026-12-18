@@ -1503,6 +1503,15 @@ def css_do_tema(config, base_px=14.0, css=None):
     return texto.encode("ascii")
 
 
+def trocas_dos_icones(c):
+    """As trocas de cor dos SVG sépia (traço dourado e miolo) para o tema e o destaque de `c`. Vazio no sépia puro."""
+    if TEMAS[c["tema"]].get("claro"):
+        return {"#e6c88a": "#2e2118", "#b8955a": "#8f2227"}
+    cores = {cor: "#%02x%02x%02x" % tuple(round(v * 255) for v in cor_do_tema(c["tema"], c["acento"], _fracoes(cor)))
+             for cor in ("#e6c88a", "#b8955a")}
+    return {de: para for de, para in cores.items() if de != para}
+
+
 def cor_do_tema(tema, acento, rgb):
     """Uma cor (r, g, b em 0..1) da família sépia, já no tema e no destaque escolhidos (para os gráficos desenhados à mão)."""
     t = TEMAS[tema]
@@ -1605,10 +1614,7 @@ def aplicar_aparencia(config=None):
                                                      Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         if _ESTILO_SOBRE is not None:
             _ESTILO_SOBRE.load_from_data(CSS_CADERNO_SOBRE if claro else b"")
-    cores = {"#e6c88a": "#2e2118", "#b8955a": "#8f2227"} if TEMAS[c["tema"]].get("claro") else {}
-    if "paleta" in TEMAS[c["tema"]]:
-        cores = {cor: "#%02x%02x%02x" % tuple(round(v * 255) for v in cor_do_tema(c["tema"], c["acento"], _fracoes(cor)))
-                 for cor in ("#e6c88a", "#b8955a")}
+    cores = trocas_dos_icones(c)
     if cores != _CORES_DOS_ICONES:  # os ícones SVG são traço dourado: no papel saem a tinta, com o preenchimento em lacre
         _CORES_DOS_ICONES.clear()
         _CORES_DOS_ICONES.update(cores)

@@ -165,6 +165,18 @@ class Regras(Base):
         self.assertEqual((b["class"], b["text"]), ("pendente", "\U000F00ED pagar &lt;boleto&gt; &amp; taxa…"))
         self.assertNotIn("3", b["text"])
 
+    def test_icones_dos_botoes_seguem_todo_tema(self):
+        base = a.normalizar_config({})
+        self.assertEqual(a.trocas_dos_icones({**base, "tema": "sepia", "acento": "tema"}), {})
+        for tema in a.TEMAS:
+            t = a.TEMAS[tema]
+            if t["destaque"] is None and "paleta" not in t and not t.get("claro"):
+                continue  # sépia e grafite: o destaque desses temas é o próprio dourado
+            trocas = a.trocas_dos_icones({**base, "tema": tema, "acento": "tema"})
+            self.assertIn("#e6c88a", trocas, tema)  # o traço dourado vira a cor do tema
+        verde = a.trocas_dos_icones({**base, "tema": "sepia", "acento": "verde"})
+        self.assertTrue(verde, "o destaque escolhido também muda os ícones")
+
     def test_icone_de_programa_tingido_na_tinta_do_tema(self):
         branco, preto, azul, vazio = bytes([255, 255, 255, 255]), bytes([0, 0, 0, 255]), bytes([40, 90, 200, 255]), bytes(4)
         r = a.tingir_rgba(branco + preto + azul + vazio, (46, 33, 24))
