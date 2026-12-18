@@ -1022,6 +1022,10 @@ button:hover { background-color: rgba(230,200,138,0.22); }
 button:active { background-color: rgba(230,200,138,0.38); }
 button:focus { border-color: rgba(230,200,138,0.70); }
 row:hover { background-color: rgba(230,200,138,0.08); }
+/* barra de rolagem fina, sem trilho nem fundo: so o cursor, na cor do texto */
+scrollbar, scrollbar trough, scrollbar contents { background: transparent; border: none; box-shadow: none; }
+scrollbar slider { min-width: 4px; min-height: 24px; border: none; border-radius: 999px; background-color: alpha(currentColor, 0.22); }
+scrollbar slider:hover, scrollbar slider:active { background-color: alpha(currentColor, 0.40); }
 button:disabled, button:disabled label { color: #8a7c66; border-top-color: rgba(245,236,217,0.10); }
 button:checked { background-color: rgba(230,200,138,0.30); }
 entry:focus { border-top-color: rgba(230,200,138,0.75); border-left-color: rgba(230,200,138,0.45); }
@@ -9742,7 +9746,7 @@ def botao_de_estados(evento, dia, escolher):
     """O botão discreto que aparece ao passar o mouse na linha. Fica invisível (opacidade 0) e não pula o layout."""
     botao = Gtk.MenuButton(can_focus=False, valign=Gtk.Align.CENTER, tooltip_text="Marcar como…")
     botao.get_style_context().add_class("discreto")
-    botao.add(Gtk.Image.new_from_icon_name("view-more-symbolic", Gtk.IconSize.BUTTON))
+    botao.add(Gtk.Label(label="…"))
     balao = Gtk.Popover()
     coluna = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=4)
     for nome, acao, marcado in opcoes_de_estado(evento, dia):
@@ -9845,6 +9849,7 @@ def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, 
     if ao_clicar and ao_estado and tipo_de(evento) == "tarefa" and not evento.get("externo"):
         botao = r.botao_de_estados = botao_de_estados(evento, dia, r.escolher_estado)
         caixa.pack_end(botao, False, False, 0)
+        caixa.reorder_child(botao, 0)  # o primeiro do pack_end fica na ponta: o botão vai para o canto direito
         # A ListBoxRow não tem janela própria e não recebe enter/leave; o hover chega como o estado PRELIGHT,
         # o mesmo que liga o row:hover do CSS. Com o menu aberto o botão fica visível.
         def atualizar(*_):
