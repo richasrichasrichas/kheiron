@@ -1083,7 +1083,7 @@ CONFIG = os.path.expanduser("~/.local/share/kheiron/config.json")
 PROGRAMAS = os.path.expanduser("~/.local/share/kheiron/programas.json")  # [{nome, comando}] atalhos para abrir outros programas
 REGISTRO = os.path.expanduser("~/.local/share/kheiron/registro.json")  # [{id, tipo, texto, dia, feito}] impressões e melhorias do app
 CONFIG_PADRAO = {"tema": "caderno", "acento": "tema", "transparencia": 90, "texto": 100, "fonte": "Inter", "densidade": "confortavel",
-                 "pet": True, "meta_agua": 8, "debug": False,
+                 "pet": True, "efeitos_do_pet": True, "meta_agua": 8, "debug": False,
                  # modo sem travas: desligado por padrão; o interruptor geral e cada recurso são independentes
                  "sem_travas": False, "sem_travas_desde": None, "sem_teto": True, "quase_vitoria": True, "aversao_a_perda": True}
 # tema: nome, matiz dos neutros (graus), fator de saturação dos neutros, matiz do destaque (None = o do tema sépia), textos opcionais.
@@ -1361,7 +1361,7 @@ def normalizar_config(bruta):
         except (TypeError, ValueError):
             c[chave] = CONFIG_PADRAO[chave]
     c["texto"] = c["texto"] if c["texto"] in ESCALAS_DE_TEXTO else 100
-    for chave in ("pet", "debug", "sem_travas", "sem_teto", "quase_vitoria", "aversao_a_perda"):
+    for chave in ("pet", "efeitos_do_pet", "debug", "sem_travas", "sem_teto", "quase_vitoria", "aversao_a_perda"):
         c[chave] = bool(c[chave])
     c["sem_travas_desde"] = c["sem_travas_desde"] if isinstance(c["sem_travas_desde"], str) and c["sem_travas"] else None
     return c
@@ -10061,6 +10061,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         self.pet = PetDeMesa(self.abrir_pets)
         self.pet.set_no_show_all(True)
         self.pet.set_visible(carregar_config()["pet"])
+        self.pet.efeitos = carregar_config()["efeitos_do_pet"]
         self.pet.set_tooltip_text("Seu companheiro. Clique para trocar.")
         # nome, vida, moedas e streak em cima; a barra de XP desce e fica colada nos botões das janelas
         for peca in (linha_nivel, linha_vida, linha_ganhos):
@@ -13928,6 +13929,35 @@ ARTE_DOS_PETS = {"raposa": "kitsu", "kaien": "kaien", "selene": "selene"}
 _ARTES = {}
 
 
+def efeitos_da_arte(ident):
+    """Os pedaços ilustrados do pet (arte/efeitos/<arquivo>-brasa-N.png e -brilho-N.png): {"brasa": [...], "brilho": [...]}.
+    Guardados; listas vazias se o pet não tem."""
+    if ("efeitos", ident) not in _ARTES:
+        arquivo, achados = ARTE_DOS_PETS.get(ident), {"brasa": [], "brilho": []}
+        pasta = os.path.join(RAIZ, "arte", "efeitos")
+        if arquivo and os.path.isdir(pasta):
+            for nome in sorted(os.listdir(pasta)):
+                m = re.fullmatch(re.escape(arquivo) + r"-(brasa|brilho)-\d+\.png", nome)
+                if m:
+                    try:
+                        achados[m.group(1)].append(GdkPixbuf.Pixbuf.new_from_file(os.path.join(pasta, nome)))
+                    except GLib.Error:
+                        pass
+        _ARTES[("efeitos", ident)] = achados
+    return _ARTES[("efeitos", ident)]
+
+
+def particulas_do_pet(quantas=10, semente=7):
+    """Partículas fixas por semente: (camada, tipo, índice, x relativo, fase, velocidade). Camada 0 fica atrás do pet,
+    menor, mais apagada e lenta; camada 1 na frente. A posição sai do tempo, sem estado a guardar."""
+    sorte = random.Random(semente)
+    return [(k % 2, "brasa" if k % 3 else "brilho", sorte.randrange(100), sorte.uniform(-40, 40), sorte.random(),
+             sorte.uniform(0.6, 1.1)) for k in range(quantas)]
+
+
+PARTICULAS = particulas_do_pet()
+
+
 def pixbuf_da_arte(ident, altura):
     """A ilustração do pet na altura pedida (guardada); None se ele não tem ou o arquivo falta."""
     chave = (ident, altura)
@@ -13957,6 +13987,7 @@ class PetDeMesa(Gtk.DrawingArea):
         self.connect("draw", self.desenhar)
         self.connect("button-press-event", lambda *_: ao_clicar(self))
         self.ident, self.x, self.sentido, self.t = "gato", 40.0, 1, 0
+        self.efeitos = True
         self.altura_do_pulo, self.vel, self.parado, self.alvo = 0.0, 0.0, 0, None
         self.coracao = 0
         self.dormindo = False
@@ -14033,9 +14064,39 @@ class PetDeMesa(Gtk.DrawingArea):
         self.queue_draw()
         return True
 
-    def desenhar_extras(self, cr, chao, pulo, pairar, elem):
+    def desenhar_particulas(self, cr, chao, pedacos, camada):
+        """Brasas que sobem e brilhos que piscam, em duas camadas com paralaxe: ao andar, a de trás desliza menos
+        que o pet e a da frente, mais, o que dá profundidade. Coordenadas do widget."""
+        cr.identity_matrix()
+        centro = max(self.get_allocated_width(), 120) / 2
+        desvio = (self.x - centro) * (-0.18 if camada == 0 else 0.14)
+        escala, alfa = (0.11, 0.55) if camada == 0 else (0.18, 0.95)
+        for c, tipo, indice, rel_x, fase, vel in PARTICULAS:
+            lista = pedacos[tipo] or pedacos["brasa"] or pedacos["brilho"]
+            if c != camada or not lista:
+                continue
+            sprite = lista[indice % len(lista)]
+            if tipo == "brasa":  # sobe do chão até acima da cabeça, balançando e sumindo
+                ciclo = (fase + self.t * vel / 60) % 1
+                x = self.x + rel_x + desvio + math.sin(self.t / 9 + fase * 6) * 4
+                y = chao - 4 - ciclo * 62
+                forca = alfa * math.sin(ciclo * math.pi)
+            else:  # brilha parado perto do pet, aparecendo e sumindo
+                x = self.x + rel_x + desvio
+                y = chao - 18 - fase * 40
+                forca = alfa * max(0.0, math.sin(self.t * vel / 8 + fase * 6))
+            if forca <= 0.02:
+                continue
+            cr.save()
+            cr.translate(x, y)
+            cr.scale(escala, escala)
+            Gdk.cairo_set_source_pixbuf(cr, sprite, -sprite.get_width() / 2, -sprite.get_height() / 2)
+            cr.paint_with_alpha(forca)
+            cr.restore()
+
+    def desenhar_extras(self, cr, chao, pulo, pairar, elem, faiscas=True):
         """Faíscas em volta, o "z" de quem dorme e o coração do pulo, por cima do pet (coordenadas do widget)."""
-        for k in range(3):  # faíscas orbitando
+        for k in range(3 if faiscas else 0):  # faíscas orbitando
             a = self.t / 14 + k * 2.1
             fx, fy = self.x + math.cos(a) * 30, chao - pulo - pairar - 30 + math.sin(a) * 14
             tam = 2 + 1.6 * math.sin(self.t / 5 + k)
@@ -14126,15 +14187,34 @@ class PetDeMesa(Gtk.DrawingArea):
 
         arte = pixbuf_da_arte(self.ident, self.ALTURA_DA_ARTE)
         if arte is not None:  # o pet tem ilustração (arte/<nome>.png): ela substitui o desenho à mão
+            pedacos = efeitos_da_arte(self.ident)
+            matriz = cr.get_matrix()
+            if self.efeitos and not self.dormindo:
+                self.desenhar_particulas(cr, chao, pedacos, 0)
+            cr.set_matrix(matriz)
             cr.save()
             if self.dormindo:
                 cr.scale(1, 0.96)
             Gdk.cairo_set_source_pixbuf(cr, arte, -arte.get_width() / 2, -arte.get_height())
             cr.paint_with_alpha(0.8 if self.dormindo else 1)
             cr.restore()
-            sobre_a_cabeca(-arte.get_height() - 8)
+            if pedacos["brasa"]:  # no lugar do emblema do elemento, a brasa ilustrada, flutuando sobre a cabeça
+                maior = max(pedacos["brasa"], key=lambda p: p.get_height())
+                escala = 13 / maior.get_height()
+                cr.save()
+                cr.translate(0, -arte.get_height() - 2 + math.sin(self.t / 6) * 1.5)  # cabe na faixa de 76 px
+                cr.scale(escala * self.sentido, escala)  # desfaz o espelho do sentido: a chama não vira
+                Gdk.cairo_set_source_pixbuf(cr, maior, -maior.get_width() / 2, -maior.get_height() / 2)
+                cr.paint()
+                cr.restore()
+            else:
+                sobre_a_cabeca(-arte.get_height() - 8)
             cr.identity_matrix()
-            self.desenhar_extras(cr, chao, pulo, pairar, elem)
+            if self.efeitos and not self.dormindo and (pedacos["brasa"] or pedacos["brilho"]):
+                self.desenhar_particulas(cr, chao, pedacos, 1)
+                self.desenhar_extras(cr, chao, pulo, pairar, elem, faiscas=False)
+            else:
+                self.desenhar_extras(cr, chao, pulo, pairar, elem, faiscas=self.efeitos)
             return False
 
         cabeca_y = -28
@@ -16049,6 +16129,13 @@ class JanelaAvulsa(Ficha):
             self.dona.pet.set_visible(b.get_active())
 
         pet.connect("toggled", mudar_pet)
+        efeitos = Gtk.CheckButton(label="Efeitos do companheiro (brasas e brilhos em camadas)", active=config["efeitos_do_pet"])
+
+        def mudar_efeitos(b):
+            guardar(efeitos_do_pet=b.get_active())
+            self.dona.pet.efeitos = b.get_active()
+
+        efeitos.connect("toggled", mudar_efeitos)
         cobranca = Gtk.CheckButton(label="Avisos de cobrança às 8h, 12h, 18h e 22h (timer do systemd)", active=cobranca_ativa())
 
         def mudar_cobranca(b):
@@ -16063,7 +16150,7 @@ class JanelaAvulsa(Ficha):
             recado_.set_text("Avisos ligados." if b.get_active() else "Avisos desligados.")
 
         cobranca.connect("toggled", mudar_cobranca)
-        grupo("Jogo e avisos", som, pet, cobranca)
+        grupo("Jogo e avisos", som, pet, efeitos, cobranca)
 
         depurar = Gtk.CheckButton(label="Modo debug: aba para abrir todas as janelas e testar recursos",
                                   active=config["debug"])

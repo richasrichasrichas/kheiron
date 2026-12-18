@@ -195,6 +195,14 @@ class Regras(Base):
             self.assertTrue(arte.get_has_alpha())
         self.assertIsNone(a.pixbuf_da_arte("gato", 56))  # sem ilustração: segue desenhado à mão
 
+    def test_efeitos_ilustrados_do_pet(self):
+        kitsu = a.efeitos_da_arte("raposa")
+        self.assertTrue(kitsu["brasa"] and kitsu["brilho"])
+        self.assertEqual(a.efeitos_da_arte("gato"), {"brasa": [], "brilho": []})
+        self.assertEqual({p[0] for p in a.PARTICULAS}, {0, 1})  # duas camadas: atrás e na frente
+        self.assertTrue(a.normalizar_config({})["efeitos_do_pet"])
+        self.assertFalse(a.normalizar_config({"efeitos_do_pet": 0})["efeitos_do_pet"])
+
     def test_barra_enxuga_a_tarefa(self):
         qua = date(2026, 12, 16)
         e = {"id": "d", "data": qua.isoformat(), "titulo": "Dormir bem (7h ou mais)", "tipo": "tarefa", "repete": ""}
