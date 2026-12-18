@@ -13950,13 +13950,15 @@ def efeitos_do_elemento(elemento):
 
 
 def particulas_da_aura(quantas=8, semente=7):
-    """Emissores fixos por semente em volta da silhueta, do lado esquerdo, por cima da cabeça, até o direito:
+    """Emissores fixos por semente rentes à silhueta, dos dois lados (não no topo da cabeça):
     (tipo, índice, ângulo na elipse, fase, camada). Camada 0 fica atrás do pet; 1, na frente. A posição de cada
     partícula sai do tempo, sem estado a guardar."""
     sorte = random.Random(semente)
-    return [("brilho" if k % 4 == 3 else "forma", sorte.randrange(100),
-             math.pi * (0.92 + 1.16 * k / (quantas - 1)) + sorte.uniform(-0.08, 0.08), sorte.random(), k % 2)
-            for k in range(quantas)]
+    # só nos lados: o topo da cabeça fica livre (o emblema do elemento mora lá)
+    lados = [math.pi * (0.92 + 0.36 * k / (quantas // 2 - 1)) for k in range(quantas // 2)]
+    angulos = lados + [3 * math.pi - a for a in lados]  # espelho do lado esquerdo no direito
+    return [("brilho" if k % 4 == 3 else "forma", sorte.randrange(100), a + sorte.uniform(-0.06, 0.06), sorte.random(), k % 2)
+            for k, a in enumerate(angulos)]
 
 
 PARTICULAS = particulas_da_aura()
