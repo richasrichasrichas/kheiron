@@ -4894,6 +4894,61 @@ class EstudosNaJanela(Base):
         dona.destroy()
 
 
+class FalharTarefa(Base):
+    def test_marcar_alterna_falhou(self):
+        e = quest("f", feita=False)
+        a.marcar_estado(e, HOJE, "falhou")
+        self.assertEqual(a.estado(e, HOJE), "falhou")
+        self.assertEqual(a.ESTADO["falhou"], "⊗")
+        a.marcar_estado(e, HOJE, "falhou")
+        self.assertEqual(a.estado(e, HOJE), "")
+
+    def test_falhar_nao_da_xp_e_segue_a_regra_do_cancelar(self):
+        e = quest("f", 9, feita=False)
+        self.assertIsNone(a.recusa(e, dia(9), "falhou", HOJE))
+        self.assertIsNotNone(a.recusa(quest("g", 9), dia(9), "falhou", HOJE))  # tirar o feito segue a regra de hoje/ontem
+        a.marcar_estado(e, dia(9), "falhou")
+        self.assertEqual(a.jogo([e], HOJE)["xp"], 0)
+
+    def dano(self, **estados):
+        d = next(HOJE + timedelta(n) for n in range(400) if a.porta_do_dia(HOJE + timedelta(n)) == "corredor")
+        eventos = []
+        for nome, est in estados.items():
+            e = quest(nome, feita=False, data=d.isoformat())
+            if est:
+                a.marcar_estado(e, d, est)
+            eventos.append(e)
+        x = {**a.nova_expedicao(d), "chefe": None}
+        return a.contas_do_dia(x, d, eventos, [], set())["dano"]
+
+    def test_falhada_pesa_como_aberta_e_mais_que_cancelada(self):
+        base = self.dano()
+        self.assertEqual(self.dano(t="falhou") - base, a.DANO_ABERTA)
+        self.assertEqual(self.dano(t="cancelado") - base, a.DANO_FUGA)
+        self.assertGreater(self.dano(t="falhou"), self.dano(t="cancelado"))
+
+    def test_dia_com_falha_nao_e_limpo(self):
+        d = next(HOJE + timedelta(n) for n in range(400) if a.porta_do_dia(HOJE + timedelta(n)) == "corredor")
+        feita = quest("ok", feita=False, data=d.isoformat())
+        a.marcar_estado(feita, d, "feito")
+        falha = quest("ruim", feita=False, data=d.isoformat())
+        a.marcar_estado(falha, d, "falhou")
+        x = {**a.nova_expedicao(d), "chefe": None}
+        hist = [{"dia": d.isoformat(), "dificuldade": "epica", "xp": 10}]
+        limpo = a.contas_do_dia(x, d, [feita], hist, set())["cura"]
+        sujo = a.contas_do_dia(x, d, [feita, falha], hist, set())["cura"]
+        self.assertGreater(limpo, sujo)
+
+    def test_numeros_conta_falhadas(self):
+        e = quest("f", feita=False)
+        a.marcar_estado(e, HOJE, "falhou")
+        a.salvar([e])
+        self.assertIn("1 falhadas", a.numeros(HOJE))
+
+    def test_web_aceita_falhou(self):
+        self.assertIn("falhou", a.WEB_ESTADOS)
+
+
 if __name__ == "__main__":
     try:
         unittest.main()
