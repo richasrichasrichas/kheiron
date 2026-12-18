@@ -14078,7 +14078,7 @@ class PetDeMesa(Gtk.DrawingArea):
         if not (pedacos["forma"] or pedacos["brilho"]):
             return False
         cr.save()
-        cr.identity_matrix()
+        cr.set_matrix(self.base)
         centro = max(self.get_allocated_width(), 120) / 2
         cx, cy, rx, ry = self.x, chao - alto * 0.48, 30, alto * 0.5
         paralaxe = (self.x - centro) * (-0.10 if camada == 0 else 0.10)
@@ -14151,6 +14151,9 @@ class PetDeMesa(Gtk.DrawingArea):
             cr.fill()
 
     def desenhar(self, _, cr):
+        # a origem do widget: o cr do GTK já vem deslocado para ele dentro da janela, e identity_matrix() voltaria
+        # ao canto da janela, desenhando fora da área do pet
+        self.base = cr.get_matrix()
         nome, _, _, corpo, elem, forma, elemento, flutua, *resto = PETS[self.ident]
         chao = self.ALTURA - 8
         andando = self.alvo is not None and not self.dormindo
@@ -14239,7 +14242,7 @@ class PetDeMesa(Gtk.DrawingArea):
             sobre_a_cabeca(-arte.get_height() - 2)
             if aura:
                 self.desenhar_aura(cr, chao, alto, elemento, 1)
-            cr.identity_matrix()
+            cr.set_matrix(self.base)
             self.desenhar_extras(cr, chao, pulo, pairar, elem, faiscas=self.efeitos and not aura)
             return False
 
@@ -14534,7 +14537,7 @@ class PetDeMesa(Gtk.DrawingArea):
             sobre_a_cabeca(-64 if forma in ("cervo", "bangboo") else -60 if forma == "humano" else -58)
         if aura:
             self.desenhar_aura(cr, chao, alto, elemento, 1)
-        cr.identity_matrix()
+        cr.set_matrix(self.base)
         self.desenhar_extras(cr, chao, pulo, pairar, elem, faiscas=self.efeitos and not aura)
         return False
 
