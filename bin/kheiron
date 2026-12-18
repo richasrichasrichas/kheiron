@@ -13949,12 +13949,12 @@ def efeitos_do_elemento(elemento):
     return _ARTES[("efeitos", elemento)]
 
 
-def particulas_da_aura(quantas=14, semente=7):
+def particulas_da_aura(quantas=8, semente=7):
     """Emissores fixos por semente em volta da silhueta, do lado esquerdo, por cima da cabeça, até o direito:
     (tipo, índice, ângulo na elipse, fase, camada). Camada 0 fica atrás do pet; 1, na frente. A posição de cada
     partícula sai do tempo, sem estado a guardar."""
     sorte = random.Random(semente)
-    return [("brilho" if k % 5 == 4 else "forma", sorte.randrange(100),
+    return [("brilho" if k % 4 == 3 else "forma", sorte.randrange(100),
              math.pi * (0.92 + 1.16 * k / (quantas - 1)) + sorte.uniform(-0.08, 0.08), sorte.random(), k % 2)
             for k in range(quantas)]
 
@@ -14105,9 +14105,9 @@ class PetDeMesa(Gtk.DrawingArea):
             if tipo == "brilho":  # a faísca de 4 pontas pisca parada, um pouco fora da silhueta
                 pinta(sprite, bx + math.cos(angulo) * 6, by + math.sin(angulo) * 6, tamanho * 0.8,
                       opaco * max(0.0, math.sin(self.t / 7 + fase * 6)))
-            elif elemento == "fogo":  # línguas de fogo: três brasas por emissor, subindo em onda e diminuindo
-                for passo in range(3):
-                    ciclo = (fase + passo / 3 + self.t / 28) % 1
+            elif elemento == "fogo":  # línguas de fogo: duas brasas por emissor, subindo em onda e diminuindo
+                for passo in range(2):
+                    ciclo = (fase + passo / 2 + self.t / 28) % 1
                     x = bx + math.sin(ciclo * 2 * math.pi + fase * 6) * 4
                     y = by - ciclo * 20
                     pinta(sprite, x, y, tamanho * (1.1 - 0.6 * ciclo), opaco * math.sin(ciclo * math.pi))
