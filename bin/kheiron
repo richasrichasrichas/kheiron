@@ -9845,26 +9845,14 @@ def linha(evento, dia, prefixo="", ao_clicar=None, programas=(), ao_abrir=None, 
     if ao_clicar and ao_estado and tipo_de(evento) == "tarefa" and not evento.get("externo"):
         botao = r.botao_de_estados = botao_de_estados(evento, dia, r.escolher_estado)
         caixa.pack_end(botao, False, False, 0)
-        r.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
+        # A ListBoxRow não tem janela própria e não recebe enter/leave; o hover chega como o estado PRELIGHT,
+        # o mesmo que liga o row:hover do CSS. Com o menu aberto o botão fica visível.
+        def atualizar(*_):
+            sobre = bool(r.get_state_flags() & Gtk.StateFlags.PRELIGHT)
+            botao.set_opacity(1 if sobre or botao.get_popover().get_visible() else 0)
 
-        def mostrar(_, ev):
-            botao.set_opacity(1)
-
-        def esconder(_, ev=None):
-            if ev is not None and ev.detail == Gdk.NotifyType.INFERIOR:
-                return  # só passou para um filho da linha
-            if not botao.get_popover().get_visible():
-                botao.set_opacity(0)
-
-        r.connect("enter-notify-event", mostrar)
-        r.connect("leave-notify-event", esconder)
-        def ao_fechar_o_menu(*_):
-            _, x, y = r.get_window().get_device_position(Gdk.Display.get_default().get_default_seat().get_pointer())[:3] \
-                if r.get_window() else (None, -1, -1)
-            dentro = 0 <= x < r.get_allocated_width() and 0 <= y < r.get_allocated_height()
-            botao.set_opacity(1 if dentro else 0)
-
-        botao.get_popover().connect("closed", ao_fechar_o_menu)
+        r.connect("state-flags-changed", atualizar)
+        botao.get_popover().connect("closed", atualizar)
     return r
 
 
