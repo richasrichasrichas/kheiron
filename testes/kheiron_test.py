@@ -200,7 +200,8 @@ class Regras(Base):
             pedacos = a.efeitos_do_elemento(elemento)
             self.assertTrue(pedacos["forma"] and pedacos["brilho"], elemento)
         self.assertEqual(a.efeitos_do_elemento("chip"), {"forma": [], "brilho": []})  # sem ilustração: faíscas desenhadas
-        self.assertEqual(len(a.PARTICULAS), 12)
+        self.assertEqual({p[4] for p in a.PARTICULAS}, {0, 1})  # atrás e na frente do pet
+        self.assertEqual(set(a.pets_liberados({}, debug=True)), set(a.PETS))  # o debug libera todos
         self.assertTrue(a.normalizar_config({})["efeitos_do_pet"])
         self.assertFalse(a.normalizar_config({"efeitos_do_pet": 0})["efeitos_do_pet"])
 

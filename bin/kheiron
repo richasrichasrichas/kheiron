@@ -10590,7 +10590,7 @@ class Janela(ComBotaoFechar, Gtk.ApplicationWindow):
         pop.set_pointing_to(corpo)
         caixa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=10)
         caixa.pack_start(rotulo("Companheiros", "hora"), False, False, 2)
-        liberados = pets_liberados(j)
+        liberados = pets_liberados(j, carregar_config()["debug"])
         for ident, (nome, como, *_) in PETS.items():
             tem = ident in liberados
             vinc = nivel_do_vinculo(carregar_loja().get("pet", {}).get("vinculo", {}).get(ident, 0))
@@ -13753,14 +13753,15 @@ def sortear_personagem(loja, sorte):
             "repetida": repetida, "cristais": cristais, "destaque": False, "extra": False}
 
 
-def pets_liberados(j):
-    return [i for i, p in PETS.items() if p[2](j)]
+def pets_liberados(j, debug=False):
+    """Os companheiros liberados; no modo debug, todos (para testar), sem contar como novidade em novos_pets."""
+    return list(PETS) if debug else [i for i, p in PETS.items() if p[2](j)]
 
 
 def pet_escolhido(loja, j):
     """O companheiro ativo; se o escolhido não está liberado, volta para a Mimi."""
     ident = loja.get("pet", {}).get("escolhido", "gato")
-    return ident if ident in pets_liberados(j) else "gato"
+    return ident if ident in pets_liberados(j, carregar_config()["debug"]) else "gato"
 
 
 def novos_pets(loja, j):
@@ -13948,12 +13949,14 @@ def efeitos_do_elemento(elemento):
     return _ARTES[("efeitos", elemento)]
 
 
-def particulas_da_aura(quantas=12, semente=7):
-    """Partículas fixas por semente: (tipo, índice, ângulo inicial, velocidade, raio relativo). Giram em volta do pet;
-    a posição sai do tempo, sem estado a guardar."""
+def particulas_da_aura(quantas=14, semente=7):
+    """Emissores fixos por semente em volta da silhueta, do lado esquerdo, por cima da cabeça, até o direito:
+    (tipo, índice, ângulo na elipse, fase, camada). Camada 0 fica atrás do pet; 1, na frente. A posição de cada
+    partícula sai do tempo, sem estado a guardar."""
     sorte = random.Random(semente)
-    return [("forma" if k % 3 else "brilho", sorte.randrange(100), k * 2 * math.pi / quantas + sorte.uniform(-0.2, 0.2),
-             sorte.uniform(0.7, 1.2) * (1 if k % 2 else -1), sorte.uniform(0.85, 1.15)) for k in range(quantas)]
+    return [("brilho" if k % 5 == 4 else "forma", sorte.randrange(100),
+             math.pi * (0.92 + 1.16 * k / (quantas - 1)) + sorte.uniform(-0.08, 0.08), sorte.random(), k % 2)
+            for k in range(quantas)]
 
 
 PARTICULAS = particulas_da_aura()
@@ -14066,49 +14069,58 @@ class PetDeMesa(Gtk.DrawingArea):
         return True
 
     def desenhar_aura(self, cr, chao, alto, elemento, camada):
-        """A aura do elemento: os pedaços ilustrados girando numa elipse em volta do pet. A metade de trás da órbita
-        (camada 0) é desenhada antes do pet, menor e mais apagada; a da frente (camada 1), depois. Ao andar, a de trás
-        desliza menos e a da frente mais (paralaxe). Cada elemento se mexe do seu jeito. Devolve False se o elemento
-        não tem ilustração. Coordenadas do widget; a matriz de quem chama é preservada."""
+        """A aura do elemento, colada à silhueta, com os pedaços ilustrados. Cada elemento se mexe do seu jeito:
+        o fogo sobe em línguas onduladas dos lados e por cima; o raio estala em pontos ao redor; o gelo cai
+        devagar, girando. A camada 0 (atrás do pet) é menor e mais apagada e, ao andar, desliza menos que o pet;
+        a 1 (na frente) desliza mais: paralaxe. Devolve False se o elemento não tem ilustração. Coordenadas do
+        widget; a matriz de quem chama é preservada."""
         pedacos = efeitos_do_elemento(elemento)
         if not (pedacos["forma"] or pedacos["brilho"]):
             return False
         cr.save()
         cr.identity_matrix()
         centro = max(self.get_allocated_width(), 120) / 2
-        cx, cy = self.x, chao - alto / 2
-        rx, ry = 34, alto * 0.55
-        for tipo, indice, angulo, vel, raio in PARTICULAS:
-            lista = pedacos[tipo] or pedacos["forma"] or pedacos["brilho"]
-            a = angulo + self.t * vel / 45
-            profundidade = math.sin(a)  # -1 atrás, +1 na frente
-            if (profundidade >= 0) != bool(camada):
-                continue
-            sprite = lista[indice % len(lista)]
-            x = cx + math.cos(a) * rx * raio + (self.x - centro) * 0.12 * profundidade
-            y = cy + profundidade * ry * 0.35 * raio - math.cos(a * 2) * ry * 0.5 * raio
-            escala = (12 + 4 * profundidade) / max(sprite.get_width(), sprite.get_height())
-            forca = 0.6 + 0.35 * profundidade
-            giro = 0.0
-            if tipo == "brilho":
-                forca *= max(0.0, math.sin(self.t / 7 + indice))
-            elif elemento == "fogo":  # a brasa sobe um pouco e tremula, como chama
-                y -= ((self.t / 25 + indice / 7) % 1) * 8
-                forca *= 0.75 + 0.25 * math.sin(self.t / 2 + indice)
-            elif elemento == "raio":  # o raio estala: aparece e some de repente, em ângulos variados
-                forca *= 1.0 if (self.t // 4 + indice) % 3 else 0.0
-                giro = ((self.t // 4 + indice) % 5 - 2) * 0.5
-            elif elemento == "gelo":  # o floco gira devagar
-                giro = self.t / 30 + indice
+        cx, cy, rx, ry = self.x, chao - alto * 0.48, 30, alto * 0.5
+        paralaxe = (self.x - centro) * (-0.10 if camada == 0 else 0.10)
+        tamanho, opaco = (9, 0.55) if camada == 0 else (13, 0.95)
+
+        def pinta(sprite, x, y, lado, forca, giro=0.0):
             if forca <= 0.02:
-                continue
+                return
+            escala = lado / max(sprite.get_width(), sprite.get_height())
             cr.save()
-            cr.translate(x, y)
+            cr.translate(x + paralaxe, y)
             cr.rotate(giro)
             cr.scale(escala, escala)
             Gdk.cairo_set_source_pixbuf(cr, sprite, -sprite.get_width() / 2, -sprite.get_height() / 2)
-            cr.paint_with_alpha(forca)
+            cr.paint_with_alpha(min(1.0, forca))
             cr.restore()
+
+        for tipo, indice, angulo, fase, c in PARTICULAS:
+            if c != camada:
+                continue
+            lista = pedacos[tipo] or pedacos["forma"] or pedacos["brilho"]
+            sprite = lista[indice % len(lista)]
+            bx, by = cx + math.cos(angulo) * rx, cy + math.sin(angulo) * ry  # o ponto da silhueta
+            if tipo == "brilho":  # a faísca de 4 pontas pisca parada, um pouco fora da silhueta
+                pinta(sprite, bx + math.cos(angulo) * 6, by + math.sin(angulo) * 6, tamanho * 0.8,
+                      opaco * max(0.0, math.sin(self.t / 7 + fase * 6)))
+            elif elemento == "fogo":  # línguas de fogo: três brasas por emissor, subindo em onda e diminuindo
+                for passo in range(3):
+                    ciclo = (fase + passo / 3 + self.t / 28) % 1
+                    x = bx + math.sin(ciclo * 2 * math.pi + fase * 6) * 4
+                    y = by - ciclo * 20
+                    pinta(sprite, x, y, tamanho * (1.1 - 0.6 * ciclo), opaco * math.sin(ciclo * math.pi))
+            elif elemento == "raio":  # estala: some e volta de repente, cada vez num ângulo
+                vez = (self.t // 5 + indice) % 4
+                if vez:
+                    pinta(sprite, bx + (vez - 2) * 2, by, tamanho * 1.1, opaco, (vez - 2) * 0.6 + angulo)
+            elif elemento == "gelo":  # floco que cai devagar rente à silhueta, balançando e girando
+                ciclo = (fase + self.t / 90) % 1
+                pinta(sprite, bx + math.sin(ciclo * 2 * math.pi) * 5, by - 10 + ciclo * 24, tamanho,
+                      opaco * math.sin(ciclo * math.pi), self.t / 25 + fase * 6)
+            else:  # elemento ilustrado sem movimento próprio: flutua de leve no lugar
+                pinta(sprite, bx, by + math.sin(self.t / 9 + fase * 6) * 3, tamanho, opaco)
         cr.restore()
         return True
 
